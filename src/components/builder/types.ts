@@ -16,7 +16,8 @@ import {
   FC_BARREL_LENGTH_MM,
   FC_FLANGE_DEPTH_MM,
   FC_TIP_LENGTH_MM,
-  LASER_EMITTER,
+  LASER_BODY_MM,
+  laserLayout,
   SPCM_FACE_X,
   SPECTROMETER_PORT,
 } from "./model-dimensions.ts";
@@ -191,6 +192,8 @@ export type BuilderComponent = {
   focalLength?: number;
   /** cavity only, mm between the two mirrors */
   cavityLength?: number;
+  /** laser only, mm from the back of the head to its front face; missing means DEFAULT_LASER_LENGTH_MM */
+  laserLength?: number;
   /** objective only, mm from the back of the thread to the nose; missing means DEFAULT_OBJECTIVE_LENGTH_MM */
   objectiveLength?: number;
   /**
@@ -315,7 +318,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 22 as const;
+export const SCENE_VERSION = 23 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -425,8 +428,9 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     minHeight: 20,
     radius: 60,
     // the emitter's output face, where the beam leaves: 56
-    referenceX: LASER_EMITTER.x + LASER_EMITTER.length / 2,
-    fields: ["internalPathMm", "lightColor", "polarizationAngleDeg"],
+    // for the default head; componentReferenceX moves it with the head's length
+    referenceX: laserLayout(LASER_BODY_MM).faceX,
+    fields: ["internalPathMm", "lightColor", "polarizationAngleDeg", "laserLength"],
   },
   "mirror-mount": {
     label: "Mirror",
@@ -802,6 +806,9 @@ export const DEFAULT_PARTICLE_COLOR = "#ff5a36";
 export const PARTICLE_RADIUS_MM = 3;
 export const PARTICLE_RADIUS_RANGE_MM: [number, number] = [0.5, 15];
 export const DEFAULT_OBJECTIVE_COLOR = "#d5d9df";
+export const DEFAULT_LASER_LENGTH_MM = LASER_BODY_MM;
+/** down to a diode module's housing, up past a long tube */
+export const LASER_LENGTH_RANGE_MM: [number, number] = [20, 200];
 export const DEFAULT_OBJECTIVE_LENGTH_MM = 54;
 export const OBJECTIVE_LENGTH_RANGE_MM: [number, number] = [30, 130];
 export const DEFAULT_PHOTODIODE_COLOR = "#b3261e";
@@ -935,6 +942,12 @@ export const COMPONENT_FIELDS = {
     read: { as: "number", range: CAVITY_LENGTH_RANGE_MM },
     default: DEFAULT_CAVITY_LENGTH_MM,
     brief: `mm between its two mirrors, ${briefRange(CAVITY_LENGTH_RANGE_MM)}; default ${DEFAULT_CAVITY_LENGTH_MM}.`,
+  },
+  laserLength: {
+    read: { as: "number", range: LASER_LENGTH_RANGE_MM },
+    default: DEFAULT_LASER_LENGTH_MM,
+    since: 23,
+    brief: `mm from the back of its head to its front face, ${briefRange(LASER_LENGTH_RANGE_MM)}; default ${DEFAULT_LASER_LENGTH_MM}. Only the head's length changes, so a diode module is a short head, and its beam still leaves from the same place.`,
   },
   objectiveLength: {
     read: { as: "number", range: OBJECTIVE_LENGTH_RANGE_MM },
@@ -1208,6 +1221,7 @@ export function delayRailOffset(component: BuilderComponent, x: number, z: numbe
  * delay line's port is the front of its rail, half the rail ahead of its middle.
  */
 export function componentReferenceX(component: BuilderComponent): number {
+  if (component.type === "laser-source") return laserLayout(laserLengthMm(component)).faceX;
   if (component.type === "delay-line") return delayRailMm(component) / 2;
   return COMPONENT_SPECS[component.type].referenceX ?? 0;
 }
@@ -1267,8 +1281,17 @@ export function beamDisplayName(beam: Beam): string {
   return beam.label?.trim() || `${beam.path.length}-stop beam`;
 }
 
+/** A laser's head length, mm. */
+export function laserLengthMm(component: BuilderComponent): number {
+  return clamp(fieldValue(component, "laserLength"), LASER_LENGTH_RANGE_MM);
+}
+
 /** Selection-ring radius: a cavity grows with its length. */
 export function componentRadius(component: BuilderComponent): number {
+  if (component.type === "laser-source") {
+    // 60 for the default head; a short one gets a smaller ring, but not below a mirror's
+    return Math.max(COMPONENT_SPECS["mirror-mount"].radius, laserLengthMm(component) / 2 + 12);
+  }
   if (component.type === "cavity") {
     const length = clamp(fieldValue(component, "cavityLength"), CAVITY_LENGTH_RANGE_MM);
     return Math.max(COMPONENT_SPECS.cavity.radius, length / 2 + 12);

@@ -49,6 +49,8 @@ v21 saves each laser's light colour; older lasers keep no saved colour and draw 
 v22 saves Laser polarization, Mirror S/P phase, and a polarizing Beam cube mode;
 it also includes the new Polarizer and Faraday rotator kinds away from the
 older traced paths. Earlier Beam cubes remain non-polarizing 50/50.
+v23 saves a Laser's head length. The fixture's laser is a short 40 mm head;
+older lasers keep no saved length and open at the default 96 mm.
 v1 also carries the beam cube names from
 before files were versioned (`beamsplitter`, `pbs-cube`), which open as beam cubes.
 

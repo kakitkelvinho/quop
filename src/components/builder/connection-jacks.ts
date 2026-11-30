@@ -15,8 +15,7 @@ import {
   FC_BARREL_LENGTH_MM,
   FC_FLANGE_DEPTH_MM,
   FC_TIP_LENGTH_MM,
-  LASER_ARROW,
-  LASER_BODY_MM,
+  laserLayout,
   SMA_SLEEVE_MM,
   SPCM_DEPTH_MM,
   SPCM_FACE_X,
@@ -41,6 +40,7 @@ import {
   clamp,
   delayRailMm,
   kindsWhere,
+  laserLengthMm,
   type BuilderComponent,
   type ComponentType,
   type ConnectionKind,
@@ -92,7 +92,7 @@ export function connectionJack(part: BuilderComponent, kind: ConnectionKind, tow
   }
   if (kind === "fiber") {
     // a fibre-coupled laser's fibre leaves from the tip of its +x arrow, the way it fires
-    if (part.type === "laser-source") return jack(LASER_ARROW.x + LASER_ARROW.length / 2, axis, 0, [1, 0, 0]);
+    if (part.type === "laser-source") return jack(laserLayout(laserLengthMm(part)).arrowTipX, axis, 0, [1, 0, 0]);
     if (part.type === "spectrometer") {
       const portEnd = SPECTROMETER_PORT.x - SPECTROMETER_PORT.length / 2;
       return jack(portEnd + SPECTROMETER_FIBRE_SEAT_MM, axis, 0, [-1, 0, 0]);
@@ -109,7 +109,7 @@ export function connectionJack(part: BuilderComponent, kind: ConnectionKind, tow
     case "spectrometer":
       return jack(SPECTROMETER_BODY_MM / 2, axis, 0, [1, 0, 0]);
     case "laser-source":
-      return jack(-LASER_BODY_MM / 2, axis, 0, [-1, 0, 0]);
+      return jack(laserLayout(laserLengthMm(part)).backX, axis, 0, [-1, 0, 0]);
     case "single-photon-detector":
       return jack(
         SPCM_FACE_X + SPCM_DEPTH_MM + SMA_SLEEVE_MM,

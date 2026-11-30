@@ -39,6 +39,7 @@ const GOOD: Record<KindField, unknown> = {
   lensShape: "biconvex",
   focalLength: 250,
   cavityLength: 80,
+  laserLength: 60,
   objectiveLength: 70,
   opacity: 0.5,
   host: "host",
@@ -128,6 +129,7 @@ describe("COMPONENT_FIELDS", () => {
       free: false,
       focalLength: "100",
       cavityLength: Number.NaN,
+      laserLength: "long",
       objectiveLength: null,
       opacity: "half",
       host: 7,
@@ -180,7 +182,7 @@ describe("COMPONENT_FIELDS", () => {
 
   it("ignores a field in a file from before its version, and reads it from that version on", () => {
     const versioned = FIELDS.filter((field) => "since" in COMPONENT_FIELDS[field]);
-    assert.deepEqual(versioned, ["polarizationAngleDeg", "cubeMode", "mirrorPhaseDeg", "faradayAngleDeg", "aim", "fold", "free", "objectiveLength", "mountStage", "sampleStage", "stageColor", "stageAxes", "sampleStageLeft", "symbol"]);
+    assert.deepEqual(versioned, ["polarizationAngleDeg", "cubeMode", "mirrorPhaseDeg", "faradayAngleDeg", "aim", "fold", "free", "laserLength", "objectiveLength", "mountStage", "sampleStage", "stageColor", "stageAxes", "sampleStageLeft", "symbol"]);
     for (const field of versioned) {
       const { since } = COMPONENT_FIELDS[field] as { since: number };
       const extra = field === "sampleStageLeft" ? { sampleStage: "side", [field]: GOOD[field] } : { [field]: GOOD[field] };
