@@ -11,12 +11,26 @@
 /** How far into an SMA a cable's plug starts, up its 8 mm body: the plug sleeves over it. */
 export const SMA_SLEEVE_MM = 5;
 
-/** A laser source's head: its length along the beam, centred on the part. */
+/** A laser source's head at its default length, along the beam, centred on the part. */
 export const LASER_BODY_MM = 96;
-/** The emitter on the head's front: its middle along x, and its length. */
-export const LASER_EMITTER = { x: 50, length: 12 } as const;
-/** The +x arrow past the emitter showing which way it fires: its middle along x, and its length. */
-export const LASER_ARROW = { x: 64, length: 12 } as const;
+/** The emitter on the head's front: its length, and how far its middle is past the head's front face. */
+export const LASER_EMITTER = { length: 12, pastFrontMm: 2 } as const;
+/** The +x arrow past the emitter showing which way it fires: its length, and how far its middle is past the emitter's face. */
+export const LASER_ARROW = { length: 12, pastFaceMm: 8 } as const;
+
+/**
+ * Where each end of a laser sits along x, from the middle of a head `bodyMm`
+ * long. Only the head's length varies; the emitter and arrow keep their size
+ * and ride on its front, so `faceX` is 56 for the default head and the beam
+ * leaves 8 mm past the front whatever the length.
+ */
+export function laserLayout(bodyMm: number) {
+  const front = bodyMm / 2;
+  const emitterX = front + LASER_EMITTER.pastFrontMm;
+  const faceX = emitterX + LASER_EMITTER.length / 2;
+  const arrowX = faceX + LASER_ARROW.pastFaceMm;
+  return { backX: -front, frontX: front, emitterX, faceX, arrowX, arrowTipX: arrowX + LASER_ARROW.length / 2 };
+}
 
 /** A spectrometer's box, centred on the part: its length along the beam. */
 export const SPECTROMETER_BODY_MM = 110;

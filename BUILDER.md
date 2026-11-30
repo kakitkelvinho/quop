@@ -61,6 +61,8 @@ Inspector. A standalone Faraday rotator has an editable rotation, and a Mirror
 can have a specified S/P phase difference. Each route's power is a fraction
 of its Laser's output. The trace does not recombine branches for interference.
 
+**A laser's head can be short.** The inspector's **Length** (30–200 mm, 96 by default) sets how long the laser's head is, from a diode module's small housing to a long tube. Only the length changes: the 40 mm cross-section, the emitter and the arrow keep their size, and the plates or plinth under it shorten with it. A laser is placed by its output face, so changing the length never moves the beam: the head grows or shrinks behind the face, and the selection ring follows it (never smaller than a mirror's). Height is set separately, as for any part. A fibre leaves the arrow's tip and a cable the head's back, at any length. The length is saved from setup version 23; an older laser opens at 96 mm.
+
 **Path length is the payoff.** Traced segments have real 3D lengths, so
 their total length and vacuum time of flight fall out. Both are
 shown per route, which is the number a pump–probe delay line is actually built

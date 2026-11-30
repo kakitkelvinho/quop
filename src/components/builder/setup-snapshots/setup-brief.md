@@ -32,7 +32,7 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 
 A JSON object with these keys:
 
-- `version`: always 22. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
+- `version`: always 23. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
 - `components`: the parts on the table. Required.
 - `beams`: saved Beam paths and branch appearance, in order; use `[]` if no paths need labels or colours. If two aimed Components send light to one Mirror, the first path chooses its incoming direction. Light is traced from laser sources through Component surfaces.
 - `connections`: fibres and cables between parts; `[]` when there are none.
@@ -63,6 +63,7 @@ Some types read fields of their own; leave them out to take the default:
 - `lensShape` (`lens` only): `"plano-convex"` (the default) or `"biconvex"`.
 - `focalLength` (`lens` only): mm, 10–2000; default 100. It sets the drawn curvature.
 - `cavityLength` (`cavity` only): mm between its two mirrors, 10–300; default 50.
+- `laserLength` (`laser-source` only): mm from the back of its head to its front face, 30–200; default 96. Only the head's length changes, so a diode module is a short head, and its beam still leaves from the same place.
 - `objectiveLength` (`objective` only): mm from the back of its thread to its nose, 30–130; default 54. Only the barrel stretches.
 - `opacity` (`sample` only): 0.1–1; default 0.8.
 - `host` (`particle` only): the id of the `paul-trap` or `cavity` it sits in. It is then drawn at its host's centre, whatever its own position says, and moves with it.
@@ -143,7 +144,7 @@ Each type below gives its id, what it is, and the heights it can take: a height 
 
 ### Source
 
-- `laser-source`: Laser source. Height 20–300 mm, default 100. Its own fields: `polarizationAngleDeg`, `lightColor`, `internalPathMm`.
+- `laser-source`: Laser source. Height 20–300 mm, default 100. Its own fields: `polarizationAngleDeg`, `laserLength`, `lightColor`, `internalPathMm`.
 - `fiber-collimator`: Fibre collimator. Height 20–300 mm, default 100. Its own fields: `mountStage`.
 
 ### Steering
@@ -195,7 +196,7 @@ A laser fires along +x into a mirror, which turns the beam toward −z, through 
 
 ```json
 {
-  "version": 22,
+  "version": 23,
   "components": [
     { "id": "laser", "type": "laser-source", "position": [-300, 100, 0], "orientation": [0, 0, 0, 1], "label": "780 nm" },
     { "id": "m1", "type": "mirror-mount", "position": [0, 100, 0], "orientation": [0, 0.9238795325112867, 0, 0.38268343236508984], "aim": "lens", "color": "#8b1e3f", "label": "M1" },
@@ -219,7 +220,7 @@ For an electronics chain, place a mixer and a scope as symbol blocks, then conne
 
 ```json
 {
-  "version": 22,
+  "version": 23,
   "components": [
     { "id": "mixer", "type": "block", "symbol": "mixer", "position": [0, 15, 0], "yaw": 0 },
     { "id": "scope", "type": "block", "symbol": "scope", "position": [250, 60, 0], "yaw": 0 }

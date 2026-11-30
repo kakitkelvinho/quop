@@ -37,6 +37,7 @@ import {
   INTERNAL_PATH_RANGE_MM,
   laserLightColor,
   lengthToPicoseconds,
+  LASER_LENGTH_RANGE_MM,
   OBJECTIVE_LENGTH_RANGE_MM,
   CAVITY_LENGTH_RANGE_MM,
   FOCAL_LENGTH_RANGE_MM,
@@ -865,6 +866,15 @@ export function ComponentInspector({
             onChange={(next) => onUpdate({ polarizationAngleDeg: next }, false)}
           />
           <ColorField label="Light colour" value={laserLightColor(component)} onChange={(next) => onUpdate({ lightColor: next })} />
+          <NumberField
+            label="Length"
+            unit="mm"
+            step={2}
+            min={LASER_LENGTH_RANGE_MM[0]}
+            max={LASER_LENGTH_RANGE_MM[1]}
+            value={fieldValue(component, "laserLength")}
+            onChange={(next) => onUpdate({ laserLength: clamp(next, LASER_LENGTH_RANGE_MM) })}
+          />
           <NumberField
             label="Built-in path"
             unit="mm"
