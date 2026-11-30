@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import { createPortal } from "react-dom";
 
 import { Icon, type IconName } from "@/components/builder/builder-icons";
+import type { KeyScheme } from "@/components/builder/keys-scheme";
 
 /*
  * The quick guide comes in two sizes, both from the ? fan at the top right:
@@ -303,7 +304,8 @@ const SHEET: { title: string; lines: Line[] }[] = [
       { keys: "◀▶", text: "Drag to turn (⇧ 5°)" },
       { icon: "beam", text: "Stops snap to beam" },
       { keys: "⌘ drag", text: "Select several" },
-      { keys: "R D ⌫", text: "Turn, copy, delete" },
+      { keys: "R D ⌫", text: "Turn, duplicate, delete" },
+      { keys: "⌘C ⌘V", text: "Copy, paste" },
       { keys: "⌘G", text: "Group the selection" },
       { keys: "↵ Esc", text: "Apply, undo a number" },
       { icon: "frame", text: "Alt-drag moves" },
@@ -331,12 +333,34 @@ const SHEET: { title: string; lines: Line[] }[] = [
   },
 ];
 
+/** Vim's keys take the place of the Edit lines that move, copy, delete and duplicate. */
+const VIM_EDIT: Line[] = [
+  { keys: "h j k l", text: "Nudge (⇧ 5 mm, 3j)" },
+  { keys: "yy p dd", text: "Copy, paste, cut" },
+  { keys: "x u ⌃R", text: "Delete, undo, redo" },
+  { keys: "V gg", text: "Select all, fit" },
+  { keys: "R", text: "Turn (⇧ back)" },
+];
+
+const VIM_REPLACED = new Set(["R D ⌫", "⌘C ⌘V"]);
+
+function sheetFor(scheme: KeyScheme): typeof SHEET {
+  if (scheme === "default") return SHEET;
+  return SHEET.map((group) => {
+    if (group.title !== "Edit") return group;
+    const kept = group.lines.filter((line) => !VIM_REPLACED.has(line.keys ?? ""));
+    // after the pointer lines, before ⌘G
+    const at = kept.findIndex((line) => line.keys === "⌘G");
+    return { ...group, lines: [...kept.slice(0, at), ...VIM_EDIT, ...kept.slice(at)] };
+  });
+}
+
 /**
  * The cheat sheet: a strip under the dock, from the ? fan's Keys. It doesn't block the table,
  * so it can stay open while you work; Esc inside it, or its close button,
  * closes it.
  */
-export function CheatSheet({ id, onClose }: { id: string; onClose: () => void }) {
+export function CheatSheet({ id, scheme, onClose }: { id: string; scheme: KeyScheme; onClose: () => void }) {
   const onKeyDown = (event: ReactKeyboardEvent) => {
     if (event.key !== "Escape") return;
     // stop here, so the scene's Esc doesn't also deselect
@@ -349,7 +373,7 @@ export function CheatSheet({ id, onClose }: { id: string; onClose: () => void })
       <h2 id={`${id}-title`} className="builderSheet__title">
         Keys
       </h2>
-      {SHEET.map((group) => (
+      {sheetFor(scheme).map((group) => (
         <div key={group.title} className="builderSheet__group">
           <h3 className="builderSheet__groupTitle">{group.title}</h3>
           <ul role="list">

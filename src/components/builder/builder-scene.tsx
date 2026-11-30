@@ -35,6 +35,9 @@ import { existingGroups, mergeSetup, type OnExisting } from "@/components/builde
 import { SCENE_TEXT_MAX_BYTES, checkSceneText } from "@/components/builder/scene-text";
 import { readStoredScene, useBuilderScene } from "@/components/builder/use-builder-scene";
 import { readTracedFlag, storeTracedFlag } from "@/components/builder/traced-flag";
+import { copySelection, pasteSetup } from "@/components/builder/clipboard-setup";
+import { createMatcher, VIM_BINDINGS, type Action, type Direction } from "@/components/builder/keymap";
+import { readKeyScheme, storeKeyScheme, type KeyScheme } from "@/components/builder/keys-scheme";
 import { traceScene } from "@/components/builder/trace-scene";
 import { effectiveBeams } from "@/components/builder/beam-branches";
 import type { LightRoute } from "@/components/builder/trace-routes";
@@ -1494,6 +1497,160 @@ export default function BuilderScene() {
     [announce, api],
   );
 
+  // ---- copy and paste, and Vim's keys ---------------------------------------
+
+  const [keyScheme, setKeyScheme] = useState<KeyScheme>(readKeyScheme);
+  const vim = keyScheme === "vim";
+  const vimKeys = useRef(createMatcher(VIM_BINDINGS));
+  const chooseKeyScheme = useCallback(
+    (scheme: KeyScheme) => {
+      setKeyScheme(scheme);
+      storeKeyScheme(scheme);
+      vimKeys.current.reset();
+      announce(scheme === "vim" ? "Vim keys." : "Normal keys.");
+    },
+    [announce],
+  );
+  // the last copy, for Vim's p, which asks for no clipboard permission; ⌘V reads the system clipboard
+  const lastCopy = useRef<string | null>(null);
+  // pastes since the last copy: each lands one grid step further over
+  const pasteCount = useRef(0);
+
+  const copySelected = useCallback((): string | null => {
+    const picked = selectedIds.length ? selectedIds : selectedFrame ? [selectedFrame.id] : [];
+    const copied = copySelection(sceneRef.current, picked);
+    if (!copied) return null;
+    lastCopy.current = copied.text;
+    pasteCount.current = 0;
+    const things = [
+      copied.parts ? `${copied.parts} ${copied.parts === 1 ? "part" : "parts"}` : "",
+      copied.frames ? `${copied.frames} ${copied.frames === 1 ? "frame" : "frames"}` : "",
+    ].filter(Boolean);
+    announce(`Copied ${things.join(" and ")}.`);
+    return copied.text;
+  }, [announce, selectedFrame, selectedIds]);
+
+  const selectAllParts = useCallback(() => {
+    const shown = visibility(sceneRef.current).components;
+    setSelection(sceneRef.current.components.filter(({ id }) => shown.has(id)).map((component) => component.id));
+    setSelectedBeamId(null);
+    setSelectedFrameId(null);
+  }, []);
+
+  /** the picked parts, or else the picked frame, `steps` steps over in a direction */
+  const nudgePicked = useCallback(
+    (direction: Direction, stepMm: number, steps: number) => {
+      const [x, z] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[direction];
+      const dx = x * stepMm * steps;
+      const dz = z * stepMm * steps;
+      if (selectedIds.length) api.nudgeComponents(selectedIds, dx, dz);
+      else if (selectedFrame) api.updateFrame(selectedFrame.id, { corners: translateCorners(selectedFrame.corners, dx, dz) });
+    },
+    [api, selectedFrame, selectedIds],
+  );
+
+  const deletePicked = useCallback(() => {
+    if (selectedIds.length) deleteSelected();
+    else if (selectedFrame) handleDeleteFrame(selectedFrame.id);
+  }, [deleteSelected, handleDeleteFrame, selectedFrame, selectedIds]);
+
+  const pasteText = useCallback(
+    (text: string) => {
+      const pasted = pasteSetup(sceneRef.current, text, pasteCount.current + 1);
+      if (!pasted.ok) {
+        announce(`Couldn't paste. ${pasted.reason}`);
+        return;
+      }
+      pasteCount.current += 1;
+      api.replaceScene(pasted.scene);
+      setSelection(pasted.ids);
+      setSelectedBeamId(null);
+      setSelectedConnectionId(null);
+      setSelectedFrameId(pasted.ids.length ? null : (pasted.frameIds[0] ?? null));
+      announce(pasted.summary);
+    },
+    [announce, api],
+  );
+
+  const runKeyAction = useCallback(
+    (action: Action, count: number) => {
+      if (action.startsWith("nudge-") || action.startsWith("fine-")) {
+        const [kind, direction] = action.split("-") as ["nudge" | "fine", Direction];
+        nudgePicked(direction, kind === "fine" ? FINE_GRID_MM : GRID_SIZE_MM, count);
+        return;
+      }
+      switch (action) {
+        case "copy":
+        case "cut": {
+          const text = copySelected();
+          if (text === null) break;
+          // best effort: Vim's p doesn't need the system clipboard
+          navigator.clipboard?.writeText(text).catch(() => {});
+          if (action === "cut") deletePicked();
+          break;
+        }
+        case "paste":
+          if (lastCopy.current) pasteText(lastCopy.current);
+          else announce("Nothing copied yet.");
+          break;
+        case "delete":
+          deletePicked();
+          break;
+        case "undo":
+          api.undo();
+          break;
+        case "redo":
+          api.redo();
+          break;
+        case "select-all":
+          // beam and frame drawing use plain clicks and keys of their own
+          if (editMode.kind !== "beam" && editMode.kind !== "frame") selectAllParts();
+          break;
+        case "fit":
+          setFitToken((token) => token + 1);
+          break;
+      }
+    },
+    [announce, api, copySelected, deletePicked, editMode.kind, nudgePicked, pasteText, selectAllParts],
+  );
+
+  // ⌘C, ⌘X and ⌘V arrive as the browser's own events, so the Edit menu works too
+  // and no clipboard permission is asked
+  useEffect(() => {
+    const own = (event: ClipboardEvent) =>
+      !isTypingTarget(event.target) && !window.getSelection()?.toString();
+    const onCopy = (event: ClipboardEvent) => {
+      if (!own(event)) return;
+      const text = copySelected();
+      if (text === null) return;
+      event.clipboardData?.setData("text/plain", text);
+      event.preventDefault();
+    };
+    const onCut = (event: ClipboardEvent) => {
+      if (!own(event)) return;
+      const text = copySelected();
+      if (text === null) return;
+      event.clipboardData?.setData("text/plain", text);
+      event.preventDefault();
+      deletePicked();
+    };
+    const onPaste = (event: ClipboardEvent) => {
+      if (isTypingTarget(event.target)) return;
+      const text = event.clipboardData?.getData("text/plain");
+      if (!text) return;
+      event.preventDefault();
+      pasteText(text);
+    };
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCut);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCut);
+      document.removeEventListener("paste", onPaste);
+    };
+  }, [copySelected, deletePicked, pasteText]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
@@ -1515,10 +1672,7 @@ export default function BuilderScene() {
 
       if (meta && event.key.toLowerCase() === "a" && editMode.kind !== "beam" && editMode.kind !== "frame") {
         event.preventDefault();
-        const shown = visibility(sceneRef.current).components;
-        setSelection(sceneRef.current.components.filter(({ id }) => shown.has(id)).map((component) => component.id));
-        setSelectedBeamId(null);
-        setSelectedFrameId(null);
+        selectAllParts();
         return;
       }
 
@@ -1530,6 +1684,7 @@ export default function BuilderScene() {
       }
 
       if (event.key === "Escape") {
+        vimKeys.current.reset();
         // stop placing first, so Esc mid-run keeps the panel for the next part
         if (editMode.kind === "place") endMode();
         else if (trayOpen) setTrayOpen(false);
@@ -1580,6 +1735,14 @@ export default function BuilderScene() {
         return;
       }
 
+      if (vim) {
+        const match = vimKeys.current.press(event);
+        if (match.kind !== "none") {
+          event.preventDefault();
+          if (match.kind === "action") runKeyAction(match.action, match.count);
+          return;
+        }
+      }
       if (selectedFrame && selectedIds.length === 0) {
         const nudge = event.shiftKey ? FINE_GRID_MM : GRID_SIZE_MM;
         const by: Record<string, [number, number]> = {
@@ -1661,12 +1824,15 @@ export default function BuilderScene() {
     handleDeleteFrame,
     resetAllPanels,
     rotateSelected,
+    runKeyAction,
     selectedConnection,
     selectedFrame,
     selectedIds,
     selectedComponents,
+    selectAllParts,
     traced,
     trayOpen,
+    vim,
   ]);
 
   const updateSelected = useCallback(
@@ -1950,6 +2116,8 @@ export default function BuilderScene() {
           setFitToken((token) => token + 1);
         }}
         onFit={() => setFitToken((token) => token + 1)}
+        keyScheme={keyScheme}
+        onKeyScheme={chooseKeyScheme}
         onToggleMode={() => setMode(getMode() === "dark" ? "light" : "dark")}
         quality={quality}
         onToggleQuality={toggleQuality}

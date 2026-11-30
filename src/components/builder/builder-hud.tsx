@@ -8,6 +8,7 @@ import { measureBeam } from "@/components/builder/beam-measurement";
 import { branchDepth } from "@/components/builder/beam-branches";
 import { Icon, IconButton, PolarizationIcon, type IconName } from "@/components/builder/builder-icons";
 import { CheatSheet, CoachMarks } from "@/components/builder/builder-guide";
+import type { KeyScheme } from "@/components/builder/keys-scheme";
 import PartsPanel from "@/components/builder/builder-parts-panel";
 import { SCENE_TEXT_MAX_BYTES, checkSceneText } from "@/components/builder/scene-text";
 import { groupShow, nextGroupShow, selectedGroup, type GroupShow } from "@/components/builder/groups";
@@ -217,6 +218,8 @@ export type BuilderHudProps = {
   onLabelScaleChange: (scale: number) => void;
   onViewChange: (view: CameraView) => void;
   onFit: () => void;
+  keyScheme: KeyScheme;
+  onKeyScheme: (scheme: KeyScheme) => void;
   onToggleMode: () => void;
   quality: GraphicsQuality;
   onToggleQuality: () => void;
@@ -440,12 +443,23 @@ function BeamList({
 }
 
 /**
- * The theme picker at the status bar's right end: the current theme's name, and
- * a menu that opens upward from it, so more themes can join without widening
- * the bar.
+ * A picker in the status bar: the current choice's name, and a menu that opens
+ * upward from it, so more choices can join without widening the bar. Esc
+ * closes it without also deselecting on the table.
  */
-function ThemeMenu() {
-  const [theme, setTheme] = useTheme();
+function StatusPicker<T extends string>({
+  id,
+  name,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  name: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -467,17 +481,28 @@ function ThemeMenu() {
     };
   }, [open]);
   return <div className="builderStatusBar__theme" ref={wrapRef}>
-    <button type="button" className="builderStatusBar__themeTrigger" aria-haspopup="menu" aria-expanded={open} aria-controls="builder-theme-menu" onClick={() => setOpen((current) => !current)}>
-      Theme: {SITE_THEME_NAMES[theme]} <Icon name="up" size={12} />
+    <button type="button" className="builderStatusBar__themeTrigger" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen((current) => !current)}>
+      {name}: {options.find((option) => option.value === value)?.label} <Icon name="up" size={12} />
     </button>
-    {open ? <div id="builder-theme-menu" className="builderStatusBar__popover builderStatusBar__themeMenu" role="menu" aria-label="Theme">
-      {SITE_THEMES.map((option) => (
-        <button type="button" role="menuitemradio" key={option} aria-checked={theme === option} onClick={() => { setTheme(option); setOpen(false); }}>
-          {SITE_THEME_NAMES[option]}
+    {open ? <div id={id} className="builderStatusBar__popover builderStatusBar__themeMenu" role="menu" aria-label={name}>
+      {options.map((option) => (
+        <button type="button" role="menuitemradio" key={option.value} aria-checked={value === option.value} onClick={() => { onChange(option.value); setOpen(false); }}>
+          {option.label}
         </button>
       ))}
     </div> : null}
   </div>;
+}
+
+const THEME_OPTIONS = SITE_THEMES.map((value) => ({ value, label: SITE_THEME_NAMES[value] }));
+const KEY_SCHEME_OPTIONS: { value: KeyScheme; label: string }[] = [
+  { value: "default", label: "Normal" },
+  { value: "vim", label: "Vim" },
+];
+
+function ThemeMenu() {
+  const [theme, setTheme] = useTheme();
+  return <StatusPicker id="builder-theme-menu" name="Theme" value={theme} options={THEME_OPTIONS} onChange={setTheme} />;
 }
 
 /** a loss's share of the light: the Power sign's battery, read-only */
@@ -1934,7 +1959,7 @@ export default function BuilderHud(props: BuilderHudProps) {
           ]}
         />
 
-        {sheetOpen ? <CheatSheet id="builder-cheat-sheet" onClose={() => setSheetOpen(false)} /> : null}
+        {sheetOpen ? <CheatSheet id="builder-cheat-sheet" scheme={props.keyScheme} onClose={() => setSheetOpen(false)} /> : null}
 
       </div>
 
@@ -2119,6 +2144,7 @@ export default function BuilderHud(props: BuilderHudProps) {
         >
           <Icon name="theme" />
         </button>
+        <StatusPicker id="builder-keys-menu" name="Keys" value={props.keyScheme} options={KEY_SCHEME_OPTIONS} onChange={props.onKeyScheme} />
         <ThemeMenu />
       </div>
     </>
