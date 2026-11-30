@@ -5086,7 +5086,8 @@ html[data-mode="dark"] .builderStatusBar__checks {
   background: var(--builder-hover);
 }
 
-.builderStatusBar__themeMenu {
+/* beside the generic popover rule further down, which would otherwise win */
+.builderStatusBar__popover.builderStatusBar__themeMenu {
   right: 0;
   left: auto;
   width: 10rem;

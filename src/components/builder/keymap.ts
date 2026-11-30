@@ -7,7 +7,20 @@
 // ⌘C, ⌘X and ⌘V are not here: they are the browser's copy, cut and paste
 // events, which also answer to the Edit menu and need no clipboard permission.
 
-export type Action = "copy" | "paste" | "cut" | "delete" | "undo" | "redo";
+export type Direction = "left" | "down" | "up" | "right";
+
+/** `nudge-*` moves the picked parts a grid step, `fine-*` a fine step. */
+export type Action =
+  | "copy"
+  | "paste"
+  | "cut"
+  | "delete"
+  | "undo"
+  | "redo"
+  | "select-all"
+  | "fit"
+  | `nudge-${Direction}`
+  | `fine-${Direction}`;
 
 /** One key as written in a binding: "p", or "ctrl+r"; a sequence is keys joined by a space: "y y". */
 export type Binding = { keys: string; action: Action };
@@ -20,11 +33,21 @@ export const VIM_BINDINGS: Binding[] = [
   { keys: "x", action: "delete" },
   { keys: "u", action: "undo" },
   { keys: "ctrl+r", action: "redo" },
+  { keys: "V", action: "select-all" },
+  { keys: "g g", action: "fit" },
+  // down the screen is +z, as the arrow keys have it
+  { keys: "h", action: "nudge-left" },
+  { keys: "j", action: "nudge-down" },
+  { keys: "k", action: "nudge-up" },
+  { keys: "l", action: "nudge-right" },
+  { keys: "H", action: "fine-left" },
+  { keys: "J", action: "fine-down" },
+  { keys: "K", action: "fine-up" },
+  { keys: "L", action: "fine-right" },
 ];
 
-/** Vim's motions as the arrow keys that already nudge a selection. */
-export const VIM_ARROWS: Record<string, string> = { h: "ArrowLeft", j: "ArrowDown", k: "ArrowUp", l: "ArrowRight" };
-
+/** The most a count may ask for: 3j is three steps, and a slip of the keys isn't a long way off the table. */
+export const COUNT_MAX = 99;
 /** How long a half-typed sequence waits for its next key, ms. Vim's own timeoutlen is 1000. */
 export const SEQUENCE_TIMEOUT_MS = 1000;
 
@@ -38,7 +61,8 @@ export function keyName(press: Press): string {
 
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-export type Match = { kind: "action"; action: Action } | { kind: "pending" } | { kind: "none" };
+/** `count` is the number typed before the key, 3 in 3j, and 1 when none was. */
+export type Match = { kind: "action"; action: Action; count: number } | { kind: "pending" } | { kind: "none" };
 
 /**
  * A matcher for one scheme. It remembers the keys of a sequence so far; a key
@@ -47,11 +71,12 @@ export type Match = { kind: "action"; action: Action } | { kind: "pending" } | {
 export function createMatcher(bindings: Binding[], now: () => number = Date.now) {
   const table = bindings.map(({ keys, action }) => ({ keys: keys.split(" "), action }));
   let typed: string[] = [];
+  let count = 0;
   let last = 0;
 
   const look = (keys: string[]): Match | null => {
     const whole = table.find((binding) => binding.keys.join(" ") === keys.join(" "));
-    if (whole) return { kind: "action", action: whole.action };
+    if (whole) return { kind: "action", action: whole.action, count: 1 };
     const longer = table.some((binding) => binding.keys.length > keys.length && keys.every((key, i) => binding.keys[i] === key));
     return longer ? { kind: "pending" } : null;
   };
@@ -60,19 +85,30 @@ export function createMatcher(bindings: Binding[], now: () => number = Date.now)
     press(press: Press): Match {
       // Shift or Ctrl going down is not a key of the sequence
       if (MODIFIER_KEYS.has(press.key)) return typed.length ? { kind: "pending" } : { kind: "none" };
-      if (now() - last > SEQUENCE_TIMEOUT_MS) typed = [];
+      if (now() - last > SEQUENCE_TIMEOUT_MS) {
+        typed = [];
+        count = 0;
+      }
       last = now();
       const key = keyName(press);
+      // a 0 only continues a count, as in Vim, where 0 alone is another motion
+      if (typed.length === 0 && /^[0-9]$/.test(key) && (key !== "0" || count > 0)) {
+        count = Math.min(count * 10 + Number(key), COUNT_MAX);
+        return { kind: "pending" };
+      }
       const found = look([...typed, key]) ?? (typed.length ? look([key]) : null);
       if (!found || found.kind === "action") {
         typed = [];
-        return found ?? { kind: "none" };
+        const typedCount = count || 1;
+        count = 0;
+        return found?.kind === "action" ? { ...found, count: typedCount } : (found ?? { kind: "none" });
       }
       typed = typed.length && look([...typed, key]) ? [...typed, key] : [key];
       return found;
     },
     reset() {
       typed = [];
+      count = 0;
     },
   };
 }

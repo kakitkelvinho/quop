@@ -36,8 +36,8 @@ import { SCENE_TEXT_MAX_BYTES, checkSceneText } from "@/components/builder/scene
 import { readStoredScene, useBuilderScene } from "@/components/builder/use-builder-scene";
 import { readTracedFlag, storeTracedFlag } from "@/components/builder/traced-flag";
 import { copySelection, pasteSetup } from "@/components/builder/clipboard-setup";
-import { createMatcher, VIM_ARROWS, VIM_BINDINGS, type Action } from "@/components/builder/keymap";
-import { readKeyScheme } from "@/components/builder/keys-scheme";
+import { createMatcher, VIM_BINDINGS, type Action, type Direction } from "@/components/builder/keymap";
+import { readKeyScheme, storeKeyScheme, type KeyScheme } from "@/components/builder/keys-scheme";
 import { traceScene } from "@/components/builder/trace-scene";
 import { effectiveBeams } from "@/components/builder/beam-branches";
 import type { LightRoute } from "@/components/builder/trace-routes";
@@ -1499,8 +1499,18 @@ export default function BuilderScene() {
 
   // ---- copy and paste, and Vim's keys ---------------------------------------
 
-  const [vim] = useState(() => readKeyScheme() === "vim");
+  const [keyScheme, setKeyScheme] = useState<KeyScheme>(readKeyScheme);
+  const vim = keyScheme === "vim";
   const vimKeys = useRef(createMatcher(VIM_BINDINGS));
+  const chooseKeyScheme = useCallback(
+    (scheme: KeyScheme) => {
+      setKeyScheme(scheme);
+      storeKeyScheme(scheme);
+      vimKeys.current.reset();
+      announce(scheme === "vim" ? "Vim keys." : "Normal keys.");
+    },
+    [announce],
+  );
   // the last copy, for Vim's p, which asks for no clipboard permission; ⌘V reads the system clipboard
   const lastCopy = useRef<string | null>(null);
   // pastes since the last copy: each lands one grid step further over
@@ -1520,6 +1530,25 @@ export default function BuilderScene() {
     return copied.text;
   }, [announce, selectedFrame, selectedIds]);
 
+  const selectAllParts = useCallback(() => {
+    const shown = visibility(sceneRef.current).components;
+    setSelection(sceneRef.current.components.filter(({ id }) => shown.has(id)).map((component) => component.id));
+    setSelectedBeamId(null);
+    setSelectedFrameId(null);
+  }, []);
+
+  /** the picked parts, or else the picked frame, `steps` steps over in a direction */
+  const nudgePicked = useCallback(
+    (direction: Direction, stepMm: number, steps: number) => {
+      const [x, z] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[direction];
+      const dx = x * stepMm * steps;
+      const dz = z * stepMm * steps;
+      if (selectedIds.length) api.nudgeComponents(selectedIds, dx, dz);
+      else if (selectedFrame) api.updateFrame(selectedFrame.id, { corners: translateCorners(selectedFrame.corners, dx, dz) });
+    },
+    [api, selectedFrame, selectedIds],
+  );
+
   const deletePicked = useCallback(() => {
     if (selectedIds.length) deleteSelected();
     else if (selectedFrame) handleDeleteFrame(selectedFrame.id);
@@ -1538,13 +1567,18 @@ export default function BuilderScene() {
       setSelectedBeamId(null);
       setSelectedConnectionId(null);
       setSelectedFrameId(pasted.ids.length ? null : (pasted.frameIds[0] ?? null));
-      announce(`${pasted.summary} ⌘Z undoes it.`);
+      announce(pasted.summary);
     },
     [announce, api],
   );
 
   const runKeyAction = useCallback(
-    (action: Action) => {
+    (action: Action, count: number) => {
+      if (action.startsWith("nudge-") || action.startsWith("fine-")) {
+        const [kind, direction] = action.split("-") as ["nudge" | "fine", Direction];
+        nudgePicked(direction, kind === "fine" ? FINE_GRID_MM : GRID_SIZE_MM, count);
+        return;
+      }
       switch (action) {
         case "copy":
         case "cut": {
@@ -1568,9 +1602,16 @@ export default function BuilderScene() {
         case "redo":
           api.redo();
           break;
+        case "select-all":
+          // beam and frame drawing use plain clicks and keys of their own
+          if (editMode.kind !== "beam" && editMode.kind !== "frame") selectAllParts();
+          break;
+        case "fit":
+          setFitToken((token) => token + 1);
+          break;
       }
     },
-    [announce, api, copySelected, deletePicked, pasteText],
+    [announce, api, copySelected, deletePicked, editMode.kind, nudgePicked, pasteText, selectAllParts],
   );
 
   // ⌘C, ⌘X and ⌘V arrive as the browser's own events, so the Edit menu works too
@@ -1631,10 +1672,7 @@ export default function BuilderScene() {
 
       if (meta && event.key.toLowerCase() === "a" && editMode.kind !== "beam" && editMode.kind !== "frame") {
         event.preventDefault();
-        const shown = visibility(sceneRef.current).components;
-        setSelection(sceneRef.current.components.filter(({ id }) => shown.has(id)).map((component) => component.id));
-        setSelectedBeamId(null);
-        setSelectedFrameId(null);
+        selectAllParts();
         return;
       }
 
@@ -1701,13 +1739,10 @@ export default function BuilderScene() {
         const match = vimKeys.current.press(event);
         if (match.kind !== "none") {
           event.preventDefault();
-          if (match.kind === "action") runKeyAction(match.action);
+          if (match.kind === "action") runKeyAction(match.action, match.count);
           return;
         }
       }
-      // h j k l are the arrow keys
-      const key = (vim && !meta && VIM_ARROWS[event.key]) || event.key;
-
       if (selectedFrame && selectedIds.length === 0) {
         const nudge = event.shiftKey ? FINE_GRID_MM : GRID_SIZE_MM;
         const by: Record<string, [number, number]> = {
@@ -1716,9 +1751,9 @@ export default function BuilderScene() {
           ArrowUp: [0, -nudge],
           ArrowDown: [0, nudge],
         };
-        if (by[key]) {
+        if (by[event.key]) {
           event.preventDefault();
-          api.updateFrame(selectedFrame.id, { corners: translateCorners(selectedFrame.corners, ...by[key]) });
+          api.updateFrame(selectedFrame.id, { corners: translateCorners(selectedFrame.corners, ...by[event.key]) });
         } else if (event.key === "Delete" || event.key === "Backspace") {
           event.preventDefault();
           handleDeleteFrame(selectedFrame.id);
@@ -1738,7 +1773,7 @@ export default function BuilderScene() {
       }
 
       const step = event.shiftKey ? FINE_GRID_MM : GRID_SIZE_MM;
-      switch (key) {
+      switch (event.key) {
         case "ArrowLeft":
           event.preventDefault();
           api.nudgeComponents(selectedIds, -step, 0);
@@ -1794,6 +1829,7 @@ export default function BuilderScene() {
     selectedFrame,
     selectedIds,
     selectedComponents,
+    selectAllParts,
     traced,
     trayOpen,
     vim,
@@ -2080,6 +2116,8 @@ export default function BuilderScene() {
           setFitToken((token) => token + 1);
         }}
         onFit={() => setFitToken((token) => token + 1)}
+        keyScheme={keyScheme}
+        onKeyScheme={chooseKeyScheme}
         onToggleMode={() => setMode(getMode() === "dark" ? "light" : "dark")}
         quality={quality}
         onToggleQuality={toggleQuality}

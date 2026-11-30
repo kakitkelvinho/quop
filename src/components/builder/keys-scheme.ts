@@ -1,6 +1,7 @@
 // Which set of keys the Tabletop answers to. Vim's keys are opt-in because they
 // take over letters the default keys use (D duplicates; in Vim `dd` cuts).
-// `?keys=vim` turns it on and is remembered; `?keys=default` turns it off.
+// The status bar's Keys menu picks it and it is remembered; `?keys=vim` or
+// `?keys=default` in the address picks it for that visit and is remembered too.
 
 export type KeyScheme = "default" | "vim";
 
@@ -22,4 +23,8 @@ export function readKeyScheme(): KeyScheme {
   } catch {
     return resolveKeyScheme(window.location.search);
   }
+}
+
+export function storeKeyScheme(scheme: KeyScheme): void {
+  try { window.localStorage.setItem(KEY_SCHEME_KEY, scheme); } catch { /* storage can be unavailable */ }
 }

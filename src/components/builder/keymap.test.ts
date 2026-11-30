@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createMatcher, SEQUENCE_TIMEOUT_MS, VIM_BINDINGS, type Match } from "./keymap.ts";
+import { COUNT_MAX, createMatcher, SEQUENCE_TIMEOUT_MS, VIM_BINDINGS, type Action, type Match } from "./keymap.ts";
 
 const key = (name: string, mods: { ctrl?: boolean } = {}) => ({
   key: name,
@@ -10,7 +10,7 @@ const key = (name: string, mods: { ctrl?: boolean } = {}) => ({
   altKey: false,
   shiftKey: false,
 });
-const action = (a: Match extends infer M ? (M extends { action: infer A } ? A : never) : never): Match => ({ kind: "action", action: a });
+const action = (a: Action, count = 1): Match => ({ kind: "action", action: a, count });
 
 describe("keymap matcher (vim scheme)", () => {
   it("a single key finishes its binding", () => {
@@ -56,6 +56,45 @@ describe("keymap matcher (vim scheme)", () => {
     assert.deepEqual(m.press(key("Shift")), { kind: "pending" });
     assert.deepEqual(m.press(key("y")), action("copy"));
     assert.deepEqual(m.press(key("Control")), { kind: "none" });
+  });
+
+  it("hjkl nudge a step, and a capital a fine step", () => {
+    const m = createMatcher(VIM_BINDINGS);
+    assert.deepEqual(m.press(key("h")), action("nudge-left"));
+    assert.deepEqual(m.press(key("J")), action("fine-down"));
+    assert.deepEqual(m.press(key("k")), action("nudge-up"));
+    assert.deepEqual(m.press(key("L")), action("fine-right"));
+  });
+
+  it("V selects all and gg fits the view", () => {
+    const m = createMatcher(VIM_BINDINGS);
+    assert.deepEqual(m.press(key("V")), action("select-all"));
+    assert.deepEqual(m.press(key("g")), { kind: "pending" });
+    assert.deepEqual(m.press(key("g")), action("fit"));
+  });
+
+  it("a number before a key is its count, and is spent by it", () => {
+    const m = createMatcher(VIM_BINDINGS);
+    assert.deepEqual(m.press(key("3")), { kind: "pending" });
+    assert.deepEqual(m.press(key("j")), action("nudge-down", 3));
+    assert.deepEqual(m.press(key("j")), action("nudge-down", 1));
+    m.press(key("1"));
+    m.press(key("2"));
+    assert.deepEqual(m.press(key("l")), action("nudge-right", 12));
+  });
+
+  it("a 0 alone isn't a count, and a count is capped", () => {
+    const m = createMatcher(VIM_BINDINGS);
+    assert.deepEqual(m.press(key("0")), { kind: "none" });
+    for (const digit of "999") m.press(key(digit));
+    assert.deepEqual(m.press(key("h")), action("nudge-left", COUNT_MAX));
+  });
+
+  it("a count on a key outside the scheme is dropped, not kept for the next", () => {
+    const m = createMatcher(VIM_BINDINGS);
+    m.press(key("5"));
+    assert.deepEqual(m.press(key("q")), { kind: "none" });
+    assert.deepEqual(m.press(key("j")), action("nudge-down"));
   });
 
   it("reset drops a half-typed sequence", () => {
