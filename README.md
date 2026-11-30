@@ -6,6 +6,17 @@ A website which was built to support laboratory work at Macroscopic Quantum Opti
 
 Version 1.0.0 is live! the builder is usable and can be used to sketch out experimental setups, and all the plotters are also usable and have been tested roughly in the lab. Please report any issues if you encounter them! We are also always open to feedback, so also feel free to drop a line to us via email.
 
+## Running locally
+
+You need [Node.js](https://nodejs.org) and npm. From the repo root:
+
+```sh
+npm install
+npm run dev
+```
+
+Then open [http://localhost:3000](http://localhost:3000). The page reloads as you edit.
+
 ## Structure
 
 It is currently divided into 4 sections:
