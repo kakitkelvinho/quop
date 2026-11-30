@@ -323,23 +323,10 @@ export type LeftOut = { kind: "beam"; item: Beam; outside: string[] } | { kind: 
 /** A part saved without its host or mount, which isn't in the group. */
 export type Loosened = { id: string; from: string };
 
-/**
- * A group on its own, as a setup: its member parts and frames, every beam
- * whose every stop is a member and every connection with both ends members,
- * and the group itself, shown, with the setup's own settings (`labelScale`).
- * Positions and ids are kept as they are on the table, so the file lines up
- * again when it is brought back in. What a beam or connection through a part
- * outside the group kept out is listed; so is a particle or
- * mounted optic whose host or stage is outside, saved loose, as
- * the parser would open it. Null when there is no such group.
- */
-export function groupSubset(
-  scene: BuilderSceneData,
-  groupId: string,
-): { scene: BuilderSceneData; leftOut: LeftOut[]; loosened: Loosened[] } | null {
-  const group = scene.groups.find((entry) => entry.id === groupId);
-  if (!group) return null;
-  const members = new Set(group.members);
+type Subset = { scene: BuilderSceneData; leftOut: LeftOut[]; loosened: Loosened[] };
+
+/** The parts and frames `members` names, with every beam and connection wholly inside them; see `groupSubset`. */
+function memberSubset(scene: BuilderSceneData, members: Set<string>): Subset {
   const loosened: Loosened[] = [];
   const components = scene.components
     .filter((component) => members.has(component.id))
@@ -369,8 +356,6 @@ export function groupSubset(
   });
   // a beam with no stop in the group was never the group's either
   const passing = leftOut.filter((entry) => entry.kind === "connection" || entry.outside.length < entry.item.path.length);
-  const shown = { ...group };
-  delete shown.hidden;
   return {
     scene: {
       ...scene,
@@ -378,11 +363,35 @@ export function groupSubset(
       beams: retainBeamBranches(scene.beams, beams),
       connections,
       frames: scene.frames.filter((frame) => members.has(frame.id)),
-      groups: [shown],
+      groups: [],
     },
     leftOut: passing,
     loosened,
   };
+}
+
+/**
+ * A group on its own, as a setup: its member parts and frames, every beam
+ * whose every stop is a member and every connection with both ends members,
+ * and the group itself, shown, with the setup's own settings (`labelScale`).
+ * Positions and ids are kept as they are on the table, so the file lines up
+ * again when it is brought back in. What a beam or connection through a part
+ * outside the group kept out is listed; so is a particle or
+ * mounted optic whose host or stage is outside, saved loose, as
+ * the parser would open it. Null when there is no such group.
+ */
+export function groupSubset(scene: BuilderSceneData, groupId: string): Subset | null {
+  const group = scene.groups.find((entry) => entry.id === groupId);
+  if (!group) return null;
+  const subset = memberSubset(scene, new Set(group.members));
+  const shown = { ...group };
+  delete shown.hidden;
+  return { ...subset, scene: { ...subset.scene, groups: [shown] } };
+}
+
+/** What is picked right now, as a setup with no groups: the same cut as `groupSubset`, for copying. */
+export function selectionSubset(scene: BuilderSceneData, ids: string[]): Subset {
+  return memberSubset(scene, new Set(ids));
 }
 
 /** "A, B and C" */

@@ -49,6 +49,8 @@ export type MergeOptions = {
   fileName: string;
   /** needed when the file brings a group the table has; see `existingGroups` */
   onExisting?: OnExisting;
+  /** bring the parts in loose, without the file's groups or one named after it, as a paste does */
+  ungrouped?: true;
   ids?: Partial<FreshIds>;
 };
 
@@ -167,7 +169,7 @@ function listed(names: string[]): string {
  */
 export function mergeSetup(table: BuilderSceneData, file: BuilderSceneData, options: MergeOptions): MergeResult {
   const ids = { ...FRESH_IDS, ...options.ids };
-  const incoming = fileGroups(table, file, options.fileName);
+  const incoming = options.ungrouped ? [] : fileGroups(table, file, options.fileName);
   const existing = matchExisting(table, incoming);
   if (existing.length && !options.onExisting) {
     return { ok: false, reason: `${listed(existing.map(({ table: group }) => group.name))} is already on the table.` };
