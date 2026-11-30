@@ -808,7 +808,7 @@ export const PARTICLE_RADIUS_RANGE_MM: [number, number] = [0.5, 15];
 export const DEFAULT_OBJECTIVE_COLOR = "#d5d9df";
 export const DEFAULT_LASER_LENGTH_MM = LASER_BODY_MM;
 /** down to a diode module's housing, up past a long tube */
-export const LASER_LENGTH_RANGE_MM: [number, number] = [30, 200];
+export const LASER_LENGTH_RANGE_MM: [number, number] = [20, 200];
 export const DEFAULT_OBJECTIVE_LENGTH_MM = 54;
 export const OBJECTIVE_LENGTH_RANGE_MM: [number, number] = [30, 130];
 export const DEFAULT_PHOTODIODE_COLOR = "#b3261e";

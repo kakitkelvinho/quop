@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { connectionJack } from "./connection-jacks.ts";
-import { laserLayout, LASER_BODY_MM } from "./model-dimensions.ts";
+import { laserLayout, LASER_BODY_MM, LASER_EMITTER } from "./model-dimensions.ts";
 import { fromYawDeg } from "./quaternion.ts";
 import {
   DEFAULT_LASER_LENGTH_MM,
@@ -66,7 +66,14 @@ describe("laser head length", () => {
 
   it("the selection ring follows the head, down to a mirror's", () => {
     assert.equal(componentRadius(laser({ laserLength: 200 })), 112);
-    assert.equal(componentRadius(laser({ laserLength: 30 })), 34);
+    assert.equal(componentRadius(laser({ laserLength: LASER_LENGTH_RANGE_MM[0] })), 34);
+  });
+
+  it("at the shortest head the emitter still sits inside the body, not out of its back", () => {
+    const { frontX, emitterX, backX } = laserLayout(LASER_LENGTH_RANGE_MM[0]);
+    assert.ok(emitterX - LASER_EMITTER.length / 2 >= backX);
+    assert.equal(LASER_LENGTH_RANGE_MM[0], 20);
+    assert.equal(frontX - backX, 20);
   });
 
   it("the fibre leaves the arrow's tip and the cable the head's back, at any length", () => {

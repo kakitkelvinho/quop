@@ -63,7 +63,7 @@ Some types read fields of their own; leave them out to take the default:
 - `lensShape` (`lens` only): `"plano-convex"` (the default) or `"biconvex"`.
 - `focalLength` (`lens` only): mm, 10–2000; default 100. It sets the drawn curvature.
 - `cavityLength` (`cavity` only): mm between its two mirrors, 10–300; default 50.
-- `laserLength` (`laser-source` only): mm from the back of its head to its front face, 30–200; default 96. Only the head's length changes, so a diode module is a short head, and its beam still leaves from the same place.
+- `laserLength` (`laser-source` only): mm from the back of its head to its front face, 20–200; default 96. Only the head's length changes, so a diode module is a short head, and its beam still leaves from the same place.
 - `objectiveLength` (`objective` only): mm from the back of its thread to its nose, 30–130; default 54. Only the barrel stretches.
 - `opacity` (`sample` only): 0.1–1; default 0.8.
 - `host` (`particle` only): the id of the `paul-trap` or `cavity` it sits in. It is then drawn at its host's centre, whatever its own position says, and moves with it.
