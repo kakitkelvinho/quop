@@ -2,9 +2,8 @@
 //
 // Conventions (carried over from the original builder, kept deliberately):
 //   * Real-world millimetre scale. The table plane is XZ, +Y is height.
-//   * Beams are author-drawn paths through component centres, NOT a physical
-//     ray trace. The builder is a layout notebook, not a simulator — a drawn
-//     beam records the author's intent, which is what a lab diagram needs.
+//   * Surfaces trace light in 3D; saved Beam paths record intent and appearance
+//     when a path disagrees with the trace (ADR 0002).
 //   * Yaw snaps to ROTATION_STEP_DEG so mirrors land on sane bench angles.
 //
 // setup-brief.ts describes the setup file to an AI assistant from this file;
@@ -30,6 +29,7 @@ import {
   detectorSurfaces, lensSurfaces, mirrorSurfaces, noSurfaces, rectangularSurface,
 } from "./component-surfaces.ts";
 import type { Surface } from "./surface.ts";
+import { aomAssemblySurfaces } from "./aom-assembly.prototype.ts";
 import { migrateLegacyPeriscopes } from "./legacy-periscope.ts";
 import { migrateBeamBranches, retainBeamBranches, validBeamParents } from "./beam-branches.ts";
 
@@ -71,6 +71,8 @@ export type ComponentType =
   | "objective"
   | "block"
   | "aom"
+  | "aom-single-pass"
+  | "aom-double-pass"
   | "eom"
   | "faraday-isolator"
   | "faraday-rotator"
@@ -318,7 +320,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 23 as const;
+export const SCENE_VERSION = 24 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -659,6 +661,20 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     radius: 32,
     fields: [],
   },
+  "aom-single-pass": {
+    label: "Single-pass AOM",
+    tag: "SP AOM",
+    aliases: ["single pass", "acousto-optic", "assembly"],
+    surfaces: () => aomAssemblySurfaces(false),
+    top: 40, minHeight: 40, radius: 120, referenceX: -90, fields: [],
+  },
+  "aom-double-pass": {
+    label: "Double-pass AOM",
+    tag: "DP AOM",
+    aliases: ["double pass", "acousto-optic", "assembly"],
+    surfaces: () => aomAssemblySurfaces(true),
+    top: 40, minHeight: 40, radius: 120, referenceX: -90, fields: [],
+  },
   eom: {
     label: "EOM",
     surfaces: EOM_SURFACES,
@@ -738,7 +754,7 @@ export const PART_CATEGORIES: PartCategory[] = [
   { name: "Source", types: ["laser-source", "fiber-collimator"] },
   { name: "Steering", types: ["mirror-mount", "beam-splitter", "delay-line"] },
   { name: "Shaping", types: ["lens", "objective", "waveplate", "polarizer", "filter", "iris"] },
-  { name: "Modulation", types: ["aom", "eom", "faraday-rotator", "faraday-isolator"] },
+  { name: "Modulation", types: ["aom", "aom-single-pass", "aom-double-pass", "eom", "faraday-rotator", "faraday-isolator"] },
   { name: "Target", types: ["sample", "paul-trap", "cavity", "particle"] },
   { name: "Detection", types: ["photodiode", "camera", "spectrometer", "single-photon-detector", "time-tagger", "beam-block"] },
   { name: "Other", types: ["translation-stage", "block"] },

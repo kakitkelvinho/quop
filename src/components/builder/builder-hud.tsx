@@ -67,10 +67,12 @@ import {
 } from "@/components/builder/types";
 import { editJson, jsonPanelView, type JsonDraft } from "@/components/builder/json-panel-text";
 
+import { isAomPrototype } from "./aom-appearance.prototype";
+
 const WHATS_NEW_KEY = "quop:builder:whats-new:1.2.0";
 
 function readWhatsNew(): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined" || isAomPrototype()) return false;
   try { return window.localStorage.getItem(WHATS_NEW_KEY) !== "dismissed"; }
   catch { return true; }
 }

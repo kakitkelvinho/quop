@@ -32,7 +32,7 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 
 A JSON object with these keys:
 
-- `version`: always 23. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
+- `version`: always 24. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
 - `components`: the parts on the table. Required.
 - `beams`: saved Beam paths and branch appearance, in order; use `[]` if no paths need labels or colours. If two aimed Components send light to one Mirror, the first path chooses its incoming direction. Light is traced from laser sources through Component surfaces.
 - `connections`: fibres and cables between parts; `[]` when there are none.
@@ -165,6 +165,8 @@ Each type below gives its id, what it is, and the heights it can take: a height 
 ### Modulation
 
 - `aom`: AOM. Height 24–300 mm, default 100.
+- `aom-single-pass`: Single-pass AOM. Height 40–300 mm, default 100.
+- `aom-double-pass`: Double-pass AOM. Height 40–300 mm, default 100.
 - `eom`: EOM. Height 24–300 mm, default 100.
 - `faraday-rotator`: Faraday rotator. Height 26–300 mm, default 100. Its own fields: `faradayAngleDeg`.
 - `faraday-isolator`: Faraday isolator. Height 26–300 mm, default 100.
@@ -196,7 +198,7 @@ A laser fires along +x into a mirror, which turns the beam toward −z, through 
 
 ```json
 {
-  "version": 23,
+  "version": 24,
   "components": [
     { "id": "laser", "type": "laser-source", "position": [-300, 100, 0], "orientation": [0, 0, 0, 1], "label": "780 nm" },
     { "id": "m1", "type": "mirror-mount", "position": [0, 100, 0], "orientation": [0, 0.9238795325112867, 0, 0.38268343236508984], "aim": "lens", "color": "#8b1e3f", "label": "M1" },
@@ -220,7 +222,7 @@ For an electronics chain, place a mixer and a scope as symbol blocks, then conne
 
 ```json
 {
-  "version": 23,
+  "version": 24,
   "components": [
     { "id": "mixer", "type": "block", "symbol": "mixer", "position": [0, 15, 0], "yaw": 0 },
     { "id": "scope", "type": "block", "symbol": "scope", "position": [250, 60, 0], "yaw": 0 }

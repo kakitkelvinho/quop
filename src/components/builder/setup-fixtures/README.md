@@ -51,6 +51,9 @@ it also includes the new Polarizer and Faraday rotator kinds away from the
 older traced paths. Earlier Beam cubes remain non-polarizing 50/50.
 v23 saves a Laser's head length. The fixture's laser is a short 40 mm head;
 older lasers keep no saved length and open at the default 96 mm.
+v24 adds single-pass and double-pass AOM assembly kinds. Earlier AOMs remain
+bare crystals; the migration retains every existing field unchanged. The two
+assembly components are away from the older traced paths.
 v1 also carries the beam cube names from
 before files were versioned (`beamsplitter`, `pbs-cube`), which open as beam cubes.
 
