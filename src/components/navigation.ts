@@ -118,6 +118,12 @@ export const navSections: NavSection[] = [
         description:
           "Design and visualize your own optical setup on a virtual table.",
       },
+      {
+        href: "/builder/thin-film",
+        label: "Thin Film",
+        description: "Reflectance and film field of a layered stack.",
+        status: "beta",
+      },
     ],
   },
 ];
