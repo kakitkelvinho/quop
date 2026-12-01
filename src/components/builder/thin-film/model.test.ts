@@ -8,14 +8,6 @@ test("the microcavity has the engine's 35 layers", () => {
   assert.equal(layerCount(microcavity().rows), 35);
 });
 
-test("microcavity at 795 nm matches the known results", () => {
-  const result = compute(microcavity());
-  assert.ok(result.ok);
-  assert.ok(Math.abs(result.atLaser.R - 0.052) < 0.001);
-  assert.ok(Math.abs(result.atLaser.T - 0.948) < 0.001);
-  assert.ok(Math.abs((result.atLaser.fieldAtFilm ?? 0) - 0.40) < 0.01);
-});
-
 test("adaptive sampling resolves the 0.5 nm cavity dip at 467.6 nm", () => {
   const result = compute(microcavity());
   assert.ok(result.ok);
@@ -25,15 +17,6 @@ test("adaptive sampling resolves the 0.5 nm cavity dip at 467.6 nm", () => {
   assert.ok(dip.R < 0.6);
   // the stop band either side is high
   assert.ok(window.some((p) => p.R > 0.95));
-});
-
-test("a second film layer or none gives no field, not an error", () => {
-  const setup = microcavity();
-  setup.filmMaterial = "air";
-  const result = compute(setup);
-  assert.ok(result.ok);
-  assert.equal(result.atLaser.fieldAtFilm, null);
-  assert.match(result.filmNote ?? "", /exactly one/);
 });
 
 test("an empty stack and a bad thickness are reported", () => {

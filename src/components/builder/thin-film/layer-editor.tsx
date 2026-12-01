@@ -42,19 +42,21 @@ function NumberInput({
 function LayerLine({
   row,
   position,
+  selected,
   onChange,
   onRemove,
   onMove,
 }: {
   row: LayerRow;
   position: string;
+  selected?: boolean;
   onChange: (row: LayerRow) => void;
   onRemove: () => void;
   onMove?: (delta: -1 | 1) => void;
 }) {
   const custom = typeof row.material === "number";
   return (
-    <div className="thinFilmEditor__line">
+    <div className="thinFilmEditor__line" data-selected={selected || undefined} data-row-id={row.id}>
       <span className="thinFilmEditor__index">{position}</span>
       <select
         aria-label={`Material of layer ${position}`}
@@ -88,7 +90,7 @@ function LayerLine({
 
 const blankLayer = (): LayerRow => ({ kind: "layer", id: newId(), material: "SiO2", thicknessNm: 50 });
 
-export function LayerEditor({ rows, onChange, onReset }: { rows: Row[]; onChange: (rows: Row[]) => void; onReset: () => void }) {
+export function LayerEditor({ rows, selectedId, onChange, onReset }: { rows: Row[]; selectedId: string | null; onChange: (rows: Row[]) => void; onReset: () => void }) {
   const replace = (index: number, row: Row) => onChange(rows.map((r, i) => (i === index ? row : r)));
   const remove = (index: number) => onChange(rows.filter((_, i) => i !== index));
   const move = (index: number, delta: -1 | 1) => {
@@ -104,9 +106,9 @@ export function LayerEditor({ rows, onChange, onReset }: { rows: Row[]; onChange
       <p className="thinFilmEditor__side">Light enters from air</p>
       {rows.map((row, index) =>
         row.kind === "layer" ? (
-          <LayerLine key={row.id} row={row} position={String(index + 1)} onChange={(r) => replace(index, r)} onRemove={() => remove(index)} onMove={(d) => move(index, d)} />
+          <LayerLine key={row.id} row={row} selected={row.id === selectedId} position={String(index + 1)} onChange={(r) => replace(index, r)} onRemove={() => remove(index)} onMove={(d) => move(index, d)} />
         ) : (
-          <RepeatBlock key={row.id} row={row} position={String(index + 1)} onChange={(r) => replace(index, r)} onRemove={() => remove(index)} onMove={(d) => move(index, d)} />
+          <RepeatBlock key={row.id} row={row} selectedId={selectedId} position={String(index + 1)} onChange={(r) => replace(index, r)} onRemove={() => remove(index)} onMove={(d) => move(index, d)} />
         ),
       )}
       <p className="thinFilmEditor__side">Substrate: glass</p>
@@ -121,12 +123,14 @@ export function LayerEditor({ rows, onChange, onReset }: { rows: Row[]; onChange
 
 function RepeatBlock({
   row,
+  selectedId,
   position,
   onChange,
   onRemove,
   onMove,
 }: {
   row: RepeatRow;
+  selectedId: string | null;
   position: string;
   onChange: (row: RepeatRow) => void;
   onRemove: () => void;
@@ -149,6 +153,7 @@ function RepeatBlock({
         <LayerLine
           key={inner.id}
           row={inner}
+          selected={inner.id === selectedId}
           position={`${position}.${i + 1}`}
           onChange={(r) => onChange({ ...row, layers: row.layers.map((l, j) => (j === i ? r : l)) })}
           onRemove={() => onChange({ ...row, layers: row.layers.filter((_, j) => j !== i) })}

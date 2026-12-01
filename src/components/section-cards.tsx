@@ -16,7 +16,7 @@ type SectionCard = {
 
 // in the sections' order everywhere: builder, notes, plotters, calculators
 const CARDS: SectionCard[] = [
-  { glyph: "beam", href: "/builder/tabletop", name: "Builder", tag: "lay out an optical table" },
+  { glyph: "beam", href: "/builder", name: "Builder", tag: "lay out an optical table" },
   { glyph: "integral", href: "/notes", name: "Notes", tag: "on the physics, coming soon" },
   { glyph: "axes", href: "/plotters", name: "Plotters", tag: "visualize your data" },
   {

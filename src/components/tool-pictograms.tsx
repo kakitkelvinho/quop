@@ -19,7 +19,7 @@ const PICTOGRAMS: Record<string, ReactNode> = {
   // a beam through a lens
   "/builder/tabletop": <path d="M2 12h20M12 4c2.6 3.5 2.6 12.5 0 16M12 4c-2.6 3.5-2.6 12.5 0 16" />,
   // a stack of layers with a beam entering from the left
-  "/builder/thin-film": <path d="M2 12h6M10 4v16M14 4v16M18 4v16M10 8h8M10 16h8" />,
+  "/builder/thinfilm": <path d="M2 12h6M10 4v16M14 4v16M18 4v16M10 8h8M10 16h8" />,
   // a trace on axes
   "/plotters": <path d="M3 3v18h18M6 16l4-7 3 4 5-8" />,
   // a keypad

@@ -1,4 +1,4 @@
-import { pulse, stack, tmm, type Sample } from "quop-engine";
+import { stack, tmm, type Sample } from "quop-engine";
 
 export type Material = string | number;
 
@@ -11,11 +11,6 @@ export type SampleSetup = { rows: Row[]; filmMaterial: string };
 export const MATERIAL_NAMES = Object.keys(stack.MATERIALS);
 
 export const SPECTRUM_RANGE_NM = { min: 350, max: 1000 } as const;
-export const LASER_NM = pulse.VITARA.lambda0_nm;
-export const LASER_BAND_NM = {
-  min: LASER_NM - pulse.VITARA.fwhm_nm / 2,
-  max: LASER_NM + pulse.VITARA.fwhm_nm / 2,
-} as const;
 
 let nextId = 0;
 export const newId = () => `r${nextId++}`;
@@ -108,32 +103,13 @@ export function sampleSpectrum(
   return out;
 }
 
-export type Computed =
-  | { ok: true; points: SpectrumPoint[]; atLaser: { R: number; T: number; fieldAtFilm: number | null }; filmNote: string | null }
-  | { ok: false; error: string };
+export type Computed = { ok: true; points: SpectrumPoint[] } | { ok: false; error: string };
 
 export function compute(setup: SampleSetup): Computed {
   try {
     const sample = stack.parseSample(toSpec(setup.rows));
     if (sample.layers.length === 0) return { ok: false, error: "Add a layer." };
-    let fieldAtFilm: number | null = null;
-    let filmNote: string | null = null;
-    try {
-      const film = stack.indexOfLayer(sample, setup.filmMaterial);
-      fieldAtFilm = tmm.fieldAtTop(sample, film, LASER_NM);
-    } catch {
-      filmNote = `Needs exactly one ${setup.filmMaterial} layer.`;
-    }
-    return {
-      ok: true,
-      points: sampleSpectrum(sample),
-      atLaser: {
-        R: tmm.reflectance(sample, LASER_NM),
-        T: tmm.transmittance(sample, LASER_NM),
-        fieldAtFilm,
-      },
-      filmNote,
-    };
+    return { ok: true, points: sampleSpectrum(sample) };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message.replace(/^\w+: /, "") : "Can't read this stack." };
   }

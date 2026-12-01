@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
 import type { MeasuredPoint } from "./measured";
-import { LASER_BAND_NM, LASER_NM, SPECTRUM_RANGE_NM, type SpectrumPoint } from "./model";
+import { Tex } from "./tex";
+import { SPECTRUM_RANGE_NM, type SpectrumPoint } from "./model";
 
-const WIDTH = 720;
-const HEIGHT = 320;
-const PLOT = { left: 44, right: 708, top: 12, bottom: 276 };
+// before the first measure, and wherever the box has no size (the server render)
+const FALLBACK_SIZE = { w: 720, h: 320 };
+const MARGIN = { left: 48, right: 14, top: 12, bottom: 40 };
 
 type Range = { min: number; max: number };
 const FULL: Range = { min: SPECTRUM_RANGE_NM.min, max: SPECTRUM_RANGE_NM.max };
@@ -32,7 +33,7 @@ function nearest(points: SpectrumPoint[], lambdaNm: number): SpectrumPoint {
 }
 
 /**
- * R(λ) and T(λ) with the Vitara band shaded and its 795 nm centre marked.
+ * R(λ) and T(λ), one value per wavelength.
  * Drag across the plot to zoom in on a feature such as the cavity dip.
  */
 export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; measured: MeasuredPoint[] | null }) {
@@ -40,13 +41,31 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // the drawing is made at the pixel size of its box, so it fills it at any shape with text at its own size
+  const [size, setSize] = useState(FALLBACK_SIZE);
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const measure = () => {
+      const { width, height } = element.getBoundingClientRect();
+      if (width > 0 && height > 0) setSize({ w: Math.round(width), h: Math.round(height) });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const WIDTH = size.w;
+  const HEIGHT = size.h;
+  const PLOT = { left: MARGIN.left, right: WIDTH - MARGIN.right, top: MARGIN.top, bottom: HEIGHT - MARGIN.bottom };
 
   const x = (lambdaNm: number) => PLOT.left + ((lambdaNm - view.min) / (view.max - view.min)) * (PLOT.right - PLOT.left);
   const y = (value: number) => PLOT.bottom - value * (PLOT.bottom - PLOT.top);
 
   const lambdaAt = (event: PointerEvent) => {
-    const box = svgRef.current!.getBoundingClientRect();
-    const px = ((event.clientX - box.left) / box.width) * WIDTH;
+    const rect = svgRef.current!.getBoundingClientRect();
+    const px = ((event.clientX - rect.left) / rect.width) * WIDTH;
     const t = Math.min(1, Math.max(0, (px - PLOT.left) / (PLOT.right - PLOT.left)));
     return view.min + t * (view.max - view.min);
   };
@@ -55,8 +74,8 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
     const inView = points.filter((p) => p.lambda_nm >= view.min - 1 && p.lambda_nm <= view.max + 1);
     return inView.map((p, i) => `${i ? "L" : "M"}${x(p.lambda_nm).toFixed(1)} ${y(select(p)).toFixed(1)}`).join("");
   };
-  const rPath = useMemo(() => path((p) => p.R), [points, view]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tPath = useMemo(() => path((p) => p.T), [points, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rPath = useMemo(() => path((p) => p.R), [points, view, size]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tPath = useMemo(() => path((p) => p.T), [points, view, size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const step = niceStep(view.max - view.min);
   const xTicks: number[] = [];
@@ -71,8 +90,8 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
     <figure className="thinFilmPlot">
       <div className="thinFilmPlot__bar">
         <span className="thinFilmPlot__legend">
-          <span className="thinFilmPlot__key thinFilmPlot__key--r" />R
-          <span className="thinFilmPlot__key thinFilmPlot__key--t" />T
+          <span className="thinFilmPlot__key thinFilmPlot__key--r" /><Tex source="R" />
+          <span className="thinFilmPlot__key thinFilmPlot__key--t" /><Tex source="T" />
           {measured ? (
             <>
               <span className="thinFilmPlot__key thinFilmPlot__key--m" />Measured
@@ -88,6 +107,7 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
           Full range
         </button>
       </div>
+      <div className="thinFilmPlot__box" ref={box}>
       <svg
         ref={svgRef}
         className="thinFilmPlot__svg"
@@ -131,17 +151,9 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
           </text>
         ))}
         <text x={(PLOT.left + PLOT.right) / 2} y={HEIGHT - 8} textAnchor="middle" className="thinFilmPlot__tick">
-          Wavelength (nm)
+          Wavelength <tspan className="thinFilmPlot__math">λ</tspan> (nm)
         </text>
         <g clipPath={`url(#${clip})`}>
-          <rect
-            x={x(LASER_BAND_NM.min)}
-            y={PLOT.top}
-            width={Math.max(0, x(LASER_BAND_NM.max) - x(LASER_BAND_NM.min))}
-            height={PLOT.bottom - PLOT.top}
-            className="thinFilmPlot__band"
-          />
-          <line x1={x(LASER_NM)} x2={x(LASER_NM)} y1={PLOT.top} y2={PLOT.bottom} className="thinFilmPlot__laser" />
           <path d={tPath} className="thinFilmPlot__curve thinFilmPlot__curve--t" />
           <path d={rPath} className="thinFilmPlot__curve thinFilmPlot__curve--r" />
           {measured?.map((p, i) => (
@@ -158,11 +170,9 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
             />
           ) : null}
         </g>
-        <text x={x(LASER_NM) + 5} y={PLOT.top + 11} className="thinFilmPlot__tick" clipPath={`url(#${clip})`}>
-          Vitara 795 nm
-        </text>
         <rect x={PLOT.left} y={PLOT.top} width={PLOT.right - PLOT.left} height={PLOT.bottom - PLOT.top} className="thinFilmPlot__frame" />
       </svg>
+      </div>
     </figure>
   );
 }

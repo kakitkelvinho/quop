@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Icon, IconButton } from "@/components/builder/builder-icons";
@@ -999,6 +1000,10 @@ export function ComponentInspector({
             onChange={(next) => onUpdate({ opacity: next }, false)}
           />
           {!component.mountStage ? <SampleStageFields component={component} onUpdate={onUpdate} /> : null}
+          {/* inline style: the Tabletop's button class is for <button>, and this one is a link */}
+          <Link href="/builder/thinfilm" className="builderButton" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>
+            Open in Thin Film
+          </Link>
         </>
       ) : null}
       {component.type === "particle" ? (

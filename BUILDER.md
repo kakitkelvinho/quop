@@ -1,7 +1,8 @@
 # Tabletop (the builder) — design brief
 
-The builder is called the **Tabletop** on the site, the one tool in its
-Builder section, and lives at `/builder/tabletop` (the old `/experiment` and
+The builder is called the **Tabletop** on the site, one of the two tools in its
+Builder section (the other is Thin Film, `/builder/thinfilm`; `/builder` lets
+you pick), and lives at `/builder/tabletop` (the old `/experiment` and
 `/experiment/builder` redirect there). In code and in this brief it is still
 "the builder". It is a layout notebook for an
 optical table, not a simulator: you place real bench parts on a millimetre
