@@ -63,10 +63,10 @@ function NavItem({
 
 /**
  * The four sections, in the order they run everywhere: the nav, the
- * homepage's chapters and its cards. Builder is one tool, so it opens it.
+ * homepage's chapters and its cards.
  */
 const PRIMARY_NAV = [
-  { href: "/builder/tabletop", label: "builder" },
+  { href: "/builder", label: "builder" },
   { href: "/notes", label: "notes" },
   { href: "/plotters", label: "plotters" },
   { href: "/calculators", label: "calculators" },
@@ -192,7 +192,7 @@ export function AppShell({
   footer?: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const isBuilderRoute = pathname.startsWith("/builder/tabletop");
+  const isBuilderRoute = pathname.startsWith("/builder/tabletop") || pathname.startsWith("/builder/thinfilm");
 
   return (
     <div className="min-h-screen">
@@ -210,7 +210,7 @@ export function AppShell({
             aria-label="Primary"
           >
             <div className="flex items-stretch gap-1">
-              <NavItem href="/builder/tabletop" label="builder" />
+              <NavItem href="/builder" label="builder" />
               <NavItem href="/notes" label="notes" />
             </div>
 
