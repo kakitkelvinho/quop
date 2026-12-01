@@ -117,34 +117,21 @@
       "cubeMode": "polarizing"
     },
     {
-      "id": "single-pass-aom",
-      "type": "aom-single-pass",
+      "id": "aom-demo",
+      "type": "aom",
       "position": [
-        1400,
+        300,
         100,
-        -1200
+        500
       ],
       "orientation": [
         0,
         0,
         0,
         1
-      ]
-    },
-    {
-      "id": "double-pass-aom",
-      "type": "aom-double-pass",
-      "position": [
-        1400,
-        100,
-        -800
       ],
-      "orientation": [
-        0,
-        0,
-        0,
-        1
-      ]
+      "aomEfficiency": 0.6,
+      "aomOrderAngleDeg": 3
     }
   ],
   "beams": [

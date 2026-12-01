@@ -150,7 +150,7 @@ function initialState(opening: BuilderSceneData | null, traced: boolean): Histor
 }
 
 /** `opening` is a setup the table opens with in place of the autosaved one, such as a shared link's. */
-export function useBuilderScene(opening: BuilderSceneData | null = null, traced = true, persist = true) {
+export function useBuilderScene(opening: BuilderSceneData | null = null, traced = true) {
   const [state, dispatch] = useReducer(reducer, opening, (start) => initialState(start, traced));
   const { scene } = state;
 
@@ -161,21 +161,20 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
   const unsaved = useRef<BuilderSceneData | null>(null);
   const flush = useCallback(() => {
     const pending = unsaved.current;
-    if (!pending || !persist) return;
+    if (!pending) return;
     unsaved.current = null;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(pending));
     } catch {
       // Private mode / quota: autosave is a convenience, not a requirement.
     }
-  }, [persist]);
+  }, []);
 
   useEffect(() => {
-    if (!persist) return;
     unsaved.current = scene;
     const timer = window.setTimeout(flush, AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [scene, flush, persist]);
+  }, [scene, flush]);
 
   useEffect(() => {
     const onHidden = () => {

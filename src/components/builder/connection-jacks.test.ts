@@ -33,7 +33,7 @@ describe("connectionJack", () => {
     assert.deepEqual(connectionJack(part("camera"), "cable", 0), { at: [16, H, 0], out: FRONT });
     assert.deepEqual(connectionJack(part("spectrometer"), "cable", 0), { at: [55, H, 0], out: FRONT });
     assert.deepEqual(connectionJack(part("laser-source"), "cable", 0), { at: [-48, H, 0], out: BACK });
-    assert.deepEqual(connectionJack(part("aom"), "cable", 0), { at: [0, H + 15.5, 0], out: UP });
+    assert.deepEqual(connectionJack(part("aom"), "cable", 0), { at: [0, H, 14.5], out: [0, 0, 1] });
     assert.deepEqual(connectionJack(part("eom"), "cable", 0), { at: [0, H + 15, 0], out: UP });
     assert.deepEqual(connectionJack(part("time-tagger", { position: [0, 27, 0] }), "cable", 0), {
       at: [-83, 27, -5],

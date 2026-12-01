@@ -534,12 +534,6 @@ const PART_ICONS: Record<ComponentType, ReactNode> = {
       <path d="M6 12.5h12M6 15.5h12" strokeDasharray="1.5 1.5" />
     </>
   ),
-  "aom-single-pass": (
-    <><rect x="5" y="6" width="13" height="12" rx="2" /><path d="M1 12h4M18 12h5M18 9l5-4" /></>
-  ),
-  "aom-double-pass": (
-    <><rect x="5" y="6" width="15" height="12" rx="2" /><path d="M1 12h4M11 18v5M9 21h4" /></>
-  ),
   // a crystal between two electrodes
   eom: (
     <>

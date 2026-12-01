@@ -29,7 +29,6 @@ import {
   detectorSurfaces, lensSurfaces, mirrorSurfaces, noSurfaces, rectangularSurface,
 } from "./component-surfaces.ts";
 import type { Surface } from "./surface.ts";
-import { aomAssemblySurfaces } from "./aom-assembly.prototype.ts";
 import { migrateLegacyPeriscopes } from "./legacy-periscope.ts";
 import { migrateBeamBranches, retainBeamBranches, validBeamParents } from "./beam-branches.ts";
 
@@ -71,8 +70,6 @@ export type ComponentType =
   | "objective"
   | "block"
   | "aom"
-  | "aom-single-pass"
-  | "aom-double-pass"
   | "eom"
   | "faraday-isolator"
   | "faraday-rotator"
@@ -161,6 +158,10 @@ export type BuilderComponent = {
   mirrorPhaseDeg?: number;
   /** Faraday rotator: rotation about its magnetic axis */
   faradayAngleDeg?: number;
+  /** AOM: the fraction of the light diffracted into the first order */
+  aomEfficiency?: number;
+  /** AOM: the angle between the straight and first orders */
+  aomOrderAngleDeg?: number;
   /** hex colour — body tint; on a mirror it marks which beam line it serves */
   color?: string;
   /** sample only, 0.1–1; missing means SAMPLE_OPACITY */
@@ -348,6 +349,11 @@ export type BuilderSceneData = {
 // What a new part starts with (see `created`), declared ahead of the table.
 export const DEFAULT_MOUNT_COLOR = "#8b1e3f";
 export const DEFAULT_FOCAL_LENGTH_MM = 100;
+export const DEFAULT_AOM_EFFICIENCY = 0.8;
+/** drawn larger than a real 80 MHz crystal's ~0.7°, so the two orders part within a bench */
+export const DEFAULT_AOM_ORDER_ANGLE_DEG = 2;
+export const AOM_EFFICIENCY_RANGE: [number, number] = [0, 1];
+export const AOM_ORDER_ANGLE_RANGE_DEG: [number, number] = [0.1, 10];
 export const DEFAULT_CAVITY_LENGTH_MM = 50;
 export const DEFAULT_BLOCK_COLOR = "#3b4a6b";
 export const BLOCK_SIZE_MM: Vec3 = [30, 30, 30];
@@ -654,26 +660,12 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
   },
   aom: {
     label: "AOM",
-    surfaces: AOM_SURFACES,
+    surfaces: (component) => AOM_SURFACES(fieldValue(component, "aomEfficiency"), fieldValue(component, "aomOrderAngleDeg")),
     tag: "AOM",
     top: 18,
     minHeight: 24,
     radius: 32,
-    fields: [],
-  },
-  "aom-single-pass": {
-    label: "Single-pass AOM",
-    tag: "SP AOM",
-    aliases: ["single pass", "acousto-optic", "assembly"],
-    surfaces: () => aomAssemblySurfaces(false),
-    top: 40, minHeight: 40, radius: 120, referenceX: -90, fields: [],
-  },
-  "aom-double-pass": {
-    label: "Double-pass AOM",
-    tag: "DP AOM",
-    aliases: ["double pass", "acousto-optic", "assembly"],
-    surfaces: () => aomAssemblySurfaces(true),
-    top: 40, minHeight: 40, radius: 120, referenceX: -90, fields: [],
+    fields: ["aomEfficiency", "aomOrderAngleDeg"],
   },
   eom: {
     label: "EOM",
@@ -754,7 +746,7 @@ export const PART_CATEGORIES: PartCategory[] = [
   { name: "Source", types: ["laser-source", "fiber-collimator"] },
   { name: "Steering", types: ["mirror-mount", "beam-splitter", "delay-line"] },
   { name: "Shaping", types: ["lens", "objective", "waveplate", "polarizer", "filter", "iris"] },
-  { name: "Modulation", types: ["aom", "aom-single-pass", "aom-double-pass", "eom", "faraday-rotator", "faraday-isolator"] },
+  { name: "Modulation", types: ["aom", "eom", "faraday-rotator", "faraday-isolator"] },
   { name: "Target", types: ["sample", "paul-trap", "cavity", "particle"] },
   { name: "Detection", types: ["photodiode", "camera", "spectrometer", "single-photon-detector", "time-tagger", "beam-block"] },
   { name: "Other", types: ["translation-stage", "block"] },
@@ -927,6 +919,18 @@ export const COMPONENT_FIELDS = {
     default: 45,
     since: 22,
     brief: "degrees of non-reciprocal polarization rotation by a standalone Faraday rotator; default 45.",
+  },
+  aomEfficiency: {
+    read: { as: "number", range: AOM_EFFICIENCY_RANGE },
+    default: DEFAULT_AOM_EFFICIENCY,
+    since: 24,
+    brief: `the fraction of the light an AOM diffracts into its first order, ${briefRange(AOM_EFFICIENCY_RANGE)}; default ${DEFAULT_AOM_EFFICIENCY}. The rest goes straight on.`,
+  },
+  aomOrderAngleDeg: {
+    read: { as: "number", range: AOM_ORDER_ANGLE_RANGE_DEG },
+    default: DEFAULT_AOM_ORDER_ANGLE_DEG,
+    since: 24,
+    brief: `degrees between an AOM's straight and first orders, ${briefRange(AOM_ORDER_ANGLE_RANGE_DEG)}; default ${DEFAULT_AOM_ORDER_ANGLE_DEG}. The first order leaves toward -z in the AOM's own frame, the side opposite its transducer. Light sent back along the first order is diffracted again and leaves along the original input, which is how a double pass works.`,
   },
   aim: {
     read: { as: "id" },

@@ -118,7 +118,7 @@ export function connectionJack(part: BuilderComponent, kind: ConnectionKind, tow
         [1, 0, 0],
       );
     case "aom":
-      return jack(0, axis + AOM_CRYSTAL[1] / 2 + AOM_SMA_RISE_MM + SMA_SLEEVE_MM, 0, [0, 1, 0]);
+      return jack(0, axis, AOM_CRYSTAL[2] / 2 + AOM_SMA_RISE_MM + SMA_SLEEVE_MM, [0, 0, 1]);
     case "eom":
       return jack(0, axis + EOM_SIDE / 2 + EOM_SMA_RISE_MM + SMA_SLEEVE_MM, 0, [0, 1, 0]);
     case "time-tagger": {

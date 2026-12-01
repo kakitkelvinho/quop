@@ -33,7 +33,6 @@ import type { ScreenBox } from "@/components/builder/use-box-select";
 import { groupSubset, leftOutNotice, visibility, type GroupShow } from "@/components/builder/groups";
 import { existingGroups, mergeSetup, type OnExisting } from "@/components/builder/merge-setup";
 import { SCENE_TEXT_MAX_BYTES, checkSceneText } from "@/components/builder/scene-text";
-import { aomPrototypeSetup, isAomPrototype } from "@/components/builder/aom-appearance.prototype";
 import { readStoredScene, useBuilderScene } from "@/components/builder/use-builder-scene";
 import { readTracedFlag, storeTracedFlag } from "@/components/builder/traced-flag";
 import { copySelection, pasteSetup } from "@/components/builder/clipboard-setup";
@@ -326,10 +325,9 @@ function shareUrl(scene: BuilderSceneData): string {
 
 export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
-  const [aomPrototype] = useState(isAomPrototype);
-  const [arrival] = useState(() => aomPrototype ? { open: aomPrototypeSetup(), ask: null, failed: false } : arrive());
-  const [traced, setTraced] = useState(() => aomPrototype || readTracedFlag());
-  const api = useBuilderScene(arrival.open, traced, !aomPrototype);
+  const [arrival] = useState(arrive);
+  const [traced, setTraced] = useState(readTracedFlag);
+  const api = useBuilderScene(arrival.open, traced);
   const palette = useScenePalette();
   const { scene } = api;
   const [openingScene] = useState(scene);
@@ -1298,11 +1296,11 @@ export default function BuilderScene() {
   useEffect(() => {
     if (isShareHash(window.location.hash)) clearShareHash();
     const message = traced ? upgradeNotice(openingScene) : null;
-    const opening = aomPrototype ? "AOM appearance comparison." : message ?? (arrival.failed ? SHARE_FAILED : arrival.open ? "Opened a shared setup." : null);
+    const opening = message ?? (arrival.failed ? SHARE_FAILED : arrival.open ? "Opened a shared setup." : null);
     if (!opening) return;
     const timer = window.setTimeout(() => announce(opening));
     return () => window.clearTimeout(timer);
-  }, [announce, arrival, openingScene, traced, aomPrototype]);
+  }, [announce, arrival, openingScene, traced]);
 
   // a link pasted into the address of an open Tabletop opens too
   useEffect(() => {

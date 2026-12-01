@@ -28,8 +28,6 @@ import {
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 
 import type { ScenePalette } from "@/components/builder/scene-theme";
-import { useAomAppearance } from "@/components/builder/aom-appearance.prototype";
-import { AOM_ASSEMBLY_LENGTH_MM, AOM_ASSEMBLY_HEIGHT_MM, AOM_ASSEMBLY_WIDTH_MM, AOM_SIDE_X_MM } from "@/components/builder/aom-assembly.prototype";
 import { BlockSymbolFaces } from "@/components/builder/block-symbol";
 import { HalEye, TraceRing } from "@/components/builder/theme-space-parts";
 import {
@@ -2049,69 +2047,16 @@ function Photodiode({ palette, color, axis, stub }: ModelProps & { stub: boolean
   );
 }
 
-function AomAssemblyPrototype({ palette, axis, doublePass, color }: ModelProps & { doublePass: boolean }) {
-  const appearance = useAomAppearance();
-  const posts = useContext(PostsVisible);
-  const length = AOM_ASSEMBLY_LENGTH_MM;
-  const height = AOM_ASSEMBLY_HEIGHT_MM;
-  const width = AOM_ASSEMBLY_WIDTH_MM;
-  const plateTop = axis - height / 2;
-  const crystalX = doublePass ? 90 : 100;
-  const support = (x: number, z: number, top: number, across = 12) => <mesh position={[x, (plateTop + top) / 2, z]}><boxGeometry args={[12, top - plateTop, across]} /><Anodised color={palette.post} /></mesh>;
-  const mountedPlate = (x: number, z: number, yaw: number, tint: string) => <group position={[x, 0, z]} rotation={[0, yaw, 0]}>
-    {support(0, 0, axis - 24.5, 16)}
-    <mesh geometry={LIOP_FRONT_GEOMETRY} position={[4, axis, 0]} rotation={[0, -Math.PI / 2, 0]}><Anodised color={palette.anodise} /></mesh>
-    <mesh position={[1, axis, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[OPTIC_D / 2, OPTIC_D / 2, 2, 48]} /><Glass tint={tint} thickness={2} /></mesh>
-    <mesh position={[-5, axis - 18, 18]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[3, 3, 5, 12]} /><Stainless palette={palette} /></mesh>
-  </group>;
-  return <group position={[-length / 2, 0, 0]}>
-    {posts ? [16, length - 16].flatMap(x => [-width / 2 + 16, width / 2 - 16].map(z => <group key={`${x}:${z}`}>
-      <mesh position={[x, 3, z]}><boxGeometry args={[20, 6, 20]} /><Anodised color={palette.post} /></mesh>
-      <mesh position={[x, (6 + plateTop - 6) / 2, z]}><boxGeometry args={[10, plateTop - 12, 10]} /><Anodised color={palette.post} /></mesh>
-    </group>)) : null}
-    <Bevelled args={[length + 14, 6, width + 14]} radiusMm={.5} position={[length / 2, plateTop - 3, 0]}><Anodised color={color ?? palette.stage} /></Bevelled>
-    {appearance !== "C" ? <>
-      <Bevelled args={[length, height, width]} radiusMm={.6} position={[length / 2, axis, 0]}>
-        {appearance === "B" ? <meshPhysicalMaterial color={color ?? palette.anodise} transparent opacity={.15} roughness={.4} depthWrite={false} /> : <Anodised color={color ?? palette.anodise} />}
-      </Bevelled>
-    </> : null}
-    {appearance !== "A" ? <>
-      {support(crystalX, 0, axis - 14, 24)}
-      <Bevelled args={[44, 4, 30]} radiusMm={.3} position={[crystalX, axis - 12, 0]}><Anodised color={palette.anodise} /></Bevelled>
-      <mesh position={[crystalX, axis, 0]}><boxGeometry args={[38, 20, 20]} /><Glass tint={CRYSTAL_CLEAR} thickness={20} /></mesh>
-      <mesh position={[crystalX, axis + 10.5, 0]}><boxGeometry args={[22, 1, 20]} /><meshStandardMaterial color={GOLD} metalness={.65} roughness={.45} /></mesh>
-      <mesh position={[crystalX, axis + 12, 0]}><boxGeometry args={[22, 2, 20]} /><Anodised color={palette.anodise} /></mesh>
-      <SmaConnector palette={palette} at={[crystalX, axis + 13, 0]} />
-      {doublePass ? <>
-        {support(AOM_SIDE_X_MM, 0, axis - 15, 24)}
-        <mesh position={[AOM_SIDE_X_MM, axis - 13, 0]}><boxGeometry args={[28, 4, 28]} /><Anodised color={palette.anodise} /></mesh>
-        <mesh position={[AOM_SIDE_X_MM, axis, 0]}><boxGeometry args={[22, 22, 22]} /><Glass tint={GLASS_BLUE} thickness={22} /></mesh>
-        {mountedPlate(130, 0, 0, GLASS_CYAN)}
-        <group position={[163, 0, 0]}>
-          {support(-5, 0, axis - LIOP_FRAME_HALF - LIOP_FRAME_BEVEL, 16)}
-          <MirrorMount palette={palette} axis={axis} color={palette.anodise} post={false} />
-        </group>
-        {mountedPlate(AOM_SIDE_X_MM, 40, -Math.PI / 2, PLATE_AMBER)}
-      </> : <>
-        {mountedPlate(36, 0, 0, GLASS_BLUE)}
-        {mountedPlate(153, 0, 0, GLASS_BLUE)}
-      </>}
-    </> : null}
-    {[12, length - 12].flatMap(x => [-width / 2 + 12, width / 2 - 12].map(z => <mesh key={`${x}:${z}`} position={[x, plateTop + .5, z]}><cylinderGeometry args={[2.5, 2.5, 1, 12]} /><Stainless palette={palette} /></mesh>))}
-    {Array.from({length: 6}, (_, index) => [-width / 2 + 12, width / 2 - 12].map(z => <mesh key={`${index}:${z}`} position={[30 + index * 24, plateTop + .15, z]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[1.6, 12]} /><meshBasicMaterial color="#111820" /></mesh>))}
-    <mesh position={[24, plateTop + .3, -30]}><boxGeometry args={[24, .6, 12]} /><meshStandardMaterial color={doublePass ? "#597e9d" : "#b3a16c"} metalness={.4} roughness={.55} /></mesh>
-  </group>;
-}
-
 /**
  * An acousto-optic modulator, drawn bare: the crystal with the beam along x
- * and a piezo transducer bonded on top that launches the sound wave down
- * through it. The wavefronts are faint sheets, so the grating the beam
- * diffracts off can be seen.
+ * and a piezo transducer bonded to its +z side that launches the sound wave
+ * across it toward -z. The wavefronts are faint sheets, so the grating the beam
+ * diffracts off can be seen. The transducer sits on the side so the orders part
+ * flat on the table.
  */
 function Aom({ palette, axis }: ModelProps) {
   const [length, height, width] = AOM_CRYSTAL;
-  const top = axis + height / 2;
+  const side = width / 2;
   return (
     <group>
       <Pillar palette={palette} top={axis - height / 2 - 4} />
@@ -2129,11 +2074,10 @@ function Aom({ palette, axis }: ModelProps) {
       {Array.from({ length: 5 }, (_, index) => (
         <mesh
           key={index}
-          position={[0, axis - height / 2 + ((index + 1) * height) / 6, 0]}
-          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, axis, side - ((index + 1) * width) / 6]}
           raycast={NO_RAYCAST}
         >
-          <planeGeometry args={[length - 2, width - 2]} />
+          <planeGeometry args={[length - 2, height - 2]} />
           <meshBasicMaterial
             color={ACOUSTIC_TEAL}
             transparent
@@ -2144,14 +2088,16 @@ function Aom({ palette, axis }: ModelProps) {
         </mesh>
       ))}
       {/* the transducer: a gold electrode under the black piezo slab */}
-      <mesh position={[0, top + 0.3, 0]}>
-        <boxGeometry args={[length * 0.6, 0.6, width]} />
+      <mesh position={[0, axis, side + 0.3]}>
+        <boxGeometry args={[length * 0.6, height, 0.6]} />
         <meshStandardMaterial color={GOLD} roughness={0.3} metalness={0.9} />
       </mesh>
-      <Bevelled args={[length * 0.6, 3, width]} radiusMm={0.6} position={[0, top + 2, 0]}>
+      <Bevelled args={[length * 0.6, height, 3]} radiusMm={0.6} position={[0, axis, side + 2]}>
         <Enamel color="#1b1f26" />
       </Bevelled>
-      <SmaConnector palette={palette} at={[0, top + AOM_SMA_RISE_MM, 0]} />
+      <group position={[0, axis, side + AOM_SMA_RISE_MM]} rotation={[Math.PI / 2, 0, 0]}>
+        <SmaConnector palette={palette} at={[0, 0, 0]} />
+      </group>
     </group>
   );
 }
@@ -2557,8 +2503,6 @@ const COMPONENT_MODELS: Record<
     <GenericBlock {...modelProps} size={blockSize(component)} symbol={component.symbol} yaw={yawOf(component)} />
   ),
   aom: (_, { modelProps }) => <Aom {...modelProps} />,
-  "aom-single-pass": (_, { modelProps }) => <AomAssemblyPrototype {...modelProps} doublePass={false} />,
-  "aom-double-pass": (_, { modelProps }) => <AomAssemblyPrototype {...modelProps} doublePass />,
   eom: (_, { modelProps }) => <Eom {...modelProps} />,
   "faraday-isolator": (_, { modelProps }) => <FaradayIsolator {...modelProps} />,
   "faraday-rotator": (_, { modelProps }) => <FaradayRotator {...modelProps} />,

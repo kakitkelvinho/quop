@@ -17,8 +17,8 @@ describe("surfaces for every Component kind", () => {
   it("has an explicit entry for every kind", () => {
     for (const type of Object.keys(COMPONENT_SPECS) as ComponentType[]) {
       assert.ok(COMPONENT_SPECS[type].surfaces, `${type} has no surfaces entry`);
-      // Multi-surface assemblies put their input port at the Reference point.
-      const atReference = type === "beam-splitter" ? [] : ["delay-line", "aom-single-pass", "aom-double-pass"].includes(type) ? surfaces(type).slice(0, 1) : surfaces(type);
+      // A Beam cube's faces and a Delay line's stage sit off the Reference point by design.
+      const atReference = type === "beam-splitter" ? [] : type === "delay-line" ? surfaces(type).slice(0, 1) : surfaces(type);
       for (const surface of atReference) {
         assert.deepEqual(surface.positionMm, [0, 0, 0], `${type} needs a Reference point offset`);
       }
@@ -31,7 +31,7 @@ describe("surfaces for every Component kind", () => {
   });
 
   it("lets light pass through transparent and active optics and blocks it at opaque Components", () => {
-    for (const type of ["fiber-collimator", "waveplate", "filter", "iris", "paul-trap", "sample", "objective", "aom", "eom"] as ComponentType[]) {
+    for (const type of ["fiber-collimator", "waveplate", "filter", "iris", "paul-trap", "sample", "objective", "eom"] as ComponentType[]) {
       const [surface] = surfaces(type);
       assert.equal(interact(surface, beam(1))?.outgoing.length, 1, `${type} should pass light`);
     }
@@ -41,6 +41,14 @@ describe("surfaces for every Component kind", () => {
     }
     const cavity = surfaces("cavity")[0];
     assert.deepEqual(interact(cavity, beam(1))?.outgoing.map((branch) => branch.power), [0.5, 0.5]);
+  });
+
+  it("splits light at an AOM into a straight order and a first order that leaves toward -z", () => {
+    const [straight, first] = interact(surfaces("aom")[0], beam(1))!.outgoing;
+    assert.deepEqual(straight.direction, [1, 0, 0]);
+    assert.ok(first.direction[2] < 0 && first.direction[0] > 0.99);
+    assert.ok(Math.abs(straight.power + first.power - 1) < 1e-12);
+    assert.ok(Math.abs(first.power - 0.8) < 1e-12);
   });
 
   it("uses the drawn apertures for the iris and crystal modulators", () => {
