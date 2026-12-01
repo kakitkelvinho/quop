@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AOM assemblies — throwaway prototype</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #10191c; color: #e4eeed; }
+  body { max-width: 1050px; margin: auto; padding: 32px 20px; }
+  h1 { font-size: 30px; margin: 8px 0; } h2 { font-size: 18px; }
+  p { color: #a8bebd; } .badge { color: #74ddd0; letter-spacing: .12em; font-size: 12px; }
+  .panel { background: #19272b; border: 1px solid #355055; border-radius: 12px; padding: 20px; margin: 18px 0; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+  dt { color: #a8bebd; font-size: 13px; } dd { margin: 4px 0 0; font-size: 21px; }
+  button, input { font: inherit; color: inherit; background: #22383e; border: 1px solid #507078; border-radius: 6px; padding: 9px 13px; }
+  button { cursor: pointer; } button[aria-pressed=true], button[aria-selected=true] { background: #74ddd0; color: #102021; border-color: #74ddd0; }
+  button:disabled { opacity: .4; cursor: default; } input { width: 85px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; align-items: center; }
+  svg { width: 100%; height: auto; } svg text { fill: #e4eeed; font: 14px system-ui; }
+  .beam { fill: none; stroke: #74ddd0; stroke-width: 3; } .zero { stroke: #88989a; stroke-dasharray: 6 5; }
+  .optic { fill: #263f45; stroke: #83abae; stroke-width: 2; } .off { opacity: .15; }
+  #steps { display: flex; gap: 10px; flex-wrap: wrap; } #inventory { color: #c9dcd9; }
+</style>
+<body>
+<span class="badge">TABLETOP / THROWAWAY PROTOTYPE</span>
+<h1>Single-pass &amp; double-pass AOM assemblies</h1>
+<p>Question: can two complete assemblies expose useful beam behavior while staying one placement in the builder? Explore a selected first-order output, its frequency shift, and what happens when the RF or return path is removed. This schematic is an idealized assembly model, not the builder’s 3D trace.</p>
+<section class="panel" aria-label="Current assembly state">
+  <dl class="fields" id="state"></dl>
+  <svg viewBox="0 0 940 300" role="img" aria-label="Assembly beam schematic" id="diagram"></svg>
+  <p id="inventory"></p>
+  <p id="explanation" aria-live="polite"></p>
+</section>
+<section class="panel">
+  <h2>Free play</h2>
+  <div class="actions">
+    <button data-action="single" id="single">Place single-pass assembly</button>
+    <button data-action="double" id="double">Place double-pass assembly</button>
+    <button data-action="rf" id="rf">Toggle RF</button>
+    <button data-action="order" id="order">Switch +1 / −1 order</button>
+    <button data-action="return" id="return">Remove / restore cat-eye return</button>
+    <button data-action="reset">Reset</button>
+  </div>
+  <div class="actions">
+    <label>RF frequency (MHz) <input id="frequency" type="number" min="1" max="300" value="80"></label>
+    <label>Diffraction efficiency per pass (%) <input id="efficiency" type="number" min="0" max="100" value="80"></label>
+  </div>
+  <p>Power is relative to the assembly input. The double-pass result is η², assuming lossless pickoff, waveplate, lens and mirror. Both selected diffractions use the same signed order; the return direction alone does not reverse the frequency shift. The cat-eye is idealized to compensate output pointing over the tuning range; its real acceptance is not modeled.</p>
+</section>
+<section class="panel">
+  <h2>Guided walkthroughs</h2>
+  <div class="actions" role="tablist" aria-label="Scenarios" id="tabs"></div>
+  <p id="scenario"></p>
+  <div id="steps"></div>
+</section>
+<script>
+  const initial = () => ({ assembly: 'single', rfOn: true, frequencyMHz: 80, order: 1, efficiency: .8, returnPresent: true });
+  function reduce(state, action) {
+    switch (action.type) {
+      case 'single': return { ...state, assembly: 'single' };
+      case 'double': return { ...state, assembly: 'double' };
+      case 'rf': return { ...state, rfOn: !state.rfOn };
+      case 'order': return { ...state, order: -state.order };
+      case 'return': return state.assembly === 'double' ? { ...state, returnPresent: !state.returnPresent } : state;
+      case 'frequency': return { ...state, frequencyMHz: action.value };
+      case 'efficiency': return { ...state, efficiency: action.value / 100 };
+      case 'reset': return initial();
+      default: return state;
+    }
+  }
+  function describe(state) {
+    const double = state.assembly === 'double';
+    const passes = double ? 2 : 1;
+    const firstOrder = state.rfOn && state.efficiency > 0;
+    const output = firstOrder && (!double || state.returnPresent);
+    return {
+      passes,
+      output,
+      shiftMHz: output ? passes * state.order * state.frequencyMHz : null,
+      power: output ? state.efficiency ** passes : 0,
+      zeroOrderPower: firstOrder ? 1 - state.efficiency : 1,
+      pointing: double ? 'Fixed output port (ideal cat-eye)' : 'Deflection changes with RF frequency',
+      inventory: double
+        ? ['Input / output PBS', 'AOM', 'Quarter-wave plate', 'Cat-eye lens', ...(state.returnPresent ? ['Cat-eye mirror'] : []), 'Zero-order beam dump', 'Rejected-order beam dumps']
+        : ['AOM', 'First-order output port', 'Zero-order beam dump'],
+    };
+  }
+</script>
+<script>
+  let state = initial();
+  let scenarioIndex = 0;
+  let stepIndex = 0;
+  const scenarios = [
+    { name: 'One pass vs two', text: 'Compare the same RF drive and 80% efficiency: +80 MHz at 80% power becomes +160 MHz at 64%.', steps: [['Inspect single pass', {type:'single'}], ['Place double pass', {type:'double'}]] },
+    { name: 'Tune & reverse shift', text: 'In a double pass, each selected diffraction shifts by the same sign. Switching to −1 gives −2f; tuning changes the shift while the ideal cat-eye keeps the output port fixed.', steps: [['Place double pass', {type:'double'}], ['Tune to 110 MHz', {type:'frequency',value:110}], ['Select −1 order', {type:'order'}]] },
+    { name: 'RF off', text: 'With RF off, there is no selected first-order output. The unshifted input goes to the zero-order dump; it does not become a usable shifted beam.', steps: [['Place double pass', {type:'double'}], ['Switch RF off', {type:'rf'}], ['Restore RF', {type:'rf'}]] },
+    { name: 'Return path missing', text: 'A double pass needs its return optics. Removing the cat-eye mirror stops the selected output; a pass-count label alone cannot supply the return path.', steps: [['Place double pass', {type:'double'}], ['Remove return mirror', {type:'return'}], ['Restore return mirror', {type:'return'}]] },
+  ];
+  const signed = value => `${value >= 0 ? '+' : '−'}${Math.abs(value)}`;
+  const percent = value => `${(value * 100).toFixed(1).replace('.0','')}%`;
+  function dispatch(action) { state = reduce(state, action); render(); }
+  function render() {
+    const result = describe(state);
+    const double = state.assembly === 'double';
+    const fields = [
+      ['Assembly', double ? 'Double pass' : 'Single pass'], ['RF drive', `${state.rfOn ? 'On' : 'Off'} · ${state.frequencyMHz} MHz`],
+      ['Selected order per pass', signed(state.order)], ['Efficiency per pass', percent(state.efficiency)],
+      ['Return mirror', double ? (state.returnPresent ? 'Present' : 'Missing') : 'Not used'], ['Selected output', result.output ? 'Available' : 'No beam'],
+      ['Output frequency shift', result.shiftMHz === null ? 'No beam' : `${signed(result.shiftMHz)} MHz`], ['Selected output power', percent(result.power)],
+      ['Zero-order dump power', percent(result.zeroOrderPower)], ['Output pointing', result.pointing],
+    ];
+    document.querySelector('#state').innerHTML = fields.map(([label,value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+    document.querySelector('#inventory').textContent = `Assembly contents: ${result.inventory.join(' · ')}`;
+    document.querySelector('#explanation').textContent = !state.rfOn ? 'RF is off: the input remains unshifted and goes to the zero-order dump.' : state.efficiency === 0 ? 'Zero diffraction efficiency: all input power goes to the zero-order dump.' : double && !state.returnPresent ? 'The first pass is present, but the beam has no cat-eye return and cannot reach the double-pass output.' : `Selected output: input frequency ${signed(result.shiftMHz)} MHz, with ${percent(result.power)} of input power.`;
+    document.querySelector('#single').setAttribute('aria-pressed', !double);
+    document.querySelector('#double').setAttribute('aria-pressed', double);
+    document.querySelector('#rf').setAttribute('aria-pressed', state.rfOn);
+    document.querySelector('#order').setAttribute('aria-pressed', state.order === -1);
+    document.querySelector('#return').disabled = !double;
+    document.querySelector('#return').setAttribute('aria-pressed', double && state.returnPresent);
+    document.querySelector('#frequency').value = state.frequencyMHz;
+    document.querySelector('#efficiency').value = Math.round(state.efficiency * 100);
+    const active = state.rfOn && state.efficiency > 0 ? '' : 'off';
+    document.querySelector('#diagram').innerHTML = `
+      <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#74ddd0"/></marker></defs>
+      <text x="20" y="115">Input ν</text><path class="beam" d="M20 140 H350" marker-end="url(#arrow)"/>
+      ${double ? '<rect class="optic" x="180" y="120" width="40" height="40"/><text x="170" y="190">PBS</text>' : ''}
+      <rect class="optic" x="350" y="112" width="80" height="56" rx="5"/><text x="370" y="145">AOM</text>
+      <path class="beam zero" d="M430 140 H870"/><rect class="optic" x="870" y="125" width="25" height="30"/><text x="760" y="175">Zero-order dump</text>
+      ${double ? `<path class="beam ${active}" d="M430 135 L610 70 H805" marker-end="url(#arrow)"/>
+        <rect class="optic" x="540" y="77" width="12" height="48"/><text x="465" y="65">λ/4</text>
+        <ellipse class="optic" cx="690" cy="70" rx="9" ry="30"/><text x="650" y="24">Cat-eye lens</text>
+        ${state.returnPresent ? '<path class="optic" d="M815 40 V105"/><text x="750" y="24">Mirror</text>' : '<text x="750" y="24">Mirror missing</text>'}
+        <path class="beam ${result.output ? '' : 'off'}" d="M805 82 H610 L430 151 H200 V260 H80" marker-end="url(#arrow)"/><text x="225" y="255">Output ν ${signed(2 * state.order * state.frequencyMHz)} MHz</text>
+        <text x="530" y="225">Return lane separated for readability</text>`
+      : `<path class="beam ${active}" d="M430 135 L820 ${85 - (state.frequencyMHz - 80) * .15 * state.order}" marker-end="url(#arrow)"/><text x="580" y="45">Selected output ν ${signed(state.order * state.frequencyMHz)} MHz</text>`}`;
+    document.querySelector('#tabs').innerHTML = scenarios.map((scenario,index) => `<button role="tab" aria-selected="${index === scenarioIndex}" data-scenario="${index}">${scenario.name}</button>`).join('');
+    document.querySelector('#scenario').textContent = scenarios[scenarioIndex].text;
+    document.querySelector('#steps').innerHTML = scenarios[scenarioIndex].steps.map(([label],index) => `<button data-step="${index}" ${index !== stepIndex ? 'disabled' : ''}>${index < stepIndex ? '✓ ' : `${index+1}. `}${label}</button>`).join('') + '<button data-restart>Restart walkthrough</button>';
+  }
+  document.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.action) dispatch({type:button.dataset.action});
+    else if (button.dataset.scenario !== undefined || button.hasAttribute('data-restart')) {
+      if (button.dataset.scenario !== undefined) scenarioIndex = Number(button.dataset.scenario);
+      stepIndex = 0; state = initial(); render();
+    } else if (button.dataset.step !== undefined) {
+      const action = scenarios[scenarioIndex].steps[stepIndex][1]; stepIndex++; dispatch(action);
+    }
+  });
+  for (const [id,type,min,max] of [['frequency','frequency',1,300],['efficiency','efficiency',0,100]]) {
+    document.querySelector(`#${id}`).addEventListener('change', event => {
+      const value = Number(event.target.value);
+      if (Number.isFinite(value)) dispatch({type,value:Math.max(min,Math.min(max,value))});
+    });
+  }
+  render();
+</script>
+</body>
+</html>
