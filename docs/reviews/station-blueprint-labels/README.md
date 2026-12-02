@@ -29,7 +29,8 @@ Manual positions are offsets from the measured foot on its horizontal plane,
 so moving the camera or Component keeps them attached. Manual labels have
 priority over automatic placement, and the remaining automatic names avoid
 their rectangles. A moved Space plate joins its arrow at its nearest edge,
-including the bottom edge when it is above the Component.
+including the bottom edge when it is above the Component. A Blueprint leader
+routes outside the text when its manually moved name is below its Component.
 
 Pointer capture keeps the drag attached to the name; the camera controls pause
 until release. Group selection skips these labels, so a label drag cannot turn
@@ -100,7 +101,7 @@ Space automatic placement: [Day](space-after-light.png) · [Night](space-after-d
 
 ## Validation
 
-- `npm test`: 1,339 passing tests, including Station arrow containment/direction,
+- `npm test`: 1,340 passing tests, including Station arrow containment/direction,
   Blueprint leader continuity/gap, all-Theme circle clearance/Panel avoidance,
   manual placement priority and freely moved Space arrow geometry.
 - `npm run lint` and `npm run build`.

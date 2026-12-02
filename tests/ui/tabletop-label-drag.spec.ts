@@ -63,6 +63,7 @@ test("waiting Mirrors leave no stray blue aiming circle", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Got it", exact: true }).click();
   await expect(page.getByText("Mirror off beam: waiting for light")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Move Mirror off beam label", exact: true })).toHaveAttribute("data-placement", "auto");
   await expect.poll(() => page.evaluate(() => {
     const source = document.querySelector<HTMLCanvasElement>(".builderCanvasHost canvas")!;
     const canvas = document.createElement("canvas"); canvas.width = source.width; canvas.height = source.height;

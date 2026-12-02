@@ -128,6 +128,15 @@ function manualPlacement(anchor: LabelAnchor, viewport: { width: number; height:
   const shape = (anchor.style ?? "space") === "space"
     ? freeSpaceShape(anchor.width, anchor.height, { x: anchor.foot.x - x, y: anchor.foot.y - y }, anchor.arrowPx)
     : labelShape(anchor.width, anchor.height, corner, { x: anchor.foot.x - x - cornerX, y: anchor.foot.y - y }, anchor.arrowPx, anchor.style);
+  const footX = anchor.foot.x - x, footY = anchor.foot.y - y;
+  if (anchor.style === "blueprint" && footY < 0 && footX >= 0 && footX <= anchor.width) {
+    // Route around the text when a manually moved underline sits below its Component.
+    const gapPx = 5;
+    const sideX = corner === "left" ? -gapPx : anchor.width + gapPx;
+    const tip = { x: footX + (corner === "left" ? -gapPx : gapPx), y: footY };
+    return { id: anchor.id, x, y, width: anchor.width, height: anchor.height, corner, clearanceMm: 0, tip,
+      path: `M${anchor.width - cornerX},${anchor.height} H${cornerX} H${sideX} V${footY} H${tip.x}` };
+  }
   return { id: anchor.id, x, y, width: anchor.width, height: anchor.height, corner, clearanceMm: 0, ...shape };
 }
 

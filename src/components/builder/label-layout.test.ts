@@ -182,3 +182,16 @@ test("manual labels stay inside the viewport even when dragged beyond its edge",
     assert.ok(placed.x >= 4 && placed.y >= 4 && placed.x + placed.width <= 796 && placed.y + placed.height <= 596);
   }
 });
+
+test("a Blueprint label below its Component routes the leader around its own text", () => {
+  for (const dx of [10, 70]) {
+    const a = { ...anchor("a"), style: "blueprint" as const, manual: { x: 300, y: 250 }, foot: { x: 300 + dx, y: 210 } };
+    const placed = layoutLabels([a], { width: 800, height: 600 })[0];
+    const sideX = placed.corner === "left" ? -5 : placed.width + 5;
+    assert.ok(placed.path.includes(`H${sideX} V-40`));
+    assert.equal(placed.tip.y, -40);
+    assert.ok(Math.abs(placed.tip.x - dx) === 5);
+    assert.equal((placed.path.match(/M/g) ?? []).length, 1);
+    assert.ok(!placed.path.endsWith("Z"));
+  }
+});
