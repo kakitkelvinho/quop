@@ -4,12 +4,12 @@ import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Group, Vector3 } from "three";
-import { layoutLabels, type LabelAnchor, type LabelRect } from "./label-layout";
+import { layoutLabels, type LabelAnchor, type LabelRect, type LabelSide } from "./label-layout";
 
 type Entry = {
   group: Group;
   label: HTMLSpanElement;
-  line: SVGLineElement;
+  line: SVGPolylineElement;
   radiusMm: number;
   heightMm: number;
   topMm: number;
@@ -20,6 +20,7 @@ const Labels = createContext<Map<string, Entry> | null>(null);
 export function SpaceLabels({ children, enabled }: { children: ReactNode; enabled: boolean }) {
   const [entries] = useState(() => new Map<string, Entry>());
   const last = useRef("");
+  const sides = useRef(new Map<string, LabelSide>());
   const point = useRef(new Vector3());
   const gl = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
@@ -33,7 +34,7 @@ export function SpaceLabels({ children, enabled }: { children: ReactNode; enable
     return () => observer.disconnect();
   }, [gl, invalidate, enabled]);
   useFrame(({ camera, size }) => {
-    if (!entries.size) { last.current = ""; return; }
+    if (!entries.size) { last.current = ""; sides.current.clear(); return; }
     const anchors: LabelAnchor[] = [];
     for (const [id, entry] of entries) {
       entry.group.updateWorldMatrix(true, false);
@@ -59,15 +60,17 @@ export function SpaceLabels({ children, enabled }: { children: ReactNode; enable
     if (signature === last.current) return;
     last.current = signature;
     const visible = anchors.filter((anchor) => anchor.x >= 0 && anchor.x <= size.width && anchor.y >= 0 && anchor.y <= size.height);
-    const placements = new Map(layoutLabels(visible, size, reserved).map((placement) => [placement.id, placement]));
+    const placements = new Map(layoutLabels(visible, size, reserved, sides.current).map((placement) => [placement.id, placement]));
+    sides.current = new Map([...placements].map(([id, placement]) => [id, placement.side]));
     for (const anchor of anchors) {
       const entry = entries.get(anchor.id)!;
       const placement = placements.get(anchor.id);
       entry.label.parentElement!.style.visibility = placement ? "visible" : "hidden";
       if (!placement) continue;
       entry.label.style.transform = `translate(${placement.x - anchor.x}px, ${placement.y - anchor.y}px)`;
-      entry.line.setAttribute("x2", String(placement.lineX - anchor.x));
-      entry.line.setAttribute("y2", String(placement.lineY - anchor.y));
+      const dx = placement.lineX - anchor.x;
+      const dy = placement.lineY - anchor.y;
+      entry.line.setAttribute("points", `0,0 ${dx / 2},0 ${dx / 2},${dy} ${dx},${dy}`);
     }
   });
   return <Labels.Provider value={entries}>{children}</Labels.Provider>;
@@ -80,7 +83,7 @@ export function SpaceLabel({ id, heightMm, topMm, radiusMm, selected, hovered, f
   const entries = useContext(Labels);
   const group = useRef<Group>(null);
   const [label, setLabel] = useState<HTMLSpanElement | null>(null);
-  const line = useRef<SVGLineElement>(null);
+  const line = useRef<SVGPolylineElement>(null);
   const invalidate = useThree((state) => state.invalidate);
   useLayoutEffect(() => {
     if (!entries || !group.current || !label || !line.current) return;
@@ -92,9 +95,9 @@ export function SpaceLabel({ id, heightMm, topMm, radiusMm, selected, hovered, f
   }, [entries, id, radiusMm, heightMm, topMm, selected, hovered, invalidate, label]);
   return (
     <group ref={group} position={[0, heightMm, 0]}>
-      <Html zIndexRange={[0, 0]} className="builderHtmlLayer">
+      <Html zIndexRange={selected || hovered ? [1, 1] : [0, 0]} className="builderHtmlLayer">
         <div className={`builderCallout${selected ? " is-selected" : ""}${hovered ? " is-hovered" : ""}${faded ? " is-faded" : ""}`}>
-          <svg className="builderCallout__line" width="1" height="1" aria-hidden="true"><line ref={line} x1="0" y1="0" x2="0" y2="0" /></svg>
+          <svg className="builderCallout__line" width="1" height="1" aria-hidden="true"><polyline ref={line} points="0,0 0,0" fill="none" /></svg>
           <span ref={setLabel} className={`builderLabel is-callout${selected ? " is-selected" : ""}${faded ? " is-faded" : ""}`}>{children}</span>
         </div>
       </Html>

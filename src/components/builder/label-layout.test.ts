@@ -61,3 +61,29 @@ test("callouts avoid reserved panels", () => {
   assert.equal(intersects(label, panel), false);
   assert.ok(label.x + label.width < component.x);
 });
+
+test("callouts use only the baseline or one row below", () => {
+  fc.assert(fc.property(fc.array(fc.tuple(fc.integer({ min: 0, max: 800 }), fc.integer({ min: 0, max: 600 })), { maxLength: 30 }), (points) => {
+    const anchors = points.map(([x, y], i) => anchor(String(i), x, y));
+    for (const label of layoutLabels(anchors, { width: 800, height: 600 })) {
+      const source = anchors.find((a) => a.id === label.id)!;
+      const expectedY = source.y - source.height / 2 + (label.slot === "below" ? source.height + 6 : 0);
+      assert.equal(label.y, Math.max(4, Math.min(600 - source.height - 4, expectedY)));
+    }
+  }));
+});
+
+test("a blocked baseline uses one lower row instead of a distant position", () => {
+  const label = layoutLabels([anchor("a", 200, 200)], { width: 800, height: 600 }, [{ x: 50, y: 180, width: 600, height: 32 }])[0];
+  assert.equal(label.slot, "below");
+  assert.equal(label.y, 216);
+});
+
+test("a clear previous side stays stable, but a new obstruction can switch it", () => {
+  const a = anchor("a", 200, 200);
+  const sides = new Map([["a", "left" as const]]);
+  assert.equal(layoutLabels([a], { width: 800, height: 600 }, [], sides)[0].side, "left");
+  const panel = { x: 40, y: 140, width: 135, height: 130 };
+  assert.equal(layoutLabels([a], { width: 800, height: 600 }, [panel], sides)[0].side, "right");
+  assert.equal(sides.get("a"), "left");
+});

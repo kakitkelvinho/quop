@@ -29,7 +29,7 @@ test("Space draws part labels as acrylic slides in Gillius", async ({ page }) =>
   await expect(label).toHaveCSS("filter", "none");
 });
 
-test("Space callouts clear neighbouring names and panels through camera changes", async ({ page }) => {
+test("Space callouts keep short orthogonal connectors through camera changes", async ({ page }) => {
   test.setTimeout(60_000);
   const { readFileSync } = await import("node:fs");
   const setup = JSON.parse(readFileSync("docs/reviews/space-label-callouts/setup.json", "utf8"));
@@ -40,7 +40,8 @@ test("Space callouts clear neighbouring names and panels through camera changes"
   }, setup);
   await page.goto("builder/tabletop/");
   const gotIt = page.getByRole("button", { name: "Got it", exact: true });
-  if (await gotIt.isVisible()) await gotIt.click();
+  await expect(gotIt).toBeVisible();
+  await gotIt.click();
   await expect(page.locator(".builderLabel.is-callout")).toHaveCount(6);
   await page.evaluate(() => document.fonts.ready);
 
@@ -52,8 +53,14 @@ test("Space callouts clear neighbouring names and panels through camera changes"
       return labels.every((label, i) => label.width > 0 && label.left >= 0 && label.right <= innerWidth && label.top >= 0 && label.bottom <= innerHeight &&
         labels.every((other, j) => i === j || !overlaps(label, other)) && panels.every((panel) => !overlaps(label, panel)));
     })).toBe(true);
-    const lines = await page.locator(".builderCallout__line line").evaluateAll((lines) => lines.map((line) => Math.hypot(Number(line.getAttribute("x2")), Number(line.getAttribute("y2")))));
-    expect(lines.every((length) => length > 10)).toBe(true);
+    const connectors = await page.locator(".builderCallout__line polyline").evaluateAll((lines) => lines.every((element) => {
+      const line = element as SVGPolylineElement;
+      const points = [...line.points];
+      const label = line.closest(".builderCallout")!.querySelector(".builderLabel")!.getBoundingClientRect();
+      return points.length === 4 && points.every((point, i) => i === 0 || point.x === points[i - 1].x || point.y === points[i - 1].y) &&
+        Math.abs(points[3].y) <= label.height + 7;
+    }));
+    expect(connectors).toBe(true);
   };
   await checkPlacement();
   await page.getByRole("button", { name: "Camera", exact: true }).click();
@@ -77,7 +84,7 @@ test("PNG export includes Space connector lines", async ({ page }) => {
     localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));
   }, setup);
   await page.goto("builder/tabletop/");
-  await expect.poll(() => page.locator(".builderCallout__line line").first().getAttribute("x2")).not.toBe("0");
+  await expect.poll(() => page.locator(".builderCallout__line polyline").first().getAttribute("points")).not.toBe("0,0 0,0");
   await page.getByRole("button", { name: "QUOP", exact: true }).click();
   const downloaded = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: /^\.png/ }).click();
@@ -98,13 +105,14 @@ test("PNG export includes Space connector lines", async ({ page }) => {
     original.width = source.width; original.height = source.height;
     const originalContext = original.getContext("2d")!;
     originalContext.drawImage(source, 0, 0);
-    const line = document.querySelector<SVGLineElement>(".builderCallout__line line")!;
+    const line = document.querySelector<SVGPolylineElement>(".builderCallout__line polyline")!;
     const origin = line.ownerSVGElement!.getBoundingClientRect();
-    const dx = Number(line.getAttribute("x2"));
-    const dy = Number(line.getAttribute("y2"));
-    return [0.5, 0.65, 0.8].some((fraction) => {
-      const x = Math.round((origin.left - rect.left + dx * fraction) * scale);
-      const y = Math.round((origin.top - rect.top + dy * fraction) * scale);
+    const points = [...line.points];
+    return points.slice(1).some((point, i) => {
+      const start = points[i];
+      if (Math.hypot(point.x - start.x, point.y - start.y) < 4) return false;
+      const x = Math.round((origin.left - rect.left + (start.x + point.x) / 2) * scale);
+      const y = Math.round((origin.top - rect.top + (start.y + point.y) / 2) * scale);
       const a = context.getImageData(x - 1, y - 1, 3, 3).data;
       const b = originalContext.getImageData(x - 1, y - 1, 3, 3).data;
       return a.some((channel, i) => Math.abs(channel - b[i]) > 10);

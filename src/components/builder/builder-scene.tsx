@@ -237,7 +237,7 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
     const width = rect.width * scale;
     const height = rect.height * scale;
 
-    const leader = label.parentElement?.querySelector<SVGLineElement>(".builderCallout__line line");
+    const leader = label.parentElement?.querySelector<SVGPolylineElement>(".builderCallout__line polyline");
     if (leader) {
       const origin = leader.ownerSVGElement!.getBoundingClientRect();
       const lineStyle = getComputedStyle(leader);
@@ -247,8 +247,9 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
       context.lineWidth = parseFloat(lineStyle.strokeWidth) * scale;
       context.beginPath();
       context.moveTo((origin.left - box.left) * scale, (origin.top - box.top) * scale);
-      context.lineTo((origin.left - box.left + Number(leader.getAttribute("x2"))) * scale,
-        (origin.top - box.top + Number(leader.getAttribute("y2"))) * scale);
+      for (const point of leader.points) {
+        context.lineTo((origin.left - box.left + point.x) * scale, (origin.top - box.top + point.y) * scale);
+      }
       context.stroke();
       context.restore();
     }
