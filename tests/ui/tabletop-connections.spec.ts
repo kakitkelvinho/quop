@@ -1,6 +1,7 @@
 import { expect, test } from "./checks";
+import { mkdirSync } from "node:fs";
 
-test("a connection route drags, undoes once, survives reload and resets", async ({ page }) => {
+test("a connection route drags, undoes once, survives reload and resets", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
   await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Got it" }).click();
@@ -24,6 +25,13 @@ test("a connection route drags, undoes once, survives reload and resets", async 
   await page.getByRole("button", { name: "Camera" }).click();
   await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
   await page.getByRole("button", { name: "Minimise Light" }).click();
+  // Leave room for the Inspector so both attached ends remain visible.
+  await page.mouse.move(640, 450);
+  for (let step = 0; step < 12; step += 1) await page.mouse.wheel(0, 100);
+  await expect.poll(async () => {
+    const end = await page.locator(".builderLabel").filter({ hasText: /^End$/ }).boundingBox();
+    return end ? end.x + end.width : Infinity;
+  }).toBeLessThan(960);
 
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}"));
   await expect.poll(async () => (await saved()).connections?.[0]?.id).toBe("f");
@@ -39,6 +47,13 @@ test("a connection route drags, undoes once, survives reload and resets", async 
   const grip = (await handle.boundingBox())!;
   const x = grip.x + grip.width / 2;
   const y = grip.y + grip.height / 2;
+  const screenshot = async (stage: string) => {
+    if (!process.env.ROUTE_SCREENSHOTS) return;
+    const directory = "docs/reviews/fiber-routing";
+    mkdirSync(directory, { recursive: true });
+    await page.screenshot({ path: `${directory}/${process.env.ROUTE_SCREENSHOTS}-${stage}-${testInfo.project.name}.png` });
+  };
+  await screenshot("before");
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 90, y + 100, { steps: 8 });
@@ -46,6 +61,7 @@ test("a connection route drags, undoes once, survives reload and resets", async 
   await expect.poll(async () => (await saved()).connections?.[0]?.routeOffsetMm).toBeTruthy();
   // Autosave can still hold an intermediate pointer move when the drag ends.
   await page.waitForTimeout(900);
+  await screenshot("dragged");
   const moved = await saved();
   expect(moved.components).toEqual(original.components);
   expect(moved.connections[0].lengthM).toBe(2);
