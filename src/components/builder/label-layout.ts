@@ -11,6 +11,7 @@ export type LabelAnchor = {
   arrowPx: number;
   style?: LabelStyle;
   candidates: CirclePoint[];
+  manual?: LabelPoint;
   obstacles: LabelRect[];
   priority: boolean;
 };
@@ -93,12 +94,50 @@ export function labelShape(width: number, height: number, corner: "left" | "righ
   return { tip, path: points.map((point, index) => `${index ? "L" : "M"}${point.x},${point.y}`).join(" ") + " Z" };
 }
 
+function freeSpaceShape(width: number, height: number, foot: LabelPoint, arrowPx: number) {
+  const basePoint = { x: Math.max(0, Math.min(width, foot.x)), y: Math.max(0, Math.min(height, foot.y)) };
+  const dx = foot.x - basePoint.x, dy = foot.y - basePoint.y;
+  const distance = Math.hypot(dx, dy);
+  if (!distance) return { tip: basePoint, path: `M0,0 H${width} V${height} H0 Z` };
+  const length = Math.min(arrowPx, distance * 0.7);
+  const tip = { x: basePoint.x + dx / distance * length, y: basePoint.y + dy / distance * length };
+  const perimeter = 2 * (width + height);
+  const at = (position: number) => {
+    const t = (position % perimeter + perimeter) % perimeter;
+    if (t <= width) return { x: t, y: 0 };
+    if (t <= width + height) return { x: width, y: t - width };
+    if (t <= 2 * width + height) return { x: 2 * width + height - t, y: height };
+    return { x: 0, y: perimeter - t };
+  };
+  const position = basePoint.y === 0 ? basePoint.x : basePoint.x === width ? width + basePoint.y :
+    basePoint.y === height ? 2 * width + height - basePoint.x : perimeter - basePoint.y;
+  const base = Math.min(length * 0.65, width / 3, height / 3);
+  const start = position + base, end = position - base + perimeter;
+  const corners = [0, width, width + height, 2 * width + height].flatMap((t) => [t, t + perimeter, t + 2 * perimeter])
+    .filter((t) => t > start && t < end).sort((a, b) => a - b);
+  const points = [at(start), ...corners.map(at), at(end), tip];
+  return { tip, path: points.map((point, index) => `${index ? "L" : "M"}${point.x},${point.y}`).join(" ") + " Z" };
+}
+
+function manualPlacement(anchor: LabelAnchor, viewport: { width: number; height: number }): LabelPlacement {
+  const marginPx = 4 + anchor.arrowPx;
+  const x = Math.max(marginPx, Math.min(viewport.width - anchor.width - marginPx, anchor.manual!.x));
+  const y = Math.max(marginPx, Math.min(viewport.height - anchor.height - marginPx, anchor.manual!.y));
+  const corner = anchor.foot.x < x + anchor.width / 2 ? "left" : "right";
+  const cornerX = corner === "left" ? 0 : anchor.width;
+  const shape = (anchor.style ?? "space") === "space"
+    ? freeSpaceShape(anchor.width, anchor.height, { x: anchor.foot.x - x, y: anchor.foot.y - y }, anchor.arrowPx)
+    : labelShape(anchor.width, anchor.height, corner, { x: anchor.foot.x - x - cornerX, y: anchor.foot.y - y }, anchor.arrowPx, anchor.style);
+  return { id: anchor.id, x, y, width: anchor.width, height: anchor.height, corner, clearanceMm: 0, ...shape };
+}
+
 /** Keep the corner on the circle; use the most isolated point whose label clears the hardware. */
 export function layoutLabels(anchors: LabelAnchor[], viewport: { width: number; height: number }, reserved: LabelRect[] = []): LabelPlacement[] {
   const placed: LabelPlacement[] = [];
   const obstacles = [...new Map(anchors.flatMap((anchor) => anchor.obstacles).map((rect) => [JSON.stringify(rect), rect])).values()];
-  const ordered = [...anchors].sort((a, b) => Number(b.priority) - Number(a.priority) || a.id.localeCompare(b.id));
+  const ordered = [...anchors].sort((a, b) => Number(!!b.manual) - Number(!!a.manual) || Number(b.priority) - Number(a.priority) || a.id.localeCompare(b.id));
   for (const anchor of ordered) {
+    if (anchor.manual) { placed.push(manualPlacement(anchor, viewport)); continue; }
     let best: LabelPlacement | undefined;
     let leastOverlap = Infinity;
     const envelope = {

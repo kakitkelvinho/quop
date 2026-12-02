@@ -1615,18 +1615,6 @@ export default function BuilderCanvas({
         const shown = selection.includes(part.id) || hoveredId === part.id;
         return (
           <Fragment key={`aim-${part.id}`}>
-            {hoveredId === part.id && !selection.includes(part.id) ? (
-              <mesh position={[point[0], 1, point[2]]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[componentRadius(part) + 8, 0.7, 6, 48]} />
-                <meshBasicMaterial color={palette.accent} transparent opacity={0.6} depthTest={false} />
-              </mesh>
-            ) : null}
-            {palette.theme !== "space" && aimStatuses.get(part.id)?.kind === "waiting" ? (
-              <mesh position={[point[0], point[1] + componentRadius(part) + 8, point[2]]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[4, 0.8, 6, 24]} />
-                <meshBasicMaterial color={palette.accent} transparent opacity={0.85} depthTest={false} />
-              </mesh>
-            ) : null}
             {shown ? (
               <Html position={[point[0] + componentRadius(part) + 66, point[1] + 8, point[2]]} center>
                 <button type="button" className="builderAimHint" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onFlipAim(part.id); }} aria-label={`Flip ${part.label || part.id}`}>

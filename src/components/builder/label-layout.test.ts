@@ -147,3 +147,38 @@ test("all Themes retain the physical clearance and avoid a reserved Panel", () =
     assert.ok(Math.abs(Math.hypot(cornerX - a.foot.x, label.y - a.foot.y) - 34.5) < 1e-6);
   }
 });
+
+test("manually moved labels keep their position while automatic labels avoid them", () => {
+  for (const style of ["station", "blueprint", "space"] as const) {
+    const manual = { ...anchor("z"), style, manual: { x: 120, y: 200 } };
+    const automatic = { ...anchor("a"), priority: true };
+    const placed = layoutLabels([automatic, manual], { width: 800, height: 600 });
+    assert.equal(placed[0].id, "z");
+    assert.equal(placed[0].x, 120);
+    assert.equal(placed[0].y, 200);
+    const [a, b] = placed;
+    assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
+  }
+});
+
+test("manually moved Space pointers attach to the nearest edge without crossing the plate", () => {
+  fc.assert(fc.property(fc.integer({ min: -200, max: 200 }), fc.integer({ min: -100, max: 100 }), (dx, dy) => {
+    const manual = { ...anchor("a"), style: "space" as const, manual: { x: 300, y: 250 }, foot: { x: 300 + dx, y: 250 + dy } };
+    const placed = layoutLabels([manual], { width: 800, height: 600 })[0];
+    const baseX = Math.max(0, Math.min(placed.width, dx));
+    const baseY = Math.max(0, Math.min(placed.height, dy));
+    const distance = Math.hypot(dx - baseX, dy - baseY);
+    assert.ok(Math.abs(Math.hypot(placed.tip.x - baseX, placed.tip.y - baseY) - Math.min(manual.arrowPx, distance * 0.7)) < 1e-6);
+    if (distance) assert.ok(placed.tip.x < 0 || placed.tip.x > placed.width || placed.tip.y < 0 || placed.tip.y > placed.height);
+    assert.equal((placed.path.match(/M/g) ?? []).length, 1);
+    assert.ok(placed.path.endsWith(" Z"));
+  }));
+});
+
+test("manual labels stay inside the viewport even when dragged beyond its edge", () => {
+  for (const x of [-100, 900]) for (const y of [-100, 700]) {
+    const a = { ...anchor("a"), manual: { x, y } };
+    const placed = layoutLabels([a], { width: 800, height: 600 })[0];
+    assert.ok(placed.x >= 4 && placed.y >= 4 && placed.x + placed.width <= 796 && placed.y + placed.height <= 596);
+  }
+});

@@ -43,6 +43,7 @@ export function useBoxSelect(
     let release: (() => void) | null = null;
 
     const onPointerDown = (down: PointerEvent) => {
+      if (down.target instanceof Element && down.target.closest(".builderLabel.is-callout")) return;
       const modified = down.ctrlKey || down.metaKey;
       if (!latest.current.enabled || (!latest.current.plain && !modified) || down.button !== 0 || down.pointerType === "touch") return;
       down.stopPropagation();

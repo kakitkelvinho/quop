@@ -5281,8 +5281,7 @@ html[data-mode="dark"] .builderStatusBar__checks {
 
 }
 
-/* drei renders each in-scene label into a wrapper div laid over the canvas.
-   Left alone it intercepts the clicks meant for the parts underneath. */
+/* Passive annotations let clicks reach the hardware; Component names opt in to dragging. */
 .builderHtmlLayer,
 .builderHtmlLayer * {
   pointer-events: none !important;
@@ -5310,6 +5309,24 @@ html[data-mode="dark"] .builderStatusBar__checks {
   letter-spacing: 0.02em;
   white-space: nowrap;
   pointer-events: none;
+}
+
+.builderHtmlLayer .builderLabel.is-callout,
+.builderHtmlLayer .builderLabel.is-callout * {
+  pointer-events: auto !important;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.builderHtmlLayer .builderLabel.is-callout[data-dragging],
+.builderHtmlLayer .builderLabel.is-callout[data-dragging] * {
+  cursor: grabbing;
+}
+
+.builderLabel.is-callout:focus-visible {
+  outline: 2px solid var(--callout-edge);
+  outline-offset: 3px;
 }
 
 .builderCallout {
