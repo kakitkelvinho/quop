@@ -238,7 +238,7 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
     const height = rect.height * scale;
 
     const leader = label.parentElement?.querySelector<SVGPolylineElement>(".builderCallout__line polyline");
-    if (leader) {
+    if (leader && Number(getComputedStyle(leader.ownerSVGElement!).opacity) > 0) {
       const origin = leader.ownerSVGElement!.getBoundingClientRect();
       const lineStyle = getComputedStyle(leader);
       context.save();
@@ -267,7 +267,14 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
     context.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(text, x + width / 2, y + height / 2);
+    let caption = text;
+    if (label.classList.contains("is-callout") && label.scrollWidth > label.clientWidth) {
+      const availableWidth = width - (parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)) * scale;
+      const characters = Array.from(text);
+      while (characters.length && context.measureText(characters.join("") + "…").width > availableWidth) characters.pop();
+      caption = characters.join("") + "…";
+    }
+    context.fillText(caption, x + width / 2, y + height / 2);
   }
 
   return out.toDataURL("image/png");

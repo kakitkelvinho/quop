@@ -180,6 +180,9 @@ html[data-theme="space"] .builderCallout {
 
 html[data-theme="space"] .builderLabel.is-callout {
   position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
   top: 0;
   left: 0;
   font-size: calc(0.68rem * var(--label-size, 1));
@@ -193,7 +196,7 @@ html[data-theme="space"] .builderCallout__line {
   overflow: visible;
   stroke: var(--look-phosphor);
   stroke-width: 1;
-  opacity: 0.38;
+  opacity: 0;
 }
 
 html[data-theme="space"] :is(.builderCallout.is-selected, .builderCallout.is-hovered) .builderCallout__line {
@@ -201,7 +204,7 @@ html[data-theme="space"] :is(.builderCallout.is-selected, .builderCallout.is-hov
   opacity: 0.8;
 }
 
-html[data-theme="space"] .builderCallout.is-faded .builderCallout__line {
+html[data-theme="space"] .builderCallout.is-faded:is(.is-selected, .is-hovered) .builderCallout__line {
   opacity: 0.18;
 }
 

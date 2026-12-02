@@ -29,7 +29,7 @@ test("Space draws part labels as acrylic slides in Gillius", async ({ page }) =>
   await expect(label).toHaveCSS("filter", "none");
 });
 
-test("Space callouts keep short orthogonal connectors through camera changes", async ({ page }) => {
+test("Space labels stay on the right and show connectors only for inspection", async ({ page }) => {
   test.setTimeout(60_000);
   const { readFileSync } = await import("node:fs");
   const setup = JSON.parse(readFileSync("docs/reviews/space-label-callouts/setup.json", "utf8"));
@@ -44,31 +44,42 @@ test("Space callouts keep short orthogonal connectors through camera changes", a
   await gotIt.click();
   await expect(page.locator(".builderLabel.is-callout")).toHaveCount(6);
   await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => page.locator(".builderLabel.is-callout").first().evaluate((label) => label.scrollWidth <= label.clientWidth)).toBe(true);
 
   const checkPlacement = async () => {
     await expect.poll(() => page.evaluate(() => {
-      const labels = [...document.querySelectorAll(".builderLabel.is-callout")].map((label) => label.getBoundingClientRect());
+      const labels = [...document.querySelectorAll(".builderLabel.is-callout")];
       const panels = [...document.querySelectorAll(".builderIsland, .builderStatusBar")].map((panel) => panel.getBoundingClientRect());
       const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      return labels.every((label, i) => label.width > 0 && label.left >= 0 && label.right <= innerWidth && label.top >= 0 && label.bottom <= innerHeight &&
-        labels.every((other, j) => i === j || !overlaps(label, other)) && panels.every((panel) => !overlaps(label, panel)));
+      return labels.every((element) => {
+        const label = element.getBoundingClientRect();
+        return label.width > 0 && label.left >= 0 && label.right <= innerWidth && label.top >= 0 && label.bottom <= innerHeight &&
+          (!element.classList.contains("is-selected") || panels.every((panel) => !overlaps(label, panel)));
+      });
     })).toBe(true);
     const connectors = await page.locator(".builderCallout__line polyline").evaluateAll((lines) => lines.every((element) => {
       const line = element as SVGPolylineElement;
       const points = [...line.points];
       const label = line.closest(".builderCallout")!.querySelector(".builderLabel")!.getBoundingClientRect();
       return points.length === 4 && points.every((point, i) => i === 0 || point.x === points[i - 1].x || point.y === points[i - 1].y) &&
-        Math.abs(points[3].y) <= label.height + 7;
+        Math.abs(points[3].y) <= label.height + 7 && points[3].x > 0;
     }));
     expect(connectors).toBe(true);
   };
   await checkPlacement();
+  await expect(page.locator(".builderCallout__line").first()).toHaveCSS("opacity", "0");
   await page.getByRole("button", { name: "Camera", exact: true }).click();
   await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
   await checkPlacement();
   const svg = await page.locator(".builderCallout__line").first().boundingBox();
+  await page.mouse.move(svg!.x, svg!.y);
+  await expect(page.locator(".builderCallout__line").first()).toHaveCSS("opacity", "0.8");
+  await page.mouse.move(20, 200);
+  await expect(page.locator(".builderCallout__line").first()).toHaveCSS("opacity", "0");
   await page.mouse.click(svg!.x, svg!.y);
   await expect(page.locator(".builderCallout.is-selected")).toHaveCount(1);
+  await expect(page.locator(".builderCallout.is-selected .builderCallout__line")).toHaveCSS("opacity", "0.8");
+  await expect(page.locator(".builderCallout:not(.is-selected):not(.is-hovered) .builderCallout__line").first()).toHaveCSS("opacity", "0");
   await checkPlacement();
   await page.getByRole("button", { name: /Theme: Space/ }).click();
   await page.getByRole("menuitemradio", { name: "Station", exact: true }).click();
@@ -76,7 +87,7 @@ test("Space callouts keep short orthogonal connectors through camera changes", a
   await expect(page.locator(".builderLabel")).toHaveCount(6);
 });
 
-test("PNG export includes Space connector lines", async ({ page }) => {
+test("PNG export includes the selected Space connector", async ({ page }) => {
   const { readFileSync } = await import("node:fs");
   const setup = JSON.parse(readFileSync("docs/reviews/space-label-callouts/setup.json", "utf8"));
   await page.addInitScript((setup) => {
@@ -85,6 +96,9 @@ test("PNG export includes Space connector lines", async ({ page }) => {
   }, setup);
   await page.goto("builder/tabletop/");
   await expect.poll(() => page.locator(".builderCallout__line polyline").first().getAttribute("points")).not.toBe("0,0 0,0");
+  const svg = await page.locator(".builderCallout__line").first().boundingBox();
+  await page.mouse.click(svg!.x, svg!.y);
+  await expect(page.locator(".builderCallout.is-selected .builderCallout__line")).toHaveCSS("opacity", "0.8");
   await page.getByRole("button", { name: "QUOP", exact: true }).click();
   const downloaded = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: /^\.png/ }).click();

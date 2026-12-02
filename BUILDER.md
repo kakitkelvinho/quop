@@ -432,15 +432,15 @@ lighting, which is the viewer's, the size is saved with the setup as
 from a file shows its labels as its author saw them. A drag is one undo step;
 setups from before version 11 open at 100 %.
 
-**Space labels sit beside Components.** A thin leader attaches each name low on
-its post or body. Callouts use three positions: right at the attachment height,
-left at the same height, or one label row below. Side leaders are horizontal;
-the lower position uses an elbow. A clear previous side is retained as the
-camera moves. Selected and hovered Components get first choice of space and
-draw above other names. In crowded views, small overlaps among unselected
-names are preferable to distant callouts. Placement follows the camera, label
-size and Panel movement; leaders also appear in PNG exports. Station and
-Blueprint keep their existing labels.
+**Space labels sit to the right of Components.** Each name sits just outside its
+Component's silhouette, level with a low point on its post or body. When a name
+competes with neighbouring Components, names or Panels, it can drop one label
+row while staying on the right. Packed groups can still overlap; selected and
+hovered names get first choice of space and draw above other names. A short
+horizontal or elbow connector appears only on hover or selection, including in
+PNG exports. Right-edge names shorten with an ellipsis, rather than switching
+sides; names with too little room are left out until the view moves. Station
+and Blueprint keep their existing labels.
 
 **Groups are saved with the setup.** A group (CONTEXT.md, *Group*) is a
 named set of components and frames, such as one experiment's parts when a
