@@ -1562,6 +1562,8 @@ export function ConnectionInspector({
         From <strong>{endName(components, connection.from)}</strong> to{" "}
         <strong>{endName(components, connection.to)}</strong>
       </p>
+      <p className="builderInspector__hint">Drag the tube or its middle handle to move its route around components.</p>
+      <button type="button" className="builderButton" disabled={!connection.routeOffsetMm} onClick={() => onUpdate({ routeOffsetMm: undefined })}>Reset route</button>
       <KindChoice value={connection.kind} onChange={(kind) => onUpdate(switchConnectionKind(connection, kind))} />
       <label className="builderField">
         <span className="builderField__label">Label</span>
