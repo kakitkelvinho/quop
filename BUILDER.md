@@ -750,9 +750,12 @@ print — posters, slides and paper figures are mostly white pages.
   shown frame; an empty table frames an 800 × 600 mm board. The key light's shadows follow the layout too.
 - **Enamel, not anodised metal.** Mount plates and bodies are dielectric so
   their colour stays saturated; only screws, rods and mirrors are metal.
-- **Grey posts.** Pillars, pedestals and risers are one mid-grey in both
-  themes, so each post reads as a stroke against the sweep instead of vanishing
-  into it. Why, and the rest of the value structure: `SHADING.md`.
+- **Supports follow the theme.** Station keeps grey pillars, pedestals and
+  risers against its sweep. Space uses thinner cylindrical posts and matte
+  off-white supports in both modes, with neutral light bodies (grey by day to
+  keep a silhouette on white). Space box bevels cap at 0.6 mm. Custom mount
+  colours still mark Beam lines; the Inspector explains a waiting Aim without
+  a circle above the component. Why: `SHADING.md`.
 - **Real glass.** Optics use physical transmission — refraction, Fresnel
   edges, thickness tint — rather than alpha. One glass part won't show another
   glass part behind it; on a bench that rarely matters.

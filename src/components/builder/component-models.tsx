@@ -1,6 +1,6 @@
 "use client";
 
-import { Edges, Html, RoundedBox } from "@react-three/drei";
+import { Edges, Html, RoundedBox as DreiRoundedBox } from "@react-three/drei";
 import {
   CatmullRomCurve3,
   DoubleSide,
@@ -24,6 +24,7 @@ import {
   useMemo,
   useRef,
   type ReactNode,
+  type ComponentProps,
 } from "react";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 
@@ -123,6 +124,31 @@ type ModelProps = { palette: ScenePalette; color?: string; axis: number };
  * it through to their `Pillar`.
  */
 const PostsVisible = createContext(true);
+const SpaceRendering = createContext(false);
+
+const BEVEL_MAX_MM = 0.6;
+
+function RoundedBox({ radius = 0.05, args, ...props }: ComponentProps<typeof DreiRoundedBox>) {
+  const space = useContext(SpaceRendering);
+  const [widthMm = 1, heightMm = 1, depthMm = 1] = args ?? [];
+  const radiusMm = space
+    ? Math.max(0.05, Math.min(radius, BEVEL_MAX_MM, Math.min(widthMm, heightMm, depthMm) / 2 - 0.05))
+    : radius;
+  return <DreiRoundedBox {...props} args={args} radius={radiusMm} />;
+}
+
+function componentBodyColor(palette: ScenePalette, color: string | undefined, defaultColor: string): string {
+  // Defaults may already be saved in a Setup; resolve them only for rendering (ADR 0001).
+  return palette.theme === "space" && (!color || color.toLowerCase() === defaultColor.toLowerCase())
+    ? palette.body
+    : color ?? defaultColor;
+}
+
+function Support({ palette }: { palette: ScenePalette }) {
+  return palette.theme === "space"
+    ? <meshStandardMaterial color={palette.post} roughness={0.85} metalness={0} />
+    : <Enamel color={palette.post} />;
+}
 const MountedOnStage = createContext<number | null>(null);
 
 /** Glow and the parts inside a host must not catch the pointer. */
@@ -279,11 +305,7 @@ function Stainless({ palette }: { palette: ScenePalette }) {
   );
 }
 
-/**
- * Posts and pedestals are stainless too, but there is a lot of them — left at
- * full brightness they out-shout the optics, which is the opposite of how a
- * bench reads. Knurled screw heads keep the brighter `Stainless`.
- */
+/** Knurled hardware stays darker than the optics; screw heads keep brighter steel. */
 function Hardware({ palette }: { palette: ScenePalette }) {
   return (
     <meshStandardMaterial
@@ -294,14 +316,7 @@ function Hardware({ palette }: { palette: ScenePalette }) {
   );
 }
 
-/**
- * A pedestal pillar: a flanged base clamped to the breadboard and a plain
- * pillar up to `top`, in the post grey rather than the body enamel: a thin
- * stroke needs more contrast than a plate. Drawn at about 3/4 of a real
- * 1-inch pillar, so the posts read as strokes under the parts rather than
- * columns as wide as them. Raising a component lengthens the pillar only; the
- * base never changes. The clamping fork and tapped hole are left out.
- */
+/** A thinner Space pillar keeps the support subordinate to the optic (SHADING.md). */
 const PILLAR_RADIUS = 9;
 const PILLAR_BASE_HEIGHT = 6;
 
@@ -310,40 +325,19 @@ function Pillar({ palette, top }: { palette: ScenePalette; top: number }) {
   const mounted = mountedHeight !== null;
   const base = mountedHeight ?? PILLAR_BASE_HEIGHT;
   const length = Math.max(1, top - base);
+  const radiusMm = palette.theme === "space" ? 5 : PILLAR_RADIUS;
   if (!useContext(PostsVisible)) return null;
   return (
     <group>
       {!mounted ? <mesh position={[0, PILLAR_BASE_HEIGHT / 2, 0]}>
         <cylinderGeometry args={[13, 14.5, PILLAR_BASE_HEIGHT, 36]} />
-        <Enamel color={palette.post} />
+        <Support palette={palette} />
       </mesh> : null}
       <mesh position={[0, base + length / 2, 0]}>
-        <cylinderGeometry args={[PILLAR_RADIUS, PILLAR_RADIUS, length, 32]} />
-        {palette.theme === "space" ? <Acrylic palette={palette} /> : <Enamel color={palette.post} />}
+        <cylinderGeometry args={[radiusMm, radiusMm, length, 32]} />
+        <Support palette={palette} />
       </mesh>
     </group>
-  );
-}
-
-/**
- * Space's posts, lens rods and laser plinth are clear acrylic, like HAL's
- * memory modules. Alpha rather than `Glass`'s transmission: a
- * transmissive material costs the scene a second render pass, and a bench
- * has many posts. The clearcoat keeps a bright edge on the block.
- */
-function Acrylic({ palette }: { palette: ScenePalette }) {
-  const night = palette.mode === "dark";
-  return (
-    <meshPhysicalMaterial
-      color={night ? "#9fb7c8" : "#9fbccd"}
-      roughness={0.08}
-      metalness={0}
-      transparent
-      opacity={night ? 0.34 : 0.5}
-      clearcoat={1}
-      clearcoatRoughness={0.05}
-      depthWrite={false}
-    />
   );
 }
 
@@ -355,16 +349,17 @@ function SlimRod({ palette, top }: { palette: ScenePalette; top: number }) {
   const mountedHeight = useContext(MountedOnStage);
   const mounted = mountedHeight !== null;
   const base = mountedHeight ?? 0;
+  const radiusMm = palette.theme === "space" ? 2.5 : 3;
   if (!useContext(PostsVisible)) return null;
   return (
     <group>
       {!mounted ? <mesh position={[0, 2.5, 0]}>
         <cylinderGeometry args={[9.5, 11, 5, 28]} />
-        <Hardware palette={palette} />
+        {palette.theme === "space" ? <Support palette={palette} /> : <Hardware palette={palette} />}
       </mesh> : null}
       <mesh position={[0, (base + top) / 2, 0]}>
-        <cylinderGeometry args={[3, 3, Math.max(1, top - base), 16]} />
-        {palette.theme === "space" ? <Acrylic palette={palette} /> : <Hardware palette={palette} />}
+        <cylinderGeometry args={[radiusMm, radiusMm, Math.max(1, top - base), 16]} />
+        {palette.theme === "space" ? <Support palette={palette} /> : <Hardware palette={palette} />}
       </mesh>
       {/* the collar that grips the lens edge */}
       <mesh position={[0, top - 2, 0]}>
@@ -526,10 +521,11 @@ const STAGE_POST_RADIUS = 5.5;
 
 function StagePost({ palette, from, top }: { palette: ScenePalette; from: number; top: number }) {
   if (!useContext(PostsVisible) || top <= from) return null;
+  const radiusMm = palette.theme === "space" ? 3.5 : STAGE_POST_RADIUS;
   return (
     <mesh position={[0, (from + top) / 2, 0]}>
-      <cylinderGeometry args={[STAGE_POST_RADIUS, STAGE_POST_RADIUS, top - from, 24]} />
-      <Enamel color={palette.post} />
+      <cylinderGeometry args={[radiusMm, radiusMm, top - from, 24]} />
+      <Support palette={palette} />
     </mesh>
   );
 }
@@ -589,7 +585,7 @@ function LaserSource({ palette, axis, light, length }: ModelProps & { light: str
       {posts
         ? [-footX, footX].map((x) => (
             <Bevelled args={[LASER_FOOT_MM, feet, 40]} radiusMm={1.5} key={x} position={[x, feet / 2, 0]}>
-              <Enamel color={palette.post} />
+              <Support palette={palette} />
             </Bevelled>
           ))
         : null}
@@ -680,7 +676,7 @@ const LASER_PLINTH = {
 } as const;
 
 /**
- * The Space laser's base: a wide foot plate and an acrylic block, matching
+ * The Space laser's base: a wide foot plate and a matte off-white block, matching
  * the posts. Raising the laser makes the block taller.
  */
 function LaserPlinth({ palette, axis, length }: Pick<ModelProps, "palette" | "axis"> & { length: number }) {
@@ -692,10 +688,10 @@ function LaserPlinth({ palette, axis, length }: Pick<ModelProps, "palette" | "ax
   return (
     <group>
       <Bevelled args={[foot.lengthMm, foot.heightMm, foot.widthMm]} radiusMm={2} position={[0, foot.heightMm / 2, 0]}>
-        <Enamel color={palette.post} />
+        <Support palette={palette} />
       </Bevelled>
       <Bevelled args={[block.lengthMm, blockHeight, block.widthMm]} radiusMm={4} position={[0, foot.heightMm + blockHeight / 2, 0]}>
-        <Acrylic palette={palette} />
+        <Support palette={palette} />
       </Bevelled>
     </group>
   );
@@ -818,7 +814,7 @@ function KnurledKnob({
  * mount colour, and two black knurled adjusters out the back.
  */
 function MirrorMount({ palette, color, axis, post = true }: ModelProps & { post?: boolean }) {
-  const frame = color ?? DEFAULT_MOUNT_COLOR;
+  const frame = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   const corner = LIOP_FRAME_HALF - LIOP_FRAME_ARM / 2;
   return (
     <group>
@@ -895,7 +891,7 @@ function MirrorMount({ palette, color, axis, post = true }: ModelProps & { post?
 }
 
 /**
- * A free-space Faraday isolator, after Thorlabs' IO series: a black housing
+ * A free-space Faraday isolator, after Thorlabs' IO series: a housing
  * (the magnet round the rotator crystal) with a barrel out each end along x,
  * the white arrow on top showing the way light is let through (+x), and the
  * rejection port on its +z side, where the polarizer sends light coming back.
@@ -905,6 +901,7 @@ const ISOLATOR_BODY: Vec3 = [40, 34, 32];
 function FaradayIsolator({ palette, axis }: ModelProps) {
   const [length, height, width] = ISOLATOR_BODY;
   const top = axis + height / 2;
+  const body = palette.theme === "space" ? palette.body : palette.anodise;
   return (
     <group>
       <Pillar palette={palette} top={axis - height / 2 - 4} />
@@ -912,14 +909,14 @@ function FaradayIsolator({ palette, axis }: ModelProps) {
         <Anodised color={palette.anodise} />
       </RoundedBox>
       <RoundedBox args={ISOLATOR_BODY} radius={2} smoothness={3} position={[0, axis, 0]}>
-        <meshStandardMaterial color={palette.anodise} roughness={0.5} metalness={0.35} />
+        <meshStandardMaterial color={body} roughness={0.5} metalness={0.35} />
       </RoundedBox>
       {/* the barrels: input polarizer (−x) and output polarizer (+x), each with its aperture */}
       {[-1, 1].map((end) => (
         <group key={end}>
           <mesh position={[end * (length / 2 + 6), axis, 0]} rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[11, 11, 12, 32]} />
-            <meshStandardMaterial color={palette.anodise} roughness={0.5} metalness={0.35} />
+            <meshStandardMaterial color={body} roughness={0.5} metalness={0.35} />
           </mesh>
           <mesh position={[end * (length / 2 + 12.05), axis, 0]} rotation={[0, (end * Math.PI) / 2, 0]}>
             <circleGeometry args={[3.5, 24]} />
@@ -930,7 +927,7 @@ function FaradayIsolator({ palette, axis }: ModelProps) {
       {/* the rejection port, on the +z side */}
       <mesh position={[0, axis, width / 2 + 1.5]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[7, 7, 3, 28]} />
-        <meshStandardMaterial color={palette.anodise} roughness={0.5} metalness={0.35} />
+        <meshStandardMaterial color={body} roughness={0.5} metalness={0.35} />
       </mesh>
       <mesh position={[0, axis, width / 2 + 3.05]}>
         <circleGeometry args={[3.5, 24]} />
@@ -1122,7 +1119,7 @@ function DelayLine({
 const CUBE_COATING_MM = 1.2;
 
 function BeamSplitter({ palette, color, axis }: ModelProps) {
-  const mount = color ?? DEFAULT_MOUNT_COLOR;
+  const mount = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   const cube = BEAM_CUBE_EDGE_MM;
   return (
     <group>
@@ -1234,7 +1231,7 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, index) => ({
  * The dial is drawn, not a setting; note the angle in the label.
  */
 function Waveplate({ palette, color, axis }: ModelProps) {
-  const mount = color ?? DEFAULT_MOUNT_COLOR;
+  const mount = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   const tickColor = palette.mode === "dark" ? "#e9e4d8" : "#1b1f26";
   const posts = useContext(PostsVisible);
   return (
@@ -1299,7 +1296,7 @@ function Waveplate({ palette, color, axis }: ModelProps) {
 }
 
 function Filter({ palette, color, axis }: ModelProps) {
-  const mount = color ?? DEFAULT_MOUNT_COLOR;
+  const mount = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   return (
     <group>
       <Pillar palette={palette} top={axis - 19} />
@@ -1324,7 +1321,7 @@ const IRIS_LEVER_MID = 17 + IRIS_LEVER_LENGTH / 2;
 const IRIS_LEVER_TILT = Math.PI / 6;
 
 function Iris({ palette, color, axis }: ModelProps) {
-  const mount = color ?? DEFAULT_MOUNT_COLOR;
+  const mount = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   const posts = useContext(PostsVisible);
   return (
     <group>
@@ -1495,7 +1492,7 @@ function SampleStageSide({
       {/* the arm across to the clip on the slab's edge */}
       <mesh position={[0, axis, (armFrom + SIDE_SLIDE_Z) / 2]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[4, 4, SIDE_SLIDE_Z - armFrom, 20]} />
-        <Enamel color={palette.post} />
+        <Support palette={palette} />
       </mesh>
       <RoundedBox
         args={[8, 14, SAMPLE_CLIP_MM]}
@@ -1559,7 +1556,7 @@ function Sample({
  * start here (fiber out) or end here (fiber in).
  */
 function FiberCollimator({ palette, color, axis, stub }: ModelProps & { stub: boolean }) {
-  const mount = color ?? DEFAULT_MOUNT_COLOR;
+  const mount = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   const jacket = useMemo(() => stubCurve(collimatorStubPoints(axis)), [axis]);
   return (
     <group>
@@ -1786,6 +1783,7 @@ function Particle({ axis, color, radius }: { axis: number; color: string; radius
  * A Thorlabs LB1-style beam block: a stack of thin black-anodised fins between
  * a top and a bottom plate, its broad face to the beam (-x). The fin edges
  * show as bare aluminium down each end; a cap screw and two pins sit on top.
+ * Absorbing fins keep their dark contrast against Space’s light casing.
  */
 const BLOCK_FINS_X = 24;
 const BLOCK_FINS_Y = 26;
@@ -1806,7 +1804,7 @@ function BeamBlock({ palette, axis }: ModelProps) {
           smoothness={2}
           position={[0, axis + side * plateY, 0]}
         >
-          <meshStandardMaterial color={black} roughness={0.5} metalness={0.35} />
+          <meshStandardMaterial color={palette.theme === "space" ? palette.body : black} roughness={0.5} metalness={0.35} />
         </RoundedBox>
       ))}
       <Bevelled args={[BLOCK_FINS_X, BLOCK_FINS_Y, BLOCK_FINS_Z]} radiusMm={1} position={[0, axis, 0]}>
@@ -1862,7 +1860,7 @@ function Objective({
   length,
   stageColor,
 }: ModelProps & { length: number; stageColor: string }) {
-  const barrel = color ?? DEFAULT_OBJECTIVE_COLOR;
+  const barrel = componentBodyColor(palette, color, DEFAULT_OBJECTIVE_COLOR);
   // the barrel runs from x = -19 to `end`; the taper and nose add 14 mm, the thread 10
   const barrelLength = clamp(length, OBJECTIVE_LENGTH_RANGE_MM) - 24;
   const end = -19 + barrelLength;
@@ -1948,7 +1946,7 @@ function GenericBlock({ palette, color, axis, size, symbol, yaw }: ModelProps & 
         smoothness={3}
         position={[0, axis, 0]}
       >
-        <Enamel color={color ?? DEFAULT_BLOCK_COLOR} />
+        <Enamel color={componentBodyColor(palette, color, DEFAULT_BLOCK_COLOR)} />
       </RoundedBox>
       {/* the clear aperture on each beam face */}
       {[-1, 1].map((side) => (
@@ -2030,7 +2028,7 @@ function Photodiode({ palette, color, axis, stub }: ModelProps & { stub: boolean
         {palette.theme === "space" ? <HalEye xMm={-2.3} radiusMm={PD_CUP_RADIUS - 0.3} /> : null}
         <mesh rotation={[0, 0, -Math.PI / 2]}>
           <sphereGeometry args={[PD_RADIUS, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <Enamel color={color ?? DEFAULT_PHOTODIODE_COLOR} />
+          <Enamel color={componentBodyColor(palette, color, DEFAULT_PHOTODIODE_COLOR)} />
         </mesh>
         <mesh position={[PD_RADIUS + 2, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
           <cylinderGeometry args={[2.4, 2.4, 5, 14]} />
@@ -2200,8 +2198,8 @@ function Spectrometer({ palette, color, axis }: ModelProps) {
 }
 
 /**
- * A fiber-coupled single-photon counter, drawn as the real ones look: a black
- * module on a post, so it never reads as the white camera. An FC receptacle on
+ * A fiber-coupled single-photon counter, drawn as the real ones look: a
+ * module on a post, distinguished from a camera by its fibre receptacle. An FC receptacle on
  * the face (-x) takes the fiber, and each count leaves as a pulse on one of two
  * SMA jacks out the back (+x). Fibers and cables are drawn as connections, not
  * as part of the module.
@@ -2226,7 +2224,7 @@ function SinglePhotonDetector({ palette, color, axis }: ModelProps) {
         smoothness={3}
         position={[SPCM_FACE_X + SPCM_DEPTH_MM / 2, axis, 0]}
       >
-        <Enamel color={color ?? palette.anodise} />
+        <Enamel color={componentBodyColor(palette, color, palette.anodise)} />
       </RoundedBox>
       {/* the FC receptacle: a square flange flat on the face, a threaded
           barrel, and the ceramic sleeve with the dark bore the fiber meets */}
@@ -2266,7 +2264,7 @@ function SinglePhotonDetector({ palette, color, axis }: ModelProps) {
 }
 
 /**
- * A bench-top time tagger: a dark case on four feet, sitting on the table,
+ * A bench-top time tagger: a case on four feet, sitting on the table,
  * with a row of SMA inputs across its front panel (-x) at its fixed height and
  * a status light at one end. Cables from the detectors end here.
  */
@@ -2289,7 +2287,7 @@ function TimeTagger({ palette, axis }: ModelProps) {
         [-1, 1].map((sz) => (
           <mesh key={`${sx}${sz}`} position={[sx * footX, underside / 2, sz * footZ]}>
             <cylinderGeometry args={[6, 6, Math.max(1, underside), 20]} />
-            <Enamel color="#12161d" />
+            {palette.theme === "space" ? <Support palette={palette} /> : <Enamel color="#12161d" />}
           </mesh>
         )),
       )}
@@ -2299,7 +2297,7 @@ function TimeTagger({ palette, axis }: ModelProps) {
         smoothness={3}
         position={[0, axis, 0]}
       >
-        <Enamel color={palette.anodise} />
+        <Enamel color={palette.theme === "space" ? palette.body : palette.anodise} />
       </RoundedBox>
       <Bevelled args={[TAGGER_PANEL_MM, 2 * TAGGER_HALF_MM - 6, TAGGER_WIDTH_MM - 6]} radiusMm={1.5} position={[front - TAGGER_PANEL_MM / 2, axis, 0]}>
         <Hardware palette={palette} />
@@ -2378,7 +2376,7 @@ function BeamOrderBadge({ order, height }: { order: number; height: number }) {
 }
 
 /**
- * In Space a part's name is etched low on its acrylic post, where the parts
+ * In Space a part's name sits low on its post, where the parts
  * standing in front hide it less than a tag above them would; a part with no
  * post carries it low on its body.
  */
@@ -2608,6 +2606,7 @@ export const ComponentMesh = memo(function ComponentMesh({
   );
 
   return (
+    <SpaceRendering.Provider value={palette.theme === "space"}>
     <PostsVisible.Provider value={showPosts}>
     <group
       ref={group}
@@ -2659,5 +2658,6 @@ export const ComponentMesh = memo(function ComponentMesh({
       </group>
     </group>
     </PostsVisible.Provider>
+    </SpaceRendering.Provider>
   );
 });
