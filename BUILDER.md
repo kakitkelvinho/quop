@@ -450,6 +450,9 @@ the label's closest top corner and points at its own foot. The same outline,
 arrow and acrylic colours appear in PNG exports. Station and Blueprint keep
 their existing labels.
 
+The [label implementation and Theme-porting guide](docs/tabletop-labels.md)
+explains foot measurement, placement, the merged outline and PNG replay.
+
 **Groups are saved with the setup.** A group (CONTEXT.md, *Group*) is a
 named set of components and frames, such as one experiment's parts when a
 table holds several, kept in the setup's top-level `groups` (scene version

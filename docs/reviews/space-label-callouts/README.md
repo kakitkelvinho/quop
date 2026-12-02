@@ -1,5 +1,8 @@
 # Space label callouts
 
+For implementation details and reuse in other Themes, see the
+[label placement and Theme-porting guide](../../tabletop-labels.md).
+
 Each Component name sits on a horizontal circle around its pedestal foot,
 20 mm beyond the measured outer radius. The models determine each foot's size;
 round post feet are 22 or 29 mm across, and larger rectangular feet use a circle
