@@ -15,7 +15,7 @@ the circle radius. Placement follows camera, Component movement and label size.
 One filled SVG outline forms the acrylic plate and its arrowhead. The arrow
 points towards the foot from the closest top corner and remains visible at
 rest. Selection changes the whole shape to amber. PNG export draws the same
-outline and gradient. Station and Blueprint retain their existing labels.
+outline and gradient. These captures predate the [Station and Blueprint label styles](../station-blueprint-labels/README.md).
 
 The same [Setup](setup.json) is shown before and after at 1440 × 900, in both
 modes. Original main captures use f503eb5 in the development server; comparison

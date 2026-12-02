@@ -173,10 +173,6 @@ html[data-theme="space"][data-mode="dark"] .builderLabel {
 
 /* The arrow and acrylic plate share one outline, so the pointer has no seam. */
 html[data-theme="space"] .builderCallout {
-  position: relative;
-  visibility: hidden;
-  width: 0;
-  height: 0;
   --callout-start: rgb(255 255 255 / 0.8);
   --callout-mid: rgb(196 214 228 / 0.55);
   --callout-end: rgb(255 255 255 / 0.72);
@@ -208,31 +204,10 @@ html[data-theme="space"] .builderCallout.is-hovered {
 }
 
 html[data-theme="space"] .builderCallout .builderLabel.is-callout {
-  position: absolute;
-  top: 0;
-  left: 0;
-  box-sizing: border-box;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  overflow: visible;
   font-size: calc(0.68rem * var(--label-size, 1));
   letter-spacing: 0.08em;
 }
 
-html[data-theme="space"] .builderCallout__shape {
-  position: absolute;
-  top: 0;
-  left: 0;
-  overflow: visible;
-  stroke: var(--callout-edge);
-  stroke-width: calc(1px * var(--label-size, 1));
-  stroke-linejoin: round;
-}
-
-html[data-theme="space"] .builderCallout.is-faded .builderCallout__shape {
-  opacity: 0.18;
-}
 
 /* the selected slide is edge-lit in the trace ring's colour, so selection
    has one colour */

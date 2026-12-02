@@ -104,3 +104,46 @@ test("a downward arrow remains visible instead of collapsing into the plate edge
   const cornerX = label.corner === "left" ? label.x : label.x + label.width;
   assert.ok(Math.abs(Math.hypot(cornerX - a.foot.x, label.y - a.foot.y) - 34.5) < 1e-6);
 });
+
+test("Station arrows stay inside the near-end square and point at the foot", () => {
+  fc.assert(fc.property(fc.integer({ min: 40, max: 300 }), fc.integer({ min: 12, max: 36 }), fc.integer({ min: 1, max: 100 }), fc.integer({ min: -100, max: 100 }), (width, height, x, y) => {
+    for (const corner of ["left", "right"] as const) {
+      const toward = { x: corner === "left" ? -x : x, y };
+      const shape = labelShape(width, height, corner, toward, 12, "station");
+      const inset = height * 0.15;
+      const side = height * 0.7;
+      const squareX = corner === "left" ? inset : width - inset - side;
+      const cx = squareX + side / 2, cy = height / 2;
+      const dx = (corner === "left" ? 0 : width) + toward.x - cx, dy = y - cy;
+      assert.ok(Math.abs((shape.tip.x - cx) * dy - (shape.tip.y - cy) * dx) < 1e-6);
+      assert.ok((shape.tip.x - cx) * dx + (shape.tip.y - cy) * dy > 0);
+      for (const match of shape.arrowPath!.matchAll(/[ML]([^,]+),([^ ]+)/g)) {
+        assert.ok(Number(match[1]) > squareX && Number(match[1]) < squareX + side);
+        assert.ok(Number(match[2]) > inset && Number(match[2]) < height - inset);
+      }
+    }
+  }));
+});
+
+test("Blueprint underlines continue from their near end and stop short of the foot", () => {
+  for (const corner of ["left", "right"] as const) for (const y of [-50, 0, 80]) {
+    const toward = { x: corner === "left" ? -50 : 50, y };
+    const shape = labelShape(100, 24, corner, toward, 12, "blueprint");
+    const cornerX = corner === "left" ? 0 : 100;
+    assert.ok(shape.path.startsWith(`M${100 - cornerX},24 H${cornerX} L`));
+    assert.ok(!shape.path.endsWith("Z"));
+    assert.ok(Math.abs(Math.hypot(cornerX + toward.x - shape.tip.x, y - shape.tip.y) - 5) < 1e-6);
+    assert.ok(Math.abs((shape.tip.x - cornerX) * (y - 24) - (shape.tip.y - 24) * toward.x) < 1e-6);
+  }
+});
+
+test("all Themes retain the physical clearance and avoid a reserved Panel", () => {
+  for (const style of ["space", "station", "blueprint"] as const) {
+    const a = { ...anchor("a", [{ xMm: 100, zMm: 0, radiusMm: 14.5 }]), style };
+    const panel = { x: 60, y: 185, width: 120, height: 70 };
+    const label = layoutLabels([a], { width: 800, height: 600 }, [panel])[0];
+    assert.ok(label.y + label.height <= panel.y || label.x >= panel.x + panel.width);
+    const cornerX = label.corner === "left" ? label.x : label.x + label.width;
+    assert.ok(Math.abs(Math.hypot(cornerX - a.foot.x, label.y - a.foot.y) - 34.5) < 1e-6);
+  }
+});

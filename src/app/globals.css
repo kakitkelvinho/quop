@@ -5312,6 +5312,74 @@ html[data-mode="dark"] .builderStatusBar__checks {
   pointer-events: none;
 }
 
+.builderCallout {
+  position: relative;
+  visibility: hidden;
+  width: 0;
+  height: 0;
+}
+
+html[data-theme] .builderCallout .builderLabel.is-callout {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.builderCallout__shape {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  stroke: var(--callout-edge);
+  stroke-width: calc(1px * var(--label-size, 1));
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.builderCallout.is-faded .builderCallout__shape {
+  opacity: 0.18;
+}
+
+html[data-theme="station"] .builderCallout {
+  --callout-start: var(--accent);
+  --callout-edge: var(--on-accent);
+}
+
+html[data-theme="station"] .builderCallout:is(.is-selected, .is-hovered) {
+  --callout-start: var(--accent-hover);
+}
+
+html[data-theme="station"] .builderCallout .builderLabel.is-callout {
+  color: var(--on-accent);
+  font-family: var(--font-label);
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 0.3em 0.55em 0.3em 2.3em;
+  letter-spacing: 0.03em;
+}
+
+html[data-theme="station"] .builderCallout[data-corner="right"] .builderLabel.is-callout {
+  padding-left: 0.55em;
+  padding-right: 2.3em;
+}
+
+html[data-theme="station"] .builderCallout__shape > path:first-of-type {
+  stroke: none;
+}
+
+html[data-theme="station"] .builderCallout__marker {
+  stroke-width: calc(1px * var(--label-size, 1));
+}
+
+html[data-theme="station"] .builderCallout__arrow {
+  stroke-width: calc(1.5px * var(--label-size, 1));
+}
+
 /* a frame's label sits in the frame's corner, in its colour, rather than lifted above a part */
 .builderLabel--frame {
   transform: none;

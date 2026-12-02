@@ -31,7 +31,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import type { ScenePalette } from "@/components/builder/scene-theme";
 import { BlockSymbolFaces } from "@/components/builder/block-symbol";
 import { LABEL_FOOT_NAME } from "@/components/builder/label-foot";
-import { SpaceLabel } from "@/components/builder/space-labels";
+import { TabletopLabel } from "@/components/builder/tabletop-labels";
 import { HalEye, TraceRing } from "@/components/builder/theme-space-parts";
 import {
   CAVITY_LENGTH_RANGE_MM,
@@ -2635,28 +2635,18 @@ export const ComponentMesh = memo(function ComponentMesh({
           <BeamOrderBadge order={beamOrder} height={axis + top} />
         ) : null}
 
-        {showLabel && !component.host ? (palette.theme === "space" ? (
-          <SpaceLabel
+        {showLabel && !component.host ? (
+          <TabletopLabel
             id={component.id}
+            style={palette.theme}
             geometryToken={signature}
             selected={selected}
             hovered={hovered}
             faded={faded}
           >
             {componentDisplayName(component)}
-          </SpaceLabel>
-        ) : (
-          <Html
-            position={[0, axis + top + 12, 0]}
-            center
-            zIndexRange={[0, 0]}
-            className="builderHtmlLayer"
-          >
-            <span className={`builderLabel${selected ? " is-selected" : ""}${faded ? " is-faded" : ""}`}>
-              {componentDisplayName(component)}
-            </span>
-          </Html>
-        )) : null}
+          </TabletopLabel>
+        ) : null}
       </group>
       </group>
     </group>
