@@ -99,6 +99,7 @@ test("a selected traced Beam keeps its width, opacity and arrow controls", async
 test("the Flip keycap acts on the selected Mirror without dismissing it", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await topView(page);
+  await page.getByRole("button", { name: "Minimise Light" }).click();
   await clickLabeledPart(page, "Mirror");
   const hint = page.getByRole("button", { name: "Flip Mirror" });
   await expect(hint).toBeVisible();
