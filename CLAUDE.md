@@ -1,12 +1,16 @@
+# Repository instructions
+
+This file is the definitive source of repository instructions for Claude Code and Codex. Keep shared rules here; `AGENTS.md` directs Codex to this file.
+
 ## Agent skills
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues on kakitkelvinho/quop, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+When reading or updating issues, use GitHub Issues on kakitkelvinho/quop via the `gh` CLI. Read `docs/agents/issue-tracker.md` for tracker conventions.
 
 ### Domain docs
 
-Single-context layout: `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Before exploring the codebase or changing domain terminology or decisions, read `docs/agents/domain.md`. This repo uses a single-context layout: `CONTEXT.md` + `docs/adr/` at the repo root.
 
 ### Comments
 
@@ -16,6 +20,10 @@ Write a comment only to say why: a decision, the physics behind a number, a setu
 - Put units in names (`delayTravelMm`), not in comments.
 - When you change code, fix or delete any comment it makes wrong.
 - Do not mass-delete existing comments. Tidy them in the files you touch.
+
+### Workflow
+
+Every change goes on a branch and through a PR with the `ci` check green, updated to main before merging. No pushes to main. Tests run with `npm test` (`node --test`); pure modules are tested in Node, with fast-check for laws.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
