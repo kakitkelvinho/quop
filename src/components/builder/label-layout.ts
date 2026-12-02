@@ -1,0 +1,106 @@
+export type LabelPoint = { x: number; y: number };
+export type LabelRect = LabelPoint & { width: number; height: number };
+export type LabelFoot = { xMm: number; zMm: number; radiusMm: number };
+export type CirclePoint = LabelPoint & { clearanceMm: number };
+export type LabelAnchor = {
+  id: string;
+  foot: LabelPoint;
+  width: number;
+  height: number;
+  arrowPx: number;
+  candidates: CirclePoint[];
+  obstacles: LabelRect[];
+  priority: boolean;
+};
+export type LabelPlacement = LabelRect & {
+  id: string;
+  corner: "left" | "right";
+  tip: LabelPoint;
+  clearanceMm: number;
+  path: string;
+};
+export const LABEL_FOOT_CLEARANCE_MM = 20;
+const CIRCLE_SAMPLES = 256;
+
+/** Maximise the nearest-neighbour clearance, so distant hardware cannot outweigh a close neighbour. */
+export function labelCircle(foot: LabelFoot, neighbours: LabelFoot[]) {
+  const radiusMm = foot.radiusMm + LABEL_FOOT_CLEARANCE_MM;
+  const angles = Array.from({ length: CIRCLE_SAMPLES }, (_, index) => index * 2 * Math.PI / CIRCLE_SAMPLES);
+  for (const neighbour of neighbours) {
+    if (neighbour.xMm !== foot.xMm || neighbour.zMm !== foot.zMm) {
+      angles.push(Math.atan2(foot.zMm - neighbour.zMm, foot.xMm - neighbour.xMm));
+    }
+  }
+  return [...new Set(angles.map((angle) => (angle + 2 * Math.PI) % (2 * Math.PI)))].sort((a, b) => a - b).map((angle) => {
+    const xMm = foot.xMm + Math.cos(angle) * radiusMm;
+    const zMm = foot.zMm + Math.sin(angle) * radiusMm;
+    const clearanceMm = neighbours.length
+      ? Math.min(...neighbours.map((other) => Math.hypot(xMm - other.xMm, zMm - other.zMm) - other.radiusMm))
+      : 0;
+    return { xMm, zMm, clearanceMm };
+  });
+}
+
+function overlap(a: LabelRect, b: LabelRect): number {
+  return Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+    Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+}
+
+export function labelShape(width: number, height: number, corner: "left" | "right", toward: LabelPoint, arrowPx: number) {
+  const distance = Math.hypot(toward.x, toward.y);
+  const length = distance || 1;
+  // At wide zoom, the pointer must stop before it crosses the foot.
+  const arrowLength = Math.min(arrowPx, distance * 0.7);
+  const cornerX = corner === "left" ? 0 : width;
+  const tip = { x: cornerX + toward.x / length * arrowLength, y: toward.y / length * arrowLength };
+  const base = Math.min(arrowLength * 0.65, width / 3, height / 3);
+  const down = toward.y > 0;
+  const points = corner === "left"
+    ? [{ x: down ? 0 : base, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }, { x: 0, y: base }, tip]
+    : [{ x: 0, y: 0 }, { x: down ? width : width - base, y: 0 }, tip, { x: width, y: base }, { x: width, y: height }, { x: 0, y: height }];
+  return { tip, path: points.map((point, index) => `${index ? "L" : "M"}${point.x},${point.y}`).join(" ") + " Z" };
+}
+
+/** Keep the corner on the circle; use the most isolated point whose label clears the hardware. */
+export function layoutLabels(anchors: LabelAnchor[], viewport: { width: number; height: number }, reserved: LabelRect[] = []): LabelPlacement[] {
+  const placed: LabelPlacement[] = [];
+  const obstacles = [...new Map(anchors.flatMap((anchor) => anchor.obstacles).map((rect) => [JSON.stringify(rect), rect])).values()];
+  const ordered = [...anchors].sort((a, b) => Number(b.priority) - Number(a.priority) || a.id.localeCompare(b.id));
+  for (const anchor of ordered) {
+    let best: LabelPlacement | undefined;
+    let leastOverlap = Infinity;
+    const envelope = {
+      x: Math.min(...anchor.candidates.map((point) => point.x)) - anchor.width - anchor.arrowPx,
+      y: Math.min(...anchor.candidates.map((point) => point.y)) - anchor.arrowPx,
+      width: Math.max(...anchor.candidates.map((point) => point.x)) - Math.min(...anchor.candidates.map((point) => point.x)) + 2 * (anchor.width + anchor.arrowPx),
+      height: Math.max(...anchor.candidates.map((point) => point.y)) - Math.min(...anchor.candidates.map((point) => point.y)) + anchor.height + 2 * anchor.arrowPx,
+    };
+    const nearby = obstacles.filter((obstacle) => overlap(envelope, obstacle) > 0);
+    for (const point of anchor.candidates) {
+      const corner = point.x >= anchor.foot.x ? "left" : "right";
+      const candidate: LabelPlacement = {
+        id: anchor.id, corner,
+        x: point.x - (corner === "right" ? anchor.width : 0), y: point.y,
+        width: anchor.width, height: anchor.height, clearanceMm: point.clearanceMm,
+        ...labelShape(anchor.width, anchor.height, corner, { x: anchor.foot.x - point.x, y: anchor.foot.y - point.y }, anchor.arrowPx),
+      };
+      const cornerX = corner === "left" ? 0 : candidate.width;
+      // A downward pointer along the rectangle edge would merge out of sight.
+      if (candidate.tip.y > 0 && Math.abs(candidate.tip.x - cornerX) < 1) continue;
+      const left = Math.min(candidate.x, candidate.x + candidate.tip.x);
+      const top = Math.min(candidate.y, candidate.y + candidate.tip.y);
+      const right = Math.max(candidate.x + candidate.width, candidate.x + candidate.tip.x);
+      const bottom = Math.max(candidate.y + candidate.height, candidate.y + candidate.tip.y);
+      if (left < 4 || right > viewport.width - 4 || top < 4 || bottom > viewport.height - 4) continue;
+      const collision = nearby.reduce((sum, obstacle) => sum + overlap(candidate, obstacle), 0) +
+        reserved.reduce((sum, obstacle) => sum + overlap(candidate, obstacle) * 4, 0) +
+        placed.reduce((sum, label) => sum + overlap(candidate, label) * 2, 0);
+      if (collision < leastOverlap || (collision === leastOverlap && (!best || point.clearanceMm > best.clearanceMm))) {
+        best = candidate;
+        leastOverlap = collision;
+      }
+    }
+    if (best) placed.push(best);
+  }
+  return placed;
+}

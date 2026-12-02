@@ -439,6 +439,17 @@ lighting, which is the viewer's, the size is saved with the setup as
 from a file shows its labels as its author saw them. A drag is one undo step;
 setups from before version 11 open at 100 %.
 
+**Space labels sit around the pedestal foot.** The closest top corner of each
+label sits on a horizontal circle 20 mm beyond the foot's outer radius. Round
+feet use their drawn radius; a rectangular foot uses a circle enclosing its
+corners. The location maximises clearance from the closest other Component
+foot among positions that keep the label clear of the projected hardware,
+other names and Panels. If the view is too crowded to fit, the layout chooses
+the least overlap while retaining the circle. A filled arrowhead merges into
+the label's closest top corner and points at its own foot. The same outline,
+arrow and acrylic colours appear in PNG exports. Station and Blueprint keep
+their existing labels.
+
 **Groups are saved with the setup.** A group (CONTEXT.md, *Group*) is a
 named set of components and frames, such as one experiment's parts when a
 table holds several, kept in the setup's top-level `groups` (scene version

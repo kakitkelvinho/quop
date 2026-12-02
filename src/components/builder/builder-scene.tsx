@@ -232,20 +232,46 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
     if (!text || rect.width === 0 || offCanvas) continue;
 
     const style = getComputedStyle(label);
+    if (style.visibility === "hidden") continue;
     const x = (rect.left - box.left) * scale;
     const y = (rect.top - box.top) * scale;
     const width = rect.width * scale;
     const height = rect.height * scale;
 
-    context.beginPath();
-    context.roundRect(x, y, width, height, (parseFloat(style.borderTopLeftRadius) || 0) * scale);
-    context.fillStyle = style.backgroundColor;
-    context.fill();
-    context.lineWidth = (parseFloat(style.borderTopWidth) || 0) * scale;
-    if (context.lineWidth > 0) {
-      context.strokeStyle = style.borderTopColor;
-      context.stroke();
+    const bubble = label.parentElement?.querySelector<SVGSVGElement>(".builderCallout__shape");
+    if (bubble) {
+      const outline = bubble.querySelector("path")!;
+      const shapeStyle = getComputedStyle(bubble);
+      const bounds = outline.getBBox();
+      const origin = bubble.getBoundingClientRect();
+      context.save();
+      context.translate((origin.left - box.left) * scale, (origin.top - box.top) * scale);
+      context.scale(scale, scale);
+      context.globalAlpha = Number(shapeStyle.opacity);
+      const gradient = context.createLinearGradient(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
+      gradient.addColorStop(0, shapeStyle.getPropertyValue("--callout-start").trim());
+      gradient.addColorStop(0.55, shapeStyle.getPropertyValue("--callout-mid").trim());
+      gradient.addColorStop(1, shapeStyle.getPropertyValue("--callout-end").trim());
+      const path = new Path2D(outline.getAttribute("d")!);
+      context.fillStyle = gradient;
+      context.fill(path);
+      context.strokeStyle = getComputedStyle(outline).stroke;
+      context.lineWidth = parseFloat(getComputedStyle(outline).strokeWidth);
+      context.lineJoin = "round";
+      context.stroke(path);
+      context.restore();
+    } else {
+      context.beginPath();
+      context.roundRect(x, y, width, height, (parseFloat(style.borderTopLeftRadius) || 0) * scale);
+      context.fillStyle = style.backgroundColor;
+      context.fill();
+      context.lineWidth = (parseFloat(style.borderTopWidth) || 0) * scale;
+      if (context.lineWidth > 0) {
+        context.strokeStyle = style.borderTopColor;
+        context.stroke();
+      }
     }
+
     context.fillStyle = style.color;
     context.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
     context.textAlign = "center";

@@ -30,6 +30,8 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 
 import type { ScenePalette } from "@/components/builder/scene-theme";
 import { BlockSymbolFaces } from "@/components/builder/block-symbol";
+import { LABEL_FOOT_NAME } from "@/components/builder/label-foot";
+import { SpaceLabel } from "@/components/builder/space-labels";
 import { HalEye, TraceRing } from "@/components/builder/theme-space-parts";
 import {
   CAVITY_LENGTH_RANGE_MM,
@@ -329,11 +331,11 @@ function Pillar({ palette, top }: { palette: ScenePalette; top: number }) {
   if (!useContext(PostsVisible)) return null;
   return (
     <group>
-      {!mounted ? <mesh position={[0, PILLAR_BASE_HEIGHT / 2, 0]}>
+      {!mounted ? <mesh name={LABEL_FOOT_NAME} position={[0, PILLAR_BASE_HEIGHT / 2, 0]}>
         <cylinderGeometry args={[13, 14.5, PILLAR_BASE_HEIGHT, 36]} />
         <Support palette={palette} />
       </mesh> : null}
-      <mesh position={[0, base + length / 2, 0]}>
+      <mesh name={mounted ? LABEL_FOOT_NAME : ""} position={[0, base + length / 2, 0]}>
         <cylinderGeometry args={[radiusMm, radiusMm, length, 32]} />
         <Support palette={palette} />
       </mesh>
@@ -353,11 +355,11 @@ function SlimRod({ palette, top }: { palette: ScenePalette; top: number }) {
   if (!useContext(PostsVisible)) return null;
   return (
     <group>
-      {!mounted ? <mesh position={[0, 2.5, 0]}>
+      {!mounted ? <mesh name={LABEL_FOOT_NAME} position={[0, 2.5, 0]}>
         <cylinderGeometry args={[9.5, 11, 5, 28]} />
         {palette.theme === "space" ? <Support palette={palette} /> : <Hardware palette={palette} />}
       </mesh> : null}
-      <mesh position={[0, (base + top) / 2, 0]}>
+      <mesh name={mounted ? LABEL_FOOT_NAME : ""} position={[0, (base + top) / 2, 0]}>
         <cylinderGeometry args={[radiusMm, radiusMm, Math.max(1, top - base), 16]} />
         {palette.theme === "space" ? <Support palette={palette} /> : <Hardware palette={palette} />}
       </mesh>
@@ -453,6 +455,7 @@ function TranslationStage({ palette, axes, color, standalone = false }: { palett
   return (
     <group>
       <RoundedBox
+        name={LABEL_FOOT_NAME}
         args={[STAGE_SIZE + 6, STAGE_BASE_MM, STAGE_SIZE + 6]}
         radius={1.5}
         smoothness={2}
@@ -687,9 +690,11 @@ function LaserPlinth({ palette, axis, length }: Pick<ModelProps, "palette" | "ax
   const blockHeight = blockTop - foot.heightMm;
   return (
     <group>
-      <Bevelled args={[foot.lengthMm, foot.heightMm, foot.widthMm]} radiusMm={2} position={[0, foot.heightMm / 2, 0]}>
-        <Support palette={palette} />
-      </Bevelled>
+      <group name={LABEL_FOOT_NAME}>
+        <Bevelled args={[foot.lengthMm, foot.heightMm, foot.widthMm]} radiusMm={2} position={[0, foot.heightMm / 2, 0]}>
+          <Support palette={palette} />
+        </Bevelled>
+      </group>
       <Bevelled args={[block.lengthMm, blockHeight, block.widthMm]} radiusMm={4} position={[0, foot.heightMm + blockHeight / 2, 0]}>
         <Support palette={palette} />
       </Bevelled>
@@ -2375,18 +2380,6 @@ function BeamOrderBadge({ order, height }: { order: number; height: number }) {
   );
 }
 
-/**
- * In Space a part's name sits low on its post, where the parts
- * standing in front hide it less than a tag above them would; a part with no
- * post carries it low on its body.
- */
-const SPACE_LABEL_HEIGHT_FRACTION = 0.4;
-const SPACE_LABEL_MIN_HEIGHT_MM = 10;
-
-function spaceLabelHeightMm(axis: number): number {
-  return Math.max(SPACE_LABEL_MIN_HEIGHT_MM, axis * SPACE_LABEL_HEIGHT_FRACTION);
-}
-
 /** how much of a faded part's opacity is left */
 const FADED_OPACITY = 0.18;
 
@@ -2642,18 +2635,28 @@ export const ComponentMesh = memo(function ComponentMesh({
           <BeamOrderBadge order={beamOrder} height={axis + top} />
         ) : null}
 
-        {showLabel && !component.host ? (
+        {showLabel && !component.host ? (palette.theme === "space" ? (
+          <SpaceLabel
+            id={component.id}
+            geometryToken={signature}
+            selected={selected}
+            hovered={hovered}
+            faded={faded}
+          >
+            {componentDisplayName(component)}
+          </SpaceLabel>
+        ) : (
           <Html
-            position={[0, palette.theme === "space" ? spaceLabelHeightMm(axis) : axis + top + 12, 0]}
+            position={[0, axis + top + 12, 0]}
             center
             zIndexRange={[0, 0]}
             className="builderHtmlLayer"
           >
-            <span className={`builderLabel${selected ? " is-selected" : ""}${faded ? " is-faded" : ""}${palette.theme === "space" ? " is-etched" : ""}`}>
+            <span className={`builderLabel${selected ? " is-selected" : ""}${faded ? " is-faded" : ""}`}>
               {componentDisplayName(component)}
             </span>
           </Html>
-        ) : null}
+        )) : null}
       </group>
       </group>
     </group>

@@ -54,6 +54,7 @@ import { BeamDistances } from "@/components/builder/beam-distances";
 import { BLUEPRINT_STYLES, BlueprintPass } from "@/components/builder/blueprint-pass";
 import { beamPoints, measureBeam } from "@/components/builder/beam-measurement";
 import { beamsHit } from "@/components/builder/beam-pick";
+import { SpaceLabels } from "@/components/builder/space-labels";
 import { ComponentMesh } from "@/components/builder/component-models";
 import type { TraceResult } from "@/components/builder/trace-scene";
 import { traceRoutes, tracedDistanceLegs } from "@/components/builder/trace-routes";
@@ -1525,6 +1526,7 @@ export default function BuilderCanvas({
       <CameraOrientationPublisher />
       {/* before the labels, so a zoom sizes them before they are placed */}
       <LabelZoom />
+      <SpaceLabels enabled={palette.theme === "space"}>
       {/* the edge colour, for the instant before the backdrop plane is placed */}
       <color attach="background" args={[palette.backdrop[2]]} />
       {blueprint ? <BlueprintPass style={BLUEPRINT_STYLES[palette.mode]} /> : null}
@@ -1812,6 +1814,7 @@ export default function BuilderCanvas({
           <></>
         )}
       </EffectComposer>
+      </SpaceLabels>
     </Canvas>
   );
 }

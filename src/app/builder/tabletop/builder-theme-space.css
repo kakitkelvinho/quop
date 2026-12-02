@@ -143,7 +143,8 @@ html[data-theme="space"] :is(.builderWhatsNew p, .builderCoach__card p, .builder
    reads over a white part (clear acrylic at night was unreadable).
    No backdrop-filter or filter: labels sit over the WebGL canvas, which
    redraws every frame, so each one would be re-blurred per frame and a
-   60-part setup dragged. The cast shadow is a box-shadow instead. */
+   60-part setup dragged. Callouts use one SVG outline so their arrowheads
+   join the plates without a seam. */
 
 html[data-theme="space"] .builderLabel {
   border: calc(1px * var(--label-size, 1)) solid rgb(255 255 255 / 0.8);
@@ -170,13 +171,67 @@ html[data-theme="space"][data-mode="dark"] .builderLabel {
   text-shadow: none;
 }
 
-/* etched low on the part's acrylic post (component-models.tsx,
-   spaceLabelHeightMm) rather than lifted above it; nudged down a little in
-   screen space so a top-down view shows it beside the part, not over it */
-html[data-theme="space"] .builderLabel.is-etched {
-  transform: translateY(calc(0.6rem * var(--label-size, 1)));
+/* The arrow and acrylic plate share one outline, so the pointer has no seam. */
+html[data-theme="space"] .builderCallout {
+  position: relative;
+  visibility: hidden;
+  width: 0;
+  height: 0;
+  --callout-start: rgb(255 255 255 / 0.8);
+  --callout-mid: rgb(196 214 228 / 0.55);
+  --callout-end: rgb(255 255 255 / 0.72);
+  --callout-edge: rgb(102 123 137 / 0.65);
+}
+
+html[data-theme="space"][data-mode="dark"] .builderCallout {
+  --callout-start: rgb(40 52 62 / 0.82);
+  --callout-mid: rgb(12 16 20 / 0.74);
+  --callout-end: rgb(40 52 62 / 0.8);
+  --callout-edge: rgb(220 235 245 / 0.6);
+}
+
+html[data-theme="space"] .builderCallout.is-selected {
+  --callout-start: rgb(255 214 120 / 0.5);
+  --callout-mid: rgb(255 200 80 / 0.2);
+  --callout-end: rgb(255 225 150 / 0.36);
+  --callout-edge: var(--look-trace);
+}
+
+html[data-theme="space"][data-mode="dark"] .builderCallout.is-selected {
+  --callout-start: rgb(70 56 12 / 0.88);
+  --callout-mid: rgb(30 24 4 / 0.82);
+  --callout-end: rgb(70 56 12 / 0.86);
+}
+
+html[data-theme="space"] .builderCallout.is-hovered {
+  --callout-edge: var(--look-trace);
+}
+
+html[data-theme="space"] .builderCallout .builderLabel.is-callout {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
   font-size: calc(0.68rem * var(--label-size, 1));
   letter-spacing: 0.08em;
+}
+
+html[data-theme="space"] .builderCallout__shape {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  stroke: var(--callout-edge);
+  stroke-width: calc(1px * var(--label-size, 1));
+  stroke-linejoin: round;
+}
+
+html[data-theme="space"] .builderCallout.is-faded .builderCallout__shape {
+  opacity: 0.18;
 }
 
 /* the selected slide is edge-lit in the trace ring's colour, so selection
