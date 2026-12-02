@@ -70,8 +70,9 @@ from the subject rather than toward it.
 
 This is the part to get right. Everything else is tuning.
 
-Each theme needs four separated bands, and the ordering matters more than the
-exact numbers:
+Station needs separated value bands, and the ordering matters more than the
+exact numbers. Space’s flat-backdrop values and support finish are described
+in “Posts” below:
 
 **Light mode**
 
@@ -100,44 +101,48 @@ In practice the dark scene's stronger key and rim lights lift a post toward
 the white bodies, so it lost its place as a separate mid-value stroke; night
 uses L\* ~49 instead, still well above the dark backdrop.
 
-## Posts are grey, and that is a decision
+## Posts: Space uses matte off-white; Station keeps grey
 
-Every part on the bench stands on a `Pillar`, currently drawn in the same
-white enamel as the instrument bodies. That is one invisible vertical stroke
-per component in light mode, and it is the largest single contributor to the
-scene reading as an undifferentiated white field.
+Contradicts the earlier **“Posts are grey”** decision, reopened because Space's
+blue acrylic supports and saturated default bodies made supports compete with
+optics and obscured component silhouettes. Space now separates them by shape,
+width and finish instead of making every support a dark stroke.
 
-The decision is **neutral mid-grey, not white and not brown.** The reasoning,
-because this will come up again:
+Space posts, pedestals and risers use `#e4e3df` in both modes, with a matte,
+non-metallic finish. The off-white avoids clipped highlights; shaded sides and
+contact shadows keep the supports visible on the white backdrop. Pillars stay
+cylindrical, with a 5 mm radius instead of 9 mm; lens rods use 2.5 mm instead of
+3 mm, and stage posts use 3.5 mm instead of 5.5 mm. Their heights and attachment
+points do not change. The laser's plinth uses the same opaque finish.
 
-**Thin elements need more contrast, not less.** A mount plate is 49 mm of
-surface; a post is a ~12 mm stroke. Contrast requirements scale inversely with
-the size of the element. A white plate at 1.03:1 is soft; a white post at
-1.03:1 is absent.
+Space bodies default to neutral light colours: `#aeb3ba` by day, because white
+on the white backdrop lost its silhouette, and `#f4f4f2` at night. Default mount,
+photodiode, objective and generic-block colours resolve to that body colour
+only when drawn in Space; saved colours remain intact. Instrument housings
+and the Beam block’s casing also use the light neutral. Absorbing fins,
+apertures and mechanical details retain their dark functional contrast. An author's custom
+colour still marks a Beam line. Glass tints, Beam colours, selection, hover
+and warnings retain their meaning.
 
-**Dark neutrals recede.** The intuition that darker means more distracting is
-backwards for achromatic elements — what draws the eye is saturation and
-brightness, not depth. A mid-grey post reads as structure the eye skips over on
-its way to the optic, which is what a post is. White posts do the opposite:
-same value as the bodies, so they compete for attention while carrying no
-information.
+Space box bevels are capped at 0.6 mm, independent of component size. Small
+boxes also clamp the radius below half their thinnest side. Bevel segment
+counts stay unchanged, so Blueprint's feature-edge detection remains valid.
 
-**Hue is spent.** Mount tint is the user's channel for marking beam lines (see
-`BUILDER.md`), and the real hardware works the same way — LIOP-TEC ships STAR
-and PLANET mounts in nine colours specifically so beam paths can be told apart.
-Any hue on the posts competes with that. A warm post beside a cool-white body
-also reads as wood or plastic rather than metal; stainless is neutral with a
-faint cool cast, which is both free and correct.
+The small circle above a Mirror or Beam cube was an **Aim waiting** indicator,
+not a general “off the Beam path” badge. Its status can mean missing incoming
+light, a missing Aim target, overlapping Reference points, or an impossible
+reflection. Space omits the visual circle; the Inspector still explains the
+status. A general off-path dim would conflate those reasons, so it is not used.
 
-The cost, stated honestly: a bench of twenty parts becomes a forest of twenty
-mid-grey verticals, which is busier than twenty invisible ones. That busyness
-is information, and the trade is worth taking. If it ever becomes too much, the
-lever is the *number* of posts on screen, not their value.
+Station retains mid-grey posts: a thin neutral stroke needs contrast against
+its studio sweep. Its posts stay `#8d9095` by day and `#6f7378` at night,
+where the stronger key and rim lights would otherwise lift them toward the
+white bodies. Station's shapes, materials and bevels remain unchanged.
 
 ## Stages
 
 The translation stages under an objective or a sample are blocks, not strokes,
-so they get their own tokens (`stage`, `stageSeam`) rather than the post grey.
+so they get their own tokens (`stage`, `stageSeam`) rather than the post colour.
 
 | theme | stage body | L\* | seams | L\* |
 |---|---|---|---|---|
@@ -156,8 +161,8 @@ metallic, so the dark backdrop doesn't mirror back into it and pull it down.
 
 **Seams carry the structure.** A light line between each plate, proud of the
 plates' rounded edges, is what makes a block read as a stack of carriages.
-They stay light in both themes for the same reason posts stay grey in both: a
-thin element needs more contrast than a surface.
+They stay light in both modes because a thin seam needs more contrast than a
+surface.
 
 A part can override the body with its own stage colour; the seams and the
 silver micrometers keep the theme's values.
@@ -202,8 +207,7 @@ glossy enamel here), but do not read it as a promise of a matte material.
 **Palette lives in `scene-theme.ts`.** The canvas cannot read CSS custom
 properties, so every scene colour is a literal there, in a light and a dark
 variant. Never hard-code a colour in the canvas that should differ by theme.
-The pillar value is the one deliberate exception worth considering, since it is
-the same in both.
+Space uses the same off-white post token in both modes.
 
 **Two themes, always.** Every change is checked in both. Light mode is where
 value collapse shows up; dark mode is where over-bright hardware does.
@@ -263,7 +267,7 @@ Whether the enamel bodies should come down slightly (L\* 96 rather than 98)
 once the sweep is darkened, or whether the sweep change alone is enough. Tune
 the sweep first and judge.
 
-Whether `Hardware` (`#a7aeb8` light) and the new pillar value should converge
+Whether Station’s `Hardware` (`#a7aeb8` light) and pillar value should converge
 into one neutral. They are doing the same job — non-optic structure — at two
 different values, and the split may be a leftover rather than a decision.
 

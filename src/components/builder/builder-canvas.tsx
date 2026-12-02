@@ -1619,7 +1619,7 @@ export default function BuilderCanvas({
                 <meshBasicMaterial color={palette.accent} transparent opacity={0.6} depthTest={false} />
               </mesh>
             ) : null}
-            {aimStatuses.get(part.id)?.kind === "waiting" ? (
+            {palette.theme !== "space" && aimStatuses.get(part.id)?.kind === "waiting" ? (
               <mesh position={[point[0], point[1] + componentRadius(part) + 8, point[2]]} rotation={[Math.PI / 2, 0, 0]}>
                 <torusGeometry args={[4, 0.8, 6, 24]} />
                 <meshBasicMaterial color={palette.accent} transparent opacity={0.85} depthTest={false} />
