@@ -1,0 +1,106 @@
+{
+  "version": 23,
+  "components": [
+    {
+      "id": "Laser",
+      "type": "laser-source",
+      "position": [
+        -180,
+        100,
+        -60
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "label": "Laser"
+    },
+    {
+      "id": "Lens on beam",
+      "type": "lens",
+      "position": [
+        0,
+        100,
+        -60
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "label": "Lens on beam"
+    },
+    {
+      "id": "Mirror on beam",
+      "type": "mirror-mount",
+      "position": [
+        140,
+        100,
+        -60
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "label": "Mirror on beam",
+      "aim": "Photodiode"
+    },
+    {
+      "id": "Photodiode",
+      "type": "photodiode",
+      "position": [
+        140,
+        100,
+        150
+      ],
+      "orientation": [
+        0,
+        -0.7071067811865475,
+        0,
+        0.7071067811865476
+      ],
+      "label": "Photodiode"
+    },
+    {
+      "id": "Mirror off beam",
+      "type": "mirror-mount",
+      "position": [
+        -110,
+        100,
+        150
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "label": "Mirror off beam"
+    },
+    {
+      "id": "Lens off beam",
+      "type": "lens",
+      "position": [
+        20,
+        100,
+        180
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "label": "Lens off beam"
+    }
+  ],
+  "beams": [],
+  "connections": [],
+  "frames": [],
+  "groups": []
+}
