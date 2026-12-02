@@ -337,6 +337,18 @@ bare crystal, with the transducer or electrodes that drive it. A single-photon
 detector is a black module on a post, with a fiber connector on its face and
 SMA outputs at the back; note SPCM or SNSPD in its label. A time tagger is
 a dark bench-top box on the table with a row of SMA inputs across its front.
+**An AOM diffracts.** Light through an AOM leaves as a straight order and a
+first order, set by the inspector's **Efficiency** (the share diffracted, 80 %
+by default) and **Order angle** (10° by default, drawn far wider than a real
+crystal's so the orders part within a bench). The transducer is on the AOM's
++z side, so sound runs toward -z and the first order leaves that way: the
+plane of diffraction lies flat on the table, and rolling the AOM 90° puts it
+upright. A beam sent back along the first order is diffracted again and leaves
+along the original input, so a double pass is built from ordinary parts: a lens
+a focal length past the AOM, then a mirror, then a cube to pick the return off.
+The engine has no quarter-wave plate yet, so that cube is 50/50 rather than
+polarizing.
+
 A Faraday isolator is a black housing with a barrel each end along the beam,
 a white arrow on top for the way light is let through (+x), and its
 rejection port on its +z side; draw the rejected light as its own beam from it.
@@ -365,7 +377,7 @@ the same connector along the same curve, curling to whichever side the other
 end is on, so it never leaves the head at a sharp angle. A cable plugs into
 an instrument's back, where its signal or power is: a camera's or a
 spectrometer's back face, a single-photon detector's SMA outputs, a laser's
-back, a delay line's drive knob, the SMA on top of an AOM or EOM (it rises
+back, a delay line's drive knob, the SMA on an AOM's +z side or on top of an EOM (it rises
 out of it and bends over), or the time tagger's front-panel input nearest
 the other end. A fibre plugs into a spectrometer's or a single-photon
 detector's fibre port. It leaves straight out of the connector before it

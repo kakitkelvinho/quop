@@ -73,6 +73,8 @@ import {
   cornerBounds,
   isRectangle,
   rectangleCorners,
+  AOM_EFFICIENCY_RANGE,
+  AOM_ORDER_ANGLE_RANGE_DEG,
   connectionDelayPs,
   connectionIndex,
   moveStopTo,
@@ -921,6 +923,28 @@ export function ComponentInspector({
           onBegin={onCheckpoint}
           onChange={(next) => onUpdate({ faradayAngleDeg: next }, false)}
         />
+      ) : null}
+      {component.type === "aom" ? (
+        <>
+          <SliderField
+            label="Efficiency"
+            value={fieldValue(component, "aomEfficiency")}
+            display={`${Math.round(fieldValue(component, "aomEfficiency") * 100)}%`}
+            range={AOM_EFFICIENCY_RANGE}
+            step={0.01}
+            onBegin={onCheckpoint}
+            onChange={(next) => onUpdate({ aomEfficiency: next }, false)}
+          />
+          <SliderField
+            label="Order angle"
+            value={fieldValue(component, "aomOrderAngleDeg")}
+            display={`${fieldValue(component, "aomOrderAngleDeg").toFixed(1)}°`}
+            range={AOM_ORDER_ANGLE_RANGE_DEG}
+            step={0.1}
+            onBegin={onCheckpoint}
+            onChange={(next) => onUpdate({ aomOrderAngleDeg: next }, false)}
+          />
+        </>
       ) : null}
       {component.type === "lens" ? (
         <>

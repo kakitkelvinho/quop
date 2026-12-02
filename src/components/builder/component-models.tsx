@@ -2047,13 +2047,14 @@ function Photodiode({ palette, color, axis, stub }: ModelProps & { stub: boolean
 
 /**
  * An acousto-optic modulator, drawn bare: the crystal with the beam along x
- * and a piezo transducer bonded on top that launches the sound wave down
- * through it. The wavefronts are faint sheets, so the grating the beam
- * diffracts off can be seen.
+ * and a piezo transducer bonded to its +z side that launches the sound wave
+ * across it toward -z. The wavefronts are faint sheets, so the grating the beam
+ * diffracts off can be seen. The transducer sits on the side so the orders part
+ * flat on the table.
  */
 function Aom({ palette, axis }: ModelProps) {
   const [length, height, width] = AOM_CRYSTAL;
-  const top = axis + height / 2;
+  const side = width / 2;
   return (
     <group>
       <Pillar palette={palette} top={axis - height / 2 - 4} />
@@ -2071,11 +2072,10 @@ function Aom({ palette, axis }: ModelProps) {
       {Array.from({ length: 5 }, (_, index) => (
         <mesh
           key={index}
-          position={[0, axis - height / 2 + ((index + 1) * height) / 6, 0]}
-          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, axis, side - ((index + 1) * width) / 6]}
           raycast={NO_RAYCAST}
         >
-          <planeGeometry args={[length - 2, width - 2]} />
+          <planeGeometry args={[length - 2, height - 2]} />
           <meshBasicMaterial
             color={ACOUSTIC_TEAL}
             transparent
@@ -2086,14 +2086,16 @@ function Aom({ palette, axis }: ModelProps) {
         </mesh>
       ))}
       {/* the transducer: a gold electrode under the black piezo slab */}
-      <mesh position={[0, top + 0.3, 0]}>
-        <boxGeometry args={[length * 0.6, 0.6, width]} />
+      <mesh position={[0, axis, side + 0.3]}>
+        <boxGeometry args={[length * 0.6, height, 0.6]} />
         <meshStandardMaterial color={GOLD} roughness={0.3} metalness={0.9} />
       </mesh>
-      <Bevelled args={[length * 0.6, 3, width]} radiusMm={0.6} position={[0, top + 2, 0]}>
+      <Bevelled args={[length * 0.6, height, 3]} radiusMm={0.6} position={[0, axis, side + 2]}>
         <Enamel color="#1b1f26" />
       </Bevelled>
-      <SmaConnector palette={palette} at={[0, top + AOM_SMA_RISE_MM, 0]} />
+      <group position={[0, axis, side + AOM_SMA_RISE_MM]} rotation={[Math.PI / 2, 0, 0]}>
+        <SmaConnector palette={palette} at={[0, 0, 0]} />
+      </group>
     </group>
   );
 }

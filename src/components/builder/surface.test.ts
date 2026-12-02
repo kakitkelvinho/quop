@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import fc from "fast-check";
 
-import { canonical, cross, dot, length, normalize, type Quat, rotate, scale, type Vec3 } from "./quaternion.ts";
+import { canonical, cross, dot, fromYawDeg, length, normalize, type Quat, rotate, scale, type Vec3 } from "./quaternion.ts";
 import {
   applyRule,
   type Aperture,
@@ -308,6 +308,7 @@ describe("placing a surface on a Component", () => {
 
   it("is the identity for the identity pose at the origin", () => {
     const surface = rectOn([0, 0, 1]);
+    const turned = fromYawDeg(90);
     const placed = placeSurface(surface, { positionMm: [0, 0, 0], orientation: [0, 0, 0, 1] });
     assertVecNear(placed.positionMm, surface.positionMm);
     assertVecNear(placed.normal, surface.normal);
@@ -317,7 +318,8 @@ describe("placing a surface on a Component", () => {
     fc.assert(
       fc.property(quat, point, unitVec, (q, at, d) => {
         const surface = mirrorAtOrigin();
-        const placed = placeSurface(surface, { positionMm: at, orientation: q });
+        const turned = fromYawDeg(90);
+    const placed = placeSurface(surface, { positionMm: at, orientation: q });
         assertVecNear(reflectDirection(rotate(q, d), placed.normal), rotate(q, reflectDirection(d, surface.normal)), 1e-8);
       }),
     );
@@ -346,5 +348,58 @@ describe("makeSurface", () => {
     assert.throws(() => makeSurface({ ...base, aperture: { kind: "rect", widthMm: 1, heightMm: 1, widthAxis: [0, 0, 2] } }), /unit length/);
     assert.throws(() => makeSurface({ ...base, rule: { kind: "split", reflectance: 0.7, transmittance: 0.7 } }), /R \+ T/);
     assert.throws(() => makeSurface({ ...base, rule: { kind: "split", reflectance: -0.1, transmittance: 0.5 } }), /R, T/);
+  });
+});
+
+describe("diffraction", () => {
+  const acoustic: Vec3 = [0, 0, 1];
+  const diffract = (efficiency: number, orderShift = 0.02): SurfaceRule => ({ kind: "diffract", acousticAxis: acoustic, orderShift, efficiency });
+  const head: TracedBeam = { originMm: [-10, 0, 0], direction: [1, 0, 0], power: 1 };
+
+  it("shares the power between the straight order and the first order, and never makes any", () => {
+    fc.assert(fc.property(fc.double({ min: 0.001, max: 0.999, noNaN: true }), power, (efficiency, incoming) => {
+      const out = applyRule(diffract(efficiency), [1, 0, 0], { ...head, power: incoming }, [0, 0, 0]);
+      assert.equal(out.length, 2);
+      assertNear(out[0].power + out[1].power, incoming, 1e-9);
+      assertNear(out[1].power, incoming * efficiency, 1e-9);
+    }));
+  });
+
+  it("sends the straight order on unchanged and tilts the first order along the acoustic axis", () => {
+    const [straight, first] = applyRule(diffract(0.8), [1, 0, 0], head, [0, 0, 0]);
+    assertVecNear(straight.direction, [1, 0, 0]);
+    assertNear(length(first.direction), 1);
+    assertNear(Math.atan2(first.direction[2], first.direction[0]), 0.02, 1e-4);
+  });
+
+  it("drops a branch with no power: efficiency 0 leaves one beam, efficiency 1 leaves one", () => {
+    assert.equal(applyRule(diffract(0), [1, 0, 0], head, [0, 0, 0]).length, 1);
+    const all = applyRule(diffract(1), [1, 0, 0], head, [0, 0, 0]);
+    assert.equal(all.length, 1);
+    assertNear(all[0].power, 1);
+  });
+
+  it("sends a first order that a mirror turns straight back out along the input", () => {
+    const [, first] = applyRule(diffract(0.8), [1, 0, 0], head, [0, 0, 0]);
+    const back: TracedBeam = { originMm: [100, 0, 0], direction: [-first.direction[0], -first.direction[1], -first.direction[2]], power: first.power };
+    const second = applyRule(diffract(0.8), [1, 0, 0], back, [0, 0, 0]).at(-1)!;
+    assert.ok(second.direction[0] < -0.9999, "leaves toward -x");
+    assertNear(second.direction[2], 0, 1e-3);
+  });
+
+  it("turns its acoustic axis with the Component", () => {
+    const surface = makeSurface({ positionMm: [0, 0, 0], normal: [1, 0, 0], aperture: { kind: "circle", radiusMm: 5 }, rule: diffract(0.5) });
+    const turned = fromYawDeg(90);
+    const placed = placeSurface(surface, { positionMm: [0, 0, 0], orientation: turned });
+    assert.equal(placed.rule.kind, "diffract");
+    if (placed.rule.kind === "diffract") assertVecNear(placed.rule.acousticAxis, rotate(turned, acoustic), 1e-9);
+  });
+
+  it("refuses an acoustic axis along the beam, a negative shift, or an efficiency outside [0, 1]", () => {
+    const build = (rule: SurfaceRule) => () => makeSurface({ positionMm: [0, 0, 0], normal: [1, 0, 0], aperture: { kind: "circle", radiusMm: 5 }, rule });
+    assert.throws(build({ kind: "diffract", acousticAxis: [1, 0, 0], orderShift: 0.02, efficiency: 0.5 }));
+    assert.throws(build(diffract(0.5, -0.01)));
+    assert.throws(build(diffract(1.2)));
+    assert.doesNotThrow(build(diffract(0.5)));
   });
 });
