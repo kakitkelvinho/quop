@@ -170,13 +170,39 @@ html[data-theme="space"][data-mode="dark"] .builderLabel {
   text-shadow: none;
 }
 
-/* etched low on the part's acrylic post (component-models.tsx,
-   spaceLabelHeightMm) rather than lifted above it; nudged down a little in
-   screen space so a top-down view shows it beside the part, not over it */
-html[data-theme="space"] .builderLabel.is-etched {
-  transform: translateY(calc(0.6rem * var(--label-size, 1)));
+/* Screen-space callouts clear the component silhouette as the camera turns. */
+html[data-theme="space"] .builderCallout {
+  position: relative;
+  visibility: hidden;
+  width: 0;
+  height: 0;
+}
+
+html[data-theme="space"] .builderLabel.is-callout {
+  position: absolute;
+  top: 0;
+  left: 0;
   font-size: calc(0.68rem * var(--label-size, 1));
   letter-spacing: 0.08em;
+}
+
+html[data-theme="space"] .builderCallout__line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  stroke: var(--look-phosphor);
+  stroke-width: 1;
+  opacity: 0.38;
+}
+
+html[data-theme="space"] :is(.builderCallout.is-selected, .builderCallout.is-hovered) .builderCallout__line {
+  stroke: var(--look-trace);
+  opacity: 0.8;
+}
+
+html[data-theme="space"] .builderCallout.is-faded .builderCallout__line {
+  opacity: 0.18;
 }
 
 /* the selected slide is edge-lit in the trace ring's colour, so selection

@@ -231,10 +231,27 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
     if (!text || rect.width === 0 || offCanvas) continue;
 
     const style = getComputedStyle(label);
+    if (style.visibility === "hidden") continue;
     const x = (rect.left - box.left) * scale;
     const y = (rect.top - box.top) * scale;
     const width = rect.width * scale;
     const height = rect.height * scale;
+
+    const leader = label.parentElement?.querySelector<SVGLineElement>(".builderCallout__line line");
+    if (leader) {
+      const origin = leader.ownerSVGElement!.getBoundingClientRect();
+      const lineStyle = getComputedStyle(leader);
+      context.save();
+      context.globalAlpha = Number(getComputedStyle(leader.ownerSVGElement!).opacity);
+      context.strokeStyle = lineStyle.stroke;
+      context.lineWidth = parseFloat(lineStyle.strokeWidth) * scale;
+      context.beginPath();
+      context.moveTo((origin.left - box.left) * scale, (origin.top - box.top) * scale);
+      context.lineTo((origin.left - box.left + Number(leader.getAttribute("x2"))) * scale,
+        (origin.top - box.top + Number(leader.getAttribute("y2"))) * scale);
+      context.stroke();
+      context.restore();
+    }
 
     context.beginPath();
     context.roundRect(x, y, width, height, (parseFloat(style.borderTopLeftRadius) || 0) * scale);

@@ -28,3 +28,87 @@ test("Space draws part labels as acrylic slides in Gillius", async ({ page }) =>
   await expect(label).toHaveCSS("backdrop-filter", "none");
   await expect(label).toHaveCSS("filter", "none");
 });
+
+test("Space callouts clear neighbouring names and panels through camera changes", async ({ page }) => {
+  test.setTimeout(60_000);
+  const { readFileSync } = await import("node:fs");
+  const setup = JSON.parse(readFileSync("docs/reviews/space-label-callouts/setup.json", "utf8"));
+  setup.labelScale = 1.5;
+  await page.addInitScript((setup) => {
+    localStorage.setItem("site-theme", "space");
+    localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));
+  }, setup);
+  await page.goto("builder/tabletop/");
+  const gotIt = page.getByRole("button", { name: "Got it", exact: true });
+  if (await gotIt.isVisible()) await gotIt.click();
+  await expect(page.locator(".builderLabel.is-callout")).toHaveCount(6);
+  await page.evaluate(() => document.fonts.ready);
+
+  const checkPlacement = async () => {
+    await expect.poll(() => page.evaluate(() => {
+      const labels = [...document.querySelectorAll(".builderLabel.is-callout")].map((label) => label.getBoundingClientRect());
+      const panels = [...document.querySelectorAll(".builderIsland, .builderStatusBar")].map((panel) => panel.getBoundingClientRect());
+      const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      return labels.every((label, i) => label.width > 0 && label.left >= 0 && label.right <= innerWidth && label.top >= 0 && label.bottom <= innerHeight &&
+        labels.every((other, j) => i === j || !overlaps(label, other)) && panels.every((panel) => !overlaps(label, panel)));
+    })).toBe(true);
+    const lines = await page.locator(".builderCallout__line line").evaluateAll((lines) => lines.map((line) => Math.hypot(Number(line.getAttribute("x2")), Number(line.getAttribute("y2")))));
+    expect(lines.every((length) => length > 10)).toBe(true);
+  };
+  await checkPlacement();
+  await page.getByRole("button", { name: "Camera", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+  await checkPlacement();
+  const svg = await page.locator(".builderCallout__line").first().boundingBox();
+  await page.mouse.click(svg!.x, svg!.y);
+  await expect(page.locator(".builderCallout.is-selected")).toHaveCount(1);
+  await checkPlacement();
+  await page.getByRole("button", { name: /Theme: Space/ }).click();
+  await page.getByRole("menuitemradio", { name: "Station", exact: true }).click();
+  await expect(page.locator(".builderCallout")).toHaveCount(0);
+  await expect(page.locator(".builderLabel")).toHaveCount(6);
+});
+
+test("PNG export includes Space connector lines", async ({ page }) => {
+  const { readFileSync } = await import("node:fs");
+  const setup = JSON.parse(readFileSync("docs/reviews/space-label-callouts/setup.json", "utf8"));
+  await page.addInitScript((setup) => {
+    localStorage.setItem("site-theme", "space");
+    localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));
+  }, setup);
+  await page.goto("builder/tabletop/");
+  await expect.poll(() => page.locator(".builderCallout__line line").first().getAttribute("x2")).not.toBe("0");
+  await page.getByRole("button", { name: "QUOP", exact: true }).click();
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: /^\.png/ }).click();
+  const download = await downloaded;
+  const png = readFileSync((await download.path())!).toString("base64");
+  const changed = await page.evaluate(async (png) => {
+    const source = document.querySelector<HTMLCanvasElement>(".builderCanvasHost canvas")!;
+    const rect = source.getBoundingClientRect();
+    const scale = source.width / rect.width;
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const exported = document.createElement("canvas");
+    exported.width = source.width; exported.height = source.height;
+    const context = exported.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const original = document.createElement("canvas");
+    original.width = source.width; original.height = source.height;
+    const originalContext = original.getContext("2d")!;
+    originalContext.drawImage(source, 0, 0);
+    const line = document.querySelector<SVGLineElement>(".builderCallout__line line")!;
+    const origin = line.ownerSVGElement!.getBoundingClientRect();
+    const dx = Number(line.getAttribute("x2"));
+    const dy = Number(line.getAttribute("y2"));
+    return [0.5, 0.65, 0.8].some((fraction) => {
+      const x = Math.round((origin.left - rect.left + dx * fraction) * scale);
+      const y = Math.round((origin.top - rect.top + dy * fraction) * scale);
+      const a = context.getImageData(x - 1, y - 1, 3, 3).data;
+      const b = originalContext.getImageData(x - 1, y - 1, 3, 3).data;
+      return a.some((channel, i) => Math.abs(channel - b[i]) > 10);
+    });
+  }, png);
+  expect(changed).toBe(true);
+});

@@ -30,6 +30,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 
 import type { ScenePalette } from "@/components/builder/scene-theme";
 import { BlockSymbolFaces } from "@/components/builder/block-symbol";
+import { SpaceLabel } from "@/components/builder/space-labels";
 import { HalEye, TraceRing } from "@/components/builder/theme-space-parts";
 import {
   CAVITY_LENGTH_RANGE_MM,
@@ -2376,9 +2377,7 @@ function BeamOrderBadge({ order, height }: { order: number; height: number }) {
 }
 
 /**
- * In Space a part's name sits low on its post, where the parts
- * standing in front hide it less than a tag above them would; a part with no
- * post carries it low on its body.
+ * Space callouts attach low on the post so their leaders stay below the optics.
  */
 const SPACE_LABEL_HEIGHT_FRACTION = 0.4;
 const SPACE_LABEL_MIN_HEIGHT_MM = 10;
@@ -2642,18 +2641,30 @@ export const ComponentMesh = memo(function ComponentMesh({
           <BeamOrderBadge order={beamOrder} height={axis + top} />
         ) : null}
 
-        {showLabel && !component.host ? (
+        {showLabel && !component.host ? (palette.theme === "space" ? (
+          <SpaceLabel
+            id={component.id}
+            heightMm={spaceLabelHeightMm(axis)}
+            topMm={axis + top - spaceLabelHeightMm(axis)}
+            radiusMm={radius}
+            selected={selected}
+            hovered={hovered}
+            faded={faded}
+          >
+            {componentDisplayName(component)}
+          </SpaceLabel>
+        ) : (
           <Html
-            position={[0, palette.theme === "space" ? spaceLabelHeightMm(axis) : axis + top + 12, 0]}
+            position={[0, axis + top + 12, 0]}
             center
             zIndexRange={[0, 0]}
             className="builderHtmlLayer"
           >
-            <span className={`builderLabel${selected ? " is-selected" : ""}${faded ? " is-faded" : ""}${palette.theme === "space" ? " is-etched" : ""}`}>
+            <span className={`builderLabel${selected ? " is-selected" : ""}${faded ? " is-faded" : ""}`}>
               {componentDisplayName(component)}
             </span>
           </Html>
-        ) : null}
+        )) : null}
       </group>
       </group>
     </group>

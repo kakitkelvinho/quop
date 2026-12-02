@@ -432,6 +432,15 @@ lighting, which is the viewer's, the size is saved with the setup as
 from a file shows its labels as its author saw them. A drag is one undo step;
 setups from before version 11 open at 100 %.
 
+**Space labels sit beside Components.** A thin leader attaches each name low on
+its post or body. Callouts prefer the right, trying the left and nearby vertical
+positions to clear Component silhouettes, other names and Panels. Selected and
+hovered Components get first choice of space. Placement follows the camera,
+label size and Panel movement; leaders also appear in PNG exports. At extreme
+zoom or in very dense views, placement keeps names within the view and chooses
+the least overlap from nearby positions. Station and Blueprint keep their
+existing labels.
+
 **Groups are saved with the setup.** A group (CONTEXT.md, *Group*) is a
 named set of components and frames, such as one experiment's parts when a
 table holds several, kept in the setup's top-level `groups` (scene version
