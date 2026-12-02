@@ -1,6 +1,7 @@
 "use client";
 
 import type { ThreeEvent } from "@react-three/fiber";
+import { connectionRouteOffset } from "@/components/builder/connection-geometry";
 import {
   useCallback,
   useEffect,
@@ -390,6 +391,7 @@ export default function BuilderScene() {
   }, [traced]);
   const [trayOpen, setTrayOpen] = useState(false);
 
+  const connectionDragRef = useRef<{ id: string; grab: Corner; origin: Corner; started: boolean } | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const turnRef = useRef<TurnState | null>(null);
   // the turn in flight, for drawing: its centre and how far it has gone
@@ -700,6 +702,25 @@ export default function BuilderScene() {
 
   const handleSurfaceDrag = useCallback(
     (x: number, z: number, event: PointerEvent) => {
+      const connectionDrag = connectionDragRef.current;
+      if (connectionDrag) {
+        const connection = sceneRef.current.connections.find(({ id }) => id === connectionDrag.id);
+        const from = connection && componentById(sceneRef.current.components, connection.from);
+        const to = connection && componentById(sceneRef.current.components, connection.to);
+        if (!connection || !from || !to) return;
+        const delta = connectionRouteOffset(from, to, x - connectionDrag.grab[0], z - connectionDrag.grab[1]);
+        const alongMm = Math.round((connectionDrag.origin[0] + delta[0]) * 100) / 100;
+        const acrossMm = Math.round((connectionDrag.origin[1] + delta[1]) * 100) / 100;
+        const routeOffsetMm: Corner = clampToTable(alongMm, acrossMm);
+        const current = connection.routeOffsetMm ?? [0, 0];
+        if (Math.hypot(routeOffsetMm[0] - current[0], routeOffsetMm[1] - current[1]) < 0.1) return;
+        if (!connectionDrag.started) {
+          connectionDrag.started = true;
+          api.commitCheckpoint(sceneRef.current);
+        }
+        api.updateConnection(connection.id, { routeOffsetMm }, false);
+        return;
+      }
       const slide = slideRef.current;
       if (slide) {
         const component = componentById(sceneRef.current.components, slide.id);
@@ -852,6 +873,11 @@ export default function BuilderScene() {
 
   useEffect(() => {
     const endDrag = (event: PointerEvent) => {
+      if (connectionDragRef.current) {
+        connectionDragRef.current = null;
+        setDragging(false);
+        return;
+      }
       if (slideRef.current) {
         slideRef.current = null;
         setSliding(false);
@@ -896,6 +922,12 @@ export default function BuilderScene() {
       // while placing or picking parts, the click goes on to the part or the table behind
       if (event.nativeEvent.button !== 0 || (editMode.kind !== "idle" && editMode.kind !== "group-pick")) return;
       event.stopPropagation();
+      const connection = sceneRef.current.connections.find((entry) => entry.id === id);
+      const grab = tablePoint(event.ray);
+      if (connection && grab) {
+        connectionDragRef.current = { id, grab, origin: connection.routeOffsetMm ?? [0, 0], started: false };
+        setDragging(true);
+      }
       setSelectedConnectionId(id);
       setSelectedFrameId(null);
       setSelection([]);

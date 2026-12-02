@@ -185,7 +185,8 @@ graph LR
 | `beam-distances.tsx` | Per-leg length labels drawn along a selected beam. |
 | `beam-pick.ts` | Which beam a click picks when beams overlap. |
 | `connection-jacks.ts` | Where a fibre or cable plugs into each part kind. |
-| `connection-path.tsx` | Draws a fibre or cable as a tube between jacks. |
+| `connection-geometry.ts` | Builds a connection route and converts its saved middle offset between endpoint and table directions. |
+| `connection-path.tsx` | Draws a connection tube, picking surface, label and selected route handle. |
 | `frame-drawing.ts` | Drawing a frame by clicking its corners. |
 | `use-frame-drawing.ts` | Canvas-press handling while a frame is being drawn. |
 | `frame-reshape.ts` | Reshaping a frame by dragging a side or corner, kept valid. |

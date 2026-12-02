@@ -381,7 +381,12 @@ back, a delay line's drive knob, the SMA on an AOM's +z side or on top of an EOM
 out of it and bends over), or the time tagger's front-panel input nearest
 the other end. A fibre plugs into a spectrometer's or a single-photon
 detector's fibre port. It leaves straight out of the connector before it
-droops to the table. A connection has its own colour and an optional label.
+droops to the table. Drag the tube, or the middle handle shown when selected,
+to move its table route around components while both ends stay attached.
+**Reset route** in its inspector restores the automatic bend. Moving a route
+is one undo step, and the route is saved with the setup from version 25.
+The route follows its endpoints when the setup is moved or turned.
+A connection has its own colour and an optional label.
 Its length, in metres, is optional too, and it is the only length it has: the
 drawn route is not measured. With a length, the inspector shows the delay:
 L·n/c along a fibre (n defaults to 1.468, a silica fibre) and L/(VF·c) along
@@ -692,7 +697,7 @@ and stay put. The geometry is `panel-geometry.ts`, the arrangement
 | Hide, show, reorder or delete a frame | The eye and trash buttons on its row in the Frames box; drag the row to a new place (or focus it and press `Alt+↑` / `Alt+↓`). A hidden frame isn't drawn or exported; its row stays, dimmed. One undo step |
 | Edit a beam's path | Select it; in its stop list, drag a stop's row to a new place (the rows open a gap where it will land; `Esc` cancels; a focused row also moves with `Alt+↑` / `Alt+↓`), or remove it (a beam keeps 2 stops). A drop or move that would put the same part twice in a row is refused, and says why. **Add stops**, then click parts to add them to the end in click order (a part already on the beam comes back as a revisit; the last stop can't follow itself); `Enter` / `Esc` to finish |
 | Connect two parts | + → Cable; pick Fibre or Cable, click the part it leaves from, then the part it goes to |
-| Select a connection | Click its tube on the table. In its inspector an empty length means unknown, so clearing the field removes the length and the delay |
+| Select or move a connection | Click its tube on the table; drag the tube or its selected middle handle to move the route. Reset route in the inspector restores its automatic bend. In its inspector an empty length means unknown, so clearing the field removes the length and the delay |
 | Group parts | Select them and press **Group** in their inspector or `⌘G` (`Ctrl G`), or with no parts selected, `⌘G` on a selected frame; or, with no groups yet, the empty Groups slot on the rail starts group mode: ⌘ click or ⌘ drag to pick, `Enter` to group, `Esc` to cancel. Either way, a "Group n" row appears in the Groups box with its name ready to type. One undo step |
 | Select, hide or ungroup a group | Its row in the Groups box: press it to select its parts, the eye to hide or show it (a part in two groups stays drawn until both are hidden; a beam until all its stops are), ⋯ → Delete group, or **Ungroup** in the inspector while its parts are selected, to ungroup. Hover the row to see its members ringed on the table |
 | Save a group as its own file | ⋯ → Export group… on its row downloads `<name>.json`, a setup of its own: its parts and frames, every beam whose every stop is in it and every connection with both ends in it, the group itself (shown, even if hidden on the table) and the setup's label size, all at the same positions and ids. A beam or connection through a part outside the group is left out, and the status line names it and the parts outside; add those parts to the group to keep it. A particle whose trap is outside is saved loose where it stands, and named too |
@@ -809,7 +814,8 @@ file in another wrapping.
 | `src/components/builder/component-models.tsx` | The 3D part models |
 | `src/components/builder/builder-canvas.tsx` | Canvas, camera fit, lighting, backdrop, table, beams, post effects |
 | `src/components/builder/frame-mesh.tsx` | A frame: flat fill of its outline, one edge strip per side, label, and the edge strips that take a press |
-| `src/components/builder/connection-path.tsx` | A fibre or cable's route from part to table to part, and its tube |
+| `src/components/builder/connection-geometry.ts` | A fibre or cable's route and movable middle, keeping its connector leads attached |
+| `src/components/builder/connection-path.tsx` | A connection's tube, picking surface, label and selected route handle |
 | `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP and + menus, the dock and Show, Share and the ? menu, mode badge, lists, the panel rail, the camera, the setup brief and JSON panels |
 | `src/components/builder/corner-fan.tsx` | A corner menu: a column of boxes that unfolds from its trigger along the edge, a keyboard menu |
 | `src/components/builder/file-fan.tsx` | The QUOP mark's file menu |
@@ -832,6 +838,5 @@ file in another wrapping.
 - Marking a beam line, by tinting its mounts the beam's colour, is up to you.
   Nothing enforces it.
 - There are no ruler or dimension annotations yet.
-- A fibre or cable's route across the table is drawn for you and can pass
-  under other parts. Its delay comes from the length you type, not from the
-  route.
+- A fibre or cable can pass under other parts; moving its route is up to you.
+  Its delay comes from the length you type, not from the route.

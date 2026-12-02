@@ -61,3 +61,7 @@ before files were versioned (`beamsplitter`, `pbs-cube`), which open as beam cub
 
 v24 saves an AOM's diffraction efficiency and the angle between its orders.
 Older AOMs keep neither and open at 80 % and 10°.
+
+v25 saves an optional connection `routeOffsetMm`, `[along, across]` in mm
+relative to the direction from its first Component to its second. Older
+connections retain their automatic route with no offset.

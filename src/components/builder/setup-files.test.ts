@@ -39,6 +39,7 @@ const FIXTURES = [
   "setup-v22.json",
   "setup-v23.json",
   "setup-v24.json",
+  "setup-v25.json",
 ];
 
 /** Older files name beam cubes these ways; they open as beam cubes. */

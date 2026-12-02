@@ -13,6 +13,7 @@ import {
   parseScene,
   SCENE_VERSION,
   settleAngles,
+  serializeScene,
   switchConnectionKind,
 } from "./types.ts";
 
@@ -134,5 +135,28 @@ describe("a photodiode at the end of a connection", () => {
   it("keeps the yaw it was turned to by hand, where a beam over the same parts would aim it", () => {
     assert.equal(yaw(settleAngles(scene([]))), 135);
     assert.equal(yaw(settleAngles(scene([["fc", "pd"]]))), 0);
+  });
+});
+
+
+describe("saving a moved connection route", () => {
+  const open = (routeOffsetMm?: unknown) => parseScene({
+    version: SCENE_VERSION,
+    components: [part("a", "fiber-collimator", -200, 0), part("b", "photodiode", 200, 0)],
+    connections: [fibre("a", "b", { lengthM: 2, ...(routeOffsetMm === undefined ? {} : { routeOffsetMm: routeOffsetMm as [number, number] }) })],
+  })!;
+
+  it("keeps the offset and delay through save and reopen", () => {
+    const setup = open([80, -160]);
+    const reopened = parseScene(JSON.parse(serializeScene(setup)))!;
+    assert.deepEqual(reopened.connections[0].routeOffsetMm, [80, -160]);
+    assert.equal(connectionDelayPs(reopened.connections[0]), connectionDelayPs(open().connections[0]));
+  });
+
+  it("keeps the automatic route for older setups and malformed offsets", () => {
+    for (const offset of [undefined, [], [20], [20, 30, 40], [NaN, 0], [0, Infinity], "bad"]) {
+      assert.equal(open(offset).connections[0].routeOffsetMm, undefined);
+    }
+    assert.deepEqual(open([1e8, -1e8]).connections[0].routeOffsetMm, [5000, -5000]);
   });
 });
