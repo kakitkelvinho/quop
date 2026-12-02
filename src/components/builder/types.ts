@@ -350,10 +350,10 @@ export type BuilderSceneData = {
 export const DEFAULT_MOUNT_COLOR = "#8b1e3f";
 export const DEFAULT_FOCAL_LENGTH_MM = 100;
 export const DEFAULT_AOM_EFFICIENCY = 0.8;
-/** drawn larger than a real 80 MHz crystal's ~0.7°, so the two orders part within a bench */
-export const DEFAULT_AOM_ORDER_ANGLE_DEG = 2;
+/** a schematic angle, far wider than a real 80 MHz crystal's ~0.7°, so the two orders are plainly two beams on screen */
+export const DEFAULT_AOM_ORDER_ANGLE_DEG = 10;
 export const AOM_EFFICIENCY_RANGE: [number, number] = [0, 1];
-export const AOM_ORDER_ANGLE_RANGE_DEG: [number, number] = [0.1, 10];
+export const AOM_ORDER_ANGLE_RANGE_DEG: [number, number] = [0.1, 30];
 export const DEFAULT_CAVITY_LENGTH_MM = 50;
 export const DEFAULT_BLOCK_COLOR = "#3b4a6b";
 export const BLOCK_SIZE_MM: Vec3 = [30, 30, 30];

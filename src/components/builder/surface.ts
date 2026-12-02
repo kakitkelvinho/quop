@@ -27,10 +27,10 @@ export type SurfaceRule =
   /**
    * An acousto-optic crystal. Light that is not diffracted goes straight on;
    * `efficiency` of it leaves as the first order, its direction shifted by
-   * `orderShiftRad` along `acousticAxis` (momentum conservation: k' = k + K, so a
+   * `orderShift` along `acousticAxis` (the tangent of the angle between the orders, for a beam square to it) (momentum conservation: k' = k + K, so a
    * beam sent back along the first order is shifted again and leaves along the input).
    */
-  | { kind: "diffract"; acousticAxis: Vec3; orderShiftRad: number; efficiency: number }
+  | { kind: "diffract"; acousticAxis: Vec3; orderShift: number; efficiency: number }
   // R and T are power fractions; R + T = 1 when lossless, less when the surface absorbs.
   | { kind: "split"; reflectance: number; transmittance: number; polarizing?: true };
 
@@ -87,11 +87,11 @@ export function makeSurface(surface: Surface): Surface {
     throw new Error("optic axis must be unit length and transverse to its normal");
   }
   if (rule.kind === "diffract") {
-    const { acousticAxis, orderShiftRad, efficiency } = rule;
+    const { acousticAxis, orderShift, efficiency } = rule;
     if (Math.abs(length(acousticAxis) - 1) > UNIT_TOLERANCE || Math.abs(dot(acousticAxis, normal)) > UNIT_TOLERANCE) {
       throw new Error("acoustic axis must be unit length and transverse to its normal");
     }
-    if (!(Number.isFinite(orderShiftRad) && orderShiftRad >= 0 && orderShiftRad < 0.5)) throw new Error("order shift must be a small non-negative angle");
+    if (!(Number.isFinite(orderShift) && orderShift >= 0 && orderShift < 1)) throw new Error("order shift must be a non-negative tangent below 1, an angle under 45°");
     if (!(efficiency >= 0 && efficiency <= 1)) throw new Error("diffraction efficiency must be in [0, 1]");
   }
   if (rule.kind === "pass" && rule.waveplate && !Number.isFinite(rule.waveplate.retardanceRad)) {
@@ -189,7 +189,7 @@ export function applyRule(rule: SurfaceRule, normal: Vec3, beam: TracedBeam, hit
       return [leaving(direction, 1, beam.field ? transportField(beam.field, beam.direction, direction) : undefined)];
     }
     case "diffract": {
-      const first = normalize(add(beam.direction, scale(rule.acousticAxis, rule.orderShiftRad)));
+      const first = normalize(add(beam.direction, scale(rule.acousticAxis, rule.orderShift)));
       return [
         ...(rule.efficiency < 1 ? [leaving(beam.direction, 1 - rule.efficiency)] : []),
         ...(rule.efficiency > 0 ? [leaving(first, rule.efficiency, beam.field ? transportField(beam.field, beam.direction, first) : undefined)] : []),

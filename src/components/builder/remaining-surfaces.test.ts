@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { adjoint, multiplyJones, IDENTITY_JONES } from "./jones.ts";
 import { interact, type Surface, type TracedBeam } from "./surface.ts";
-import { COMPONENT_SPECS, delaySetting, newComponent, type ComponentType } from "./types.ts";
+import { COMPONENT_SPECS, DEFAULT_AOM_ORDER_ANGLE_DEG, delaySetting, newComponent, type ComponentType } from "./types.ts";
 
 function surfaces(type: ComponentType): Surface[] {
   const declaration = COMPONENT_SPECS[type].surfaces;
@@ -46,7 +46,7 @@ describe("surfaces for every Component kind", () => {
   it("splits light at an AOM into a straight order and a first order that leaves toward -z", () => {
     const [straight, first] = interact(surfaces("aom")[0], beam(1))!.outgoing;
     assert.deepEqual(straight.direction, [1, 0, 0]);
-    assert.ok(first.direction[2] < 0 && first.direction[0] > 0.99);
+    assert.ok(Math.abs(Math.atan2(-first.direction[2], first.direction[0]) * 180 / Math.PI - DEFAULT_AOM_ORDER_ANGLE_DEG) < 1e-9);
     assert.ok(Math.abs(straight.power + first.power - 1) < 1e-12);
     assert.ok(Math.abs(first.power - 0.8) < 1e-12);
   });

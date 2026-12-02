@@ -58,7 +58,7 @@ Some types read fields of their own; leave them out to take the default:
 - `mirrorPhaseDeg` (`mirror-mount` only): degrees of relative S/P phase added by a Mirror; default 0. Enter a measured value for the light and coating in use.
 - `faradayAngleDeg` (`faraday-rotator` only): degrees of non-reciprocal polarization rotation by a standalone Faraday rotator; default 45.
 - `aomEfficiency` (`aom` only): the fraction of the light an AOM diffracts into its first order, 0–1; default 0.8. The rest goes straight on.
-- `aomOrderAngleDeg` (`aom` only): degrees between an AOM's straight and first orders, 0.1–10; default 2. The first order leaves toward -z in the AOM's own frame, the side opposite its transducer. Light sent back along the first order is diffracted again and leaves along the original input, which is how a double pass works.
+- `aomOrderAngleDeg` (`aom` only): degrees between an AOM's straight and first orders, 0.1–30; default 10. The first order leaves toward -z in the AOM's own frame, the side opposite its transducer. Light sent back along the first order is diffracted again and leaves along the original input, which is how a double pass works.
 - `aim` (`mirror-mount` and `beam-splitter` only): the id of the Component this Mirror or Beam cube sends its reflected light toward. The Tabletop derives its orientation from incoming light and this target; leave it out to use a 45° fold.
 - `fold` (`mirror-mount` and `beam-splitter` only): `1` or `-1`, choosing the side of an unaimed 45° fold; default `1`. Press F to flip it.
 - `free` (`mirror-mount` and `beam-splitter` only): `true` keeps an unaimed Mirror or Beam cube at its hand-turned orientation until it is aimed or snapped back to 45°.

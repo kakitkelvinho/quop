@@ -353,7 +353,7 @@ describe("makeSurface", () => {
 
 describe("diffraction", () => {
   const acoustic: Vec3 = [0, 0, 1];
-  const diffract = (efficiency: number, orderShiftRad = 0.02): SurfaceRule => ({ kind: "diffract", acousticAxis: acoustic, orderShiftRad, efficiency });
+  const diffract = (efficiency: number, orderShift = 0.02): SurfaceRule => ({ kind: "diffract", acousticAxis: acoustic, orderShift, efficiency });
   const head: TracedBeam = { originMm: [-10, 0, 0], direction: [1, 0, 0], power: 1 };
 
   it("shares the power between the straight order and the first order, and never makes any", () => {
@@ -397,7 +397,7 @@ describe("diffraction", () => {
 
   it("refuses an acoustic axis along the beam, a negative shift, or an efficiency outside [0, 1]", () => {
     const build = (rule: SurfaceRule) => () => makeSurface({ positionMm: [0, 0, 0], normal: [1, 0, 0], aperture: { kind: "circle", radiusMm: 5 }, rule });
-    assert.throws(build({ kind: "diffract", acousticAxis: [1, 0, 0], orderShiftRad: 0.02, efficiency: 0.5 }));
+    assert.throws(build({ kind: "diffract", acousticAxis: [1, 0, 0], orderShift: 0.02, efficiency: 0.5 }));
     assert.throws(build(diffract(0.5, -0.01)));
     assert.throws(build(diffract(1.2)));
     assert.doesNotThrow(build(diffract(0.5)));

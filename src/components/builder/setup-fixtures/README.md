@@ -60,4 +60,4 @@ before files were versioned (`beamsplitter`, `pbs-cube`), which open as beam cub
   hold; if the test fails on one, the parser is what broke.
 
 v24 saves an AOM's diffraction efficiency and the angle between its orders.
-Older AOMs keep neither and open at 80 % and 2°.
+Older AOMs keep neither and open at 80 % and 10°.

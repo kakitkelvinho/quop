@@ -339,7 +339,7 @@ SMA outputs at the back; note SPCM or SNSPD in its label. A time tagger is
 a dark bench-top box on the table with a row of SMA inputs across its front.
 **An AOM diffracts.** Light through an AOM leaves as a straight order and a
 first order, set by the inspector's **Efficiency** (the share diffracted, 80 %
-by default) and **Order angle** (2° by default, drawn larger than a real
+by default) and **Order angle** (10° by default, drawn far wider than a real
 crystal's so the orders part within a bench). The transducer is on the AOM's
 +z side, so sound runs toward -z and the first order leaves that way: the
 plane of diffraction lies flat on the table, and rolling the AOM 90° puts it
