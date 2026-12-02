@@ -121,10 +121,10 @@ function heading(points: Vector3[]): Vector3 {
  * facing away from the other part turns round in a wide bend instead of a
  * kink, bowed a little to one side so it lies loose rather than ruled.
  */
-function tableRun(landA: Vector3, headA: Vector3, landB: Vector3, headB: Vector3, rest: number, offset: Vector3): Vector3[] {
+function automaticTableRun(landA: Vector3, headA: Vector3, landB: Vector3, headB: Vector3, rest: number): Vector3[] {
   const span = new Vector3().subVectors(landB, landA).setY(0);
   const distance = span.length();
-  if (distance < 1 && offset.lengthSq() === 0) return [];
+  if (distance < 1) return [];
   // never tighter than a fibre's bend, however close the landings
   const pull = Math.min(Math.max(distance * 0.6, 120), 300);
   const side = new Vector3(-span.z, 0, span.x).divideScalar(Math.max(distance, 1));
@@ -143,12 +143,67 @@ function tableRun(landA: Vector3, headA: Vector3, landB: Vector3, headB: Vector3
         // B's heading points away from B; the run arrives against it
         .addScaledVector(headB, -pull * (t3 - t2))
         .addScaledVector(side, bow * Math.sin(Math.PI * t))
-        // Zero slope at the landings keeps the connector leads unchanged.
-        .addScaledVector(offset, 16 * t2 * (1 - t) * (1 - t))
         .setY(rest),
     );
   }
   return points;
+}
+
+function automaticHandle(landA: Vector3, headA: Vector3, landB: Vector3, headB: Vector3, rest: number): Vector3 {
+  const points = automaticTableRun(landA, headA, landB, headB, rest);
+  return points.length ? points[(points.length - 1) / 2] : landA.clone().add(landB).multiplyScalar(0.5).setY(rest);
+}
+
+function roundedTableRun(corners: Vector3[]): Vector3[] {
+  const points = [corners[0].clone()];
+  const lineTo = (end: Vector3) => {
+    const start = points[points.length - 1];
+    const steps = Math.ceil(start.distanceTo(end) / 4);
+    // Dense straight samples keep Catmull-Rom interpolation from bowing long runs.
+    for (let step = 1; step <= steps; step += 1) points.push(start.clone().lerp(end, step / steps));
+  };
+  for (let index = 1; index < corners.length - 1; index += 1) {
+    const corner = corners[index];
+    const incoming = corner.clone().sub(corners[index - 1]);
+    const outgoing = corners[index + 1].clone().sub(corner);
+    const trimMm = Math.min(24, incoming.length() * 0.45, outgoing.length() * 0.45);
+    incoming.normalize();
+    outgoing.normalize();
+    if (incoming.dot(outgoing) > 0.999999 || trimMm < 0.01) {
+      lineTo(corner);
+      continue;
+    }
+    const enter = corner.clone().addScaledVector(incoming, -trimMm);
+    const leave = corner.clone().addScaledVector(outgoing, trimMm);
+    lineTo(enter);
+    const steps = Math.max(4, Math.ceil(trimMm / 2));
+    for (let step = 1; step <= steps; step += 1) {
+      const t = step / steps;
+      points.push(enter.clone().multiplyScalar((1 - t) ** 2).addScaledVector(corner, 2 * (1 - t) * t).addScaledVector(leave, t * t));
+    }
+  }
+  lineTo(corners[corners.length - 1]);
+  return points;
+}
+
+function rectangularTableRun(landA: Vector3, headA: Vector3, landB: Vector3, headB: Vector3, middle: Vector3): Vector3[] {
+  const leadA = landA.clone().addScaledVector(headA, 24);
+  const leadB = landB.clone().addScaledVector(headB, 24);
+  const alongX = Math.abs(landB.x - landA.x) >= Math.abs(landB.z - landA.z);
+  const axis = alongX ? "x" : "z";
+  const direction = landB[axis] < landA[axis] ? -1 : 1;
+  // The handle stays on a straight run even when dragged beyond either endpoint.
+  const bendA = direction * Math.min(direction * leadA[axis], direction * middle[axis] - 32);
+  const bendB = direction * Math.max(direction * leadB[axis], direction * middle[axis] + 32);
+  const first = leadA.clone();
+  const second = middle.clone();
+  const third = middle.clone();
+  const fourth = leadB.clone();
+  first[axis] = second[axis] = bendA;
+  third[axis] = fourth[axis] = bendB;
+  const corners = [landA, leadA, first, second, middle, third, fourth, leadB, landB]
+    .filter((point, index, all) => index === 0 || point.distanceToSquared(all[index - 1]) > 1e-9);
+  return roundedTableRun(corners).slice(1, -1);
 }
 
 /**
@@ -160,12 +215,18 @@ export function connectionCurve(
   from: BuilderComponent,
   to: BuilderComponent,
   kind: ConnectionKind,
-  routeOffsetMm: Connection["routeOffsetMm"] = [0, 0],
+  routeOffsetMm?: Connection["routeOffsetMm"],
 ): CatmullRomCurve3 {
   const rest = CONNECTION_KINDS[kind].radius + 0.2;
   const start = endPoints(from, to, kind, rest);
   const end = endPoints(to, from, kind, rest);
-  const table = tableRun(start[start.length - 1], heading(start), end[end.length - 1], heading(end), rest, routeOffsetWorld(from, to, routeOffsetMm));
+  const landA = start[start.length - 1];
+  const landB = end[end.length - 1];
+  const headA = heading(start);
+  const headB = heading(end);
+  const table = routeOffsetMm
+    ? rectangularTableRun(landA, headA, landB, headB, automaticHandle(landA, headA, landB, headB, rest).add(routeOffsetWorld(from, to, routeOffsetMm)))
+    : automaticTableRun(landA, headA, landB, headB, rest);
 
   const route = new CatmullRomCurve3([...start, ...table, ...end.reverse()], false, "centripetal");
   const samples = route.getSpacedPoints(Math.max(64, Math.round(route.getLength() / 6)));
@@ -173,12 +234,12 @@ export function connectionCurve(
   return new TableConnectionCurve(samples, rest);
 }
 
-export function connectionRouteHandle(from: BuilderComponent, to: BuilderComponent, kind: ConnectionKind, routeOffsetMm: Connection["routeOffsetMm"] = [0, 0]): Vector3 {
+export function connectionRouteHandle(from: BuilderComponent, to: BuilderComponent, kind: ConnectionKind, routeOffsetMm?: Connection["routeOffsetMm"]): Vector3 {
   const rest = CONNECTION_KINDS[kind].radius + 0.2;
   const start = endPoints(from, to, kind, rest);
   const end = endPoints(to, from, kind, rest);
   const landA = start[start.length - 1];
   const landB = end[end.length - 1];
-  const points = tableRun(landA, heading(start), landB, heading(end), rest, routeOffsetWorld(from, to, routeOffsetMm));
-  return points.length ? points[(points.length - 1) / 2] : landA.clone().add(landB).multiplyScalar(0.5).setY(rest);
+  const middle = automaticHandle(landA, heading(start), landB, heading(end), rest);
+  return routeOffsetMm ? middle.add(routeOffsetWorld(from, to, routeOffsetMm)) : middle;
 }

@@ -43,6 +43,33 @@ describe("moving a connection route", () => {
     near(offset[1], 220);
   });
 
+  for (const [name, from, to, offset] of [
+    ["aligned endpoints", a, b, [40, 220]],
+    ["diagonal endpoints", component("a", -600, -400), component("b", 700, 500), [80, 240]],
+    ["a handle beyond an endpoint", component("a", -600, -400), component("b", 700, 500), [1400, -120]],
+  ] as const) {
+    it(`uses straight x/z runs with rounded corners for ${name}`, () => {
+      const routeOffsetMm: [number, number] = [...offset];
+      const points = connectionCurve(from, to, "fiber", routeOffsetMm).getSpacedPoints(1600);
+      const restMm = CONNECTION_KINDS.fiber.radius + 0.2;
+      let tableLengthMm = 0;
+      let alignedLengthMm = 0;
+      for (let index = 1; index < points.length; index += 1) {
+        const previous = points[index - 1];
+        const point = points[index];
+        if (previous.y > restMm + 0.01 || point.y > restMm + 0.01) continue;
+        const dxMm = Math.abs(point.x - previous.x);
+        const dzMm = Math.abs(point.z - previous.z);
+        const lengthMm = point.distanceTo(previous);
+        tableLengthMm += lengthMm;
+        if (Math.min(dxMm, dzMm) < Math.max(dxMm, dzMm) * 0.02) alignedLengthMm += lengthMm;
+      }
+      assert.ok(alignedLengthMm / tableLengthMm > 0.8, "most of the table route must follow the table axes");
+      const handle = connectionRouteHandle(from, to, "fiber", routeOffsetMm);
+      assert.ok(Math.min(...points.map((point) => point.distanceTo(handle))) < 2, "the handle must remain on the tube");
+    });
+  }
+
   it("stays finite when the two endpoints share the same table position", () => {
     const coincident = component("b", -300, 0, 180);
     const offset = connectionRouteOffset(a, coincident, 10, 80);

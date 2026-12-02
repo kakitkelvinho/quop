@@ -383,6 +383,8 @@ the other end. A fibre plugs into a spectrometer's or a single-photon
 detector's fibre port. It leaves straight out of the connector before it
 droops to the table. Drag the tube, or the middle handle shown when selected,
 to move its table route around components while both ends stay attached.
+A moved route follows the table's x and z directions, with straight runs
+joined by gently rounded right-angle corners.
 **Reset route** in its inspector restores the automatic bend. Moving a route
 is one undo step, and the route is saved with the setup from version 25.
 The route follows its endpoints when the setup is moved or turned.
