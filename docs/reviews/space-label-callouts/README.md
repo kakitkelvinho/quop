@@ -34,7 +34,7 @@ Original labels on main: [day](before-light.png), [night](before-dark.png).
 
 Validation:
 
-- `npm test`: all 1,317 tests pass, including geometry laws for the 20 mm outer-edge clearance, nearest-neighbour
+- `npm test`: all 1,333 tests pass, including geometry laws for the 20 mm outer-edge clearance, nearest-neighbour
   isolation, closest-corner arrow direction, measured feet, mount transforms,
   cable/selection exclusions, input order and selection priority.
 - `npm run lint`: no errors; existing warnings in `builder-hud.tsx` and
