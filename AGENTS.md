@@ -1,12 +1,16 @@
+# Repository instructions
+
+This file is the shared source of repository instructions for Codex and Claude Code. Keep shared rules here; `CLAUDE.md` directs Claude Code to this file.
+
 ## Agent skills
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues on kakitkelvinho/quop, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+When reading or updating issues, use GitHub Issues on kakitkelvinho/quop via the `gh` CLI. Read `docs/agents/issue-tracker.md` for tracker conventions.
 
 ### Domain docs
 
-Single-context layout: `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Before exploring the codebase or changing domain terminology or decisions, read `docs/agents/domain.md`. This repo uses a single-context layout: `CONTEXT.md` + `docs/adr/` at the repo root.
 
 ### Comments
 
