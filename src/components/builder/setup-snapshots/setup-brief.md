@@ -32,7 +32,7 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 
 A JSON object with these keys:
 
-- `version`: always 24. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
+- `version`: always 25. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
 - `components`: the parts on the table. Required.
 - `beams`: saved Beam paths and branch appearance, in order; use `[]` if no paths need labels or colours. If two aimed Components send light to one Mirror, the first path chooses its incoming direction. Light is traced from laser sources through Component surfaces.
 - `connections`: fibres and cables between parts; `[]` when there are none.
@@ -111,6 +111,7 @@ A fibre or a cable from one part to another, drawn as a tube lying on the table.
 - `to`: the id of the part it goes to; never the same as `from`.
 - `color`: a hex colour; default `"#eab308"` for a fibre, `"#64748b"` for a cable.
 - `label`: optional text.
+- `routeOffsetMm`: optional `[along, across]` in mm: shift the middle of the drawn table route along the table direction from the body centre of `from` to that of `to`, and perpendicular to it (positive x direction has positive z across it). Leave it out for the automatic route. The ends remain attached; this changes no delay.
 - `lengthM`: its length in **metres**, 0–100000; leave it out when unknown. The delay comes from this, never from the drawn route.
 - `refractiveIndex`: fibre only, 1–3; default 1.468.
 - `velocityFactor`: cable only, as a fraction of c, 0.1–1; default 0.66.
@@ -198,7 +199,7 @@ A laser fires along +x into a mirror, which turns the beam toward −z, through 
 
 ```json
 {
-  "version": 24,
+  "version": 25,
   "components": [
     { "id": "laser", "type": "laser-source", "position": [-300, 100, 0], "orientation": [0, 0, 0, 1], "label": "780 nm" },
     { "id": "m1", "type": "mirror-mount", "position": [0, 100, 0], "orientation": [0, 0.9238795325112867, 0, 0.38268343236508984], "aim": "lens", "color": "#8b1e3f", "label": "M1" },
@@ -222,7 +223,7 @@ For an electronics chain, place a mixer and a scope as symbol blocks, then conne
 
 ```json
 {
-  "version": 24,
+  "version": 25,
   "components": [
     { "id": "mixer", "type": "block", "symbol": "mixer", "position": [0, 15, 0], "yaw": 0 },
     { "id": "scope", "type": "block", "symbol": "scope", "position": [250, 60, 0], "yaw": 0 }

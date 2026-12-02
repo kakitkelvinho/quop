@@ -267,6 +267,7 @@ export type Connection = {
   label?: string;
   /** m; missing means unknown, and no length or delay is shown */
   lengthM?: number;
+  routeOffsetMm?: [alongMm: number, acrossMm: number];
   /** fiber only; missing means DEFAULT_FIBER_INDEX */
   refractiveIndex?: number;
   /** cable only, fraction of c; missing means DEFAULT_VELOCITY_FACTOR */
@@ -321,7 +322,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 24 as const;
+export const SCENE_VERSION = 25 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -2213,6 +2214,10 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
   const kind = raw.kind as ConnectionKind;
   const spec = CONNECTION_KINDS[kind];
   const length = finiteNumber(raw.lengthM);
+  const offset = Array.isArray(raw.routeOffsetMm) && raw.routeOffsetMm.length === 2
+    ? raw.routeOffsetMm.map(finiteNumber) : [];
+  const routeOffsetMm = offset[0] !== undefined && offset[1] !== undefined
+    ? clampToTable(offset[0], offset[1]) : undefined;
   // only the kind's own index is read: a cable has no refractive index
   const index = finiteNumber(raw[spec.index.key]);
   return {
@@ -2222,6 +2227,7 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
     to,
     color: cssColor(raw.color, spec.color),
     ...(labelText(raw.label) !== undefined ? { label: labelText(raw.label) } : {}),
+    ...(routeOffsetMm ? { routeOffsetMm } : {}),
     ...(length !== undefined ? { lengthM: clamp(length, CONNECTION_LENGTH_RANGE_M) } : {}),
     ...(index !== undefined ? { [spec.index.key]: clamp(index, spec.index.range) } : {}),
   };
@@ -2297,6 +2303,7 @@ export function labelText(raw: unknown): string | undefined {
  * those from before version 13 open with every sample on its stage;
  * those from before version 15 have no standalone translation stages or mounts;
  * those from before version 16 draw every standalone stage with XY axes.
+ * Version 25 adds optional route offsets; missing offsets retain the automatic route.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 
