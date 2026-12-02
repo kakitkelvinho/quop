@@ -237,44 +237,45 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
     const width = rect.width * scale;
     const height = rect.height * scale;
 
-    const leader = label.parentElement?.querySelector<SVGPolylineElement>(".builderCallout__line polyline");
-    if (leader && Number(getComputedStyle(leader.ownerSVGElement!).opacity) > 0) {
-      const origin = leader.ownerSVGElement!.getBoundingClientRect();
-      const lineStyle = getComputedStyle(leader);
+    const bubble = label.parentElement?.querySelector<SVGSVGElement>(".builderCallout__shape");
+    if (bubble) {
+      const outline = bubble.querySelector("path")!;
+      const shapeStyle = getComputedStyle(bubble);
+      const bounds = outline.getBBox();
+      const origin = bubble.getBoundingClientRect();
       context.save();
-      context.globalAlpha = Number(getComputedStyle(leader.ownerSVGElement!).opacity);
-      context.strokeStyle = lineStyle.stroke;
-      context.lineWidth = parseFloat(lineStyle.strokeWidth) * scale;
-      context.beginPath();
-      context.moveTo((origin.left - box.left) * scale, (origin.top - box.top) * scale);
-      for (const point of leader.points) {
-        context.lineTo((origin.left - box.left + point.x) * scale, (origin.top - box.top + point.y) * scale);
-      }
-      context.stroke();
+      context.translate((origin.left - box.left) * scale, (origin.top - box.top) * scale);
+      context.scale(scale, scale);
+      context.globalAlpha = Number(shapeStyle.opacity);
+      const gradient = context.createLinearGradient(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
+      gradient.addColorStop(0, shapeStyle.getPropertyValue("--callout-start").trim());
+      gradient.addColorStop(0.55, shapeStyle.getPropertyValue("--callout-mid").trim());
+      gradient.addColorStop(1, shapeStyle.getPropertyValue("--callout-end").trim());
+      const path = new Path2D(outline.getAttribute("d")!);
+      context.fillStyle = gradient;
+      context.fill(path);
+      context.strokeStyle = getComputedStyle(outline).stroke;
+      context.lineWidth = parseFloat(getComputedStyle(outline).strokeWidth);
+      context.lineJoin = "round";
+      context.stroke(path);
       context.restore();
+    } else {
+      context.beginPath();
+      context.roundRect(x, y, width, height, (parseFloat(style.borderTopLeftRadius) || 0) * scale);
+      context.fillStyle = style.backgroundColor;
+      context.fill();
+      context.lineWidth = (parseFloat(style.borderTopWidth) || 0) * scale;
+      if (context.lineWidth > 0) {
+        context.strokeStyle = style.borderTopColor;
+        context.stroke();
+      }
     }
 
-    context.beginPath();
-    context.roundRect(x, y, width, height, (parseFloat(style.borderTopLeftRadius) || 0) * scale);
-    context.fillStyle = style.backgroundColor;
-    context.fill();
-    context.lineWidth = (parseFloat(style.borderTopWidth) || 0) * scale;
-    if (context.lineWidth > 0) {
-      context.strokeStyle = style.borderTopColor;
-      context.stroke();
-    }
     context.fillStyle = style.color;
     context.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    let caption = text;
-    if (label.classList.contains("is-callout") && label.scrollWidth > label.clientWidth) {
-      const availableWidth = width - (parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)) * scale;
-      const characters = Array.from(text);
-      while (characters.length && context.measureText(characters.join("") + "…").width > availableWidth) characters.pop();
-      caption = characters.join("") + "…";
-    }
-    context.fillText(caption, x + width / 2, y + height / 2);
+    context.fillText(text, x + width / 2, y + height / 2);
   }
 
   return out.toDataURL("image/png");

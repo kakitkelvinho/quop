@@ -432,15 +432,16 @@ lighting, which is the viewer's, the size is saved with the setup as
 from a file shows its labels as its author saw them. A drag is one undo step;
 setups from before version 11 open at 100 %.
 
-**Space labels sit to the right of Components.** Each name sits just outside its
-Component's silhouette, level with a low point on its post or body. When a name
-competes with neighbouring Components, names or Panels, it can drop one label
-row while staying on the right. Packed groups can still overlap; selected and
-hovered names get first choice of space and draw above other names. A short
-horizontal or elbow connector appears only on hover or selection, including in
-PNG exports. Right-edge names shorten with an ellipsis, rather than switching
-sides; names with too little room are left out until the view moves. Station
-and Blueprint keep their existing labels.
+**Space labels sit around the pedestal foot.** The closest top corner of each
+label sits on a horizontal circle 20 mm beyond the foot's outer radius. Round
+feet use their drawn radius; a rectangular foot uses a circle enclosing its
+corners. The location maximises clearance from the closest other Component
+foot among positions that keep the label clear of the projected hardware,
+other names and Panels. If the view is too crowded to fit, the layout chooses
+the least overlap while retaining the circle. A filled arrowhead merges into
+the label's closest top corner and points at its own foot. The same outline,
+arrow and acrylic colours appear in PNG exports. Station and Blueprint keep
+their existing labels.
 
 **Groups are saved with the setup.** A group (CONTEXT.md, *Group*) is a
 named set of components and frames, such as one experiment's parts when a

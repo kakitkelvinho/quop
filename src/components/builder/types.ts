@@ -1334,7 +1334,7 @@ export function componentRadius(component: BuilderComponent): number {
   return COMPONENT_SPECS[component.type].radius;
 }
 
-/** How far the part reaches above its optical centre, mm: where its label sits. */
+/** How far the part reaches above its optical centre, mm. */
 export function componentTop(component: BuilderComponent): number {
   if (component.type === "block") return blockSize(component)[1] / 2;
   if (component.type === "particle") {
