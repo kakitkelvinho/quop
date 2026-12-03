@@ -16,6 +16,8 @@ const PICTOGRAMS: Record<string, ReactNode> = {
   "/builder": <path d="M2 12h20M12 4c2.6 3.5 2.6 12.5 0 16M12 4c-2.6 3.5-2.6 12.5 0 16" />,
   // a ruled page
   "/notes": <path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5" />,
+  // a spring between a wall and a mass
+  "/notes/harmonic-oscillator": <path d="M3 5v14M3 12h3l2-5 3 10 3-10 2 5h2M19 8h3v8h-3z" />,
   // a beam through a lens
   "/builder/tabletop": <path d="M2 12h20M12 4c2.6 3.5 2.6 12.5 0 16M12 4c-2.6 3.5-2.6 12.5 0 16" />,
   // a stack of layers with a beam entering from the left
