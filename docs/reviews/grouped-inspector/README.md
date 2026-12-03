@@ -21,6 +21,18 @@ fits. The mobile capture is 400 × 900.
 | --- | --- |
 | ![Grouped mirror inspector](after-mirror.png) | ![Grouped beam inspector](after-beam.png) |
 
+Space uses muted amber for open section headings and hovered or keyboard-focused
+collapsed headings. Other collapsed headings and the dividers stay neutral.
+The day colour is darker for the white screen; night uses a softer amber than
+the scene's selection trace.
+
+| Space, day | Space, night |
+| --- | --- |
+| ![Space Inspector with expanded 3D orientation, day](space-expanded-light.png) | ![Space Inspector with expanded 3D orientation, night](space-expanded-dark.png) |
+
+All sections collapsed where optional: [day](space-collapsed-light.png),
+[night](space-collapsed-dark.png).
+
 Validation:
 
 - `npm test`: all 1,364 tests pass.
@@ -29,3 +41,6 @@ Validation:
 - Six Inspector browser checks pass in day and night: hidden 3D settings survive
   rotation, edits survive collapsing sections, controls remain reachable at
   400 px width, and a waveplate retains its fast axis under Optics.
+
+- Space browser checks verify heading colour, open/closed and hover states,
+  neutral dividers, theme switching and no page errors in both modes.

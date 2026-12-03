@@ -3,8 +3,8 @@
    Every HUD surface is a flat screen in the mode's colour: white by day, as
    the station's lounge, and the black of space by night. It keeps the builder's own rules:
    opaque, square, one 1px hairline, no shadow, glow or texture. Light text
-   on a screen is the ink; the one colour is the fault orange, for what is
-   actually wrong. The scene's colour and light change in scene-theme.ts.
+   on a screen is the ink; quiet amber separates Inspector controls, while
+   fault orange marks problems. The scene's colour and light change in scene-theme.ts.
    =========================================================================== */
 
 html[data-theme="space"] {
@@ -19,6 +19,7 @@ html[data-theme="space"] {
      scene-theme.ts must match. By day a darker amber: pure phosphor yellow
      vanishes on the white sweep */
   --look-trace: #c08600;
+  --look-inspector-heading: #806b43;
 }
 
 html[data-theme="space"][data-mode="dark"] {
@@ -27,6 +28,7 @@ html[data-theme="space"][data-mode="dark"] {
   --look-ink-rgb: 232 241 245;
   --look-ground: #0b1014;
   --look-trace: #ffd23f;
+  --look-inspector-heading: #baa06b;
 }
 
 html[data-theme="space"]
@@ -77,7 +79,7 @@ html[data-theme="space"] .builderField__control select option {
   background: var(--look-screen);
 }
 
-/* faults are the only colour on the glass */
+/* Fault orange stays distinct from the quiet section headings. */
 html[data-theme="space"] :is(.builderStatusBar__checks, .fanBoxes__box.is-danger:hover:not(:disabled), .fanBoxes__box.is-danger:focus-visible) {
   color: var(--look-fault);
 }
@@ -122,6 +124,12 @@ html[data-theme="space"] .builderInspector__head h2 {
   font-family: var(--font-label);
   font-weight: 400;
   letter-spacing: 0.04em;
+}
+
+html[data-theme="space"] .builderInspectorSection > h3,
+html[data-theme="space"] .builderInspectorSection[open] > summary,
+html[data-theme="space"] .builderInspectorSection > summary:is(:hover, :focus-visible) {
+  color: var(--look-inspector-heading);
 }
 
 html[data-theme="space"] :is(.builderReadout, .builderLightList__readouts) {
