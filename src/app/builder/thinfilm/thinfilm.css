@@ -72,6 +72,10 @@
   border-top: 2.5px solid var(--tf-transmitted);
 }
 
+.thinFilmPlot__key--a {
+  border-top: 2.5px solid var(--tf-absorbed);
+}
+
 .thinFilmPlot__key--m {
   border-top: 0;
   width: 0.5rem;
@@ -125,6 +129,12 @@
 .thinFilmPlot__curve--r {
   stroke: var(--tf-reflected);
   stroke-dasharray: 5 3;
+}
+
+/* drawn under R and T, and see-through, so it never hides them where they cross */
+.thinFilmPlot__curve--a {
+  stroke: var(--tf-absorbed);
+  stroke-opacity: 0.8;
 }
 
 .thinFilmPlot__curve--t {
@@ -315,6 +325,17 @@
 }
 
 
+/* top right as in the Tabletop: help at the edge, and its neighbour an island and a gap in from it */
+.thinFilmWorkspace__help {
+  top: 0.9rem;
+  right: 0.9rem;
+}
+
+.thinFilmWorkspace__material {
+  top: 0.9rem;
+  right: calc(0.9rem + 2.5rem + 2px + 0.6rem);
+}
+
 .thinFilmInspector {
   width: 28rem;
   font-size: 0.95rem;
@@ -435,6 +456,22 @@
   font-size: inherit;
 }
 
+/* a faint gray box, so an input reads as one */
+.thinFilmWindow__field select,
+.thinFilmWindow__field input,
+.thinFilmIndex__set input {
+  border: 1px solid rgb(128 128 128 / 0.55);
+  border-radius: var(--radius);
+  background: rgb(128 128 128 / 0.1);
+  color: inherit;
+}
+
+.thinFilmWindow__field select:focus-visible,
+.thinFilmWindow__field input:focus-visible,
+.thinFilmIndex__set input:focus-visible {
+  border-color: var(--accent, currentColor);
+}
+
 .thinFilmWindow__note {
   margin: 0;
   font-size: 0.85rem;
@@ -456,6 +493,7 @@
   --tf-incident: #f2b705;
   --tf-reflected: #d93025;
   --tf-transmitted: #2e9b4f;
+  --tf-absorbed: #6b7280;
 }
 
 /* the loupe over the sample's side: the inspector's drawing of the stack, turned to lie along the beam */
@@ -482,3 +520,83 @@
   stroke: var(--background);
   stroke-width: 0.3;
 }
+
+.thinFilmHelp {
+  position: relative;
+  display: inline-flex;
+}
+
+.thinFilmHelp__tip {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  display: grid;
+  gap: 0.25rem;
+  width: max-content;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border, currentColor);
+  border-radius: var(--radius);
+  background: var(--surface-strong, Canvas);
+  color: var(--foreground, CanvasText);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-align: left;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+  visibility: hidden;
+}
+
+.thinFilmHelp:hover .thinFilmHelp__tip,
+.thinFilmHelp[data-pinned] .thinFilmHelp__tip,
+.thinFilmHelp:has(:focus-visible) .thinFilmHelp__tip {
+  visibility: visible;
+}
+
+/* N = n + ik on one line with n and k boxed in yellow; the input for each hangs centred below its box, on an arrow */
+.thinFilmIndex {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  margin-bottom: 3rem;
+}
+
+.thinFilmIndex__imaginary {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.thinFilmIndex__term {
+  position: relative;
+  min-width: 2rem;
+  padding: 0.15rem 0.5rem;
+  border: 1.5px solid var(--tf-incident);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--tf-incident) 22%, transparent);
+  text-align: center;
+}
+
+.thinFilmIndex__set {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  width: 4.5rem;
+  transform: translateX(-50%);
+}
+
+.thinFilmIndex__set::before {
+  content: "↓";
+  line-height: 1.2;
+}
+
+.thinFilmIndex__set input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.25rem 0.35rem;
+  font-size: 0.9rem;
+  text-align: center;
+}
+

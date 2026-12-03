@@ -33,7 +33,7 @@ function nearest(points: SpectrumPoint[], lambdaNm: number): SpectrumPoint {
 }
 
 /**
- * R(λ) and T(λ), one value per wavelength.
+ * R(λ), T(λ) and A(λ), one value per wavelength.
  * Drag across the plot to zoom in on a feature such as the cavity dip.
  */
 export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; measured: MeasuredPoint[] | null }) {
@@ -76,6 +76,7 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
   };
   const rPath = useMemo(() => path((p) => p.R), [points, view, size]); // eslint-disable-line react-hooks/exhaustive-deps
   const tPath = useMemo(() => path((p) => p.T), [points, view, size]); // eslint-disable-line react-hooks/exhaustive-deps
+  const aPath = useMemo(() => path((p) => p.A), [points, view, size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const step = niceStep(view.max - view.min);
   const xTicks: number[] = [];
@@ -92,6 +93,7 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
         <span className="thinFilmPlot__legend">
           <span className="thinFilmPlot__key thinFilmPlot__key--r" /><Tex source="R" />
           <span className="thinFilmPlot__key thinFilmPlot__key--t" /><Tex source="T" />
+          <span className="thinFilmPlot__key thinFilmPlot__key--a" /><Tex source="A" />
           {measured ? (
             <>
               <span className="thinFilmPlot__key thinFilmPlot__key--m" />Measured
@@ -100,7 +102,7 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
         </span>
         <span className="thinFilmPlot__readout" aria-live="polite">
           {hovered
-            ? `${hovered.lambda_nm.toFixed(2)} nm · R ${hovered.R.toFixed(3)} · T ${hovered.T.toFixed(3)}`
+            ? `${hovered.lambda_nm.toFixed(2)} nm · R ${hovered.R.toFixed(3)} · T ${hovered.T.toFixed(3)} · A ${hovered.A.toFixed(3)}`
             : "Drag across the plot to zoom"}
         </span>
         <button type="button" className="buttonLink" disabled={!zoomed} onClick={() => setView(FULL)}>
@@ -113,7 +115,7 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
         className="thinFilmPlot__svg"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label="Reflectance and transmittance against wavelength"
+        aria-label="Reflectance, transmittance and absorptance against wavelength"
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           const at = lambdaAt(event);
@@ -154,6 +156,7 @@ export function SpectrumPlot({ points, measured }: { points: SpectrumPoint[]; me
           Wavelength <tspan className="thinFilmPlot__math">λ</tspan> (nm)
         </text>
         <g clipPath={`url(#${clip})`}>
+          <path d={aPath} className="thinFilmPlot__curve thinFilmPlot__curve--a" />
           <path d={tPath} className="thinFilmPlot__curve thinFilmPlot__curve--t" />
           <path d={rPath} className="thinFilmPlot__curve thinFilmPlot__curve--r" />
           {measured?.map((p, i) => (

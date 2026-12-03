@@ -1,6 +1,18 @@
 import { stack, tmm, type Sample } from "quop-engine";
 
-export type Material = string | number;
+/** A name from the engine, a real n, or [n, k] where k > 0 absorbs (the engine's own spelling). */
+export type Material = string | number | [number, number];
+
+export const isCustom = (material: Material): material is number | [number, number] => typeof material !== "string";
+
+export function indexParts(material: number | [number, number]): { n: number; k: number } {
+  return typeof material === "number" ? { n: material, k: 0 } : { n: material[0], k: material[1] };
+}
+
+export const customIndex = (n: number, k: number): Material => (k > 0 ? [n, k] : n);
+
+export const materialLabel = (material: Material): string =>
+  typeof material === "string" ? material : Array.isArray(material) ? `n = ${material[0]}, k = ${material[1]}` : `n = ${material}`;
 
 export type LayerRow = { kind: "layer"; id: string; material: Material; thicknessNm: number };
 export type RepeatRow = { kind: "repeat"; id: string; count: number; layers: LayerRow[] };
@@ -60,7 +72,7 @@ export function toSpec(rows: Row[]) {
   };
 }
 
-export type SpectrumPoint = { lambda_nm: number; R: number; T: number };
+export type SpectrumPoint = { lambda_nm: number; R: number; T: number; A: number };
 
 const COARSE_STEP_NM = 0.25;
 const FINEST_STEP_NM = 0.02;
@@ -68,7 +80,7 @@ const FINEST_STEP_NM = 0.02;
 const REFINE_JUMP = 0.01;
 
 /**
- * R(λ) and T(λ) over the range: a coarse grid, then bisected wherever R moves
+ * R(λ), T(λ) and A(λ) over the range: a coarse grid, then bisected wherever R moves
  * faster than the grid can follow, so a 0.5 nm cavity dip costs only a few
  * hundred extra points instead of a fine step everywhere.
  */
@@ -81,6 +93,7 @@ export function sampleSpectrum(
     lambda_nm,
     R: tmm.reflectance(sample, lambda_nm),
     T: tmm.transmittance(sample, lambda_nm),
+    A: tmm.absorptance(sample, lambda_nm),
   });
   const out: SpectrumPoint[] = [];
   const refine = (a: SpectrumPoint, b: SpectrumPoint) => {
