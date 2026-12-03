@@ -8,6 +8,7 @@ import { AxisGizmo } from "@/components/builder/axis-gizmo";
 import { Icon } from "@/components/builder/builder-icons";
 import { CornerFan, type CornerFanItem } from "@/components/builder/corner-fan";
 import { useScenePalette } from "@/components/builder/scene-theme";
+import { HelpTip } from "./help-tip";
 import { ThemeMenu } from "@/components/builder/status-pickers";
 import { keepPanelsInside } from "@/components/builder/panel-store";
 import { PANEL_LAYER_CLASS, usePanelsMove, useRememberedPanels } from "@/components/builder/use-panel-drag";
@@ -87,6 +88,21 @@ export function ThinFilmBuilder() {
           >
             <Icon name="back" />
           </Link>
+        </div>
+        <div className="builderIsland thinFilmWorkspace__material">
+          <button
+            type="button"
+            className="builderIconBtn"
+            aria-label="Material inspector"
+            aria-pressed={open}
+            title="Material inspector"
+            onClick={() => setOpen((on) => !on)}
+          >
+            <Icon name="groups" />
+          </button>
+        </div>
+        <div className="builderIsland thinFilmWorkspace__help">
+          <HelpTip />
         </div>
         <div className="builderIsland builderRail" role="toolbar" aria-label="Panels">
           <button

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { compute, layerCount, microcavity } from "./model.ts";
+import { compute, customIndex, layerCount, microcavity } from "./model.ts";
 import { parseMeasuredCsv } from "./measured.ts";
 
 test("the microcavity has the engine's 35 layers", () => {
@@ -34,4 +34,11 @@ test("measured CSV: header skipped, percent normalized, sorted", () => {
   ]);
   assert.equal(parseMeasuredCsv("nothing here"), null);
   assert.equal(parseMeasuredCsv("450,0.2\n500,0.4")?.[1].R, 0.4);
+});
+
+test("a custom layer with k > 0 absorbs, and k = 0 stays a plain n", () => {
+  assert.equal(customIndex(1.5, 0), 1.5);
+  assert.deepEqual(customIndex(1.5, 0.2), [1.5, 0.2]);
+  const result = compute({ filmMaterial: "x", rows: [{ kind: "layer", id: "a", material: [2, 0.3], thicknessNm: 100 }] });
+  assert.ok(result.ok && result.points.every((p) => p.A > 0.001 && Math.abs(p.R + p.T + p.A - 1) < 1e-9));
 });

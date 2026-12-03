@@ -1,3 +1,4 @@
+import { materialLabel, type Material } from "./model";
 import { tickStepNm, totalThicknessNm, type Slice } from "./slices";
 
 const WIDTH = 156;
@@ -15,7 +16,7 @@ const FILLS: Record<string, string> = {
   MeLPPP: "#d6c400",
 };
 
-const fillOf = (material: string | number) => FILLS[String(material)] ?? "#b07acc";
+const fillOf = (material: Material) => FILLS[String(material)] ?? "#b07acc";
 
 /**
  * The film cut open, light coming in from the top: slices stacked downward to the
@@ -55,7 +56,7 @@ export function StackColumn({ slices, selectedId, onSelect }: { slices: Slice[];
             className="thinFilmStack__slice"
             onClick={() => onSelect(slice.rowId)}
           >
-            <title>{`${i + 1}. ${slice.material}, ${slice.thicknessNm} nm`}</title>
+            <title>{`${i + 1}. ${materialLabel(slice.material)}, ${slice.thicknessNm} nm`}</title>
           </rect>
         ))}
 

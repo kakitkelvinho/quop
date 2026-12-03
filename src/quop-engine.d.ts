@@ -15,6 +15,7 @@ declare module "quop-engine" {
   export const tmm: {
     reflectance(sample: Sample, lambda_nm: number): number;
     transmittance(sample: Sample, lambda_nm: number): number;
+    absorptance(sample: Sample, lambda_nm: number): number;
     fieldAtTop(sample: Sample, index: number, lambda_nm: number): number;
   };
   export const pulse: {
