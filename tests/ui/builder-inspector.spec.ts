@@ -38,6 +38,23 @@ async function openInspector(page: Page, type = "laser-source", heading = "Laser
   return inspector;
 }
 
+test("Space inspector headings and numeric fields use the theme's label and data fonts", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("site-theme", "space"));
+  const inspector = await openInspector(page);
+  const labelFont = await inspector.locator(".builderField__label").first().evaluate((element) => getComputedStyle(element).fontFamily);
+  const dataFont = await inspector.locator(".builderReadout").first().evaluate((element) => getComputedStyle(element).fontFamily);
+
+  for (const heading of await inspector.locator(".builderInspectorSection__heading").all()) {
+    await expect(heading).toHaveCSS("font-family", labelFont);
+    await expect(heading).toHaveCSS("font-weight", "400");
+    await expect(heading).toHaveCSS("text-transform", "uppercase");
+  }
+  for (const input of await inspector.locator('input[type="number"]').all()) {
+    await expect(input).toHaveCSS("font-family", dataFont);
+    await expect(input).toHaveCSS("font-variant-numeric", "tabular-nums");
+  }
+});
+
 test("placement edits preserve hidden 3D angles and advanced edits survive collapsing", async ({ page }) => {
   const inspector = await openInspector(page);
   const pitch = inspector.getByRole("spinbutton", { name: /^Pitch\b/ });

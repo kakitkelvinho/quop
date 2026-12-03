@@ -98,6 +98,7 @@ html[data-theme="space"]
     .builderParts__groupName,
     .builderHud__listTitle,
     .builderSheet__groupTitle,
+    .builderInspectorSection__heading,
     .builderField__label,
     .builderStatusBar__mode strong,
     .builderWhatsNew__heading > span,
@@ -132,7 +133,7 @@ html[data-theme="space"] .builderInspectorSection > summary:is(:hover, :focus-vi
   color: var(--look-inspector-heading);
 }
 
-html[data-theme="space"] :is(.builderReadout, .builderLightList__readouts) {
+html[data-theme="space"] :is(.builderReadout, .builderLightList__readouts, .builderInspector .builderField__control input[type="number"]) {
   font-family: var(--font-data);
   font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
