@@ -81,8 +81,8 @@ import {
   FC_TIP_RADIUS_MM,
   FC_TIP_LENGTH_MM,
   LASER_ARROW,
-  LASER_EMITTER,
   laserLayout,
+  exposedBarrel,
   OPTIC_DIAMETER_MM,
   PD_CHIP_SIDE_MM,
   PD_RADIUS,
@@ -490,13 +490,13 @@ function TranslationStage({ palette, axes, color, standalone = false }: { palett
             rotation={[-Math.PI / 2, 0, 0]}
           >
             <circleGeometry args={[1.8, 14]} />
-            <meshBasicMaterial color="#0b0d10" />
+            <meshBasicMaterial userData={{ blueprintDetail: true }} color="#0b0d10" />
           </mesh>
         )),
       )}
       <mesh position={[0, top + 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[5.5, 8, 28]} />
-        <meshBasicMaterial color="#0b0d10" />
+        <meshBasicMaterial userData={{ blueprintDetail: true }} color="#0b0d10" />
       </mesh>
       {/* X out of the -x side, Y out of the +z side, each at its own carriage */}
       {enabled.includes("x") ? <group position={[-half, carriageY(enabled.indexOf("x")), 4]} rotation={[0, Math.PI, 0]}>
@@ -578,7 +578,8 @@ function LaserSource({ palette, axis, light, length }: ModelProps & { light: str
   const posts = useContext(PostsVisible);
   if (palette.theme === "space") return <SpaceLaser palette={palette} axis={axis} light={light} length={length} />;
   const feet = Math.max(1, axis - 18);
-  const { emitterX, arrowX } = laserLayout(length);
+  const { frontX, faceX, arrowX } = laserLayout(length);
+  const emitter = exposedBarrel(frontX, faceX, 7, 7);
   // a short head keeps its plates apart and under it
   const footX = Math.max(LASER_FOOT_MM, length / 2 - LASER_FOOT_INSET_MM);
   return (
@@ -600,8 +601,8 @@ function LaserSource({ palette, axis, light, length }: ModelProps & { light: str
       >
         <Enamel color={palette.body} />
       </RoundedBox>
-      <mesh position={[emitterX, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[7, 7, LASER_EMITTER.length, 22]} />
+      <mesh position={[emitter.xMm, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[emitter.radiusAtNegativeX, emitter.radiusAtPositiveX, emitter.lengthMm, 22]} />
         <meshStandardMaterial
           color={EMITTER_RED}
           emissive={EMITTER_RED}
@@ -889,7 +890,7 @@ function MirrorMount({ palette, color, axis, post = true }: ModelProps & { post?
       {/* the substrate's edge, lit through the glass: a thin green ring */}
       <mesh position={[3.6, axis, 0]} rotation={[0, Math.PI / 2, 0]}>
         <ringGeometry args={[OPTIC_D / 2 - 1.1, OPTIC_D / 2, 48]} />
-        <meshBasicMaterial color="#7de8a0" toneMapped={false} />
+        <meshBasicMaterial userData={{ blueprintDetail: true }} color="#7de8a0" toneMapped={false} />
       </mesh>
     </group>
   );
@@ -942,11 +943,11 @@ function FaradayIsolator({ palette, axis }: ModelProps) {
       <group position={[0, top + 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <mesh position={[-3, 0, 0]}>
           <planeGeometry args={[20, 1.6]} />
-          <meshBasicMaterial color="#f4f4f4" toneMapped={false} />
+          <meshBasicMaterial userData={{ blueprintDetail: true }} color="#f4f4f4" toneMapped={false} />
         </mesh>
         <mesh position={[9, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
           <circleGeometry args={[4, 3]} />
-          <meshBasicMaterial color="#f4f4f4" toneMapped={false} />
+          <meshBasicMaterial userData={{ blueprintDetail: true }} color="#f4f4f4" toneMapped={false} />
         </mesh>
       </group>
     </group>
@@ -1157,7 +1158,7 @@ function BeamSplitter({ palette, color, axis }: ModelProps) {
             reads from any side and in either theme */}
         <mesh position={[0, cube / 2 + 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[cube * Math.SQRT2 - 2.4, CUBE_COATING_MM]} />
-          <meshBasicMaterial color="#8ff0ff" toneMapped={false} />
+          <meshBasicMaterial userData={{ blueprintDetail: true }} color="#8ff0ff" toneMapped={false} />
         </mesh>
       </group>
     </group>
@@ -1271,14 +1272,14 @@ function Waveplate({ palette, color, axis }: ModelProps) {
             rotation={[-angle, 0, 0]}
           >
             <boxGeometry args={[0.4, 0.6, length]} />
-            <meshBasicMaterial color={tickColor} />
+            <meshBasicMaterial userData={{ blueprintDetail: true }} color={tickColor} />
           </mesh>
         );
       })}
       {/* index mark on the body, and the locking screw on top */}
       <mesh position={[5.5, axis + 22.5, 0]}>
         <boxGeometry args={[1, 3, 1.2]} />
-        <meshBasicMaterial color={tickColor} />
+        <meshBasicMaterial userData={{ blueprintDetail: true }} color={tickColor} />
       </mesh>
       <mesh position={[0, axis + 26, 0]}>
         <cylinderGeometry args={[2.6, 2.6, 5, 14]} />
@@ -1822,7 +1823,7 @@ function BeamBlock({ palette, axis }: ModelProps) {
           position={[-BLOCK_FINS_X / 2 - 0.05, axis - BLOCK_FINS_Y / 2 + (index + 1) * (BLOCK_FINS_Y / 10), 0]}
         >
           <boxGeometry args={[0.1, 0.35, BLOCK_FINS_Z - 1]} />
-          <meshBasicMaterial color="#3a414c" />
+          <meshBasicMaterial userData={{ blueprintDetail: true }} color="#3a414c" />
         </mesh>
       ))}
       {/* bare fin edges at each end */}
@@ -1932,14 +1933,15 @@ function Objective({
  */
 function GenericBlock({ palette, color, axis, size, symbol, yaw }: ModelProps & { size: Vec3; symbol?: BlockSymbol; yaw?: number }) {
   const [dx, dy, dz] = size;
+  const ink = palette.theme === "blueprint" ? palette.accent : palette.anodise;
   if (symbol) return (
     <group>
       <Pillar palette={palette} top={axis - dy / 2} />
       <RoundedBox args={[dx, dy, dz]} radius={Math.min(3, Math.min(dx, dy, dz) / 4)} smoothness={3} position={[0, axis, 0]}>
         <Enamel color={color ?? palette.body} />
-        <Edges color={palette.anodise} threshold={18} />
+        <Edges color={ink} threshold={18} />
       </RoundedBox>
-      <BlockSymbolFaces symbol={symbol} size={size} axis={axis} color={palette.anodise} yaw={yaw ?? 0} />
+      <BlockSymbolFaces symbol={symbol} size={size} axis={axis} color={ink} yaw={yaw ?? 0} />
     </group>
   );
   return (
@@ -2016,7 +2018,7 @@ function Photodiode({ palette, color, axis, stub }: ModelProps & { stub: boolean
             plate's bore so the two surfaces never fight */}
         <mesh position={[-PD_FACE_DEPTH / 2, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
           <cylinderGeometry args={[PD_CUP_RADIUS - 0.1, PD_CUP_RADIUS - 0.1, PD_FACE_DEPTH, 48, 1, true]} />
-          <meshBasicMaterial color={PD_CUP_BLACK} side={DoubleSide} />
+          <meshBasicMaterial userData={{ blueprintDetail: true }} color={PD_CUP_BLACK} side={DoubleSide} />
         </mesh>
         <mesh position={[-1.5, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
           <circleGeometry args={[PD_CUP_RADIUS, 48]} />
@@ -2147,6 +2149,8 @@ function Eom({ palette, axis }: ModelProps) {
 const CAMERA_HALF_MM = 25;
 
 function CameraBody({ palette, color, axis }: ModelProps) {
+  // Preserve the taper while removing the 7 mm buried in the camera body.
+  const barrel = exposedBarrel(CAMERA_FRONT_X, CAMERA_MOUNT_RING.x, 14.3, 13);
   return (
     <group>
       {/* flush with the body's underside, not sunk into it */}
@@ -2160,8 +2164,8 @@ function CameraBody({ palette, color, axis }: ModelProps) {
         <Enamel color={color ?? palette.body} />
       </RoundedBox>
       {/* C-mount barrel on the axis */}
-      <mesh position={[-12, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[13, 15, 20, 28]} />
+      <mesh position={[barrel.xMm, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[barrel.radiusAtNegativeX, barrel.radiusAtPositiveX, barrel.lengthMm, 28]} />
         <Hardware palette={palette} />
       </mesh>
       <mesh position={[CAMERA_MOUNT_RING.x, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
@@ -2180,14 +2184,15 @@ function CameraBody({ palette, color, axis }: ModelProps) {
 
 function Spectrometer({ palette, color, axis }: ModelProps) {
   const body = axis + 20;
+  const port = exposedBarrel(-SPECTROMETER_BODY_MM / 2, SPECTROMETER_PORT.x - SPECTROMETER_PORT.length / 2, SPECTROMETER_PORT_RADIUS_MM, SPECTROMETER_PORT_RADIUS_MM);
   return (
     <group>
       <Bevelled args={[SPECTROMETER_BODY_MM, body, 80]} radiusMm={3} position={[0, body / 2, 0]}>
         <Enamel color={color ?? palette.body} />
       </Bevelled>
       {/* input slit / fibre port, on the shared axis */}
-      <mesh position={[SPECTROMETER_PORT.x, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[SPECTROMETER_PORT_RADIUS_MM, SPECTROMETER_PORT_RADIUS_MM, SPECTROMETER_PORT.length, 20]} />
+      <mesh position={[port.xMm, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[port.radiusAtNegativeX, port.radiusAtPositiveX, port.lengthMm, 20]} />
         <Enamel color="#1b1f26" />
       </mesh>
       {palette.theme === "space" ? (

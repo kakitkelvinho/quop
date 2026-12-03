@@ -125,3 +125,13 @@ export const photodiodeStubPoints: StubPoints = (axis) => {
     [x + 58, 1.8, 40],
   ];
 };
+
+/** A barrel ends at its mounting face so its attachment rim is not buried in the body. */
+export function exposedBarrel(bodyFaceX: number, portFaceX: number, bodyRadiusMm: number, portRadiusMm: number) {
+  return {
+    xMm: (bodyFaceX + portFaceX) / 2,
+    lengthMm: Math.abs(portFaceX - bodyFaceX),
+    radiusAtNegativeX: portFaceX < bodyFaceX ? portRadiusMm : bodyRadiusMm,
+    radiusAtPositiveX: portFaceX < bodyFaceX ? bodyRadiusMm : portRadiusMm,
+  };
+}
