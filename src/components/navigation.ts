@@ -65,7 +65,13 @@ export const navSections: NavSection[] = [
       "Reference notes for quantum optics, operators, and physical intuition.",
     accent: "#6da8ff",
     orbitalPhase: 1.7,
-    links: [],
+    links: [
+      {
+        href: "/notes/harmonic-oscillator",
+        label: "Harmonic oscillator",
+        description: "A damped mass on a spring, pushed back and forth: resonance and phase lag.",
+      },
+    ],
   },
   {
     href: "/plotters",
