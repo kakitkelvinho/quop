@@ -43,9 +43,9 @@ html[data-mode="dark"] {
   --foreground: #ffffff;
   --muted: #a1a1a1;
   --border: rgb(255 255 255 / 0.14);
-  /* one ink, day and night: a fill keeps the day's station blue (white on it
-     is about 6:1), thin marks lift lighter to clear 3:1 on black, and words
-     never take it: they go white and get their emphasis from size and weight */
+  /* A fill keeps the day's station blue (white on it is about 6:1).
+     Thin marks lift lighter on black; most words stay white, with muted
+     blue separating the Inspector's sections. */
   --accent: #1a5fb4;
   --accent-strong: #ffffff;
   --accent-soft: rgb(26 95 180 / 0.38);
@@ -3549,6 +3549,20 @@ summary.builderInspectorSection__heading::before {
 
 summary.builderInspectorSection__heading:hover {
   color: var(--foreground);
+}
+
+html[data-theme="station"] .builderInspector {
+  --builder-inspector-heading: #4f7097;
+}
+
+html[data-theme="station"][data-mode="dark"] .builderInspector {
+  --builder-inspector-heading: #87a1bd;
+}
+
+html[data-theme="station"] .builderInspectorSection > h3,
+html[data-theme="station"] .builderInspectorSection[open] > summary,
+html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-visible) {
+  color: var(--builder-inspector-heading);
 }
 
 .builderInspectorSection__body {

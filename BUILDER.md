@@ -576,8 +576,9 @@ Keyboard shortcuts to open the menus are issue #347.
   Component inspectors group X/Z and Height/Rotation under **Placement**,
   then show relevant sections such as **Beam**, **Reflection**, **Optics**,
   **Delay**, **Dimensions** and **Mounting**. Small headings and thin dividers
-  separate sections. Space uses muted amber for open section headings;
-  collapsed headings stay grey until hovered, focused or opened.
+  separate sections. Station uses muted signal blue and Space uses muted amber
+  for open section headings; collapsed headings stay grey until hovered,
+  focused or opened.
   **Appearance**, **3D orientation** (Pitch/Roll) and
   **Live light** start collapsed; waveplate and polarizer axes stay under Optics.
   Beam inspectors group **Route**, **Measurements** and Appearance;
