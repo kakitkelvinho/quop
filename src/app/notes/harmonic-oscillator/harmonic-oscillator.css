@@ -1,0 +1,94 @@
+.ho {
+  --t-mass: #c99200;
+  --t-spring: #8a56c9;
+  --t-damp: #2a9d3f;
+  --t-drive: #f07a0a;
+  display: grid;
+  gap: 1rem;
+}
+html[data-mode="dark"] .ho {
+  --t-mass: #f5c518;
+  --t-spring: #b58cf0;
+  --t-damp: #4cd264;
+  --t-drive: #ff9a3c;
+}
+.ho h1 { font-size: 1.7rem; }
+
+.ho__top { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: stretch; }
+.ho__stage { display: grid; align-content: space-between; gap: 0.5rem; border: 1px solid var(--border); background: var(--surface); padding: 0.75rem 1rem; }
+.ho__plots { transition: opacity 0.2s; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
+@media (max-width: 62rem) { .ho__top { grid-template-columns: 1fr; } }
+
+/* equation panel */
+.hoEq { display: grid; gap: 0.9rem; grid-template-rows: auto 1fr auto; border: 1px solid var(--border); background: var(--surface); padding: 0.75rem 1rem 1rem; }
+.hoEq__switches { display: flex; flex-wrap: wrap; gap: 0.5rem 1.1rem; }
+.hoSwitch { display: inline-flex; align-items: center; gap: 0.45rem; border: 0; background: transparent; padding: 0.1rem 0; font: inherit; font-size: 0.95rem; cursor: pointer; color: inherit; }
+.hoSwitch:disabled { cursor: default; }
+.hoSwitch__track { position: relative; width: 2.1rem; height: 1.15rem; border-radius: 999px; border: 1.5px solid currentColor; opacity: 0.55; transition: background 0.15s, opacity 0.15s; }
+.hoSwitch__knob { position: absolute; top: 50%; left: 0.14rem; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: currentColor; transform: translateY(-50%); transition: left 0.15s; }
+.hoSwitch[aria-checked="true"] .hoSwitch__track { opacity: 1; background: color-mix(in srgb, currentColor 18%, transparent); }
+.hoSwitch[aria-checked="true"] .hoSwitch__knob { left: 1.05rem; }
+.hoSwitch:focus-visible .hoSwitch__track { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.hoEq__line { align-self: center; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; font-size: 1.5rem; padding: 0.5rem 0; }
+.hoEq__op { color: var(--foreground); }
+.hoEq__op--off { opacity: 0.25; }
+.hoEq__derived { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.2rem; font-size: 1.05rem; color: var(--foreground); }
+.hoEq__value { color: var(--muted); font-variant-numeric: tabular-nums; }
+.hoEq__hint { color: var(--muted); font-size: 0.85rem; }
+
+.hoPress { position: relative; display: inline-block; }
+.hoTerm { border: 1px dashed transparent; background: transparent; color: inherit; font: inherit; padding: 0.1rem 0.4rem; border-radius: var(--radius); cursor: pointer; }
+.hoTerm:hover:not(:disabled), .hoTerm--open { border-color: currentColor; background: color-mix(in srgb, currentColor 10%, transparent); }
+.hoTerm--off { opacity: 0.25; cursor: default; }
+.hoTerm--derived { color: var(--foreground); }
+
+.hoPop { position: absolute; z-index: 20; top: calc(100% + 0.4rem); left: 0; width: 17rem; display: grid; gap: 0.6rem; padding: 0.8rem; border: 1px solid var(--border); background: var(--surface-strong); color: var(--foreground); box-shadow: 0 6px 22px rgb(0 0 0 / 0.22); font-size: 0.95rem; line-height: 1.35; }
+.hoPop__row { display: grid; grid-template-columns: 1fr 4.5rem; gap: 0.25rem 0.6rem; align-items: center; }
+.hoPop__row input[type="range"] { grid-column: 1 / -1; width: 100%; }
+.hoPop__name small { color: var(--muted); }
+.hoPop__number { width: 100%; text-align: right; border: 1px solid var(--border); background: var(--surface); color: inherit; padding: 0.15rem 0.35rem; font: inherit; font-variant-numeric: tabular-nums; }
+.hoPop__note { color: var(--muted); font-size: 0.85rem; }
+
+/* spring */
+.hoSpring { width: 100%; height: auto; color: var(--foreground); }
+.hoSpring__anchor, .hoSpring__coil, .hoSpring__floor { fill: none; stroke: currentColor; stroke-width: 2; }
+.hoSpring__coil { stroke: var(--muted); stroke-opacity: 0.8; }
+.hoSpring__anchor { opacity: 0.5; }
+.hoSpring__pin { fill: var(--muted); }
+.hoSpring__floor { opacity: 0.2; }
+.hoSpring__carpet rect { fill: var(--t-damp); opacity: 0.25; }
+.hoSpring__carpet path { fill: none; stroke: var(--t-damp); stroke-width: 1.5; stroke-linejoin: round; }
+.hoSpring__ball { fill: var(--t-mass); }
+.hoSpring__force { stroke: var(--t-drive); stroke-width: 2.5; }
+.hoSpring__head { fill: var(--t-drive); }
+.hoSpring__forceLabel { fill: var(--t-drive); font: italic 18px serif; }
+.hoSpring__centre { stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 4 4; opacity: 0.4; }
+.hoSpring__ruler line { stroke: currentColor; stroke-width: 1.5; }
+.hoSpring__ruler text { fill: var(--muted); font-size: 13px; }
+.hoSpring__axis { font-style: italic; }
+
+.hoPlayback { display: flex; gap: 0.5rem; }
+.hoPlayback button { border: 1px solid var(--border); background: var(--surface-strong); color: var(--foreground); padding: 0.3rem 0.8rem; border-radius: var(--radius); cursor: pointer; }
+
+.hoPlot { position: relative; height: 15rem; touch-action: pan-y; cursor: ew-resize; border: 1px solid var(--border); padding: 0.4rem; background: var(--surface); }
+
+.hoDerivation { border: 1px solid var(--border); background: var(--surface); }
+.hoDerivation summary { cursor: pointer; padding: 0.7rem 1rem; font-weight: 600; }
+.hoDerivation__body { padding: 0 1rem 1rem; display: grid; gap: 0.6rem; overflow-x: auto; max-width: 52rem; }
+.hoDerivation .katex-display { margin: 0.2rem 0; }
+
+.hoConsts { display: grid; gap: 0.6rem 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); border: 1px solid var(--border); background: var(--surface); padding: 0.6rem 1rem 0.8rem; }
+.hoConsts__hint { grid-column: 1 / -1; }
+.hoConst { display: grid; grid-row: span 2; grid-template-rows: subgrid; gap: 0.15rem; font-size: 0.9rem; line-height: 1.35; padding: 0.2rem 0.3rem; border-radius: var(--radius); }
+.hoConst:hover:not(.hoConst--off) { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+.hoConst p { color: var(--muted); }
+.hoConst p .katex { line-height: 0; }
+.hoConst strong { color: var(--foreground); font-weight: 600; }
+.hoConst__symbol { font-size: 1.05rem; display: flex; align-items: center; }
+.hoConst__static { padding: 0.1rem 0.4rem; border: 1px dashed transparent; display: inline-block; }
+.hoConst--off { opacity: 0.35; }
+.ho__plots--off { opacity: 0.4; }
+.hoDerivation__body h3 { font-size: 1.05rem; font-weight: 600; margin: 0.6rem 0 0; }
+.hoDerivation__body h3:first-child { margin-top: 0.2rem; }
+.hoDerivation__body ul { margin: 0; padding-left: 1.3rem; list-style: disc; display: grid; gap: 0.35rem; }

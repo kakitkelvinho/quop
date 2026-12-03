@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 
+import { navSections } from "@/components/navigation";
+import { ToolIndex } from "@/components/tool-index";
+
+const notes = navSections.find((section) => section.href === "/notes");
+
 export const metadata: Metadata = { title: "Notes" };
 
 export default function NotesPage() {
   return (
     <section className="pageSection">
       <h1>Notes</h1>
-      <p className="lead">
-        This section is reserved for conceptual notes, derivations, and
-        reference material related to quantum optics.
-      </p>
+      <ToolIndex links={notes?.links ?? []} />
     </section>
   );
 }
