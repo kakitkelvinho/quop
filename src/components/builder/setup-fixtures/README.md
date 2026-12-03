@@ -58,3 +58,10 @@ before files were versioned (`beamsplitter`, `pbs-cube`), which open as beam cub
   new version as `setup-vN.json` and add it to `FIXTURES` in the test.
 - **Never edit an existing fixture.** It stands for files people already
   hold; if the test fails on one, the parser is what broke.
+
+v24 saves an AOM's diffraction efficiency and the angle between its orders.
+Older AOMs keep neither and open at 80 % and 10°.
+
+v25 saves an optional connection `routeOffsetMm`, `[along, across]` in mm
+relative to the direction from its first Component to its second. Older
+connections retain their automatic route with no offset.

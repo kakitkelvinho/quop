@@ -106,6 +106,7 @@ const CONNECTION_FIELDS: FieldDocs<Connection> = {
     text: `a hex colour; default ${code(CONNECTION_KINDS.fiber.color)} for a fibre, ${code(CONNECTION_KINDS.cable.color)} for a cable.`,
   },
   label: { text: "optional text." },
+  routeOffsetMm: { text: "optional `[along, across]` in mm: shift the middle of the drawn table route along the table direction from the body centre of `from` to that of `to`, and perpendicular to it (positive x direction has positive z across it). Leave it out for the automatic route. The ends remain attached; this changes no delay." },
   lengthM: {
     text: `its length in **metres**, ${range(CONNECTION_LENGTH_RANGE_M)}; leave it out when unknown. The delay comes from this, never from the drawn route.`,
   },

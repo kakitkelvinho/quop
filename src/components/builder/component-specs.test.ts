@@ -163,6 +163,7 @@ describe("the kind table", () => {
       particle: ["host", "particleRadius"],
       objective: ["mountStage", "objectiveLength", "stageColor"],
       block: ["size", "symbol"],
+      aom: ["aomEfficiency", "aomOrderAngleDeg"],
       "faraday-rotator": ["faradayAngleDeg"],
       "delay-line": ["delayMinPathMm", "delayStageMm", "delayTravelMm", "lightColor", "lightHidden"],
       "translation-stage": ["stageAxes", "stageColor"],

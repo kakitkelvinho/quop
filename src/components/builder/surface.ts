@@ -24,6 +24,13 @@ export type SurfaceRule =
   | { kind: "reflect"; phaseDeg?: number }
   | { kind: "isolator"; jones: Jones }
   | { kind: "thin-lens"; focalLengthMm: number }
+  /**
+   * An acousto-optic crystal. Light that is not diffracted goes straight on;
+   * `efficiency` of it leaves as the first order, its direction shifted by
+   * `orderShift` along `acousticAxis` (the tangent of the angle between the orders, for a beam square to it) (momentum conservation: k' = k + K, so a
+   * beam sent back along the first order is shifted again and leaves along the input).
+   */
+  | { kind: "diffract"; acousticAxis: Vec3; orderShift: number; efficiency: number }
   // R and T are power fractions; R + T = 1 when lossless, less when the surface absorbs.
   | { kind: "split"; reflectance: number; transmittance: number; polarizing?: true };
 
@@ -79,6 +86,14 @@ export function makeSurface(surface: Surface): Surface {
   if (transverseAxis && (Math.abs(length(transverseAxis) - 1) > UNIT_TOLERANCE || Math.abs(dot(transverseAxis, normal)) > UNIT_TOLERANCE)) {
     throw new Error("optic axis must be unit length and transverse to its normal");
   }
+  if (rule.kind === "diffract") {
+    const { acousticAxis, orderShift, efficiency } = rule;
+    if (Math.abs(length(acousticAxis) - 1) > UNIT_TOLERANCE || Math.abs(dot(acousticAxis, normal)) > UNIT_TOLERANCE) {
+      throw new Error("acoustic axis must be unit length and transverse to its normal");
+    }
+    if (!(Number.isFinite(orderShift) && orderShift >= 0 && orderShift < 1)) throw new Error("order shift must be a non-negative tangent below 1, an angle under 45°");
+    if (!(efficiency >= 0 && efficiency <= 1)) throw new Error("diffraction efficiency must be in [0, 1]");
+  }
   if (rule.kind === "pass" && rule.waveplate && !Number.isFinite(rule.waveplate.retardanceRad)) {
     throw new Error("waveplate retardance must be finite");
   }
@@ -102,6 +117,7 @@ export function placeSurface(surface: Surface, pose: Pose): Surface {
     ? { ...rule, waveplate: { ...rule.waveplate, axis: rotate(pose.orientation, rule.waveplate.axis) } }
     : rule.kind === "polarizer" ? { ...rule, axis: rotate(pose.orientation, rule.axis) }
     : rule.kind === "faraday" ? { ...rule, magneticAxis: rotate(pose.orientation, rule.magneticAxis) }
+    : rule.kind === "diffract" ? { ...rule, acousticAxis: rotate(pose.orientation, rule.acousticAxis) }
     : rule;
   return {
     ...surface,
@@ -171,6 +187,13 @@ export function applyRule(rule: SurfaceRule, normal: Vec3, beam: TracedBeam, hit
       const bend = Math.abs(dot(beam.direction, normal)) / rule.focalLengthMm;
       const direction = normalize(add(beam.direction, scale(displacement, -bend)));
       return [leaving(direction, 1, beam.field ? transportField(beam.field, beam.direction, direction) : undefined)];
+    }
+    case "diffract": {
+      const first = normalize(add(beam.direction, scale(rule.acousticAxis, rule.orderShift)));
+      return [
+        ...(rule.efficiency < 1 ? [leaving(beam.direction, 1 - rule.efficiency)] : []),
+        ...(rule.efficiency > 0 ? [leaving(first, rule.efficiency, beam.field ? transportField(beam.field, beam.direction, first) : undefined)] : []),
+      ];
     }
     case "split": {
       if (rule.polarizing && beam.field) {

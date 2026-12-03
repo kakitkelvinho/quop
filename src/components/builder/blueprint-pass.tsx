@@ -4,20 +4,19 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
   BackSide,
-  BoxGeometry,
+  DoubleSide,
   BufferGeometry,
-  EdgesGeometry,
-  ExtrudeGeometry,
   LineBasicMaterial,
   LineSegments,
   Material,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   Object3D,
   OrthographicCamera,
-  Vector3,
+  type EdgesGeometry,
 } from "three";
+
+import { blueprintSeeThrough, featureEdges, isBlueprintMaterial } from "@/components/builder/blueprint-geometry";
 
 import { BLUEPRINT_NEON } from "@/components/builder/scene-theme";
 
@@ -28,32 +27,6 @@ export const BLUEPRINT_STYLES = {
 } as const;
 
 export type BlueprintStyle = (typeof BLUEPRINT_STYLES)[keyof typeof BLUEPRINT_STYLES];
-
-/** what drei's RoundedBox makes: an extruded square with a fine, many-step bevel */
-const ROUNDED_BOX_MIN_BEVEL_SEGMENTS = 8;
-
-/**
- * The lines a part's shape is drawn with. A crease sharper than 28° is an
- * edge. A rounded box has none: its corners turn in steps too small to count,
- * so only its outline would show. It is drawn as the box it rounds instead,
- * each edge along the middle of its round, where it lies on the surface.
- */
-function featureEdges(geometry: BufferGeometry): EdgesGeometry {
-  const options = geometry instanceof ExtrudeGeometry ? geometry.parameters.options : null;
-  if (options?.bevelEnabled && (options.bevelSegments ?? 0) >= ROUNDED_BOX_MIN_BEVEL_SEGMENTS) {
-    const radius = options.bevelThickness ?? 0;
-    const inset = 2 * radius * (1 - Math.SQRT1_2);
-    if (!geometry.boundingBox) geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
-    const size = box.getSize(new Vector3());
-    const centre = box.getCenter(new Vector3());
-    const sharp = new BoxGeometry(size.x - inset, size.y - inset, size.z - inset).translate(centre.x, centre.y, centre.z);
-    const edges = new EdgesGeometry(sharp);
-    sharp.dispose();
-    return edges;
-  }
-  return new EdgesGeometry(geometry, 28);
-}
 
 type SavedMesh = {
   geometry: BufferGeometry;
@@ -69,6 +42,10 @@ export function BlueprintPass({ style }: { style: BlueprintStyle }) {
   const hullOffset = useRef({ value: 1 });
   const materials = useMemo(() => {
     const fill = new MeshBasicMaterial({ color: style.fill, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const fillBack = fill.clone();
+    fillBack.side = BackSide;
+    const fillDouble = fill.clone();
+    fillDouble.side = DoubleSide;
     const glass = new MeshBasicMaterial({ color: style.fill, toneMapped: false, transparent: true, opacity: 0, depthWrite: false });
     const line = new LineBasicMaterial({ color: style.ink, toneMapped: false });
     const hull = new MeshBasicMaterial({ color: style.ink, toneMapped: false, side: BackSide });
@@ -78,7 +55,7 @@ export function BlueprintPass({ style }: { style: BlueprintStyle }) {
         .replace("#include <common>", "#include <common>\nuniform float uHull;")
         .replace("#include <begin_vertex>", "vec3 transformed = position + normalize(normal) * uHull;");
     };
-    return { fill, glass, line, hull };
+    return { fill, fillBack, fillDouble, glass, line, hull };
   }, [style]);
   const edges = useRef(new Map<BufferGeometry, EdgesGeometry>());
 
@@ -107,25 +84,17 @@ export function BlueprintPass({ style }: { style: BlueprintStyle }) {
       if (!(object instanceof Mesh) || object.userData.blueprintExtra) return;
       let previous = map.get(object);
       if (previous && (object.geometry !== previous.geometry ||
-        object.material !== previous.replacement && !(object.material instanceof MeshStandardMaterial))) {
+        object.material !== previous.replacement)) {
         for (const extra of previous.extras) object.remove(extra);
         if (object.material === previous.replacement) object.material = previous.material;
         object.castShadow = previous.castShadow;
         map.delete(object);
         previous = undefined;
       }
-      if (previous) {
-        if (object.material !== previous.replacement) {
-          if (object.material instanceof MeshStandardMaterial) {
-            previous.material = object.material;
-            object.material = previous.replacement;
-          }
-        }
-        return;
-      }
-      if (!(object.material instanceof MeshStandardMaterial)) return;
+      if (previous) return;
+      if (!isBlueprintMaterial(object.material)) return;
       const material = object.material;
-      const seeThrough = material.transparent && material.opacity < 0.95;
+      const seeThrough = blueprintSeeThrough(material);
       let geometry = edges.current.get(object.geometry);
       if (!geometry) {
         geometry = featureEdges(object.geometry);
@@ -135,14 +104,17 @@ export function BlueprintPass({ style }: { style: BlueprintStyle }) {
       lines.userData.blueprintExtra = true;
       lines.raycast = () => {};
       const extras: Object3D[] = [lines];
-      if (!seeThrough) {
+      // An inverted hull fills the reverse side of a two-sided sheet instead of outlining it.
+      if (!seeThrough && material.side !== DoubleSide) {
         const hull = new Mesh(object.geometry, materials.hull);
         hull.userData.blueprintExtra = true;
         hull.raycast = () => {};
         extras.push(hull);
       }
       for (const extra of extras) object.add(extra);
-      const replacement = seeThrough ? materials.glass : materials.fill;
+      const replacement = seeThrough ? materials.glass
+        : material.side === DoubleSide ? materials.fillDouble
+        : material.side === BackSide ? materials.fillBack : materials.fill;
       map.set(object, { geometry: object.geometry, material, castShadow: object.castShadow, replacement, extras });
       object.material = replacement;
       object.castShadow = false;

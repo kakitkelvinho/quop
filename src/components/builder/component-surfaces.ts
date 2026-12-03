@@ -81,7 +81,10 @@ export const IRIS_SURFACES = () => circularSurface(5);
 export const TRAP_SURFACES = () => circularSurface(6);
 export const CAVITY_SURFACES = () => circularSurface(opticRadiusMm, { kind: "split", reflectance: 0.5, transmittance: 0.5 });
 export const OBJECTIVE_SURFACES = () => circularSurface(10);
-export const AOM_SURFACES = () => rectangularSurface(AOM_CRYSTAL[2], AOM_CRYSTAL[1], { kind: "pass" });
+/** The transducer is on the crystal's +z side, so sound travels toward -z and the first order leaves that way: the plane of diffraction is flat on the table. */
+export const AOM_SURFACES = (efficiency: number, orderAngleDeg: number) => rectangularSurface(AOM_CRYSTAL[2], AOM_CRYSTAL[1], {
+  kind: "diffract", acousticAxis: [0, 0, -1], orderShift: Math.tan(orderAngleDeg * Math.PI / 180), efficiency,
+});
 export const EOM_SURFACES = () => rectangularSurface(EOM_SIDE, EOM_SIDE, { kind: "pass" });
 export const ISOLATOR_SURFACES = () => circularSurface(3.5, { kind: "isolator", jones: rotator(Math.PI / 4) });
 /**

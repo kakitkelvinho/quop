@@ -1,6 +1,7 @@
 "use client";
 
 import type { ThreeEvent } from "@react-three/fiber";
+import { connectionRouteOffset } from "@/components/builder/connection-geometry";
 import {
   useCallback,
   useEffect,
@@ -231,25 +232,66 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
     if (!text || rect.width === 0 || offCanvas) continue;
 
     const style = getComputedStyle(label);
+    if (style.visibility === "hidden") continue;
     const x = (rect.left - box.left) * scale;
     const y = (rect.top - box.top) * scale;
     const width = rect.width * scale;
     const height = rect.height * scale;
 
-    context.beginPath();
-    context.roundRect(x, y, width, height, (parseFloat(style.borderTopLeftRadius) || 0) * scale);
-    context.fillStyle = style.backgroundColor;
-    context.fill();
-    context.lineWidth = (parseFloat(style.borderTopWidth) || 0) * scale;
-    if (context.lineWidth > 0) {
-      context.strokeStyle = style.borderTopColor;
-      context.stroke();
+    const bubble = label.parentElement?.querySelector<SVGSVGElement>(".builderCallout__shape");
+    if (bubble) {
+      const shapeStyle = getComputedStyle(bubble);
+      const origin = bubble.getBoundingClientRect();
+      context.save();
+      context.translate((origin.left - box.left) * scale, (origin.top - box.top) * scale);
+      context.scale(scale, scale);
+      context.globalAlpha = Number(shapeStyle.opacity);
+      for (const outline of bubble.querySelectorAll("path")) {
+        const d = outline.getAttribute("d");
+        if (!d) continue;
+        const outlineStyle = getComputedStyle(outline);
+        const path = new Path2D(d);
+        if (outlineStyle.fill.startsWith("url(")) {
+          const bounds = outline.getBBox();
+          const gradient = context.createLinearGradient(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
+          gradient.addColorStop(0, shapeStyle.getPropertyValue("--callout-start").trim());
+          gradient.addColorStop(0.55, shapeStyle.getPropertyValue("--callout-mid").trim());
+          gradient.addColorStop(1, shapeStyle.getPropertyValue("--callout-end").trim());
+          context.fillStyle = gradient;
+          context.fill(path);
+        } else if (outlineStyle.fill !== "none") {
+          context.fillStyle = outlineStyle.fill;
+          context.fill(path);
+        }
+        if (outlineStyle.stroke !== "none") {
+          context.strokeStyle = outlineStyle.stroke;
+          context.lineWidth = parseFloat(outlineStyle.strokeWidth);
+          context.lineJoin = "round";
+          context.lineCap = "round";
+          context.stroke(path);
+        }
+      }
+      context.restore();
+    } else {
+      context.beginPath();
+      context.roundRect(x, y, width, height, (parseFloat(style.borderTopLeftRadius) || 0) * scale);
+      context.fillStyle = style.backgroundColor;
+      context.fill();
+      context.lineWidth = (parseFloat(style.borderTopWidth) || 0) * scale;
+      if (context.lineWidth > 0) {
+        context.strokeStyle = style.borderTopColor;
+        context.stroke();
+      }
     }
+
     context.fillStyle = style.color;
+    context.letterSpacing = `${(parseFloat(style.letterSpacing) || 0) * scale}px`;
     context.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(text, x + width / 2, y + height / 2);
+    const paddingLeft = parseFloat(style.paddingLeft) * scale;
+    const paddingRight = parseFloat(style.paddingRight) * scale;
+    context.fillText(text, x + (width + paddingLeft - paddingRight) / 2, y + height / 2);
   }
 
   return out.toDataURL("image/png");
@@ -390,6 +432,7 @@ export default function BuilderScene() {
   }, [traced]);
   const [trayOpen, setTrayOpen] = useState(false);
 
+  const connectionDragRef = useRef<{ id: string; grab: Corner; origin: Corner; started: boolean } | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const turnRef = useRef<TurnState | null>(null);
   // the turn in flight, for drawing: its centre and how far it has gone
@@ -700,6 +743,25 @@ export default function BuilderScene() {
 
   const handleSurfaceDrag = useCallback(
     (x: number, z: number, event: PointerEvent) => {
+      const connectionDrag = connectionDragRef.current;
+      if (connectionDrag) {
+        const connection = sceneRef.current.connections.find(({ id }) => id === connectionDrag.id);
+        const from = connection && componentById(sceneRef.current.components, connection.from);
+        const to = connection && componentById(sceneRef.current.components, connection.to);
+        if (!connection || !from || !to) return;
+        const delta = connectionRouteOffset(from, to, x - connectionDrag.grab[0], z - connectionDrag.grab[1]);
+        const alongMm = Math.round((connectionDrag.origin[0] + delta[0]) * 100) / 100;
+        const acrossMm = Math.round((connectionDrag.origin[1] + delta[1]) * 100) / 100;
+        const routeOffsetMm: Corner = clampToTable(alongMm, acrossMm);
+        const current = connection.routeOffsetMm ?? [0, 0];
+        if (Math.hypot(routeOffsetMm[0] - current[0], routeOffsetMm[1] - current[1]) < 0.1) return;
+        if (!connectionDrag.started) {
+          connectionDrag.started = true;
+          api.commitCheckpoint(sceneRef.current);
+        }
+        api.updateConnection(connection.id, { routeOffsetMm }, false);
+        return;
+      }
       const slide = slideRef.current;
       if (slide) {
         const component = componentById(sceneRef.current.components, slide.id);
@@ -852,6 +914,11 @@ export default function BuilderScene() {
 
   useEffect(() => {
     const endDrag = (event: PointerEvent) => {
+      if (connectionDragRef.current) {
+        connectionDragRef.current = null;
+        setDragging(false);
+        return;
+      }
       if (slideRef.current) {
         slideRef.current = null;
         setSliding(false);
@@ -896,6 +963,12 @@ export default function BuilderScene() {
       // while placing or picking parts, the click goes on to the part or the table behind
       if (event.nativeEvent.button !== 0 || (editMode.kind !== "idle" && editMode.kind !== "group-pick")) return;
       event.stopPropagation();
+      const connection = sceneRef.current.connections.find((entry) => entry.id === id);
+      const grab = tablePoint(event.ray);
+      if (connection && grab) {
+        connectionDragRef.current = { id, grab, origin: connection.routeOffsetMm ?? [0, 0], started: false };
+        setDragging(true);
+      }
       setSelectedConnectionId(id);
       setSelectedFrameId(null);
       setSelection([]);

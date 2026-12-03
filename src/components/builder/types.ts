@@ -2,9 +2,8 @@
 //
 // Conventions (carried over from the original builder, kept deliberately):
 //   * Real-world millimetre scale. The table plane is XZ, +Y is height.
-//   * Beams are author-drawn paths through component centres, NOT a physical
-//     ray trace. The builder is a layout notebook, not a simulator — a drawn
-//     beam records the author's intent, which is what a lab diagram needs.
+//   * Surfaces trace light in 3D; saved Beam paths record intent and appearance
+//     when a path disagrees with the trace (ADR 0002).
 //   * Yaw snaps to ROTATION_STEP_DEG so mirrors land on sane bench angles.
 //
 // setup-brief.ts describes the setup file to an AI assistant from this file;
@@ -159,6 +158,10 @@ export type BuilderComponent = {
   mirrorPhaseDeg?: number;
   /** Faraday rotator: rotation about its magnetic axis */
   faradayAngleDeg?: number;
+  /** AOM: the fraction of the light diffracted into the first order */
+  aomEfficiency?: number;
+  /** AOM: the angle between the straight and first orders */
+  aomOrderAngleDeg?: number;
   /** hex colour — body tint; on a mirror it marks which beam line it serves */
   color?: string;
   /** sample only, 0.1–1; missing means SAMPLE_OPACITY */
@@ -264,6 +267,7 @@ export type Connection = {
   label?: string;
   /** m; missing means unknown, and no length or delay is shown */
   lengthM?: number;
+  routeOffsetMm?: [alongMm: number, acrossMm: number];
   /** fiber only; missing means DEFAULT_FIBER_INDEX */
   refractiveIndex?: number;
   /** cable only, fraction of c; missing means DEFAULT_VELOCITY_FACTOR */
@@ -318,7 +322,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 23 as const;
+export const SCENE_VERSION = 25 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -346,6 +350,11 @@ export type BuilderSceneData = {
 // What a new part starts with (see `created`), declared ahead of the table.
 export const DEFAULT_MOUNT_COLOR = "#8b1e3f";
 export const DEFAULT_FOCAL_LENGTH_MM = 100;
+export const DEFAULT_AOM_EFFICIENCY = 0.8;
+/** a schematic angle, far wider than a real 80 MHz crystal's ~0.7°, so the two orders are plainly two beams on screen */
+export const DEFAULT_AOM_ORDER_ANGLE_DEG = 10;
+export const AOM_EFFICIENCY_RANGE: [number, number] = [0, 1];
+export const AOM_ORDER_ANGLE_RANGE_DEG: [number, number] = [0.1, 30];
 export const DEFAULT_CAVITY_LENGTH_MM = 50;
 export const DEFAULT_BLOCK_COLOR = "#3b4a6b";
 export const BLOCK_SIZE_MM: Vec3 = [30, 30, 30];
@@ -652,12 +661,12 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
   },
   aom: {
     label: "AOM",
-    surfaces: AOM_SURFACES,
+    surfaces: (component) => AOM_SURFACES(fieldValue(component, "aomEfficiency"), fieldValue(component, "aomOrderAngleDeg")),
     tag: "AOM",
     top: 18,
     minHeight: 24,
     radius: 32,
-    fields: [],
+    fields: ["aomEfficiency", "aomOrderAngleDeg"],
   },
   eom: {
     label: "EOM",
@@ -911,6 +920,18 @@ export const COMPONENT_FIELDS = {
     default: 45,
     since: 22,
     brief: "degrees of non-reciprocal polarization rotation by a standalone Faraday rotator; default 45.",
+  },
+  aomEfficiency: {
+    read: { as: "number", range: AOM_EFFICIENCY_RANGE },
+    default: DEFAULT_AOM_EFFICIENCY,
+    since: 24,
+    brief: `the fraction of the light an AOM diffracts into its first order, ${briefRange(AOM_EFFICIENCY_RANGE)}; default ${DEFAULT_AOM_EFFICIENCY}. The rest goes straight on.`,
+  },
+  aomOrderAngleDeg: {
+    read: { as: "number", range: AOM_ORDER_ANGLE_RANGE_DEG },
+    default: DEFAULT_AOM_ORDER_ANGLE_DEG,
+    since: 24,
+    brief: `degrees between an AOM's straight and first orders, ${briefRange(AOM_ORDER_ANGLE_RANGE_DEG)}; default ${DEFAULT_AOM_ORDER_ANGLE_DEG}. The first order leaves toward -z in the AOM's own frame, the side opposite its transducer. Light sent back along the first order is diffracted again and leaves along the original input, which is how a double pass works.`,
   },
   aim: {
     read: { as: "id" },
@@ -1314,7 +1335,7 @@ export function componentRadius(component: BuilderComponent): number {
   return COMPONENT_SPECS[component.type].radius;
 }
 
-/** How far the part reaches above its optical centre, mm: where its label sits. */
+/** How far the part reaches above its optical centre, mm. */
 export function componentTop(component: BuilderComponent): number {
   if (component.type === "block") return blockSize(component)[1] / 2;
   if (component.type === "particle") {
@@ -2193,6 +2214,10 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
   const kind = raw.kind as ConnectionKind;
   const spec = CONNECTION_KINDS[kind];
   const length = finiteNumber(raw.lengthM);
+  const offset = Array.isArray(raw.routeOffsetMm) && raw.routeOffsetMm.length === 2
+    ? raw.routeOffsetMm.map(finiteNumber) : [];
+  const routeOffsetMm = offset[0] !== undefined && offset[1] !== undefined
+    ? clampToTable(offset[0], offset[1]) : undefined;
   // only the kind's own index is read: a cable has no refractive index
   const index = finiteNumber(raw[spec.index.key]);
   return {
@@ -2202,6 +2227,7 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
     to,
     color: cssColor(raw.color, spec.color),
     ...(labelText(raw.label) !== undefined ? { label: labelText(raw.label) } : {}),
+    ...(routeOffsetMm ? { routeOffsetMm } : {}),
     ...(length !== undefined ? { lengthM: clamp(length, CONNECTION_LENGTH_RANGE_M) } : {}),
     ...(index !== undefined ? { [spec.index.key]: clamp(index, spec.index.range) } : {}),
   };
@@ -2277,6 +2303,7 @@ export function labelText(raw: unknown): string | undefined {
  * those from before version 13 open with every sample on its stage;
  * those from before version 15 have no standalone translation stages or mounts;
  * those from before version 16 draw every standalone stage with XY axes.
+ * Version 25 adds optional route offsets; missing offsets retain the automatic route.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 

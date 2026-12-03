@@ -32,7 +32,7 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 
 A JSON object with these keys:
 
-- `version`: always 23. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
+- `version`: always 25. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
 - `components`: the parts on the table. Required.
 - `beams`: saved Beam paths and branch appearance, in order; use `[]` if no paths need labels or colours. If two aimed Components send light to one Mirror, the first path chooses its incoming direction. Light is traced from laser sources through Component surfaces.
 - `connections`: fibres and cables between parts; `[]` when there are none.
@@ -57,6 +57,8 @@ Some types read fields of their own; leave them out to take the default:
 - `cubeMode` (`beam-splitter` only): `"non-polarizing"` (the default, 50/50) or `"polarizing"` (local P through, S reflected). Old Setups remain 50/50.
 - `mirrorPhaseDeg` (`mirror-mount` only): degrees of relative S/P phase added by a Mirror; default 0. Enter a measured value for the light and coating in use.
 - `faradayAngleDeg` (`faraday-rotator` only): degrees of non-reciprocal polarization rotation by a standalone Faraday rotator; default 45.
+- `aomEfficiency` (`aom` only): the fraction of the light an AOM diffracts into its first order, 0–1; default 0.8. The rest goes straight on.
+- `aomOrderAngleDeg` (`aom` only): degrees between an AOM's straight and first orders, 0.1–30; default 10. The first order leaves toward -z in the AOM's own frame, the side opposite its transducer. Light sent back along the first order is diffracted again and leaves along the original input, which is how a double pass works.
 - `aim` (`mirror-mount` and `beam-splitter` only): the id of the Component this Mirror or Beam cube sends its reflected light toward. The Tabletop derives its orientation from incoming light and this target; leave it out to use a 45° fold.
 - `fold` (`mirror-mount` and `beam-splitter` only): `1` or `-1`, choosing the side of an unaimed 45° fold; default `1`. Press F to flip it.
 - `free` (`mirror-mount` and `beam-splitter` only): `true` keeps an unaimed Mirror or Beam cube at its hand-turned orientation until it is aimed or snapped back to 45°.
@@ -109,6 +111,7 @@ A fibre or a cable from one part to another, drawn as a tube lying on the table.
 - `to`: the id of the part it goes to; never the same as `from`.
 - `color`: a hex colour; default `"#eab308"` for a fibre, `"#64748b"` for a cable.
 - `label`: optional text.
+- `routeOffsetMm`: optional `[along, across]` in mm: shift the middle of the drawn table route along the table direction from the body centre of `from` to that of `to`, and perpendicular to it (positive x direction has positive z across it). Leave it out for the automatic route. The ends remain attached; this changes no delay.
 - `lengthM`: its length in **metres**, 0–100000; leave it out when unknown. The delay comes from this, never from the drawn route.
 - `refractiveIndex`: fibre only, 1–3; default 1.468.
 - `velocityFactor`: cable only, as a fraction of c, 0.1–1; default 0.66.
@@ -164,7 +167,7 @@ Each type below gives its id, what it is, and the heights it can take: a height 
 
 ### Modulation
 
-- `aom`: AOM. Height 24–300 mm, default 100.
+- `aom`: AOM. Height 24–300 mm, default 100. Its own fields: `aomEfficiency`, `aomOrderAngleDeg`.
 - `eom`: EOM. Height 24–300 mm, default 100.
 - `faraday-rotator`: Faraday rotator. Height 26–300 mm, default 100. Its own fields: `faradayAngleDeg`.
 - `faraday-isolator`: Faraday isolator. Height 26–300 mm, default 100.
@@ -196,7 +199,7 @@ A laser fires along +x into a mirror, which turns the beam toward −z, through 
 
 ```json
 {
-  "version": 23,
+  "version": 25,
   "components": [
     { "id": "laser", "type": "laser-source", "position": [-300, 100, 0], "orientation": [0, 0, 0, 1], "label": "780 nm" },
     { "id": "m1", "type": "mirror-mount", "position": [0, 100, 0], "orientation": [0, 0.9238795325112867, 0, 0.38268343236508984], "aim": "lens", "color": "#8b1e3f", "label": "M1" },
@@ -220,7 +223,7 @@ For an electronics chain, place a mixer and a scope as symbol blocks, then conne
 
 ```json
 {
-  "version": 23,
+  "version": 25,
   "components": [
     { "id": "mixer", "type": "block", "symbol": "mixer", "position": [0, 15, 0], "yaw": 0 },
     { "id": "scope", "type": "block", "symbol": "scope", "position": [250, 60, 0], "yaw": 0 }

@@ -50,12 +50,7 @@ export type ScenePalette = {
   vignette: number;
   /** enamel instrument bodies */
   body: string;
-  /**
-   * posts, pedestals and risers: a mid-grey below the light sweep and above
-   * the dark one, so every post reads as a stroke. Night runs a step darker,
-   * because the key and rim lights push a post there up toward the white
-   * bodies (see SHADING.md, "Posts are grey")
-   */
+  /** Matte off-white supports recede in Space; grey gives Station contrast against its sweep (SHADING.md). */
   post: string;
   metal: string;
   /**
@@ -163,7 +158,7 @@ export const LIGHT_SPACE_PALETTE: Inkless = {
   // grey, like the lit-floor room at the film's end: white enamel on the white
   // backdrop vanished, and a figure for a white page needs its parts to read
   body: "#aeb3ba",
-  post: "#7b828b",
+  post: "#e4e3df",
   metal: "#e4e8ee",
   anodise: "#0d0e10",
   stage: "#121316",
@@ -182,7 +177,7 @@ export const DARK_SPACE_PALETTE: Inkless = {
   occlusion: 3.2,
   vignette: 0,
   body: "#f4f4f2",
-  post: "#5f656d",
+  post: "#e4e3df",
   metal: "#cdd4de",
   anodise: "#3c3f46",
   stage: "#383c43",

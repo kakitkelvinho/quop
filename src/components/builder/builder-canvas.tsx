@@ -54,6 +54,7 @@ import { BeamDistances } from "@/components/builder/beam-distances";
 import { BLUEPRINT_STYLES, BlueprintPass } from "@/components/builder/blueprint-pass";
 import { beamPoints, measureBeam } from "@/components/builder/beam-measurement";
 import { beamsHit } from "@/components/builder/beam-pick";
+import { TabletopLabels } from "@/components/builder/tabletop-labels";
 import { ComponentMesh } from "@/components/builder/component-models";
 import type { TraceResult } from "@/components/builder/trace-scene";
 import { traceRoutes, tracedDistanceLegs } from "@/components/builder/trace-routes";
@@ -1525,6 +1526,7 @@ export default function BuilderCanvas({
       <CameraOrientationPublisher />
       {/* before the labels, so a zoom sizes them before they are placed */}
       <LabelZoom />
+      <TabletopLabels>
       {/* the edge colour, for the instant before the backdrop plane is placed */}
       <color attach="background" args={[palette.backdrop[2]]} />
       {blueprint ? <BlueprintPass style={BLUEPRINT_STYLES[palette.mode]} /> : null}
@@ -1613,18 +1615,6 @@ export default function BuilderCanvas({
         const shown = selection.includes(part.id) || hoveredId === part.id;
         return (
           <Fragment key={`aim-${part.id}`}>
-            {hoveredId === part.id && !selection.includes(part.id) ? (
-              <mesh position={[point[0], 1, point[2]]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[componentRadius(part) + 8, 0.7, 6, 48]} />
-                <meshBasicMaterial color={palette.accent} transparent opacity={0.6} depthTest={false} />
-              </mesh>
-            ) : null}
-            {aimStatuses.get(part.id)?.kind === "waiting" ? (
-              <mesh position={[point[0], point[1] + componentRadius(part) + 8, point[2]]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[4, 0.8, 6, 24]} />
-                <meshBasicMaterial color={palette.accent} transparent opacity={0.85} depthTest={false} />
-              </mesh>
-            ) : null}
             {shown ? (
               <Html position={[point[0] + componentRadius(part) + 66, point[1] + 8, point[2]]} center>
                 <button type="button" className="builderAimHint" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onFlipAim(part.id); }} aria-label={`Flip ${part.label || part.id}`}>
@@ -1812,6 +1802,7 @@ export default function BuilderCanvas({
           <></>
         )}
       </EffectComposer>
+      </TabletopLabels>
     </Canvas>
   );
 }

@@ -196,9 +196,12 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
       }
       for (let index = outgoing.length - 1; index >= 0; index--) {
         const next = outgoing[index];
-        const reflected = surface.rule.kind === "reflect" || surface.rule.kind === "split" && length(add(next.direction, scale(state.beam.direction, -1))) > 1e-9;
-        if (state.bounces + Number(reflected) > maxBounces) continue;
-        states.push({ routeId: surface.rule.kind === "split" ? `${state.routeId}/${encodeURIComponent(component.id)}:${reflected ? "reflected" : "through"}` : state.routeId, beam: next, fromId: component.id, path, pathLengthMm, bounces: state.bounces + Number(reflected), depth: state.depth + 1, arm: reflected ? "reflected" : "through" });
+        const branching = surface.rule.kind === "split" || surface.rule.kind === "diffract";
+        const turned = branching && length(add(next.direction, scale(state.beam.direction, -1))) > 1e-9;
+        const bounced = surface.rule.kind === "reflect" || surface.rule.kind === "split" && turned;
+        if (state.bounces + Number(bounced) > maxBounces) continue;
+        const arm = surface.rule.kind === "reflect" || turned ? "reflected" : "through";
+        states.push({ routeId: branching ? `${state.routeId}/${encodeURIComponent(component.id)}:${turned ? surface.rule.kind === "diffract" ? "diffracted" : "reflected" : "through"}` : state.routeId, beam: next, fromId: component.id, path, pathLengthMm, bounces: state.bounces + Number(bounced), depth: state.depth + 1, arm });
       }
     }
     if (states.length > 0) addCheck({ kind: "segment-limit", routeId: states[0].routeId, componentId: laser.id, message: `${laser.label || laser.id}: trace limit reached` });
