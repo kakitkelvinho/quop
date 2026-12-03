@@ -23,7 +23,7 @@ fits. The mobile capture is 400 × 900.
 
 Validation:
 
-- `npm test`: all 1,363 tests pass.
+- `npm test`: all 1,364 tests pass.
 - `npm run lint`: no errors; three existing warnings.
 - `npm run build` and `npx tsc --noEmit`: passing.
 - Six Inspector browser checks pass in day and night: hidden 3D settings survive
