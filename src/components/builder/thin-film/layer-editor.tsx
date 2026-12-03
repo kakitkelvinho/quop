@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { MATERIAL_NAMES, newId, type LayerRow, type Material, type RepeatRow, type Row } from "./model";
+import { MATERIAL_NAMES, customIndex, indexParts, isCustom, newId, type LayerRow, type Material, type RepeatRow, type Row } from "./model";
 
 const CUSTOM = "custom";
 
@@ -54,7 +54,8 @@ function LayerLine({
   onRemove: () => void;
   onMove?: (delta: -1 | 1) => void;
 }) {
-  const custom = typeof row.material === "number";
+  const custom = isCustom(row.material);
+  const index = custom ? indexParts(row.material as number | [number, number]) : null;
   return (
     <div className="thinFilmEditor__line" data-selected={selected || undefined} data-row-id={row.id}>
       <span className="thinFilmEditor__index">{position}</span>
@@ -68,10 +69,13 @@ function LayerLine({
         {MATERIAL_NAMES.map((name) => (
           <option key={name}>{name}</option>
         ))}
-        <option value={CUSTOM}>n = …</option>
+        <option value={CUSTOM}>Custom</option>
       </select>
-      {custom ? (
-        <NumberInput label={`Refractive index of layer ${position}`} value={row.material as number} min={0.01} onCommit={(n) => onChange({ ...row, material: n })} />
+      {index ? (
+        <>
+          <NumberInput label={`Refractive index of layer ${position}`} value={index.n} min={0.01} onCommit={(n) => onChange({ ...row, material: customIndex(n, index.k) })} />
+          <NumberInput label={`Extinction coefficient k of layer ${position}`} value={index.k} min={0} onCommit={(k) => onChange({ ...row, material: customIndex(index.n, k) })} />
+        </>
       ) : null}
       <NumberInput label={`Thickness of layer ${position} (nm)`} value={row.thicknessNm} min={0} onCommit={(d) => onChange({ ...row, thicknessNm: d })} />
       <span className="thinFilmEditor__unit">nm</span>

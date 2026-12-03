@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
 import { usePanel } from "@/components/builder/use-panel-drag";
 
-import { MATERIAL_NAMES, type Material, type Row } from "./model";
+import { MATERIAL_NAMES, customIndex, indexParts, isCustom, type Material, type Row } from "./model";
 import { findLayer, setRepeatCount, toSlices, updateLayer } from "./slices";
+import { CustomIndex } from "./custom-index";
 import { StackColumn } from "./stack-column";
 
 const CUSTOM = "custom";
@@ -50,9 +51,15 @@ export function SliceWindow({ rows, filmMaterial, onChange, onReset, onClose }: 
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // the default pick is "the layer made of the film's material", so an edit that changes the material must pin it first
+  const edit = (next: Row[]) => {
+    setPicked(selectedId);
+    onChange(next);
+  };
   const panel = usePanel("thinfilm-layers");
   const material = found?.layer.material;
-  const custom = typeof material === "number";
+  const index = material !== undefined && isCustom(material) ? indexParts(material) : null;
+  const custom = index !== null;
 
   return (
     <aside {...panel.frame} className={`builderIsland builderHud__inspector thinFilmInspector${panel.className}`} aria-label="Layers">
@@ -69,23 +76,18 @@ export function SliceWindow({ rows, filmMaterial, onChange, onReset, onClose }: 
                 <span>Material</span>
                 <select
                   value={custom ? CUSTOM : String(material)}
-                  onChange={(event) => onChange(updateLayer(rows, selectedId, { material: event.target.value === CUSTOM ? 1.5 : (event.target.value as Material) }))}
+                  onChange={(event) => edit(updateLayer(rows, selectedId, { material: event.target.value === CUSTOM ? 1.5 : (event.target.value as Material) }))}
                 >
                   {MATERIAL_NAMES.map((name) => <option key={name}>{name}</option>)}
-                  <option value={CUSTOM}>n = …</option>
+                  <option value={CUSTOM}>Custom</option>
                 </select>
               </label>
-              {custom ? (
-                <NumberField label="Refractive index" value={material} min={0.01} onCommit={(n) => onChange(updateLayer(rows, selectedId, { material: n }))} />
+              {index ? (
+                <CustomIndex n={index.n} k={index.k} onChange={(n, k) => edit(updateLayer(rows, selectedId, { material: customIndex(n, k) }))} />
               ) : null}
-              <NumberField label="Thickness" value={found.layer.thicknessNm} min={0} unit="nm" onCommit={(d) => onChange(updateLayer(rows, selectedId, { thicknessNm: d }))} />
+              <NumberField label="Thickness" value={found.layer.thicknessNm} min={0} unit="nm" onCommit={(d) => edit(updateLayer(rows, selectedId, { thicknessNm: d }))} />
               {found.block ? (
-                <>
-                  <NumberField label="Repeats" value={found.block.count} min={1} integer unit="×" onCommit={(n) => onChange(setRepeatCount(rows, found.block!.id, n))} />
-                  <p className="thinFilmWindow__note">
-                    Block of {found.block.layers.length} layers repeated {found.block.count} times. Every copy of this layer is highlighted and changes together.
-                  </p>
-                </>
+                <NumberField label="Repeats" value={found.block.count} min={1} integer unit="×" onCommit={(n) => onChange(setRepeatCount(rows, found.block!.id, n))} />
               ) : null}
             </>
           ) : (
