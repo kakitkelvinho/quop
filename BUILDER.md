@@ -58,11 +58,11 @@ polarization; a polarizing Beam cube sends local P through and reflects local
 S, while an older or non-polarizing cube still divides power 50/50. A
 Polarizer projects onto its transmission axis and removes the rejected power.
 Those axes are adjusted by turning the part around its optical axis in the
-Inspector. A standalone Faraday rotator has an editable rotation, and a Mirror
-can have a specified S/P phase difference. Each route's power is a fraction
+Inspector under **Optics**. A standalone Faraday rotator has an editable
+**Polarization rotation**, and a Mirror can have a specified S/P phase difference. Each route's power is a fraction
 of its Laser's output. The trace does not recombine branches for interference.
 
-**A laser's head can be short.** The inspector's **Length** (20–200 mm, 96 by default) sets how long the laser's head is, from a diode module's small housing to a long tube. Only the length changes: the 40 mm cross-section, the emitter and the arrow keep their size, and the plates or plinth under it shorten with it. A laser is placed by its output face, so changing the length never moves the beam: the head grows or shrinks behind the face, and the selection ring follows it (never smaller than a mirror's). Height is set separately, as for any part. A fibre leaves the arrow's tip and a cable the head's back, at any length. The length is saved from setup version 23; an older laser opens at 96 mm.
+**A laser's head can be short.** The inspector's **Body length** under **Dimensions** (20–200 mm, 96 by default) sets how long the laser's head is, from a diode module's small housing to a long tube. Only the length changes: the 40 mm cross-section, the emitter and the arrow keep their size, and the plates or plinth under it shorten with it. A laser is placed by its output face, so changing the length never moves the beam: the head grows or shrinks behind the face, and the selection ring follows it (never smaller than a mirror's). Height is set separately, as for any part. A fibre leaves the arrow's tip and a cable the head's back, at any length. The length is saved from setup version 23; an older laser opens at 96 mm.
 
 **Path length is the payoff.** Traced segments have real 3D lengths, so
 their total length and vacuum time of flight fall out. Both are
@@ -326,8 +326,8 @@ right) or **None** (floating). Below the height a stage needs, an objective
 falls back to a pillar and a sample floats. A stage's plates are the theme's
 own (near-black anodised by day, a dark grey at night so the block doesn't
 sink into the backdrop, with light seams between plates in both) unless the
-part has a **Stage colour**, set in the inspector beside where a mount colour
-goes and reset to the theme's from there; the micrometers stay silver.
+part has a **Stage colour**, set under **Appearance** alongside mount colour
+and reset to the theme's from there; the micrometers stay silver.
 Parts too small to see at true scale (the sample slab, the Paul trap, a
 particle) are drawn larger than life.
 Parts whose hardware hides what they do are drawn the way lab diagrams draw
@@ -573,6 +573,14 @@ Keyboard shortcuts to open the menus are issue #347.
   For several it reads "N parts selected", with rotate, duplicate and delete,
   a height while they all stand at one (and none sits in a host), and a mount
   colour for those held in a mount. It closes when nothing is selected.
+  Component inspectors group X/Z and Height/Rotation under **Placement**,
+  then show relevant sections such as **Beam**, **Reflection**, **Optics**,
+  **Delay**, **Dimensions** and **Mounting**. Small headings and thin dividers
+  separate sections. **Appearance**, **3D orientation** (Pitch/Roll) and
+  **Live light** start collapsed; waveplate and polarizer axes stay under Optics.
+  Beam inspectors group **Route**, **Measurements** and Appearance;
+  Connections group **Connection**, Delay and Appearance; Frames group
+  **Size** and Appearance. Groups stay last.
 - **Bottom left**: the *panel rail*, an island with three slots that are
   always there: **Light** (called **Beams** in the earlier view), **Frames** and **Groups**, each with its count in
   small mono type in its corner (`panel-rail.tsx`, `rail-slots.ts`). A slot
@@ -590,8 +598,8 @@ Keyboard shortcuts to open the menus are issue #347.
   In traced view the Light box groups routes by Laser. A route shows its
   endpoint, length, time of flight and power as a filled battery bar with a
   percentage and polarization. Selecting a Component shows live power and
-  polarization in its Inspector; a Polarizer's absorbed power appears under its
-  Laser's routes. Hover or focus the route to reveal its full path. Its pin icon
+  polarization under **Live light** in its Inspector; a Polarizer's absorbed
+  power appears under its Laser's routes. Hover or focus the route to reveal its full path. Its pin icon
   has a slash when unpinned; pressing it pins or unpins that route. Pinned
   routes can also be hidden with the eye. If a Setup has hand-drawn Beams,
   they appear below the traced routes under **Legacy**; the untouched example
@@ -707,8 +715,8 @@ and stay put. The geometry is `panel-geometry.ts`, the arrangement
 | Move several | Drag any selected part: it snaps to the grid and the rest keep their spacing from it. Arrow keys nudge them all. One undo step either way. A particle moves with its host when both are selected; selected without its host, it lets go |
 | Raise / lower | Type a height in the inspector |
 | Type a number | Any number field in the inspector: Enter or leaving the field applies it (clicking another part counts, and the edit stays with the part you typed it on), Esc drops what you typed, and text that isn't a number (an empty field, a lone `-`) puts the old value back. The arrows step it at once |
-| Rotate | `R` / `Shift R`, the rotate buttons, or type a yaw. An aimed Mirror or Beam cube settles its orientation from incoming light and its target, and a Delay line stands across its line; free optics and detectors keep their hand-set orientation. Several parts turn 15° about their centre |
-| Slide a delay line's stage | Select it and drag the bubble on its carriage's thumbscrew along the rail, or set Position in its inspector |
+| Rotate | `R` / `Shift R`, the rotate buttons, or type a yaw in **Rotation** under **Placement**. An aimed Mirror or Beam cube settles its orientation from incoming light and its target, and a Delay line stands across its line; free optics and detectors keep their hand-set orientation. Several parts turn 15° about their centre |
+| Slide a delay line's stage | Select it and drag the bubble on its carriage's thumbscrew along the rail, or set **Carriage position** under **Delay** in its inspector |
 | Mount an optic on a translation stage | Place the stage from Other, select it and one compatible optic with Ctrl/⌘ click, then press Mount in their inspector; the optic's Mount on stage menu also works |
 | Duplicate / delete | `D` / `Delete`, or the inspector's buttons. Several parts are copied with the beams that run only between them, and the copies become the selection |
 | Copy, cut, paste | `⌘C`, `⌘X`, `⌘V` (`Ctrl` on Windows and Linux), or the browser's Edit menu. What is copied is a setup, as `Save` writes it: the picked parts and frames, and the beams and fibres that run only between them. It pastes into another tab or the JSON panel too. A paste adds loose copies one grid step down and right of the originals, a second one step further, and picks them; it is one undo step. Text that isn't a setup is refused with a note. Nothing picked leaves the browser's own copy alone, and so does a field with focus (`keymap.ts` says why these are events, not keys) |

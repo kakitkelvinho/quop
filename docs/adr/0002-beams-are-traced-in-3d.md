@@ -20,7 +20,7 @@ Beams are traced in 3D from Component surfaces rather than drawn only from order
 - A component's orientation becomes a unit quaternion $q$, replacing the single yaw angle. A direction $v$ on the component turns to $v' = q\,v\,q^{*}$.
 - Yaw and pitch angles were the alternative, but they lose a degree of freedom when a part points straight up or down (gimbal lock), and a beam sent vertically into an objective is an ordinary setup. Three.js already holds every object's rotation as a quaternion.
 - Files store it as `[x, y, z, w]` with $w \ge 0$. $q$ and $-q$ are the same rotation; picking one keeps a file saved twice byte-identical.
-- The inspector shows and edits yaw, pitch and roll. People never type quaternions.
+- The inspector groups X, Z, Height and Rotation (yaw) under Placement. Pitch and roll remain editable under a collapsed 3D orientation section; waveplates and polarizers expose roll as their named optical axis instead. People never type quaternions.
 
 ## Mirrors aim at components
 

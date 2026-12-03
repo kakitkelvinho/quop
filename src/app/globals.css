@@ -3506,6 +3506,67 @@ html[data-mode="dark"] .builderCoach {
   gap: 0.35rem;
 }
 
+.builderInspectorSection {
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+  margin-top: 0.15rem;
+}
+
+.builderInspectorSection__heading {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+summary.builderInspectorSection__heading {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.5rem;
+}
+
+summary.builderInspectorSection__heading::-webkit-details-marker {
+  display: none;
+}
+
+summary.builderInspectorSection__heading::before {
+  content: "";
+  width: 0.35rem;
+  height: 0.35rem;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.builderInspectorSection[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+summary.builderInspectorSection__heading:hover {
+  color: var(--foreground);
+}
+
+.builderInspectorSection__body {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.55rem;
+}
+
+.builderRotationField {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.builderInspectorSection .builderFieldRow {
+  align-items: start;
+}
+
 .builderFieldRow {
   display: grid;
   grid-template-columns: 1fr 1fr;
