@@ -240,25 +240,37 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
 
     const bubble = label.parentElement?.querySelector<SVGSVGElement>(".builderCallout__shape");
     if (bubble) {
-      const outline = bubble.querySelector("path")!;
       const shapeStyle = getComputedStyle(bubble);
-      const bounds = outline.getBBox();
       const origin = bubble.getBoundingClientRect();
       context.save();
       context.translate((origin.left - box.left) * scale, (origin.top - box.top) * scale);
       context.scale(scale, scale);
       context.globalAlpha = Number(shapeStyle.opacity);
-      const gradient = context.createLinearGradient(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
-      gradient.addColorStop(0, shapeStyle.getPropertyValue("--callout-start").trim());
-      gradient.addColorStop(0.55, shapeStyle.getPropertyValue("--callout-mid").trim());
-      gradient.addColorStop(1, shapeStyle.getPropertyValue("--callout-end").trim());
-      const path = new Path2D(outline.getAttribute("d")!);
-      context.fillStyle = gradient;
-      context.fill(path);
-      context.strokeStyle = getComputedStyle(outline).stroke;
-      context.lineWidth = parseFloat(getComputedStyle(outline).strokeWidth);
-      context.lineJoin = "round";
-      context.stroke(path);
+      for (const outline of bubble.querySelectorAll("path")) {
+        const d = outline.getAttribute("d");
+        if (!d) continue;
+        const outlineStyle = getComputedStyle(outline);
+        const path = new Path2D(d);
+        if (outlineStyle.fill.startsWith("url(")) {
+          const bounds = outline.getBBox();
+          const gradient = context.createLinearGradient(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
+          gradient.addColorStop(0, shapeStyle.getPropertyValue("--callout-start").trim());
+          gradient.addColorStop(0.55, shapeStyle.getPropertyValue("--callout-mid").trim());
+          gradient.addColorStop(1, shapeStyle.getPropertyValue("--callout-end").trim());
+          context.fillStyle = gradient;
+          context.fill(path);
+        } else if (outlineStyle.fill !== "none") {
+          context.fillStyle = outlineStyle.fill;
+          context.fill(path);
+        }
+        if (outlineStyle.stroke !== "none") {
+          context.strokeStyle = outlineStyle.stroke;
+          context.lineWidth = parseFloat(outlineStyle.strokeWidth);
+          context.lineJoin = "round";
+          context.lineCap = "round";
+          context.stroke(path);
+        }
+      }
       context.restore();
     } else {
       context.beginPath();
@@ -273,10 +285,13 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
     }
 
     context.fillStyle = style.color;
+    context.letterSpacing = `${(parseFloat(style.letterSpacing) || 0) * scale}px`;
     context.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(text, x + width / 2, y + height / 2);
+    const paddingLeft = parseFloat(style.paddingLeft) * scale;
+    const paddingRight = parseFloat(style.paddingRight) * scale;
+    context.fillText(text, x + (width + paddingLeft - paddingRight) / 2, y + height / 2);
   }
 
   return out.toDataURL("image/png");

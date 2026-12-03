@@ -78,7 +78,8 @@ test("Space labels have a merged arrow at the nearest top corner through camera 
   await checkShape();
   await page.getByRole("button", { name: /Theme: Space/ }).click();
   await page.getByRole("menuitemradio", { name: "Station", exact: true }).click();
-  await expect(page.locator(".builderCallout")).toHaveCount(0);
+  await expect(page.locator(".builderCallout[data-style=station]")).toHaveCount(6);
+  await expect(page.locator(".builderCallout__marker")).toHaveCount(6);
   await expect(page.locator(".builderLabel")).toHaveCount(6);
 });
 

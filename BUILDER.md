@@ -439,16 +439,29 @@ lighting, which is the viewer's, the size is saved with the setup as
 from a file shows its labels as its author saw them. A drag is one undo step;
 setups from before version 11 open at 100 %.
 
-**Space labels sit around the pedestal foot.** The closest top corner of each
+**Component labels sit around the pedestal foot in every Theme.** Automatic
+placement puts the closest top corner of each
 label sits on a horizontal circle 20 mm beyond the foot's outer radius. Round
 feet use their drawn radius; a rectangular foot uses a circle enclosing its
 corners. The location maximises clearance from the closest other Component
 foot among positions that keep the label clear of the projected hardware,
 other names and Panels. If the view is too crowded to fit, the layout chooses
-the least overlap while retaining the circle. A filled arrowhead merges into
-the label's closest top corner and points at its own foot. The same outline,
-arrow and acrylic colours appear in PNG exports. Station and Blueprint keep
-their existing labels.
+the least overlap while retaining the circle. Space merges an arrowhead into
+the acrylic label's closest top corner. Station uses a wider blue sign, with
+a white arrow in a square at the end nearest the Component. Blueprint leaves
+the text unboxed over an underline whose near end continues towards the foot.
+These decorations and text appear in PNG exports too. See the
+[Station and Blueprint review captures](docs/reviews/station-blueprint-labels/README.md).
+
+**Labels can be moved independently in every Theme.** Drag a Component name to
+place it freely without moving the hardware or the camera. Its arrow or leader
+follows its foot, and automatic labels avoid manually placed names. These
+positions stay in memory for the open Tabletop and follow camera changes;
+Setup JSON, autosave and sharing do not include them. Reloading restores
+automatic placement. Double-click a name to reset just that label, or focus it
+and use arrow keys to nudge (Shift moves further). Escape cancels a drag or
+resets a focused label. A moved Space label joins its pointer at the nearest
+plate edge, so dragging above a Component can point down from the bottom.
 
 **Groups are saved with the setup.** A group (CONTEXT.md, *Group*) is a
 named set of components and frames, such as one experiment's parts when a

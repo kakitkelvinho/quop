@@ -2,17 +2,21 @@ import { expect, test } from "./checks";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+async function partFoot(label: import("@playwright/test").Locator) {
+  return label.evaluate((element) => {
+    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
+    return { x: rect.left, y: rect.top };
+  });
+}
+
 async function clickPart(page: Page, index: number) {
-  const box = await page.locator(".builderLabel").nth(index).boundingBox();
-  expect(box).not.toBeNull();
-  // Labels sit above their parts in screen space. Top view keeps their X aligned.
-  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height + 20);
+  const foot = await partFoot(page.locator(".builderLabel").nth(index));
+  await page.mouse.click(foot.x, foot.y);
 }
 
 async function clickLabeledPart(page: Page, label: string) {
-  const box = await page.locator(".builderLabel").filter({ hasText: label }).boundingBox();
-  expect(box).not.toBeNull();
-  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height + 20);
+  const foot = await partFoot(page.locator(".builderLabel").filter({ hasText: label }));
+  await page.mouse.click(foot.x, foot.y);
 }
 
 async function topView(page: Page) {
@@ -44,10 +48,7 @@ test("Group mode picks with plain clicks and additive box drags, then restores n
   await expect(page.getByRole("heading", { name: "2 parts selected" })).toHaveCount(0);
 
   await groups.click();
-  const second = await page.locator(".builderLabel").nth(8).boundingBox();
-  expect(second).not.toBeNull();
-  const x = second!.x + second!.width / 2;
-  const y = second!.y + second!.height + 20;
+  const { x, y } = await partFoot(page.locator(".builderLabel").nth(8));
   await page.mouse.move(x - 24, y - 24);
   await page.mouse.down();
   await page.mouse.move(x + 24, y + 24, { steps: 5 });
@@ -97,9 +98,9 @@ test("a selected traced Beam keeps its width, opacity and arrow controls", async
 
 test("the Flip keycap acts on the selected Mirror without dismissing it", async ({ page }) => {
   await page.goto("builder/tabletop/");
-  const label = await page.locator(".builderLabel").filter({ hasText: "Mirror" }).boundingBox();
-  expect(label).not.toBeNull();
-  await page.mouse.click(label!.x + label!.width / 2, label!.y + label!.height + 65);
+  await topView(page);
+  await page.getByRole("button", { name: "Minimise Light" }).click();
+  await clickLabeledPart(page, "Mirror");
   const hint = page.getByRole("button", { name: "Flip Mirror" });
   await expect(hint).toBeVisible();
   await hint.click();

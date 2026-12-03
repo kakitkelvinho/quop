@@ -101,3 +101,21 @@ html[data-theme="blueprint"][data-mode="dark"] .builderLabel {
   text-shadow: 0 0 calc(5px * var(--label-size, 1)) rgb(var(--bp-ink-rgb) / 0.65);
   box-shadow: 0 0 calc(6px * var(--label-size, 1)) rgb(var(--bp-ink-rgb) / 0.35);
 }
+
+html[data-theme="blueprint"] .builderCallout {
+  --callout-edge: var(--bp-ink);
+}
+
+html[data-theme="blueprint"] .builderCallout .builderLabel.is-callout {
+  color: var(--bp-ink);
+  padding: 0.15em 0.35em 0.35em;
+  text-shadow: none;
+}
+
+html[data-theme="blueprint"] .builderCallout.is-selected .builderLabel.is-callout {
+  font-weight: 700;
+}
+
+html[data-theme="blueprint"] .builderCallout:is(.is-selected, .is-hovered) .builderCallout__shape {
+  stroke-width: calc(1.7px * var(--label-size, 1));
+}

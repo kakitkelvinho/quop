@@ -104,3 +104,94 @@ test("a downward arrow remains visible instead of collapsing into the plate edge
   const cornerX = label.corner === "left" ? label.x : label.x + label.width;
   assert.ok(Math.abs(Math.hypot(cornerX - a.foot.x, label.y - a.foot.y) - 34.5) < 1e-6);
 });
+
+test("Station arrows stay inside the near-end square and point at the foot", () => {
+  fc.assert(fc.property(fc.integer({ min: 40, max: 300 }), fc.integer({ min: 12, max: 36 }), fc.integer({ min: 1, max: 100 }), fc.integer({ min: -100, max: 100 }), (width, height, x, y) => {
+    for (const corner of ["left", "right"] as const) {
+      const toward = { x: corner === "left" ? -x : x, y };
+      const shape = labelShape(width, height, corner, toward, 12, "station");
+      const inset = height * 0.15;
+      const side = height * 0.7;
+      const squareX = corner === "left" ? inset : width - inset - side;
+      const cx = squareX + side / 2, cy = height / 2;
+      const dx = (corner === "left" ? 0 : width) + toward.x - cx, dy = y - cy;
+      assert.ok(Math.abs((shape.tip.x - cx) * dy - (shape.tip.y - cy) * dx) < 1e-6);
+      assert.ok((shape.tip.x - cx) * dx + (shape.tip.y - cy) * dy > 0);
+      for (const match of shape.arrowPath!.matchAll(/[ML]([^,]+),([^ ]+)/g)) {
+        assert.ok(Number(match[1]) > squareX && Number(match[1]) < squareX + side);
+        assert.ok(Number(match[2]) > inset && Number(match[2]) < height - inset);
+      }
+    }
+  }));
+});
+
+test("Blueprint underlines continue from their near end and stop short of the foot", () => {
+  for (const corner of ["left", "right"] as const) for (const y of [-50, 0, 80]) {
+    const toward = { x: corner === "left" ? -50 : 50, y };
+    const shape = labelShape(100, 24, corner, toward, 12, "blueprint");
+    const cornerX = corner === "left" ? 0 : 100;
+    assert.ok(shape.path.startsWith(`M${100 - cornerX},24 H${cornerX} L`));
+    assert.ok(!shape.path.endsWith("Z"));
+    assert.ok(Math.abs(Math.hypot(cornerX + toward.x - shape.tip.x, y - shape.tip.y) - 5) < 1e-6);
+    assert.ok(Math.abs((shape.tip.x - cornerX) * (y - 24) - (shape.tip.y - 24) * toward.x) < 1e-6);
+  }
+});
+
+test("all Themes retain the physical clearance and avoid a reserved Panel", () => {
+  for (const style of ["space", "station", "blueprint"] as const) {
+    const a = { ...anchor("a", [{ xMm: 100, zMm: 0, radiusMm: 14.5 }]), style };
+    const panel = { x: 60, y: 185, width: 120, height: 70 };
+    const label = layoutLabels([a], { width: 800, height: 600 }, [panel])[0];
+    assert.ok(label.y + label.height <= panel.y || label.x >= panel.x + panel.width);
+    const cornerX = label.corner === "left" ? label.x : label.x + label.width;
+    assert.ok(Math.abs(Math.hypot(cornerX - a.foot.x, label.y - a.foot.y) - 34.5) < 1e-6);
+  }
+});
+
+test("manually moved labels keep their position while automatic labels avoid them", () => {
+  for (const style of ["station", "blueprint", "space"] as const) {
+    const manual = { ...anchor("z"), style, manual: { x: 120, y: 200 } };
+    const automatic = { ...anchor("a"), priority: true };
+    const placed = layoutLabels([automatic, manual], { width: 800, height: 600 });
+    assert.equal(placed[0].id, "z");
+    assert.equal(placed[0].x, 120);
+    assert.equal(placed[0].y, 200);
+    const [a, b] = placed;
+    assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
+  }
+});
+
+test("manually moved Space pointers attach to the nearest edge without crossing the plate", () => {
+  fc.assert(fc.property(fc.integer({ min: -200, max: 200 }), fc.integer({ min: -100, max: 100 }), (dx, dy) => {
+    const manual = { ...anchor("a"), style: "space" as const, manual: { x: 300, y: 250 }, foot: { x: 300 + dx, y: 250 + dy } };
+    const placed = layoutLabels([manual], { width: 800, height: 600 })[0];
+    const baseX = Math.max(0, Math.min(placed.width, dx));
+    const baseY = Math.max(0, Math.min(placed.height, dy));
+    const distance = Math.hypot(dx - baseX, dy - baseY);
+    assert.ok(Math.abs(Math.hypot(placed.tip.x - baseX, placed.tip.y - baseY) - Math.min(manual.arrowPx, distance * 0.7)) < 1e-6);
+    if (distance) assert.ok(placed.tip.x < 0 || placed.tip.x > placed.width || placed.tip.y < 0 || placed.tip.y > placed.height);
+    assert.equal((placed.path.match(/M/g) ?? []).length, 1);
+    assert.ok(placed.path.endsWith(" Z"));
+  }));
+});
+
+test("manual labels stay inside the viewport even when dragged beyond its edge", () => {
+  for (const x of [-100, 900]) for (const y of [-100, 700]) {
+    const a = { ...anchor("a"), manual: { x, y } };
+    const placed = layoutLabels([a], { width: 800, height: 600 })[0];
+    assert.ok(placed.x >= 4 && placed.y >= 4 && placed.x + placed.width <= 796 && placed.y + placed.height <= 596);
+  }
+});
+
+test("a Blueprint label below its Component routes the leader around its own text", () => {
+  for (const dx of [10, 70]) {
+    const a = { ...anchor("a"), style: "blueprint" as const, manual: { x: 300, y: 250 }, foot: { x: 300 + dx, y: 210 } };
+    const placed = layoutLabels([a], { width: 800, height: 600 })[0];
+    const sideX = placed.corner === "left" ? -5 : placed.width + 5;
+    assert.ok(placed.path.includes(`H${sideX} V-40`));
+    assert.equal(placed.tip.y, -40);
+    assert.ok(Math.abs(placed.tip.x - dx) === 5);
+    assert.equal((placed.path.match(/M/g) ?? []).length, 1);
+    assert.ok(!placed.path.endsWith("Z"));
+  }
+});
