@@ -53,7 +53,6 @@ import {
   FRAME_SIZE_RANGE_MM,
   MOUNTED_TYPES,
   hasStage,
-  LIT_TYPES,
   SAMPLE_OPACITY_RANGE,
   STAGE_MOUNTABLE_TYPES,
   stageAxes,
@@ -402,7 +401,7 @@ function DelayFields({
           }}
         />
         <NumberField
-          label="Position"
+          label="Carriage position"
           unit="mm"
           step={1}
           min={0}
@@ -412,7 +411,7 @@ function DelayFields({
         />
       </div>
       <Slider
-        label="Position"
+        label="Carriage position"
         value={stage}
         range={[0, travel]}
         step={1}
@@ -610,50 +609,70 @@ function YawRow({
 }) {
   const locked = Boolean(angleBeam);
   return (
-    <>
-      <div className="builderFieldRow">
-        <NumberField
-          label={label}
-          unit="°"
-          step={15}
-          value={yaw}
+    <div className="builderRotationField">
+      <NumberField label={label} unit="°" step={15} value={yaw} disabled={locked} onChange={(yaw) => onChange(((yaw % 360) + 360) % 360)} />
+      <span className="builderInspector__rotate">
+        <IconButton
+          icon="rotateLeft"
+          label={keys ? "Rotate −15° (Shift R)" : "Rotate −15°"}
           disabled={locked}
-          onChange={(yaw) => onChange(((yaw % 360) + 360) % 360)}
+          onClick={() => onRotate(-1)}
         />
-        <span className="builderInspector__rotate">
-          <IconButton icon="rotateLeft" label={keys ? "Rotate −15° (Shift R)" : "Rotate −15°"} disabled={locked} onClick={() => onRotate(-1)} />
-          <IconButton icon="rotateRight" label={keys ? "Rotate +15° (R)" : "Rotate +15°"} disabled={locked} onClick={() => onRotate(1)} />
-        </span>
-      </div>
+        <IconButton icon="rotateRight" label={keys ? "Rotate +15° (R)" : "Rotate +15°"} disabled={locked} onClick={() => onRotate(1)} />
+      </span>
       {angleBeam ? (
         <p className="builderInspector__hint">
           Angle set by <strong>{beamDisplayName(angleBeam)}</strong>
         </p>
       ) : null}
-    </>
+    </div>
   );
 }
 
-function PitchRollRows({ component, labelPrefix = "", locked, omitRoll = false, onChange }: {
+function PitchRollRows({ component, locked, omitRoll = false, onChange }: {
   component: BuilderComponent;
-  labelPrefix?: string;
   locked: boolean;
   omitRoll?: boolean;
   onChange: (orientation: BuilderComponent["orientation"]) => void;
 }) {
   const angles = toYawPitchRollDeg(component.orientation);
-  return (omitRoll ? ["pitchDeg"] as const : ["pitchDeg", "rollDeg"] as const).map((angle) => (
-    <div className="builderFieldRow" key={angle}>
-      <NumberField
-        label={`${labelPrefix}${angle === "pitchDeg" ? "Pitch" : "Roll"}`}
-        unit="°"
-        step={1}
-        value={angles[angle]}
-        disabled={locked}
-        onChange={(value) => onChange(fromYawPitchRollDeg({ ...angles, [angle]: value }))}
-      />
+  return (
+    <div className="builderFieldRow">
+      {(omitRoll ? ["pitchDeg"] as const : ["pitchDeg", "rollDeg"] as const).map((angle) => (
+        <NumberField
+          key={angle}
+          label={angle === "pitchDeg" ? "Pitch" : "Roll"}
+          unit="°"
+          step={1}
+          value={angles[angle]}
+          disabled={locked}
+          onChange={(value) => onChange(fromYawPitchRollDeg({ ...angles, [angle]: value }))}
+        />
+      ))}
     </div>
-  ));
+  );
+}
+
+function InspectorSection({ title, collapsed = false, children }: {
+  title: string;
+  collapsed?: boolean;
+  children: ReactNode;
+}) {
+  const headingId = useId();
+  if (collapsed) {
+    return (
+      <details className="builderInspectorSection">
+        <summary className="builderInspectorSection__heading">{title}</summary>
+        <div className="builderInspectorSection__body">{children}</div>
+      </details>
+    );
+  }
+  return (
+    <section className="builderInspectorSection" aria-labelledby={headingId}>
+      <h3 className="builderInspectorSection__heading" id={headingId}>{title}</h3>
+      <div className="builderInspectorSection__body">{children}</div>
+    </section>
+  );
 }
 
 export function ComponentInspector({
@@ -719,37 +738,12 @@ export function ComponentInspector({
   };
 
   return (
-    <div className="builderInspector">
+    <div className="builderInspector" key={component.id}>
       <div className="builderInspector__head">
         <h2>{spec.label}</h2>
         <IconButton icon="duplicate" label="Duplicate (D)" onClick={onDuplicate} />
         <IconButton icon="trash" label="Delete (Delete)" onClick={onDelete} />
       </div>
-      {traced && canAim(component) ? (
-        <>
-          <label className="builderField">
-            <span className="builderField__label">Aim reflected light at</span>
-            <span className="builderField__control">
-              <select value={component.aim ?? ""} onChange={(event) => event.target.value
-                ? onSetAim?.(event.target.value)
-                : onUpdate({ aim: undefined })}>
-                <option value="">No target (45° fold)</option>
-                {components.filter((part) => part.id !== component.id).map((part) => (
-                  <option key={part.id} value={part.id}>{componentDisplayName(part)}</option>
-                ))}
-              </select>
-            </span>
-          </label>
-          <div className="builderInspector__actions">
-            <button type="button" aria-pressed={pickingAim} onClick={onPickAim}>
-              {pickingAim ? "Picking… (Esc to cancel)" : "Pick on table"}
-            </button>
-            <button type="button" onClick={onFlipAim}>Flip (F)</button>
-            {component.free ? <button type="button" onClick={onSnapAim}>Snap 45° to the light</button> : null}
-          </div>
-          {aimStatus?.kind === "waiting" ? <p className="builderInspector__hint" role="status">◌ {aimStatus.reason}</p> : null}
-        </>
-      ) : null}
       <label className="builderField">
         <span className="builderField__label">Label</span>
         <span className="builderField__control">
@@ -761,104 +755,67 @@ export function ComponentInspector({
           />
         </span>
       </label>
-      <div className="builderFieldRow">
-        <NumberField label="x" unit="mm" step={5} value={x} disabled={Boolean(host)} onChange={(next) => moveTo(next, z)} />
-        <NumberField label="z" unit="mm" step={5} value={z} disabled={Boolean(host)} onChange={(next) => moveTo(x, next)} />
-      </div>
-      {component.type === "translation-stage" ? null : (
-        <HeightField
-          key={component.id}
-          component={component}
-          onChange={(height) => onUpdate({ position: [x, height, z] })}
-        />
-      )}
-      {host ? (
-        <div className="builderInspector__host">
-          <span>
-            Inside <strong>{componentDisplayName(host)}</strong>
-          </span>
-          <button type="button" className="builderButton" onClick={() => onUpdate({ host: undefined })}>
-            Take out
-          </button>
+      <InspectorSection title="Placement">
+        <div className="builderFieldRow">
+          <NumberField label="X" unit="mm" step={5} value={x} disabled={Boolean(host)} onChange={(next) => moveTo(next, z)} />
+          <NumberField label="Z" unit="mm" step={5} value={z} disabled={Boolean(host)} onChange={(next) => moveTo(x, next)} />
         </div>
-      ) : null}
-      {component.type === "translation-stage" ? (
-        <div className="builderInspector__host">
-          <span>Mounted part: <strong>{mountedPart ? componentDisplayName(mountedPart) : "None"}</strong></span>
-          {mountedPart ? <>
-            <button type="button" className="builderButton" onClick={() => onSelectComponent(mountedPart.id)}>Select</button>
-            <button type="button" className="builderButton" onClick={() => onUpdateOther(mountedPart.id, { mountStage: undefined })}>Detach</button>
-          </> : null}
+        <div className="builderFieldRow">
+          {component.type === "translation-stage" ? null : (
+            <HeightField key={component.id} component={component} onChange={(height) => onUpdate({ position: [x, height, z] })} />
+          )}
+          <YawRow
+            label="Rotation"
+            yaw={yawOf(component)}
+            angleBeam={angleBeam}
+            keys
+            onChange={(yaw) => onUpdate({ orientation: withYaw(component, yaw).orientation })}
+            onRotate={onRotate}
+          />
         </div>
-      ) : null}
-      {component.type === "translation-stage" && !mountedPart ? (
-        <p className="builderInspector__hint">Ctrl/⌘ click a compatible optic to select both, then press Mount.</p>
-      ) : null}
-      {component.type === "translation-stage" ? (
-        <div className="builderField">
-          <span className="builderField__label" id={`stage-axes-${component.id}`}>Axes</span>
-          <div className="builderChoice builderChoice--three" role="group" aria-labelledby={`stage-axes-${component.id}`}>
-            {(["x", "y", "z"] as const).map((axis: StageAxis) => {
-              const selected = stageAxes(component);
-              const next = toggleStageAxis(selected, axis);
-              return (
-                <button
-                  key={axis}
-                  type="button"
-                  className="builderButton"
-                  aria-pressed={selected.includes(axis)}
-                  disabled={next === selected}
-                  onClick={() => onUpdate({ stageAxes: next === "xy" ? undefined : next })}
-                >
-                  {axis.toUpperCase()}
-                </button>
-              );
-            })}
+      </InspectorSection>
+      {traced && canAim(component) ? (
+        <InspectorSection title="Reflection">
+          <label className="builderField">
+            <span className="builderField__label">Aim reflected light at</span>
+            <span className="builderField__control">
+              <select
+                value={component.aim ?? ""}
+                onChange={(event) => (event.target.value ? onSetAim?.(event.target.value) : onUpdate({ aim: undefined }))}
+              >
+                <option value="">No target (45° fold)</option>
+                {components
+                  .filter((part) => part.id !== component.id)
+                  .map((part) => (
+                    <option key={part.id} value={part.id}>
+                      {componentDisplayName(part)}
+                    </option>
+                  ))}
+              </select>
+            </span>
+          </label>
+          <div className="builderInspector__actions">
+            <button type="button" className="builderButton" aria-pressed={pickingAim} onClick={onPickAim}>
+              {pickingAim ? "Picking… (Esc to cancel)" : "Pick on table"}
+            </button>
+            <button type="button" className="builderButton" onClick={onFlipAim}>
+              Flip (F)
+            </button>
+            {component.free ? (
+              <button type="button" className="builderButton" onClick={onSnapAim}>
+                Snap 45° to the light
+              </button>
+            ) : null}
           </div>
-          <p className="builderInspector__hint">X and Y run across the table; Z stands upright.</p>
-        </div>
-      ) : null}
-      {STAGE_MOUNTABLE_TYPES.has(component.type) && components.some((part) => part.type === "translation-stage") ? (
-        <div className="builderField">
-          <span className="builderField__label">Mount on stage</span>
-          <span className="builderField__control">
-            <select
-              aria-label="Mount on stage"
-              value={component.mountStage ?? ""}
-              onChange={(event) => onUpdate({ mountStage: event.target.value || undefined })}
-            >
-              <option value="">None</option>
-              {components.filter((part) => part.type === "translation-stage").map((stage) => {
-                const taken = components.some((part) => part.id !== component.id && part.mountStage === stage.id);
-                return <option key={stage.id} value={stage.id} disabled={taken}>{componentDisplayName(stage)}</option>;
-              })}
-            </select>
-          </span>
-          {component.mountStage ? <button type="button" className="builderButton" onClick={() => onSelectComponent(component.mountStage!)}>Select stage</button> : null}
-        </div>
-      ) : null}
-      <YawRow
-        label="Yaw"
-        yaw={yawOf(component)}
-        angleBeam={angleBeam}
-        keys
-        onChange={(yaw) => onUpdate({ orientation: withYaw(component, yaw).orientation })}
-        onRotate={onRotate}
-      />
-      <PitchRollRows component={component} locked={Boolean(angleBeam)} omitRoll={component.type === "waveplate" || component.type === "polarizer"} onChange={(orientation) => onUpdate({ orientation })} />
-      {component.type === "waveplate" || component.type === "polarizer" ? (
-        <SliderField
-          label={component.type === "waveplate" ? "Fast axis" : "Transmission axis"}
-          value={toYawPitchRollDeg(component.orientation).rollDeg}
-          display={`${toYawPitchRollDeg(component.orientation).rollDeg.toFixed(1)}°`}
-          range={component.type === "waveplate" ? [-90, 90] : [-180, 180]}
-          step={0.5}
-          onBegin={onCheckpoint}
-          onChange={(rollDeg) => onUpdate({ orientation: fromYawPitchRollDeg({ ...toYawPitchRollDeg(component.orientation), rollDeg }) }, false)}
-        />
+          {aimStatus?.kind === "waiting" ? (
+            <p className="builderInspector__hint" role="status">
+              ◌ {aimStatus.reason}
+            </p>
+          ) : null}
+        </InspectorSection>
       ) : null}
       {component.type === "laser-source" ? (
-        <>
+        <InspectorSection title="Beam">
           <SliderField
             label="Linear polarization"
             value={fieldValue(component, "polarizationAngleDeg")}
@@ -870,15 +827,6 @@ export function ComponentInspector({
           />
           <ColorField label="Light colour" value={laserLightColor(component)} onChange={(next) => onUpdate({ lightColor: next })} />
           <NumberField
-            label="Length"
-            unit="mm"
-            step={2}
-            min={LASER_LENGTH_RANGE_MM[0]}
-            max={LASER_LENGTH_RANGE_MM[1]}
-            value={fieldValue(component, "laserLength")}
-            onChange={(next) => onUpdate({ laserLength: clamp(next, LASER_LENGTH_RANGE_MM) })}
-          />
-          <NumberField
             label="Built-in path"
             unit="mm"
             step={50}
@@ -889,43 +837,91 @@ export function ComponentInspector({
             onChange={(next) => onUpdate({ internalPathMm: clamp(next, INTERNAL_PATH_RANGE_MM) })}
             onClear={() => onUpdate({ internalPathMm: undefined })}
           />
-        </>
+        </InspectorSection>
       ) : null}
-      {component.type === "beam-splitter" ? (
-        <label className="builderField">
-          <span className="builderField__label">Optical rule</span>
-          <span className="builderField__control">
-            <select value={fieldValue(component, "cubeMode")} onChange={(event) => onUpdate({ cubeMode: event.target.value as "non-polarizing" | "polarizing" })}>
-              <option value="non-polarizing">Non-polarizing · 50/50</option>
-              <option value="polarizing">Polarizing · P through, S reflected</option>
-            </select>
-          </span>
-        </label>
+      {["waveplate", "polarizer", "beam-splitter", "faraday-rotator", "lens"].includes(component.type) ? (
+        <InspectorSection title="Optics">
+          {component.type === "waveplate" || component.type === "polarizer" ? (
+            <SliderField
+              label={component.type === "waveplate" ? "Fast axis" : "Transmission axis"}
+              value={toYawPitchRollDeg(component.orientation).rollDeg}
+              display={`${toYawPitchRollDeg(component.orientation).rollDeg.toFixed(1)}°`}
+              range={component.type === "waveplate" ? [-90, 90] : [-180, 180]}
+              step={0.5}
+              onBegin={onCheckpoint}
+              onChange={(rollDeg) =>
+                onUpdate({ orientation: fromYawPitchRollDeg({ ...toYawPitchRollDeg(component.orientation), rollDeg }) }, false)
+              }
+            />
+          ) : null}
+          {component.type === "beam-splitter" ? (
+            <label className="builderField">
+              <span className="builderField__label">Optical rule</span>
+              <span className="builderField__control">
+                <select
+                  value={fieldValue(component, "cubeMode")}
+                  onChange={(event) => onUpdate({ cubeMode: event.target.value as "non-polarizing" | "polarizing" })}
+                >
+                  <option value="non-polarizing">Non-polarizing · 50/50</option>
+                  <option value="polarizing">Polarizing · P through, S reflected</option>
+                </select>
+              </span>
+            </label>
+          ) : null}
+          {component.type === "faraday-rotator" ? (
+            <SliderField
+              label="Polarization rotation"
+              value={fieldValue(component, "faradayAngleDeg")}
+              display={`${fieldValue(component, "faradayAngleDeg")}°`}
+              range={[-90, 90]}
+              step={1}
+              onBegin={onCheckpoint}
+              onChange={(next) => onUpdate({ faradayAngleDeg: next }, false)}
+            />
+          ) : null}
+          {component.type === "lens" ? (
+            <>
+              <div className="builderChoice" role="group" aria-label="Lens shape">
+                {LENS_SHAPES.map((shape) => (
+                  <button
+                    key={shape.value}
+                    type="button"
+                    className="builderButton"
+                    aria-pressed={fieldValue(component, "lensShape") === shape.value}
+                    onClick={() => onUpdate({ lensShape: shape.value })}
+                  >
+                    {shape.label}
+                  </button>
+                ))}
+              </div>
+              <NumberField
+                label="Focal length"
+                unit="mm"
+                step={5}
+                min={FOCAL_LENGTH_RANGE_MM[0]}
+                max={FOCAL_LENGTH_RANGE_MM[1]}
+                value={fieldValue(component, "focalLength")}
+                onChange={(next) => onUpdate({ focalLength: clamp(next, FOCAL_LENGTH_RANGE_MM) })}
+              />
+            </>
+          ) : null}
+        </InspectorSection>
       ) : null}
       {component.type === "mirror-mount" ? (
-        <SliderField
-          label="S/P phase"
-          value={fieldValue(component, "mirrorPhaseDeg")}
-          display={`${fieldValue(component, "mirrorPhaseDeg")}°`}
-          range={[-180, 180]}
-          step={1}
-          onBegin={onCheckpoint}
-          onChange={(next) => onUpdate({ mirrorPhaseDeg: next }, false)}
-        />
-      ) : null}
-      {component.type === "faraday-rotator" ? (
-        <SliderField
-          label="Rotation"
-          value={fieldValue(component, "faradayAngleDeg")}
-          display={`${fieldValue(component, "faradayAngleDeg")}°`}
-          range={[-90, 90]}
-          step={1}
-          onBegin={onCheckpoint}
-          onChange={(next) => onUpdate({ faradayAngleDeg: next }, false)}
-        />
+        <InspectorSection title="Polarization" collapsed>
+          <SliderField
+            label="S/P phase"
+            value={fieldValue(component, "mirrorPhaseDeg")}
+            display={`${fieldValue(component, "mirrorPhaseDeg")}°`}
+            range={[-180, 180]}
+            step={1}
+            onBegin={onCheckpoint}
+            onChange={(next) => onUpdate({ mirrorPhaseDeg: next }, false)}
+          />
+        </InspectorSection>
       ) : null}
       {component.type === "aom" ? (
-        <>
+        <InspectorSection title="Diffraction">
           <SliderField
             label="Efficiency"
             value={fieldValue(component, "aomEfficiency")}
@@ -944,196 +940,333 @@ export function ComponentInspector({
             onBegin={onCheckpoint}
             onChange={(next) => onUpdate({ aomOrderAngleDeg: next }, false)}
           />
-        </>
+        </InspectorSection>
       ) : null}
-      {component.type === "lens" ? (
-        <>
-          <div className="builderChoice" role="group" aria-label="Lens shape">
-            {LENS_SHAPES.map((shape) => (
-              <button
-                key={shape.value}
-                type="button"
-                className="builderButton"
-                aria-pressed={fieldValue(component, "lensShape") === shape.value}
-                onClick={() => onUpdate({ lensShape: shape.value })}
-              >
-                {shape.label}
+      {component.type === "delay-line" ? (
+        <InspectorSection title="Delay">
+          <DelayFields component={component} onUpdate={onUpdate} onCheckpoint={onCheckpoint} />
+        </InspectorSection>
+      ) : null}
+      {["laser-source", "particle", "objective", "block", "cavity"].includes(component.type) ? (
+        <InspectorSection title="Dimensions">
+          {component.type === "laser-source" ? (
+            <>
+              <NumberField
+                label="Body length"
+                unit="mm"
+                step={2}
+                min={LASER_LENGTH_RANGE_MM[0]}
+                max={LASER_LENGTH_RANGE_MM[1]}
+                value={fieldValue(component, "laserLength")}
+                onChange={(next) => onUpdate({ laserLength: clamp(next, LASER_LENGTH_RANGE_MM) })}
+              />
+            </>
+          ) : null}
+          {component.type === "particle" ? (
+            <>
+              <SliderField
+                label="Radius"
+                value={fieldValue(component, "particleRadius")}
+                display={`${fieldValue(component, "particleRadius").toFixed(1)} mm`}
+                range={PARTICLE_RADIUS_RANGE_MM}
+                step={0.5}
+                onBegin={onCheckpoint}
+                onChange={(next) => onUpdate({ particleRadius: next }, false)}
+              />
+            </>
+          ) : null}
+          {component.type === "objective" ? (
+            <>
+              <NumberField
+                label="Length"
+                unit="mm"
+                step={2}
+                min={OBJECTIVE_LENGTH_RANGE_MM[0]}
+                max={OBJECTIVE_LENGTH_RANGE_MM[1]}
+                value={fieldValue(component, "objectiveLength")}
+                onChange={(next) => onUpdate({ objectiveLength: clamp(next, OBJECTIVE_LENGTH_RANGE_MM) })}
+              />
+            </>
+          ) : null}
+          {component.type === "block" ? (
+            <>
+              <label className="builderField">
+                <span className="builderField__label">Symbol</span>
+                <span className="builderField__control">
+                  <select
+                    value={component.symbol ?? ""}
+                    onChange={(event) => {
+                      const symbol = event.target.value || undefined;
+                      const defaultSize = !component.size || component.size.every((side, index) => side === BLOCK_SIZE_MM[index]);
+                      const size = symbol === "scope" ? SCOPE_BLOCK_SIZE_MM : SYMBOL_BLOCK_SIZE_MM;
+                      onUpdate(
+                        symbol && defaultSize
+                          ? {
+                              symbol: symbol as BuilderComponent["symbol"],
+                              size: [...size] as Vec3,
+                              color: component.color === DEFAULT_BLOCK_COLOR ? undefined : component.color,
+                              position: [component.position[0], size[1] / 2, component.position[2]],
+                            }
+                          : { symbol: symbol as BuilderComponent["symbol"] },
+                      );
+                    }}
+                  >
+                    <option value="">Plain block</option>
+                    {BLOCK_SYMBOLS.map((symbol) => (
+                      <option key={symbol} value={symbol}>
+                        {BLOCK_SYMBOL_LABELS[symbol]}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              </label>
+              <div className="builderFieldRow">
+                {(["Length", "Height", "Width"] as const).map((name, axisIndex) => {
+                  const size = blockSize(component);
+                  return (
+                    <NumberField
+                      key={name}
+                      label={name === "Height" ? "Body height" : name}
+                      unit="mm"
+                      step={1}
+                      value={size[axisIndex]}
+                      onChange={(next) => {
+                        const nextSize = [...size] as Vec3;
+                        nextSize[axisIndex] = clamp(next, BLOCK_SIZE_RANGE_MM);
+                        onUpdate({ size: nextSize });
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </>
+          ) : null}
+          {component.type === "cavity" ? (
+            <NumberField
+              label="Length"
+              unit="mm"
+              step={5}
+              min={CAVITY_LENGTH_RANGE_MM[0]}
+              max={CAVITY_LENGTH_RANGE_MM[1]}
+              value={fieldValue(component, "cavityLength")}
+              onChange={(next) => onUpdate({ cavityLength: clamp(next, CAVITY_LENGTH_RANGE_MM) })}
+            />
+          ) : null}
+        </InspectorSection>
+      ) : null}
+      {Boolean(host) ||
+      component.type === "translation-stage" ||
+      component.type === "sample" ||
+      (STAGE_MOUNTABLE_TYPES.has(component.type) && components.some((part) => part.type === "translation-stage")) ? (
+        <InspectorSection title="Mounting">
+          {host ? (
+            <div className="builderInspector__host">
+              <span>
+                Inside <strong>{componentDisplayName(host)}</strong>
+              </span>
+              <button type="button" className="builderButton" onClick={() => onUpdate({ host: undefined })}>
+                Take out
               </button>
+            </div>
+          ) : null}
+          {component.type === "translation-stage" ? (
+            <div className="builderInspector__host">
+              <span>
+                Mounted part: <strong>{mountedPart ? componentDisplayName(mountedPart) : "None"}</strong>
+              </span>
+              {mountedPart ? (
+                <>
+                  <button type="button" className="builderButton" onClick={() => onSelectComponent(mountedPart.id)}>
+                    Select
+                  </button>
+                  <button type="button" className="builderButton" onClick={() => onUpdateOther(mountedPart.id, { mountStage: undefined })}>
+                    Detach
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          {component.type === "translation-stage" && !mountedPart ? (
+            <p className="builderInspector__hint">Ctrl/⌘ click a compatible optic to select both, then press Mount.</p>
+          ) : null}
+          {component.type === "translation-stage" ? (
+            <div className="builderField">
+              <span className="builderField__label" id={`stage-axes-${component.id}`}>
+                Axes
+              </span>
+              <div className="builderChoice builderChoice--three" role="group" aria-labelledby={`stage-axes-${component.id}`}>
+                {(["x", "y", "z"] as const).map((axis: StageAxis) => {
+                  const selected = stageAxes(component);
+                  const next = toggleStageAxis(selected, axis);
+                  return (
+                    <button
+                      key={axis}
+                      type="button"
+                      className="builderButton"
+                      aria-pressed={selected.includes(axis)}
+                      disabled={next === selected}
+                      onClick={() => onUpdate({ stageAxes: next === "xy" ? undefined : next })}
+                    >
+                      {axis.toUpperCase()}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="builderInspector__hint">X and Y run across the table; Z stands upright.</p>
+            </div>
+          ) : null}
+          {STAGE_MOUNTABLE_TYPES.has(component.type) && components.some((part) => part.type === "translation-stage") ? (
+            <div className="builderField">
+              <span className="builderField__label">Mount on stage</span>
+              <span className="builderField__control">
+                <select
+                  aria-label="Mount on stage"
+                  value={component.mountStage ?? ""}
+                  onChange={(event) => onUpdate({ mountStage: event.target.value || undefined })}
+                >
+                  <option value="">None</option>
+                  {components
+                    .filter((part) => part.type === "translation-stage")
+                    .map((stage) => {
+                      const taken = components.some((part) => part.id !== component.id && part.mountStage === stage.id);
+                      return (
+                        <option key={stage.id} value={stage.id} disabled={taken}>
+                          {componentDisplayName(stage)}
+                        </option>
+                      );
+                    })}
+                </select>
+              </span>
+              {component.mountStage ? (
+                <button type="button" className="builderButton" onClick={() => onSelectComponent(component.mountStage!)}>
+                  Select stage
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {component.type === "sample" ? (
+            <>{!component.mountStage ? <SampleStageFields component={component} onUpdate={onUpdate} /> : null}</>
+          ) : null}
+        </InspectorSection>
+      ) : null}
+      {component.type === "cavity" ? (
+        <InspectorSection title="Mode">
+          <LightFields component={component} onUpdate={onUpdate} />
+        </InspectorSection>
+      ) : null}
+      {MOUNTED_TYPES.has(component.type) ||
+      (hasStage(component) && !component.mountStage) ||
+      ["sample", "particle", "block", "objective", "photodiode", "delay-line"].includes(component.type) ||
+      Boolean(DEFAULT_HOUSING_COLORS[component.type]) ? (
+        <InspectorSection title="Appearance" collapsed>
+          {MOUNTED_TYPES.has(component.type) ? (
+            <label className="builderField">
+              <span className="builderField__label">Mount colour</span>
+              <span className="builderField__control builderField__control--color">
+                <input
+                  type="color"
+                  value={component.color ?? DEFAULT_MOUNT_COLOR}
+                  onChange={(event) => onUpdate({ color: event.target.value })}
+                />
+                <span className="builderReadout">{component.color ?? DEFAULT_MOUNT_COLOR}</span>
+              </span>
+            </label>
+          ) : null}
+          {hasStage(component) && !component.mountStage ? (
+            <StageColorField component={component} onUpdate={onUpdate} onCheckpoint={onCheckpoint} />
+          ) : null}
+          {component.type === "sample" ? (
+            <>
+              <label className="builderField">
+                <span className="builderField__label">Colour</span>
+                <span className="builderField__control builderField__control--color">
+                  <input
+                    type="color"
+                    value={component.color ?? DEFAULT_SAMPLE_COLOR}
+                    onChange={(event) => onUpdate({ color: event.target.value })}
+                  />
+                  <span className="builderReadout">{component.color ?? DEFAULT_SAMPLE_COLOR}</span>
+                </span>
+              </label>
+              <SliderField
+                label="Opacity"
+                value={fieldValue(component, "opacity")}
+                display={`${Math.round(fieldValue(component, "opacity") * 100)}%`}
+                range={SAMPLE_OPACITY_RANGE}
+                step={0.05}
+                onBegin={onCheckpoint}
+                onChange={(next) => onUpdate({ opacity: next }, false)}
+              />
+            </>
+          ) : null}
+          {component.type === "particle" ? (
+            <>
+              <ColorField label="Colour" value={component.color ?? DEFAULT_PARTICLE_COLOR} onChange={(color) => onUpdate({ color })} />
+            </>
+          ) : null}
+          {component.type === "block" ? (
+            <>
+              <ColorField
+                label="Colour"
+                value={component.color ?? (component.symbol ? palette.body : DEFAULT_BLOCK_COLOR)}
+                onChange={(color) => onUpdate({ color })}
+              />
+            </>
+          ) : null}
+          {component.type === "objective" ? (
+            <>
+              <ColorField
+                label="Barrel colour"
+                value={component.color ?? DEFAULT_OBJECTIVE_COLOR}
+                onChange={(color) => onUpdate({ color })}
+              />
+            </>
+          ) : null}
+          {component.type === "photodiode" ? (
+            <ColorField label="Dome colour" value={component.color ?? DEFAULT_PHOTODIODE_COLOR} onChange={(color) => onUpdate({ color })} />
+          ) : null}
+          {DEFAULT_HOUSING_COLORS[component.type] ? (
+            <ColorField
+              label="Housing colour"
+              value={component.color ?? DEFAULT_HOUSING_COLORS[component.type]!}
+              onChange={(color) => onUpdate({ color })}
+            />
+          ) : null}
+          {component.type === "delay-line" ? <LightFields component={component} onUpdate={onUpdate} /> : null}
+        </InspectorSection>
+      ) : null}
+      <InspectorSection title="3D orientation" collapsed>
+        <PitchRollRows
+          component={component}
+          locked={Boolean(angleBeam)}
+          omitRoll={component.type === "waveplate" || component.type === "polarizer"}
+          onChange={(orientation) => onUpdate({ orientation })}
+        />
+      </InspectorSection>
+      {liveLight.length > 0 ? (
+        <InspectorSection title="Live light" collapsed>
+          <div className="builderField" aria-label="Live light">
+            {liveLight.map(({ laserId, segment }, index) => (
+              <p className="builderInspector__hint" key={`${laserId}-${segment.routeId}-${index}`}>
+                {componentDisplayName(componentById(components, laserId) ?? component)}
+                {component.type === "beam-splitter" ? ` · ${segment.arm}` : ""}: {Math.round(segment.power * 100)}% ·{" "}
+                {segment.field && segment.direction ? polarizationLabel(segment.field, segment.direction) : "polarization unavailable"}
+              </p>
             ))}
           </div>
-          <NumberField
-            label="Focal length"
-            unit="mm"
-            step={5}
-            min={FOCAL_LENGTH_RANGE_MM[0]}
-            max={FOCAL_LENGTH_RANGE_MM[1]}
-            value={fieldValue(component, "focalLength")}
-            onChange={(next) => onUpdate({ focalLength: clamp(next, FOCAL_LENGTH_RANGE_MM) })}
-          />
-        </>
-      ) : null}
-      {component.type === "delay-line" ? <DelayFields component={component} onUpdate={onUpdate} onCheckpoint={onCheckpoint} /> : null}
-      {LIT_TYPES.has(component.type) ? <LightFields component={component} onUpdate={onUpdate} /> : null}
-      {component.type === "cavity" ? (
-        <NumberField
-          label="Length"
-          unit="mm"
-          step={5}
-          min={CAVITY_LENGTH_RANGE_MM[0]}
-          max={CAVITY_LENGTH_RANGE_MM[1]}
-          value={fieldValue(component, "cavityLength")}
-          onChange={(next) => onUpdate({ cavityLength: clamp(next, CAVITY_LENGTH_RANGE_MM) })}
-        />
-      ) : null}
-      {MOUNTED_TYPES.has(component.type) ? (
-        <label className="builderField">
-          <span className="builderField__label">Mount colour</span>
-          <span className="builderField__control builderField__control--color">
-            <input
-              type="color"
-              value={component.color ?? DEFAULT_MOUNT_COLOR}
-              onChange={(event) => onUpdate({ color: event.target.value })}
-            />
-            <span className="builderReadout">{component.color ?? DEFAULT_MOUNT_COLOR}</span>
-          </span>
-        </label>
-      ) : null}
-      {hasStage(component) && !component.mountStage ? (
-        <StageColorField component={component} onUpdate={onUpdate} onCheckpoint={onCheckpoint} />
+        </InspectorSection>
       ) : null}
       {component.type === "sample" ? (
         <>
-          <label className="builderField">
-            <span className="builderField__label">Colour</span>
-            <span className="builderField__control builderField__control--color">
-              <input
-                type="color"
-                value={component.color ?? DEFAULT_SAMPLE_COLOR}
-                onChange={(event) => onUpdate({ color: event.target.value })}
-              />
-              <span className="builderReadout">{component.color ?? DEFAULT_SAMPLE_COLOR}</span>
-            </span>
-          </label>
-          <SliderField
-            label="Opacity"
-            value={fieldValue(component, "opacity")}
-            display={`${Math.round(fieldValue(component, "opacity") * 100)}%`}
-            range={SAMPLE_OPACITY_RANGE}
-            step={0.05}
-            onBegin={onCheckpoint}
-            onChange={(next) => onUpdate({ opacity: next }, false)}
-          />
-          {!component.mountStage ? <SampleStageFields component={component} onUpdate={onUpdate} /> : null}
           {/* inline style: the Tabletop's button class is for <button>, and this one is a link */}
-          <Link href="/builder/thinfilm" className="builderButton" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>
+          <Link
+            href="/builder/thinfilm"
+            className="builderButton"
+            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}
+          >
             Open in Thin Film
           </Link>
         </>
-      ) : null}
-      {component.type === "particle" ? (
-        <>
-          <ColorField
-            label="Colour"
-            value={component.color ?? DEFAULT_PARTICLE_COLOR}
-            onChange={(color) => onUpdate({ color })}
-          />
-          <SliderField
-            label="Radius"
-            value={fieldValue(component, "particleRadius")}
-            display={`${fieldValue(component, "particleRadius").toFixed(1)} mm`}
-            range={PARTICLE_RADIUS_RANGE_MM}
-            step={0.5}
-            onBegin={onCheckpoint}
-            onChange={(next) => onUpdate({ particleRadius: next }, false)}
-          />
-        </>
-      ) : null}
-      {component.type === "block" ? (
-        <>
-          <label className="builderField">
-            <span className="builderField__label">Symbol</span>
-            <span className="builderField__control">
-              <select
-                value={component.symbol ?? ""}
-                onChange={(event) => {
-                  const symbol = event.target.value || undefined;
-                  const defaultSize = !component.size || component.size.every((side, index) => side === BLOCK_SIZE_MM[index]);
-                  const size = symbol === "scope" ? SCOPE_BLOCK_SIZE_MM : SYMBOL_BLOCK_SIZE_MM;
-                  onUpdate(symbol && defaultSize ? { symbol: symbol as BuilderComponent["symbol"], size: [...size] as Vec3, color: component.color === DEFAULT_BLOCK_COLOR ? undefined : component.color, position: [component.position[0], size[1] / 2, component.position[2]] } : { symbol: symbol as BuilderComponent["symbol"] });
-                }}
-              >
-                <option value="">Plain block</option>
-                {BLOCK_SYMBOLS.map((symbol) => <option key={symbol} value={symbol}>{BLOCK_SYMBOL_LABELS[symbol]}</option>)}
-              </select>
-            </span>
-          </label>
-          <div className="builderFieldRow">
-            {(["Length", "Height", "Width"] as const).map((name, axisIndex) => {
-              const size = blockSize(component);
-              return (
-                <NumberField
-                  key={name}
-                  label={name}
-                  unit="mm"
-                  step={1}
-                  value={size[axisIndex]}
-                  onChange={(next) => {
-                    const nextSize = [...size] as Vec3;
-                    nextSize[axisIndex] = clamp(next, BLOCK_SIZE_RANGE_MM);
-                    onUpdate({ size: nextSize });
-                  }}
-                />
-              );
-            })}
-          </div>
-          <ColorField
-            label="Colour"
-            value={component.color ?? (component.symbol ? palette.body : DEFAULT_BLOCK_COLOR)}
-            onChange={(color) => onUpdate({ color })}
-          />
-        </>
-      ) : null}
-      {component.type === "objective" ? (
-        <>
-          <NumberField
-            label="Length"
-            unit="mm"
-            step={2}
-            min={OBJECTIVE_LENGTH_RANGE_MM[0]}
-            max={OBJECTIVE_LENGTH_RANGE_MM[1]}
-            value={fieldValue(component, "objectiveLength")}
-            onChange={(next) => onUpdate({ objectiveLength: clamp(next, OBJECTIVE_LENGTH_RANGE_MM) })}
-          />
-          <ColorField
-            label="Barrel colour"
-            value={component.color ?? DEFAULT_OBJECTIVE_COLOR}
-            onChange={(color) => onUpdate({ color })}
-          />
-        </>
-      ) : null}
-      {component.type === "photodiode" ? (
-        <ColorField
-          label="Dome colour"
-          value={component.color ?? DEFAULT_PHOTODIODE_COLOR}
-          onChange={(color) => onUpdate({ color })}
-        />
-      ) : null}
-      {DEFAULT_HOUSING_COLORS[component.type] ? (
-        <ColorField
-          label="Housing colour"
-          value={component.color ?? DEFAULT_HOUSING_COLORS[component.type]!}
-          onChange={(color) => onUpdate({ color })}
-        />
-      ) : null}
-      {liveLight.length ? (
-        <div className="builderField" aria-label="Live light">
-          <span className="builderField__label">Live light</span>
-          {liveLight.map(({ laserId, segment }, index) => (
-            <p className="builderInspector__hint" key={`${laserId}-${segment.routeId}-${index}`}>
-              {componentDisplayName(componentById(components, laserId) ?? component)}{component.type === "beam-splitter" ? ` · ${segment.arm}` : ""}: {Math.round(segment.power * 100)}% · {segment.field && segment.direction ? polarizationLabel(segment.field, segment.direction) : "polarization unavailable"}
-            </p>
-          ))}
-        </div>
       ) : null}
       {groupsField}
     </div>
@@ -1203,92 +1336,108 @@ export function GroupInspector({
         <IconButton icon="duplicate" label="Duplicate (D)" onClick={onDuplicate} />
         <IconButton icon="trash" label="Delete (Delete)" onClick={onDelete} />
       </div>
-      <div className="builderInspector__turn">
-        <span>Rotate about their centre</span>
-        <span className="builderInspector__rotate">
-          <IconButton icon="rotateLeft" label="Rotate −15° (Shift R)" onClick={() => onRotate(-1)} />
-          <IconButton icon="rotateRight" label="Rotate +15° (R)" onClick={() => onRotate(1)} />
-        </span>
-      </div>
-      {selectedStage && selectedOptic ? (
+      <InspectorSection title="Placement">
         <div className="builderInspector__turn">
-          <span>Optic on stage</span>
-          <button
-            type="button"
-            className="builderButton"
-            disabled={!canGroup || Boolean(stageTaken)}
-            title={stageTaken ? "This stage already carries another optic" : pairAttached ? "Detach the optic from this stage" : "Mount the optic on this stage"}
-            onClick={() => onSetStageMount(selectedOptic.id, pairAttached ? undefined : selectedStage.id)}
-          >
-            {pairAttached ? "Detach" : "Mount"}
-          </button>
+          <span>Rotate about their centre</span>
+          <span className="builderInspector__rotate">
+            <IconButton icon="rotateLeft" label="Rotate −15° (Shift R)" onClick={() => onRotate(-1)} />
+            <IconButton icon="rotateRight" label="Rotate +15° (R)" onClick={() => onRotate(1)} />
+          </span>
         </div>
-      ) : null}
-      <div className="builderInspector__turn">
-        {group ? (
-          <>
-            <span className="builderInspector__group">
-              <span className="builderBeamRow__dot" style={{ background: group.color }} />
-              <strong>{group.name}</strong>
-            </span>
+        {sharedHeight ? (
+          <NumberField
+            key={selected.map((component) => component.id).join()}
+            label="Height"
+            unit="mm"
+            step={5}
+            min={min}
+            max={max}
+            title={`Optical centre above the breadboard, ${min}–${max} mm; each part stops at its own limits`}
+            value={height}
+            onChange={onSetHeight}
+          />
+        ) : null}
+      </InspectorSection>
+      {selectedStage && selectedOptic ? (
+        <InspectorSection title="Mounting">
+          <div className="builderInspector__turn">
+            <span>Optic on stage</span>
             <button
               type="button"
               className="builderButton"
-              title={`Ungroup ${group.name}; its parts stay on the table`}
-              disabled={!canGroup}
-              onClick={() => onUngroup(group.id)}
+              disabled={!canGroup || Boolean(stageTaken)}
+              title={
+                stageTaken
+                  ? "This stage already carries another optic"
+                  : pairAttached
+                    ? "Detach the optic from this stage"
+                    : "Mount the optic on this stage"
+              }
+              onClick={() => onSetStageMount(selectedOptic.id, pairAttached ? undefined : selectedStage.id)}
             >
-              Ungroup
+              {pairAttached ? "Detach" : "Mount"}
             </button>
-          </>
-        ) : (
-          <>
-            <span>Keep them together</span>
-            <button
-              type="button"
-              className="builderButton"
-              title="Group the selection (⌘G)"
-              aria-keyshortcuts="Meta+G Control+G"
-              disabled={!canGroup}
-              onClick={onGroup}
-            >
-              Group
-            </button>
-          </>
-        )}
-      </div>
-      {sharedHeight ? (
-        <NumberField
-          key={selected.map((component) => component.id).join()}
-          label="Height"
-          unit="mm"
-          step={5}
-          min={min}
-          max={max}
-          title={`Optical centre above the breadboard, ${min}–${max} mm; each part stops at its own limits`}
-          value={height}
-          onChange={onSetHeight}
-        />
+          </div>
+        </InspectorSection>
       ) : null}
-      {mounted.length ? (
-        <ColorField
-          label={mounted.length === selected.length ? "Mount colour" : `Mount colour (${mounted.length} of ${selected.length})`}
-          value={mounted[0].color ?? DEFAULT_MOUNT_COLOR}
-          readout={mountColors.size > 1 ? "mixed" : undefined}
-          onChange={onSetMountColor}
-        />
+      {mounted.length || group ? (
+        <InspectorSection title="Appearance" collapsed>
+          {mounted.length ? (
+            <ColorField
+              label={mounted.length === selected.length ? "Mount colour" : `Mount colour (${mounted.length} of ${selected.length})`}
+              value={mounted[0].color ?? DEFAULT_MOUNT_COLOR}
+              readout={mountColors.size > 1 ? "mixed" : undefined}
+              onChange={onSetMountColor}
+            />
+          ) : null}
+          {group ? (
+            <ColorField
+              key={group.id}
+              label="Group colour"
+              title={`${group.name}'s colour, as in the Groups box`}
+              value={group.color}
+              onBegin={onCheckpoint}
+              onChange={(color) => onSetGroupColor(group.id, color)}
+            />
+          ) : null}
+        </InspectorSection>
       ) : null}
-      {group ? (
-        <ColorField
-          key={group.id}
-          label="Group colour"
-          title={`${group.name}'s colour, as in the Groups box`}
-          value={group.color}
-          onBegin={onCheckpoint}
-          onChange={(color) => onSetGroupColor(group.id, color)}
-        />
-      ) : null}
-      {groupsMenu}
+      <InspectorSection title="Groups">
+        <div className="builderInspector__turn">
+          {group ? (
+            <>
+              <span className="builderInspector__group">
+                <span className="builderBeamRow__dot" style={{ background: group.color }} />
+                <strong>{group.name}</strong>
+              </span>
+              <button
+                type="button"
+                className="builderButton"
+                title={`Ungroup ${group.name}; its parts stay on the table`}
+                disabled={!canGroup}
+                onClick={() => onUngroup(group.id)}
+              >
+                Ungroup
+              </button>
+            </>
+          ) : (
+            <>
+              <span>Keep them together</span>
+              <button
+                type="button"
+                className="builderButton"
+                title="Group the selection (⌘G)"
+                aria-keyshortcuts="Meta+G Control+G"
+                disabled={!canGroup}
+                onClick={onGroup}
+              >
+                Group
+              </button>
+            </>
+          )}
+        </div>
+        {groupsMenu}
+      </InspectorSection>
     </div>
   );
 }
@@ -1382,82 +1531,91 @@ export function BeamInspector({
         </span>
       </label>
       {beam.parentId ? (
-        <button type="button" className="builderBranchInherit" aria-pressed={Boolean(beam.inheritLabel)} onClick={() => onUpdate({ inheritLabel: beam.inheritLabel ? undefined : true, label: beam.inheritLabel ? beam.label : undefined })}>
+        <button
+          type="button"
+          className="builderBranchInherit"
+          aria-pressed={Boolean(beam.inheritLabel)}
+          onClick={() =>
+            onUpdate({ inheritLabel: beam.inheritLabel ? undefined : true, label: beam.inheritLabel ? beam.label : undefined })
+          }
+        >
           {beam.inheritLabel ? "Name from parent" : "Use parent name"}
         </button>
       ) : null}
-      <BeamSwatches value={beam.color} onChange={(color) => onUpdate({ color, inheritColor: undefined })} />
-      {beam.parentId ? (
-        <div className="builderBranchInheritActions">
-          <button type="button" className="builderBranchInherit" aria-pressed={Boolean(beam.inheritColor)} onClick={() => onUpdate({ inheritColor: beam.inheritColor ? undefined : true, color: beam.color })}>
-            {beam.inheritColor ? "Colour from parent" : "Use parent colour"}
-          </button>
-          <button type="button" className="builderBranchInherit" aria-pressed={Boolean(beam.inheritHidden)} onClick={() => onUpdate({ inheritHidden: beam.inheritHidden ? undefined : true, hidden: beam.hidden })}>
-            {beam.inheritHidden ? "Visibility from parent" : "Use parent visibility"}
-          </button>
-        </div>
-      ) : null}
-      <SliderField
-        label="Width"
-        value={width}
-        display={`${width.toFixed(1)} mm`}
-        range={BEAM_WIDTH_RANGE_MM}
-        step={0.5}
-        onBegin={onCheckpoint}
-        onChange={(next) => onUpdate({ width: next }, false)}
-      />
-      <SliderField
-        label="Opacity"
-        value={opacity}
-        display={`${Math.round(opacity * 100)}%`}
-        range={BEAM_OPACITY_RANGE}
-        step={0.05}
-        onBegin={onCheckpoint}
-        onChange={(next) => onUpdate({ opacity: next }, false)}
-      />
-      <div className="builderChoice" role="group" aria-label="Direction arrows">
-        <button
-          type="button"
-          className="builderButton"
-          aria-pressed={beam.arrows !== false}
-          onClick={() => onUpdate({ arrows: undefined })}
-        >
-          Arrow
+      <InspectorSection title="Route">
+        <EditableStopList components={components} path={beam.path} onChange={(path) => onUpdate({ path })} />
+        <button type="button" className="builderButton" aria-pressed={addingStops} onClick={onToggleAddStops}>
+          {addingStops ? "Done adding stops" : "Add stops"}
         </button>
-        <button
-          type="button"
-          className="builderButton"
-          aria-pressed={beam.arrows === false}
-          onClick={() => onUpdate({ arrows: false })}
-        >
-          No arrow
-        </button>
-      </div>
-      <dl className="builderMetrics">
-        <div>
-          <dt>{tracedLengthMm === undefined ? "Drawn length" : "Traced length"}</dt>
-          <dd>{Math.round(length)} mm</dd>
+      </InspectorSection>
+      <InspectorSection title="Measurements">
+        <dl className="builderMetrics">
+          <div>
+            <dt>{tracedLengthMm === undefined ? "Drawn length" : "Traced length"}</dt>
+            <dd>{Math.round(length)} mm</dd>
+          </div>
+          <div>
+            <dt>Time of flight</dt>
+            <dd>{timeOfFlightPs.toFixed(1)} ps</dd>
+          </div>
+        </dl>
+        {insideLaser > 0 ? <p className="builderInspector__hint">Includes {Math.round(insideLaser)} mm inside the laser.</p> : null}
+        {inDelayLines > 0 ? <p className="builderInspector__hint">Includes {Math.round(inDelayLines)} mm in delay lines.</p> : null}
+      </InspectorSection>
+      <InspectorSection title="Appearance" collapsed>
+        <BeamSwatches value={beam.color} onChange={(color) => onUpdate({ color, inheritColor: undefined })} />
+        {beam.parentId ? (
+          <div className="builderBranchInheritActions">
+            <button
+              type="button"
+              className="builderBranchInherit"
+              aria-pressed={Boolean(beam.inheritColor)}
+              onClick={() => onUpdate({ inheritColor: beam.inheritColor ? undefined : true, color: beam.color })}
+            >
+              {beam.inheritColor ? "Colour from parent" : "Use parent colour"}
+            </button>
+            <button
+              type="button"
+              className="builderBranchInherit"
+              aria-pressed={Boolean(beam.inheritHidden)}
+              onClick={() => onUpdate({ inheritHidden: beam.inheritHidden ? undefined : true, hidden: beam.hidden })}
+            >
+              {beam.inheritHidden ? "Visibility from parent" : "Use parent visibility"}
+            </button>
+          </div>
+        ) : null}
+        <SliderField
+          label="Width"
+          value={width}
+          display={`${width.toFixed(1)} mm`}
+          range={BEAM_WIDTH_RANGE_MM}
+          step={0.5}
+          onBegin={onCheckpoint}
+          onChange={(next) => onUpdate({ width: next }, false)}
+        />
+        <SliderField
+          label="Opacity"
+          value={opacity}
+          display={`${Math.round(opacity * 100)}%`}
+          range={BEAM_OPACITY_RANGE}
+          step={0.05}
+          onBegin={onCheckpoint}
+          onChange={(next) => onUpdate({ opacity: next }, false)}
+        />
+        <div className="builderChoice" role="group" aria-label="Direction arrows">
+          <button
+            type="button"
+            className="builderButton"
+            aria-pressed={beam.arrows !== false}
+            onClick={() => onUpdate({ arrows: undefined })}
+          >
+            Arrow
+          </button>
+          <button type="button" className="builderButton" aria-pressed={beam.arrows === false} onClick={() => onUpdate({ arrows: false })}>
+            No arrow
+          </button>
         </div>
-        <div>
-          <dt>Time of flight</dt>
-          <dd>{timeOfFlightPs.toFixed(1)} ps</dd>
-        </div>
-      </dl>
-      {insideLaser > 0 ? (
-        <p className="builderInspector__hint">Includes {Math.round(insideLaser)} mm inside the laser.</p>
-      ) : null}
-      {inDelayLines > 0 ? (
-        <p className="builderInspector__hint">Includes {Math.round(inDelayLines)} mm in delay lines.</p>
-      ) : null}
-      <EditableStopList components={components} path={beam.path} onChange={(path) => onUpdate({ path })} />
-      <button
-        type="button"
-        className="builderButton"
-        aria-pressed={addingStops}
-        onClick={onToggleAddStops}
-      >
-        {addingStops ? "Done adding stops" : "Add stops"}
-      </button>
+      </InspectorSection>
     </div>
   );
 }
@@ -1558,57 +1716,65 @@ export function ConnectionInspector({
         <h2>{spec.label}</h2>
         <IconButton icon="trash" label={`Delete ${spec.label.toLowerCase()} (Delete)`} onClick={onDelete} />
       </div>
-      <p className="builderInspector__hint">
-        From <strong>{endName(components, connection.from)}</strong> to{" "}
-        <strong>{endName(components, connection.to)}</strong>
-      </p>
-      <p className="builderInspector__hint">Drag the tube or its middle handle to move its route around components.</p>
-      <button type="button" className="builderButton" disabled={!connection.routeOffsetMm} onClick={() => onUpdate({ routeOffsetMm: undefined })}>Reset route</button>
-      <KindChoice value={connection.kind} onChange={(kind) => onUpdate(switchConnectionKind(connection, kind))} />
       <label className="builderField">
         <span className="builderField__label">Label</span>
         <span className="builderField__control">
-          <input
-            type="text"
-            value={connection.label ?? ""}
-            onChange={(event) => onUpdate({ label: event.target.value })}
-          />
+          <input type="text" value={connection.label ?? ""} onChange={(event) => onUpdate({ label: event.target.value })} />
         </span>
       </label>
-      <ColorField label="Colour" value={connection.color} onChange={(color) => onUpdate({ color })} />
-      <div className="builderFieldRow">
-        <NumberField
-          label="Length"
-          unit="m"
-          step={0.1}
-          min={0}
-          decimals={2}
-          placeholder="unknown"
-          value={connection.lengthM}
-          onChange={(metres) => onUpdate({ lengthM: clamp(metres, CONNECTION_LENGTH_RANGE_M) })}
-          onClear={() => onUpdate({ lengthM: undefined })}
-        />
-        <NumberField
-          // remount on a kind switch: the field is a different quantity then
-          key={connection.kind}
-          label={spec.index.label}
-          unit=""
-          step={spec.index.step}
-          min={spec.index.range[0]}
-          max={spec.index.range[1]}
-          decimals={Math.round(-Math.log10(spec.index.step))}
-          value={connectionIndex(connection)}
-          onChange={(next) => onUpdate({ [spec.index.key]: clamp(next, spec.index.range) })}
-        />
-      </div>
-      {delay === undefined ? null : (
-        <dl className="builderMetrics">
-          <div>
-            <dt>Delay</dt>
-            <dd>{formatDelay(delay)}</dd>
-          </div>
-        </dl>
-      )}
+      <InspectorSection title="Connection">
+        <p className="builderInspector__hint">
+          From <strong>{endName(components, connection.from)}</strong> to <strong>{endName(components, connection.to)}</strong>
+        </p>
+        <p className="builderInspector__hint">Drag the tube or its middle handle to move its route around components.</p>
+        <button
+          type="button"
+          className="builderButton"
+          disabled={!connection.routeOffsetMm}
+          onClick={() => onUpdate({ routeOffsetMm: undefined })}
+        >
+          Reset route
+        </button>
+        <KindChoice value={connection.kind} onChange={(kind) => onUpdate(switchConnectionKind(connection, kind))} />
+      </InspectorSection>
+      <InspectorSection title="Delay">
+        <div className="builderFieldRow">
+          <NumberField
+            label="Length"
+            unit="m"
+            step={0.1}
+            min={0}
+            decimals={2}
+            placeholder="unknown"
+            value={connection.lengthM}
+            onChange={(metres) => onUpdate({ lengthM: clamp(metres, CONNECTION_LENGTH_RANGE_M) })}
+            onClear={() => onUpdate({ lengthM: undefined })}
+          />
+          <NumberField
+            // remount on a kind switch: the field is a different quantity then
+            key={connection.kind}
+            label={spec.index.label}
+            unit=""
+            step={spec.index.step}
+            min={spec.index.range[0]}
+            max={spec.index.range[1]}
+            decimals={Math.round(-Math.log10(spec.index.step))}
+            value={connectionIndex(connection)}
+            onChange={(next) => onUpdate({ [spec.index.key]: clamp(next, spec.index.range) })}
+          />
+        </div>
+        {delay === undefined ? null : (
+          <dl className="builderMetrics">
+            <div>
+              <dt>Delay</dt>
+              <dd>{formatDelay(delay)}</dd>
+            </div>
+          </dl>
+        )}
+      </InspectorSection>
+      <InspectorSection title="Appearance" collapsed>
+        <ColorField label="Colour" value={connection.color} onChange={(color) => onUpdate({ color })} />
+      </InspectorSection>
     </div>
   );
 }
@@ -1698,93 +1864,82 @@ export function FrameInspector({
       <label className="builderField">
         <span className="builderField__label">Label</span>
         <span className="builderField__control">
-          <input
-            ref={labelRef}
-            type="text"
-            value={frame.label ?? ""}
-            onChange={(event) => onUpdate({ label: event.target.value })}
-          />
+          <input ref={labelRef} type="text" value={frame.label ?? ""} onChange={(event) => onUpdate({ label: event.target.value })} />
         </span>
       </label>
-      <div className="builderSwatches">
-        {FRAME_COLORS.map((color) => (
-          <button
-            key={color}
-            type="button"
-            aria-label={`Frame colour: ${FRAME_COLOR_NAMES[color]}`}
-            title={FRAME_COLOR_NAMES[color]}
-            aria-pressed={frame.color === color}
-            className={`builderSwatch${frame.color === color ? " is-active" : ""}`}
-            style={{ background: color }}
-            onClick={() => onUpdate({ color })}
+      <InspectorSection title="Size">
+        {isRectangle(frame.corners) ? (
+          <>
+            <NumberField
+              label="Width"
+              unit="mm"
+              step={25}
+              min={min}
+              max={max}
+              value={width}
+              onChange={(next) => onUpdate({ corners: rectangleCorners([minX, minZ], next, depth) })}
+            />
+            <NumberField
+              label="Depth"
+              unit="mm"
+              step={25}
+              min={min}
+              max={max}
+              value={depth}
+              onChange={(next) => onUpdate({ corners: rectangleCorners([minX, minZ], width, next) })}
+            />
+          </>
+        ) : (
+          <div className="builderField">
+            <span className="builderField__label">Size</span>
+            <span className="builderReadout">
+              {Math.round(width)} × {Math.round(depth)} mm overall
+            </span>
+          </div>
+        )}
+      </InspectorSection>
+      <InspectorSection title="Appearance" collapsed>
+        <div className="builderSwatches">
+          {FRAME_COLORS.map((color) => (
+            <button
+              key={color}
+              type="button"
+              aria-label={`Frame colour: ${FRAME_COLOR_NAMES[color]}`}
+              title={FRAME_COLOR_NAMES[color]}
+              aria-pressed={frame.color === color}
+              className={`builderSwatch${frame.color === color ? " is-active" : ""}`}
+              style={{ background: color }}
+              onClick={() => onUpdate({ color })}
+            />
+          ))}
+          <input
+            type="color"
+            aria-label="Custom frame colour"
+            className="builderSwatch builderSwatch--custom"
+            value={frame.color}
+            onChange={(event) => onUpdate({ color: event.target.value })}
           />
-        ))}
-        <input
-          type="color"
-          aria-label="Custom frame colour"
-          className="builderSwatch builderSwatch--custom"
-          value={frame.color}
-          onChange={(event) => onUpdate({ color: event.target.value })}
-        />
-      </div>
-      {isRectangle(frame.corners) ? (
-        <>
-          <NumberField
-            label="Width"
-            unit="mm"
-            step={25}
-            min={min}
-            max={max}
-            value={width}
-            onChange={(next) => onUpdate({ corners: rectangleCorners([minX, minZ], next, depth) })}
-          />
-          <NumberField
-            label="Depth"
-            unit="mm"
-            step={25}
-            min={min}
-            max={max}
-            value={depth}
-            onChange={(next) => onUpdate({ corners: rectangleCorners([minX, minZ], width, next) })}
-          />
-        </>
-      ) : (
-        <div className="builderField">
-          <span className="builderField__label">Size</span>
-          <span className="builderReadout">
-            {Math.round(width)} × {Math.round(depth)} mm overall
-          </span>
         </div>
-      )}
-      <div className="builderChoice" role="group" aria-label="Fill">
-        <button
-          type="button"
-          className="builderButton"
-          aria-pressed={frame.fill !== false}
-          onClick={() => onUpdate({ fill: undefined })}
-        >
-          Fill
-        </button>
-        <button
-          type="button"
-          className="builderButton"
-          aria-pressed={frame.fill === false}
-          onClick={() => onUpdate({ fill: false })}
-        >
-          No fill
-        </button>
-      </div>
-      {frame.fill === false ? null : (
-        <SliderField
-          label="Fill opacity"
-          value={frame.fillOpacity ?? FRAME_FILL_OPACITY}
-          display={`${Math.round((frame.fillOpacity ?? FRAME_FILL_OPACITY) * 100)}%`}
-          range={FRAME_FILL_OPACITY_RANGE}
-          step={0.01}
-          onBegin={onCheckpoint}
-          onChange={(next) => onUpdate({ fillOpacity: next }, false)}
-        />
-      )}
+        <div className="builderChoice" role="group" aria-label="Fill">
+          <button type="button" className="builderButton" aria-pressed={frame.fill !== false} onClick={() => onUpdate({ fill: undefined })}>
+            Fill
+          </button>
+          <button type="button" className="builderButton" aria-pressed={frame.fill === false} onClick={() => onUpdate({ fill: false })}>
+            No fill
+          </button>
+        </div>
+        {frame.fill === false ? null : (
+          <SliderField
+            label="Fill opacity"
+            value={frame.fillOpacity ?? FRAME_FILL_OPACITY}
+            display={`${Math.round((frame.fillOpacity ?? FRAME_FILL_OPACITY) * 100)}%`}
+            range={FRAME_FILL_OPACITY_RANGE}
+            step={0.01}
+            onBegin={onCheckpoint}
+            onChange={(next) => onUpdate({ fillOpacity: next }, false)}
+          />
+        )}
+      </InspectorSection>
       {groupsField}
     </div>
   );

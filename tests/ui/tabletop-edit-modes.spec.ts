@@ -83,6 +83,7 @@ test("a selected traced Beam keeps its width, opacity and arrow controls", async
   // the wider Light panel runs under the centred what's-new card at this width
   await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Got it" }).click();
   await page.getByRole("region", { name: "Light", exact: true }).getByRole("button", { name: /^Pin route to/ }).first().click();
+  await page.locator(".builderInspector").getByText("Appearance", { exact: true }).click();
   const width = page.getByRole("slider", { name: /Width/ });
   const opacity = page.getByRole("slider", { name: /Opacity/ });
   await expect(width).toBeVisible();

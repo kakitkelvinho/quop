@@ -29,8 +29,10 @@ test("a connection route drags, undoes once, survives reload and resets", async 
   await page.mouse.move(640, 450);
   for (let step = 0; step < 12; step += 1) await page.mouse.wheel(0, 100);
   await expect.poll(async () => {
-    const end = await page.locator(".builderLabel").filter({ hasText: /^End$/ }).boundingBox();
-    return end ? end.x + end.width : Infinity;
+    return page.locator(".builderLabel").filter({ hasText: /^End$/ }).evaluate((element) => {
+      const foot = element.closest(".builderCallout")!.getBoundingClientRect();
+      return foot.left;
+    });
   }).toBeLessThan(960);
 
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}"));
