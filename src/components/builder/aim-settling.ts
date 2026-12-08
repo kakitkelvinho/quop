@@ -78,6 +78,16 @@ function onePass(scene: BuilderSceneData): { scene: BuilderSceneData; statuses: 
   const statuses = new Map<string, AimStatus>();
   let changed = false;
   const components = scene.components.map((component) => {
+    if (component.type === "beam-block") {
+      const previous = byId.get(before.get(component.id) ?? "");
+      const dIn = previous && unitBetween(referencePoint(previous), referencePoint(component));
+      if (!dIn) return component;
+      // The wide absorbing face is local −x, opposite the incoming direction of travel.
+      const orientation = orientationForNormal(dIn);
+      if (sameOrientation(component.orientation, orientation)) return component;
+      changed = true;
+      return { ...component, orientation };
+    }
     if (component.type === "delay-line") {
       // It stands across the line from its preceding Component; with none it keeps its orientation (#360).
       const previous = byId.get(before.get(component.id) ?? "");
