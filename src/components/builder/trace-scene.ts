@@ -65,7 +65,7 @@ type TraceState = {
 
 const OPEN_BEAM_MM = 500;
 // While settling, these catch light passing near their Reference point whichever way they face, so they can be turned toward it.
-const SETTLED_TYPES = new Set<BuilderComponent["type"]>(["mirror-mount", "beam-splitter", "delay-line"]);
+const SETTLED_TYPES = new Set<BuilderComponent["type"]>(["mirror-mount", "beam-splitter", "delay-line", "beam-block"]);
 const HIT_EPSILON_MM = 1e-7;
 
 function placedSurfaces(components: BuilderComponent[], settling: boolean): LocatedSurface[] {
