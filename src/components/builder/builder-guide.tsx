@@ -29,6 +29,7 @@ const TAGS: { key: string; text: string; sides: Side[] }[] = [
   { key: "file", text: "Home · .json · .png · example · clear", sides: ["right", "below"] },
   { key: "add", text: "Add: part · beam · frame · cable", sides: ["right", "below"] },
   { key: "dock", text: "Undo · show: holes, labels, posts, distances · redo", sides: ["right", "below"] },
+  { key: "search", text: "Search: parts, beams, commands (⌘K)", sides: ["below", "left"] },
   { key: "help", text: "Guide · keys · AI brief", sides: ["left", "below"] },
   { key: "inspector", text: "Inspector", sides: ["left", "above"] },
   { key: "beams", text: "Beams", sides: ["above", "right"] },

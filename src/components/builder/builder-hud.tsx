@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 
 import type { CameraView } from "@/components/builder/builder-canvas";
 import { measureBeam } from "@/components/builder/beam-measurement";
@@ -26,6 +27,9 @@ import { PanelRail, type RailSlot } from "@/components/builder/panel-rail";
 import { toggleListPanel } from "@/components/builder/rail-slots";
 import { groupModeHints, groupSlotLabel, type ModeHint } from "@/components/builder/group-mode";
 import { JsonPanelFiles } from "@/components/builder/json-panel-files";
+import { spotlightEntries, type Entry as SpotlightEntry } from "@/components/builder/spotlight";
+import { SpotlightDialog } from "@/components/builder/spotlight-dialog";
+import { isTypingTarget } from "@/components/builder/typing-target";
 import {
   BeamDraftInspector,
   BeamInspector,
@@ -236,6 +240,8 @@ export type BuilderHudProps = {
   onDownloadBrief: () => void;
   onResetExample: () => void;
   onClear: () => void;
+  /** ⌥0: every moved panel back to its place */
+  onResetPanels: () => void;
 };
 
 type Hint = ModeHint;
@@ -1462,6 +1468,20 @@ export default function BuilderHud(props: BuilderHudProps) {
   const [jsonOpen, setJsonOpen] = useState(false);
   const [coachOpen, setCoachOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const router = useRouter();
+  // ⌘K / Ctrl K anywhere, as Spotlight; / where no text field has the keys, as Vim's search
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const commandK = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k";
+      const slash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey && !isTypingTarget(event.target);
+      if (!commandK && !slash) return;
+      event.preventDefault();
+      setSearching((open) => (commandK ? !open : true));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // the checks list opens while a mouse rests on the triangle, and stays open once clicked
   const [checksOpen, setChecksOpen] = useState(false);
   const [checksHovered, setChecksHovered] = useState(false);
@@ -1754,6 +1774,80 @@ export default function BuilderHud(props: BuilderHudProps) {
     { id: "iso", label: "Iso", hint: "Isometric view", icon: "iso", on: view === "iso", run: () => props.onViewChange("iso") },
   ];
 
+  const spotlight = searching
+    ? spotlightEntries({
+        components,
+        beams,
+        frames: props.frames,
+        groups: props.groups,
+        show: {
+          grid: props.showGrid,
+          labels: props.showLabels,
+          posts: props.showPosts,
+          distances: props.showDistances,
+          shadows: props.lighting.shadows,
+          "light-graphics": props.quality === "light",
+        },
+        canUndo: props.canUndo,
+        canRedo: props.canRedo,
+        traced: props.traced,
+      })
+    : [];
+  const runSpotlight = (entry: SpotlightEntry) => {
+    setSearching(false);
+    const go = entry.go;
+    switch (go.kind) {
+      case "select-part": return props.onSelectComponent(go.id);
+      case "place": return props.onPickType(go.type, go.symbol);
+      case "select-beam": return props.onSelectBeam(go.id);
+      case "select-frame": return props.onSelectFrame(go.id);
+      case "select-group": return props.onSelectGroup(go.id);
+      case "show":
+        switch (go.toggle) {
+          case "grid": return props.onToggleGrid();
+          case "labels": return props.onToggleLabels();
+          case "posts": return props.onTogglePosts();
+          case "distances": return props.onToggleDistances();
+          case "shadows": return props.onLightingChange({ shadows: !props.lighting.shadows });
+          case "light-graphics": return props.onToggleQuality();
+        }
+        return;
+      case "command":
+        switch (go.command) {
+          case "parts-panel":
+            setBriefOpen(false);
+            setJsonOpen(false);
+            if (!trayOpen) props.onToggleTray();
+            return;
+          case "draw-beam": return props.onStartBeam();
+          case "draw-frame": return props.onStartFrame();
+          case "connect": return props.onStartConnect();
+          case "group": return props.onStartGroupMode();
+          case "fit": return props.onFit();
+          case "top": return props.onViewChange("top");
+          case "iso": return props.onViewChange("iso");
+          case "undo": return props.onUndo();
+          case "redo": return props.onRedo();
+          case "json": return showJson();
+          case "png": return props.onExportPng();
+          case "share": return props.onCopyLink();
+          case "download": return props.onSave();
+          case "example": return props.onResetExample();
+          case "clear": return props.onClear();
+          case "home": return router.push("/");
+          case "guide":
+            setSheetOpen(false);
+            setCoachOpen(true);
+            return;
+          case "keys": return setSheetOpen(true);
+          case "brief": return briefOpen ? undefined : toggleBrief();
+          case "day-night": return props.onToggleMode();
+          case "traced": return props.onToggleTraced();
+          case "reset-panels": return props.onResetPanels();
+        }
+    }
+  };
+
   const picked = selected.length;
   const railSlots: RailSlot[] = [
     {
@@ -1849,15 +1943,21 @@ export default function BuilderHud(props: BuilderHudProps) {
         </CornerFan>
       </div>
 
-      {/* top right: Share, and help out of the way until it's wanted; both menus run down the edge */}
-      <div className="builderIsland builderHud__share">
-        <ShareMenu getShareUrl={props.getShareUrl} onCopyLink={props.onCopyLink} onDownload={props.onSave} />
+      {/* top right: search, Share, and help out of the way until it's wanted; both menus run down the edge */}
+      <div className="builderHud__topRight">
+        <div className="builderIsland" data-guide="search">
+          <IconButton icon="search" label="Search" onClick={() => setSearching(true)} />
+        </div>
+        <div className="builderIsland">
+          <ShareMenu getShareUrl={props.getShareUrl} onCopyLink={props.onCopyLink} onDownload={props.onSave} />
+        </div>
+        <div className="builderIsland">
+          <CornerFan corner="tr" label="Help" items={helpItems} guide="help">
+            <Icon name="info" />
+          </CornerFan>
+        </div>
       </div>
-      <div className="builderIsland builderHud__help">
-        <CornerFan corner="tr" label="Help" items={helpItems} guide="help">
-          <Icon name="info" />
-        </CornerFan>
-      </div>
+      <SpotlightDialog open={searching} entries={spotlight} onGo={runSpotlight} onClose={() => setSearching(false)} />
 
       {/* top centre: the dock, with the eye between undo and redo so Show's row drops from the middle */}
       <div className="builderHud__center">

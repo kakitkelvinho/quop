@@ -2915,16 +2915,19 @@ html[data-mode="dark"] .fitsColorControl__select {
   left: 0.9rem;
 }
 
-/* top right: help (guide, keys, AI brief) */
-.builderHud__help {
+/* top right: search, Share, then help (guide, keys, AI brief) at the edge */
+.builderHud__topRight {
+  position: absolute;
   top: 0.9rem;
   right: 0.9rem;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
 }
 
-/* and Share left of it, an island and a gap in from the edge */
-.builderHud__share {
-  top: 0.9rem;
-  right: calc(0.9rem + 2.5rem + 2px + 0.6rem);
+.builderHud__topRight > .builderIsland {
+  position: relative;
 }
 
 /* the wordmark: heavy and tracked, as the site's own */
@@ -3192,6 +3195,101 @@ html[data-mode="dark"] .builderDraftNote.is-refused {
   margin: 0.45rem 0 0;
   font-size: 0.82rem;
   line-height: 1.4;
+}
+
+/* the search box: near the top, as wide as a sentence, as Spotlight is */
+.builderSpotlight {
+  width: min(36rem, calc(100vw - 1.5rem));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 1px solid var(--builder-hairline);
+  border-radius: calc(var(--builder-radius) * 1.5);
+  background: var(--surface-strong);
+  color: var(--foreground);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.25);
+}
+
+.builderSpotlight::backdrop {
+  background: rgb(0 0 0 / 0.25);
+}
+
+.builderSpotlight__field {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.9rem;
+  color: var(--muted);
+}
+
+.builderSpotlight__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.9rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+
+/* the field's border shows focus; the input itself needs no ring */
+.builderSpotlight__input:focus-visible {
+  outline: none;
+}
+
+.builderSpotlight__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.builderSpotlight__results {
+  max-height: min(24rem, 50dvh);
+  margin: 0;
+  padding: 0.35rem;
+  border-top: 1px solid var(--builder-hairline);
+  overflow: auto;
+  list-style: none;
+}
+
+.builderSpotlight__result {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: var(--builder-radius);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.builderSpotlight__result:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+li[data-active] > .builderSpotlight__result {
+  background: var(--builder-hover);
+}
+
+.builderSpotlight__where {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.builderSpotlight__title {
+  font-weight: 600;
+}
+
+.builderSpotlight__none {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .builderSheet {
