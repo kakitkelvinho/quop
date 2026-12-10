@@ -1,6 +1,7 @@
 "use client";
 
 import type { ThreeEvent } from "@react-three/fiber";
+import { isTypingTarget } from "@/components/builder/typing-target";
 import { connectionRouteOffset } from "@/components/builder/connection-geometry";
 import {
   useCallback,
@@ -315,21 +316,6 @@ function groupFileName(name: string): string {
 
 function groupName(scene: BuilderSceneData, id: string): string {
   return scene.groups.find((group) => group.id === id)?.name ?? "the group";
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  // a slider or colour picker has no text to edit, so builder keys still apply
-  if (target instanceof HTMLInputElement && ["range", "color", "checkbox"].includes(target.type)) {
-    return false;
-  }
-  return (
-    tag === "INPUT" ||
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
-    target.isContentEditable
-  );
 }
 
 const SHARE_FAILED = "Couldn't open shared setup.";
@@ -2220,6 +2206,7 @@ export default function BuilderScene() {
           setSelectedConnectionId(null);
           announce("Table cleared. ⌘Z undoes.");
         }}
+        onResetPanels={resetAllPanels}
       />
     </div>
   );
