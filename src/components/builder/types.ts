@@ -10,6 +10,8 @@
 // a new saved field won't typecheck there until the brief has a line for it.
 // A component's optional fields have theirs in COMPONENT_FIELDS.
 
+import { CURRENT_SCHEMA_VERSION, migrateSceneSchema } from "./scene-schema.ts";
+
 import {
   CAMERA_MOUNT_RING,
   FC_BARREL_LENGTH_MM,
@@ -342,6 +344,8 @@ export type BuilderSceneData = {
    */
   labelScale?: number;
 };
+
+export type BuilderSceneFile = BuilderSceneData & { schemaVersion: number };
 
 // ---------------------------------------------------------------------------
 // Component library
@@ -2320,7 +2324,9 @@ export function carryUpgrade(source: BuilderSceneData, next: BuilderSceneData): 
 
 export function parseScene(value: unknown): BuilderSceneData | null {
   if (!value || typeof value !== "object") return null;
-  const raw = value as Record<string, unknown>;
+  const schema = migrateSceneSchema(value as Record<string, unknown>);
+  if (!schema.ok) return null;
+  const raw = schema.scene;
   if (!Array.isArray(raw.components)) return null;
 
   const version = finiteNumber(raw.version) ?? 1;
@@ -2455,7 +2461,8 @@ function movedToPorts(scene: BuilderSceneData): BuilderSceneData {
 /** A setup as its file's text; `minified` drops the indentation, as a share link does. */
 export function serializeScene(scene: BuilderSceneData, { minified = false } = {}): string {
   const components = scene.components.map((component) => ({ ...component, orientation: canonical(component.orientation) }));
-  return JSON.stringify({ ...scene, version: SCENE_VERSION, components }, null, minified ? undefined : 2);
+  const file: BuilderSceneFile = { ...scene, version: SCENE_VERSION, components, schemaVersion: CURRENT_SCHEMA_VERSION };
+  return JSON.stringify(file, null, minified ? undefined : 2);
 }
 
 export const EMPTY_SCENE: BuilderSceneData = {

@@ -596,5 +596,6 @@
       "label": "Imaging"
     }
   ],
-  "groups": []
+  "groups": [],
+  "schemaVersion": 1
 }

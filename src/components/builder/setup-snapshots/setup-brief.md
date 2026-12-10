@@ -32,6 +32,7 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 
 A JSON object with these keys:
 
+- `schemaVersion`: always 1. Files without it are read as schema version 1.
 - `version`: always 25. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
 - `components`: the parts on the table. Required.
 - `beams`: saved Beam paths and branch appearance, in order; use `[]` if no paths need labels or colours. If two aimed Components send light to one Mirror, the first path chooses its incoming direction. Light is traced from laser sources through Component surfaces.
@@ -215,7 +216,8 @@ A laser fires along +x into a mirror, which turns the beam toward −z, through 
   ],
   "groups": [
     { "id": "probe-arm", "name": "Probe arm", "color": "#dc2626", "members": ["laser", "m1", "lens", "pd", "board"] }
-  ]
+  ],
+  "schemaVersion": 1
 }
 ```
 
