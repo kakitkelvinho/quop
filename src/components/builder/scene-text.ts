@@ -4,6 +4,7 @@
 // it can read, and the check says how much it left out.
 
 import { GROUP_LIMIT, parseScene, type BuilderSceneData } from "./types.ts";
+import { migrateSceneSchema } from "./scene-schema.ts";
 
 /** The most text a setup may be, bytes: a large lab setup is a few tens of kB. */
 export const SCENE_TEXT_MAX_BYTES = 1_000_000;
@@ -84,7 +85,9 @@ export function checkSceneText(text: string): SceneTextCheck {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return { ok: false, error: "That isn't a setup: a setup is one JSON object, { … }." };
   }
-  const raw = value as Record<string, unknown>;
+  const migrated = migrateSceneSchema(value as Record<string, unknown>);
+  if (!migrated.ok) return migrated;
+  const raw = migrated.scene;
   if (!Array.isArray(raw.components)) {
     return { ok: false, error: 'That isn\'t a setup: it has no "components" list.' };
   }

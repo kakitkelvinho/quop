@@ -670,5 +670,6 @@
       ]
     }
   ],
-  "labelScale": 1.5
+  "labelScale": 1.5,
+  "schemaVersion": 1
 }

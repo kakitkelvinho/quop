@@ -540,5 +540,6 @@
       "hidden": true
     }
   ],
-  "groups": []
+  "groups": [],
+  "schemaVersion": 1
 }

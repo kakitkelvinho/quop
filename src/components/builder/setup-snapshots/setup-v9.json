@@ -620,5 +620,6 @@
       "fillOpacity": 1
     }
   ],
-  "groups": []
+  "groups": [],
+  "schemaVersion": 1
 }
