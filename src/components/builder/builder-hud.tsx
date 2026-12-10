@@ -1946,7 +1946,7 @@ export default function BuilderHud(props: BuilderHudProps) {
       {/* top right: search, Share, and help out of the way until it's wanted; both menus run down the edge */}
       <div className="builderHud__topRight">
         <div className="builderIsland" data-guide="search">
-          <IconButton icon="search" label="Search (⌘K or /)" onClick={() => setSearching(true)} />
+          <IconButton icon="search" label="Search" onClick={() => setSearching(true)} />
         </div>
         <div className="builderIsland">
           <ShareMenu getShareUrl={props.getShareUrl} onCopyLink={props.onCopyLink} onDownload={props.onSave} />

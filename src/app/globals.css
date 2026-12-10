@@ -3218,7 +3218,6 @@ html[data-mode="dark"] .builderDraftNote.is-refused {
   align-items: center;
   gap: 0.6rem;
   padding: 0 0.9rem;
-  border-bottom: 1px solid var(--builder-hairline);
   color: var(--muted);
 }
 
@@ -3243,25 +3242,18 @@ html[data-mode="dark"] .builderDraftNote.is-refused {
   display: none;
 }
 
-.builderSpotlight kbd {
-  padding: 0.05rem 0.35rem;
-  border: 1px solid var(--builder-hairline);
-  border-radius: 0.3rem;
-  font-family: var(--font-sans);
-  font-size: 0.7rem;
-}
-
 .builderSpotlight__results {
   max-height: min(24rem, 50dvh);
   margin: 0;
   padding: 0.35rem;
+  border-top: 1px solid var(--builder-hairline);
   overflow: auto;
   list-style: none;
 }
 
 .builderSpotlight__result {
   display: grid;
-  grid-template-columns: 3.2rem 1fr auto;
+  grid-template-columns: 1fr auto;
   align-items: baseline;
   gap: 0.6rem;
   width: 100%;
@@ -3284,7 +3276,6 @@ li[data-active] > .builderSpotlight__result {
   background: var(--builder-hover);
 }
 
-.builderSpotlight__kind,
 .builderSpotlight__where {
   color: var(--muted);
   font-size: 0.75rem;
@@ -3294,8 +3285,7 @@ li[data-active] > .builderSpotlight__result {
   font-weight: 600;
 }
 
-.builderSpotlight__none,
-.builderSpotlight__hint {
+.builderSpotlight__none {
   margin: 0;
   padding: 0.75rem 0.9rem;
   color: var(--muted);

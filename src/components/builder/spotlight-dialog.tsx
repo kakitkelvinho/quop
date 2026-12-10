@@ -5,16 +5,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/builder/builder-icons";
 import { search, type Entry } from "@/components/builder/spotlight";
 
-const KIND: Record<Entry["kind"], string> = {
-  part: "Part",
-  add: "Add",
-  beam: "Beam",
-  frame: "Frame",
-  group: "Group",
-  command: "Do",
-  show: "Show",
-};
-
 /**
  * The search box: a modal over the table, near the top, as Spotlight is.
  * Type a name, a synonym or a near miss; ↑↓ choose, Enter or a click runs it,
@@ -66,7 +56,7 @@ function Body({ entries, onGo }: { entries: Entry[]; onGo: (entry: Entry) => voi
           autoFocus
           className="builderSpotlight__input"
           type="search"
-          placeholder="Find a part, a beam, or what to do: mirror, lens, ruler, png…"
+          placeholder="Search"
           aria-label="Search"
           role="combobox"
           aria-expanded={found.length > 0}
@@ -91,7 +81,6 @@ function Body({ entries, onGo }: { entries: Entry[]; onGo: (entry: Entry) => voi
             }
           }}
         />
-        <kbd className="builderSpotlight__esc">Esc</kbd>
       </div>
       {query.trim() ? (
         <ul ref={listRef} id="builder-spotlight-results" className="builderSpotlight__results" role="listbox" aria-label="Results">
@@ -105,17 +94,14 @@ function Body({ entries, onGo }: { entries: Entry[]; onGo: (entry: Entry) => voi
               data-active={i === active || undefined}
             >
               <button type="button" className="builderSpotlight__result" tabIndex={-1} disabled={entry.disabled} onClick={() => go(entry)} onMouseMove={() => setIndex(i)}>
-                <span className="builderSpotlight__kind" data-kind={entry.kind}>{KIND[entry.kind]}</span>
                 <span className="builderSpotlight__title">{entry.title}</span>
                 <span className="builderSpotlight__where">{entry.where}</span>
               </button>
             </li>
           ))}
-          {!found.length ? <li className="builderSpotlight__none">Nothing by that name. Try “mirror”, “grid” or “link”.</li> : null}
+          {!found.length ? <li className="builderSpotlight__none">No results</li> : null}
         </ul>
-      ) : (
-        <p className="builderSpotlight__hint">Parts on the table, parts to add, beams, frames, groups and commands. <kbd>↑</kbd><kbd>↓</kbd> choose, <kbd>↵</kbd> go.</p>
-      )}
+      ) : null}
     </div>
   );
 }
