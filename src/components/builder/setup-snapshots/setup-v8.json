@@ -315,9 +315,9 @@
       ],
       "orientation": [
         0,
+        1,
         0,
-        0,
-        1
+        6.123233995736766e-17
       ]
     },
     {
@@ -596,5 +596,6 @@
       "label": "Imaging"
     }
   ],
-  "groups": []
+  "groups": [],
+  "schemaVersion": 1
 }

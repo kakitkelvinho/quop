@@ -315,9 +315,9 @@
       ],
       "orientation": [
         0,
+        1,
         0,
-        0,
-        1
+        6.123233995736766e-17
       ]
     },
     {
@@ -667,5 +667,6 @@
       ]
     }
   ],
-  "labelScale": 1.5
+  "labelScale": 1.5,
+  "schemaVersion": 1
 }

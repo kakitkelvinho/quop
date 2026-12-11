@@ -44,6 +44,8 @@ drawn as tall as the port needs. The time tagger is the exception: it sits on
 the table with its inputs at 27 mm. Traced light can climb between aimed
 mirrors at different heights; its path length and time of flight are 3D.
 
+**A search box finds anything by name.** ⌘K / Ctrl K, `/` outside a text field, or the magnifier top right (left of Share) opens a box near the top of the table, as Spotlight does. It finds the parts on the table, the kinds of part to add, beams, frames, groups, commands and the Show toggles, by name, synonym or a near miss; Enter runs the top match. A part on the table comes before adding another of its kind. Its scoring matches levtrap's search box, so both tools answer the same words the same way.
+
 **Beams are traced.** Light leaves each Laser source and meets Component
 surfaces in 3D. Mirrors reflect, Beam cubes split it, and apertures can be
 missed. Short orange guides fade away from the laser output and from both

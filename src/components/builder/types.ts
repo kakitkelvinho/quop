@@ -10,6 +10,8 @@
 // a new saved field won't typecheck there until the brief has a line for it.
 // A component's optional fields have theirs in COMPONENT_FIELDS.
 
+import { CURRENT_SCHEMA_VERSION, migrateSceneSchema } from "./scene-schema.ts";
+
 import {
   CAMERA_MOUNT_RING,
   FC_BARREL_LENGTH_MM,
@@ -343,6 +345,8 @@ export type BuilderSceneData = {
   labelScale?: number;
 };
 
+export type BuilderSceneFile = BuilderSceneData & { schemaVersion: number };
+
 // ---------------------------------------------------------------------------
 // Component library
 // ---------------------------------------------------------------------------
@@ -410,9 +414,10 @@ export type ComponentSpec = {
    * how a beam sets its angle (see settleAngles); missing means it is turned
    * by hand. "mirror": from the beam it sits in, as a mirror; a delay line too,
    * though it stands across the beam. "detector": its face (local
-   * −x) turns to the light arriving at it.
+   * −x) turns to the light arriving at it. "block": its wide absorbing face
+   * turns to the incoming light in the same way.
    */
-  angle?: "mirror" | "detector";
+  angle?: "mirror" | "detector" | "block";
   /** its one connector, drawn as a stub, takes a cable as well as a fibre (see connection-jacks.ts) */
   stubTakesCable?: true;
 };
@@ -627,6 +632,7 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     minHeight: 21,
     radius: 32,
     fields: [],
+    angle: "block",
   },
   objective: {
     label: "Objective",
@@ -1628,14 +1634,14 @@ function mirrorAngleStop(
 }
 
 /**
- * Where a detector's angle comes from: the first beam, in scene order, that
+ * Where a detector or Beam block's angle comes from: the first beam, in scene order, that
  * ends at it. The stop before it is where its light arrives from.
  */
 function detectorAngleStop(
   beams: Beam[],
   component: BuilderComponent,
 ): { beam: Beam; index: number } | undefined {
-  if (!AIMED_DETECTORS.has(component.type)) return undefined;
+  if (!AIMED_DETECTORS.has(component.type) && COMPONENT_SPECS[component.type].angle !== "block") return undefined;
   const beam = beams.find((entry) => entry.path.length >= 2 && entry.path.at(-1) === component.id);
   return beam ? { beam, index: beam.path.length - 1 } : undefined;
 }
@@ -1643,7 +1649,7 @@ function detectorAngleStop(
 /**
  * The beam that sets a part's angle, or undefined when it is turned by hand.
  * A mirror takes its angle from a beam it sits in the middle of, and a
- * photodiode, camera, spectrometer or single-photon detector from a beam that
+ * photodiode, camera, spectrometer, single-photon detector or Beam block from a beam that
  * ends at it. Beam cubes are never derived (they transmit and reflect, so
  * need a different rule).
  */
@@ -2318,7 +2324,9 @@ export function carryUpgrade(source: BuilderSceneData, next: BuilderSceneData): 
 
 export function parseScene(value: unknown): BuilderSceneData | null {
   if (!value || typeof value !== "object") return null;
-  const raw = value as Record<string, unknown>;
+  const schema = migrateSceneSchema(value as Record<string, unknown>);
+  if (!schema.ok) return null;
+  const raw = schema.scene;
   if (!Array.isArray(raw.components)) return null;
 
   const version = finiteNumber(raw.version) ?? 1;
@@ -2453,7 +2461,8 @@ function movedToPorts(scene: BuilderSceneData): BuilderSceneData {
 /** A setup as its file's text; `minified` drops the indentation, as a share link does. */
 export function serializeScene(scene: BuilderSceneData, { minified = false } = {}): string {
   const components = scene.components.map((component) => ({ ...component, orientation: canonical(component.orientation) }));
-  return JSON.stringify({ ...scene, version: SCENE_VERSION, components }, null, minified ? undefined : 2);
+  const file: BuilderSceneFile = { ...scene, version: SCENE_VERSION, components, schemaVersion: CURRENT_SCHEMA_VERSION };
+  return JSON.stringify(file, null, minified ? undefined : 2);
 }
 
 export const EMPTY_SCENE: BuilderSceneData = {

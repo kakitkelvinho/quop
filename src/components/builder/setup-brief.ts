@@ -36,6 +36,7 @@ import {
   type Beam,
   type BuilderComponent,
   type BuilderSceneData,
+  type BuilderSceneFile,
   type ComponentType,
   type Connection,
   type Frame,
@@ -43,6 +44,7 @@ import {
   type KindField,
 } from "./types.ts";
 import { fromYawDeg } from "./quaternion.ts";
+import { CURRENT_SCHEMA_VERSION } from "./scene-schema.ts";
 
 /** One line per field. */
 type FieldDocs<T> = { [K in keyof T]-?: { text: string } };
@@ -50,7 +52,8 @@ type FieldDocs<T> = { [K in keyof T]-?: { text: string } };
 /** The kinds that have `field`, in COMPONENT_SPECS's order. */
 const kindsWith = (field: KindField) => kindsWhere((spec) => spec.fields.includes(field));
 
-const FILE_FIELDS: FieldDocs<BuilderSceneData> = {
+const FILE_FIELDS: FieldDocs<BuilderSceneFile> = {
+  schemaVersion: { text: `always ${CURRENT_SCHEMA_VERSION}. Files without it are read as schema version 1.` },
   version: {
     text: `always ${SCENE_VERSION}. A file without it is read as the oldest version, and every height in it is reset to ${BEAM_HEIGHT_MM} mm.`,
   },
@@ -218,7 +221,7 @@ function exampleJson(): string {
     if (!items.length) return `  "${key}": []`;
     return `  "${key}": [\n${items.map((item) => `    ${inlineJson(item)}`).join(",\n")}\n  ]`;
   });
-  return `{\n  "version": ${EXAMPLE_SETUP.version},\n${lists.join(",\n")}\n}`;
+  return `{\n  "version": ${EXAMPLE_SETUP.version},\n${lists.join(",\n")},\n  "schemaVersion": ${CURRENT_SCHEMA_VERSION}\n}`;
 }
 
 export const SETUP_BRIEF_FILENAME = "quop-setup-brief.md";
