@@ -358,7 +358,7 @@ Test 11 is new: it needs the Taylor-coefficient dispersion of §5. Tests 13–15
 2. Replace `fft.ts`, `glass.ts`, `fiber.ts`, `gnlse.ts` and `regime.ts` with engine imports. Keep the worker, the UI, the presets and the CSV parser. Move the physics tests to the engine. Keep one QUOP test, that the page's default run reports a Stokes band power.
 3. **Measured spectrum.** Save the write-up's digitized Vitara spectrum as a dated CSV, `public/data/vitara-spectrum-2026-11.csv` (wavelength in nm, intensity). The page opens with it as its input. Pasting a CSV still overrides it. The page names the file it is using. A new measurement is a new dated file, and the default changes in one line.
 
-## 10. Decisions and open questions
+## 10. Decisions and follow-ups
 
 Decided:
 
