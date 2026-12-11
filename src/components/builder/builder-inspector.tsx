@@ -9,9 +9,10 @@ import { joinsOnToggle, membership } from "@/components/builder/groups";
 import { useScenePalette } from "@/components/builder/scene-theme";
 import { useRowDrag } from "@/components/builder/use-row-drag";
 import { fromYawPitchRollDeg, toYawPitchRollDeg } from "@/components/builder/quaternion";
+import { gaussianFromLaser } from "@/components/builder/gaussian-beam";
 import { canAim, type AimStatus } from "@/components/builder/aim-settling";
 import { polarizationLabel } from "@/components/builder/polarization";
-import type { TraceResult } from "@/components/builder/trace-scene";
+import { segmentRadiusMm, type TraceResult } from "@/components/builder/trace-scene";
 import { isPendingDraft, useNumberDraft } from "@/components/use-number-draft";
 import {
   BEAM_COLORS,
@@ -35,7 +36,12 @@ import {
   DEFAULT_PARTICLE_COLOR,
   DEFAULT_PHOTODIODE_COLOR,
   DEFAULT_HOUSING_COLORS,
+  BEAM_M2_RANGE,
+  BEAM_WAIST_OFFSET_RANGE_MM,
+  BEAM_WAIST_RANGE_MM,
+  BEAM_WAVELENGTH_RANGE_NM,
   INTERNAL_PATH_RANGE_MM,
+  laserBeam,
   laserLightColor,
   lengthToPicoseconds,
   LASER_LENGTH_RANGE_MM,
@@ -104,6 +110,11 @@ type ComponentPatch = Partial<Omit<BuilderComponent, "id" | "type">>;
  * reads -12.5. With `onClear` the value is optional: missing, the field is
  * empty, and emptying it calls `onClear` instead of reverting.
  */
+/** " · beam radius 0.52 mm": the 1/e² radius to three figures, or nothing for a beam that has none. */
+function beamRadiusLabel(radiusMm: number | undefined): string {
+  return radiusMm === undefined ? "" : ` · beam radius ${Number(radiusMm.toPrecision(3))} mm`;
+}
+
 function NumberField({
   label,
   unit,
@@ -837,6 +848,51 @@ export function ComponentInspector({
             onChange={(next) => onUpdate({ internalPathMm: clamp(next, INTERNAL_PATH_RANGE_MM) })}
             onClear={() => onUpdate({ internalPathMm: undefined })}
           />
+          <NumberField
+            label="Waist radius"
+            unit="mm"
+            step={0.1}
+            decimals={3}
+            min={BEAM_WAIST_RANGE_MM[0]}
+            max={BEAM_WAIST_RANGE_MM[1]}
+            title="The 1/e² intensity radius of the beam at its waist"
+            value={fieldValue(component, "beamWaistMm")}
+            onChange={(next) => onUpdate({ beamWaistMm: clamp(next, BEAM_WAIST_RANGE_MM) })}
+          />
+          <NumberField
+            label="Waist position"
+            unit="mm"
+            step={10}
+            min={BEAM_WAIST_OFFSET_RANGE_MM[0]}
+            max={BEAM_WAIST_OFFSET_RANGE_MM[1]}
+            title="From the output face to the waist: positive is downstream, negative is inside the laser"
+            value={fieldValue(component, "beamWaistOffsetMm")}
+            onChange={(next) => onUpdate({ beamWaistOffsetMm: clamp(next, BEAM_WAIST_OFFSET_RANGE_MM) })}
+          />
+          <NumberField
+            label="Wavelength"
+            unit="nm"
+            step={5}
+            decimals={0}
+            min={BEAM_WAVELENGTH_RANGE_NM[0]}
+            max={BEAM_WAVELENGTH_RANGE_NM[1]}
+            title="In vacuum. It sets how fast the beam spreads; the drawn colour is separate"
+            value={fieldValue(component, "beamWavelengthNm")}
+            onChange={(next) => onUpdate({ beamWavelengthNm: clamp(next, BEAM_WAVELENGTH_RANGE_NM) })}
+          />
+          <NumberField
+            label="M²"
+            unit=""
+            step={0.1}
+            decimals={2}
+            min={BEAM_M2_RANGE[0]}
+            max={BEAM_M2_RANGE[1]}
+            value={fieldValue(component, "beamM2")}
+            onChange={(next) => onUpdate({ beamM2: clamp(next, BEAM_M2_RANGE) })}
+          />
+          <p className="builderInspector__hint">
+            Rayleigh range {Math.round(gaussianFromLaser(laserBeam(component)).rayleighMm)} mm
+          </p>
         </InspectorSection>
       ) : null}
       {["waveplate", "polarizer", "beam-splitter", "faraday-rotator", "lens"].includes(component.type) ? (
@@ -1251,6 +1307,7 @@ export function ComponentInspector({
                 {componentDisplayName(componentById(components, laserId) ?? component)}
                 {component.type === "beam-splitter" ? ` · ${segment.arm}` : ""}: {Math.round(segment.power * 100)}% ·{" "}
                 {segment.field && segment.direction ? polarizationLabel(segment.field, segment.direction) : "polarization unavailable"}
+                {beamRadiusLabel(segmentRadiusMm(segment, outgoingLight.length ? "start" : "end"))}
               </p>
             ))}
           </div>

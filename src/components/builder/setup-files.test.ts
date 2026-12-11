@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { visibility } from "./groups.ts";
 import { effectiveBeams } from "./beam-branches.ts";
 import { fromYawPitchRollDeg, fromYawDeg, toYawPitchRollDeg } from "./quaternion.ts";
-import { DEFAULT_OBJECTIVE_LENGTH_MM, SCENE_VERSION, parseScene, serializeScene, withYaw, type Beam, type BuilderComponent } from "./types.ts";
+import { DEFAULT_OBJECTIVE_LENGTH_MM, SCENE_VERSION, fieldValue, parseScene, serializeScene, withYaw, type Beam, type BuilderComponent } from "./types.ts";
 
 const lengthMm = (components: BuilderComponent[], beam: Beam) => measureBeam(components, beam).lengthMm;
 
@@ -40,6 +40,7 @@ const FIXTURES = [
   "setup-v23.json",
   "setup-v24.json",
   "setup-v25.json",
+  "setup-v26.json",
 ];
 
 /** Older files name beam cubes these ways; they open as beam cubes. */
@@ -92,6 +93,28 @@ describe("setup-v17.json, the first version with quaternion orientation", () => 
     assert.ok(Math.abs(angles.rollDeg - saved.rollDeg) < 1e-9);
     const inverted = { ...turned, orientation: fromYawPitchRollDeg({ yawDeg: 120, pitchDeg: 20, rollDeg: 10 }).map((v) => -v) as BuilderComponent["orientation"] };
     assert.ok(JSON.parse(serializeScene({ ...open("setup-v17.json"), components: [inverted] })).components[0].orientation[3] >= 0);
+  });
+});
+
+describe("setup-v26.json, the first version with a laser's Gaussian beam", () => {
+  it("keeps the beam's waist, wavelength, M² and waist position", () => {
+    const laser = open("setup-v26.json").components.find(({ type }) => type === "laser-source");
+    assert.deepEqual(
+      [laser?.beamWaistMm, laser?.beamWavelengthNm, laser?.beamM2, laser?.beamWaistOffsetMm],
+      [1.2, 1030, 1.3, -80],
+    );
+  });
+
+  it("gives every older laser a 0.5 mm waist at its output face, at 780 nm and M² 1", () => {
+    for (let version = 1; version <= 25; version++) {
+      const laser = open(`setup-v${version}.json`).components.find(({ type }) => type === "laser-source");
+      assert.ok(laser, `v${version} has a laser`);
+      assert.deepEqual(
+        [fieldValue(laser, "beamWaistMm"), fieldValue(laser, "beamWavelengthNm"), fieldValue(laser, "beamM2"), fieldValue(laser, "beamWaistOffsetMm")],
+        [0.5, 780, 1, 0],
+        `v${version}`,
+      );
+    }
   });
 });
 

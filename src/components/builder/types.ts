@@ -10,6 +10,7 @@
 // a new saved field won't typecheck there until the brief has a line for it.
 // A component's optional fields have theirs in COMPONENT_FIELDS.
 
+import type { GaussianLaser } from "./gaussian-beam.ts";
 import { CURRENT_SCHEMA_VERSION, migrateSceneSchema } from "./scene-schema.ts";
 
 import {
@@ -154,6 +155,14 @@ export type BuilderComponent = {
   free?: true;
   /** laser source: initial linear polarization, measured from its local horizontal axis */
   polarizationAngleDeg?: number;
+  /** laser source: 1/e² radius of its beam at the waist, mm; missing means DEFAULT_BEAM_WAIST_MM */
+  beamWaistMm?: number;
+  /** laser source: vacuum wavelength, nm; missing means DEFAULT_BEAM_WAVELENGTH_NM */
+  beamWavelengthNm?: number;
+  /** laser source: beam quality factor M² ≥ 1; missing means 1 */
+  beamM2?: number;
+  /** laser source: how far past the output face the waist lies, mm, negative if inside the laser; missing means 0 */
+  beamWaistOffsetMm?: number;
   /** Beam cube: its optical splitting rule; old files remain 50/50 */
   cubeMode?: "non-polarizing" | "polarizing";
   /** Mirror: relative phase of reflected S and P components */
@@ -324,7 +333,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 25 as const;
+export const SCENE_VERSION = 26 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -444,7 +453,7 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     // the emitter's output face, where the beam leaves: 56
     // for the default head; componentReferenceX moves it with the head's length
     referenceX: laserLayout(LASER_BODY_MM).faceX,
-    fields: ["internalPathMm", "lightColor", "polarizationAngleDeg", "laserLength"],
+    fields: ["internalPathMm", "lightColor", "polarizationAngleDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm"],
   },
   "mirror-mount": {
     label: "Mirror",
@@ -815,6 +824,13 @@ export const BEAM_OPACITY_RANGE: [number, number] = [0.1, 1];
 
 /** A laser's built-in path, mm: up to 100 m, far past any real folded delay. */
 export const INTERNAL_PATH_RANGE_MM: [number, number] = [0, 100000];
+/** A laser's beam until told otherwise: 1 mm wide at 780 nm, so it hardly spreads across a table (Rayleigh range about 1 m). */
+export const DEFAULT_BEAM_WAIST_MM = 0.5;
+export const BEAM_WAIST_RANGE_MM: [number, number] = [0.005, 20];
+export const DEFAULT_BEAM_WAVELENGTH_NM = 780;
+export const BEAM_WAVELENGTH_RANGE_NM: [number, number] = [200, 5000];
+export const BEAM_M2_RANGE: [number, number] = [1, 10];
+export const BEAM_WAIST_OFFSET_RANGE_MM: [number, number] = [-5000, 5000];
 export const FOCAL_LENGTH_RANGE_MM: [number, number] = [10, 2000];
 export const CAVITY_LENGTH_RANGE_MM: [number, number] = [10, 300];
 export const DEFAULT_PARTICLE_COLOR = "#ff5a36";
@@ -975,6 +991,30 @@ export const COMPONENT_FIELDS = {
     default: DEFAULT_LASER_LENGTH_MM,
     since: 23,
     brief: `mm from the back of its head to its front face, ${briefRange(LASER_LENGTH_RANGE_MM)}; default ${DEFAULT_LASER_LENGTH_MM}. Only the head's length changes, so a diode module is a short head, and its beam still leaves from the same place.`,
+  },
+  beamWaistMm: {
+    read: { as: "number", range: BEAM_WAIST_RANGE_MM },
+    default: DEFAULT_BEAM_WAIST_MM,
+    since: 26,
+    brief: `mm, the 1/e² intensity radius of the laser's beam at its waist, ${briefRange(BEAM_WAIST_RANGE_MM)}; default ${DEFAULT_BEAM_WAIST_MM}. The trace carries it through lenses as a Gaussian beam.`,
+  },
+  beamWavelengthNm: {
+    read: { as: "number", range: BEAM_WAVELENGTH_RANGE_NM },
+    default: DEFAULT_BEAM_WAVELENGTH_NM,
+    since: 26,
+    brief: `nm, the laser's wavelength in vacuum, ${briefRange(BEAM_WAVELENGTH_RANGE_NM)}; default ${DEFAULT_BEAM_WAVELENGTH_NM}. It sets how fast the beam spreads. It does not change the beam's drawn colour.`,
+  },
+  beamM2: {
+    read: { as: "number", range: BEAM_M2_RANGE },
+    default: 1,
+    since: 26,
+    brief: `the laser's beam quality M², ${briefRange(BEAM_M2_RANGE)}; default 1, a perfect Gaussian.`,
+  },
+  beamWaistOffsetMm: {
+    read: { as: "number", range: BEAM_WAIST_OFFSET_RANGE_MM },
+    default: 0,
+    since: 26,
+    brief: `mm from the laser's output face to its beam's waist, ${briefRange(BEAM_WAIST_OFFSET_RANGE_MM)}; default 0, the waist at the face. Positive puts the waist downstream, so the beam leaves converging; negative puts it inside the laser, so the beam leaves diverging.`,
   },
   objectiveLength: {
     read: { as: "number", range: OBJECTIVE_LENGTH_RANGE_MM },
@@ -1309,6 +1349,16 @@ export function beamDisplayName(beam: Beam): string {
 }
 
 /** A laser's head length, mm. */
+/** A laser's beam at its output face, from its own fields or their defaults. */
+export function laserBeam(component: BuilderComponent): GaussianLaser {
+  return {
+    waistRadiusMm: fieldValue(component, "beamWaistMm"),
+    wavelengthNm: fieldValue(component, "beamWavelengthNm"),
+    m2: fieldValue(component, "beamM2"),
+    waistOffsetMm: fieldValue(component, "beamWaistOffsetMm"),
+  };
+}
+
 export function laserLengthMm(component: BuilderComponent): number {
   return clamp(fieldValue(component, "laserLength"), LASER_LENGTH_RANGE_MM);
 }
@@ -2310,6 +2360,8 @@ export function labelText(raw: unknown): string | undefined {
  * those from before version 15 have no standalone translation stages or mounts;
  * those from before version 16 draw every standalone stage with XY axes.
  * Version 25 adds optional route offsets; missing offsets retain the automatic route.
+ * Version 26 adds a laser's beam waist, wavelength, M² and waist position; older lasers
+ * open with the defaults, a 0.5 mm waist at the output face at 780 nm.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 

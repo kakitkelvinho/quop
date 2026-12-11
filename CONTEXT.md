@@ -58,6 +58,10 @@ Saved Beam paths with the same first Component form a matching tree: one is the 
 **Polarization**:
 The orientation and relative phase of a Beam's electric field across its direction of travel. A Laser starts with linear polarization; a λ/2 plate turns it, a Polarizer projects it and removes rejected power, and a Faraday rotator turns it in the same lab direction on a return trip. A Mirror carries it through a 3D turn and may add a specified phase difference between S and P. Each traced branch carries its own polarization and fraction of the Laser's power. Branches are not recombined for interference. A small mark on the guides just before and after each Component shows it: a double arrow for linear light, an ellipse or circle with an arrowhead in the field's turning sense for elliptical or circular light, drawn across the beam in the plane the field swings in.
 
+**Beam size**:
+A traced Beam's 1/e² intensity radius, worked out from its Laser source's waist, wavelength and M² by the complex beam parameter, $q = z + i z_R$. Free space adds the distance to $q$; a Lens takes it to $q' = q f/(f - q)$. No other Component changes it, so a Mirror, a window or a Beam cube leaves the size alone, and the beam stays round: a tilted lens has no astigmatism. A Component whose aperture lets through under 99% of the beam's power is flagged as clipping it;.
+_Avoid_: spot size, beam diameter
+
 **S and P**:
 The two field directions at a surface: S is perpendicular to its plane of incidence, P lies in that plane. They depend on the incoming Beam direction and the surface, rather than table-wide horizontal and vertical.
 
