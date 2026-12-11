@@ -1,0 +1,182 @@
+{
+  "version": 26,
+  "components": [
+    {
+      "id": "laser",
+      "type": "laser-source",
+      "position": [
+        0,
+        100,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "lightColor": "#22b8cf",
+      "polarizationAngleDeg": 0,
+      "laserLength": 40,
+      "beamWaistMm": 1.2,
+      "beamWavelengthNm": 1030,
+      "beamM2": 1.3,
+      "beamWaistOffsetMm": -80
+    },
+    {
+      "id": "lower",
+      "type": "mirror-mount",
+      "position": [
+        100,
+        100,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0.9238795325112867,
+        0.3826834323650899
+      ],
+      "label": "Bottom mirror",
+      "aim": "upper",
+      "mirrorPhaseDeg": 90
+    },
+    {
+      "id": "upper",
+      "type": "mirror-mount",
+      "position": [
+        100,
+        200,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        -0.3826834323650898,
+        0.9238795325112867
+      ],
+      "label": "Top mirror",
+      "aim": "detector"
+    },
+    {
+      "id": "detector",
+      "type": "photodiode",
+      "position": [
+        200,
+        200,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "polarizer-demo",
+      "type": "polarizer",
+      "position": [
+        0,
+        100,
+        500
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "faraday-demo",
+      "type": "faraday-rotator",
+      "position": [
+        100,
+        100,
+        500
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "faradayAngleDeg": 45
+    },
+    {
+      "id": "cube-demo",
+      "type": "beam-splitter",
+      "position": [
+        200,
+        100,
+        500
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "cubeMode": "polarizing"
+    },
+    {
+      "id": "aom-demo",
+      "type": "aom",
+      "position": [
+        300,
+        100,
+        500
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "aomEfficiency": 0.6,
+      "aomOrderAngleDeg": 3
+    }
+  ],
+  "beams": [
+    {
+      "id": "rise",
+      "path": [
+        "laser",
+        "lower",
+        "upper",
+        "detector"
+      ],
+      "color": "#ffffff"
+    },
+    {
+      "id": "return",
+      "path": [
+        "laser",
+        "lower",
+        "upper"
+      ],
+      "color": "#34d399",
+      "label": "Return",
+      "parentId": "rise",
+      "hidden": false
+    }
+  ],
+  "connections": [
+    {
+      "id": "moved-fiber",
+      "kind": "fiber",
+      "from": "laser",
+      "to": "lower",
+      "color": "#eab308",
+      "routeOffsetMm": [
+        100,
+        -180
+      ],
+      "lengthM": 2
+    }
+  ],
+  "frames": [],
+  "groups": [],
+  "schemaVersion": 1
+}

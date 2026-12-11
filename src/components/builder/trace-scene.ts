@@ -1,9 +1,10 @@
 import { add, dot, length, rotate, scale, type Vec3 } from "./quaternion.ts";
 import { OPTIC_DIAMETER_MM } from "./model-dimensions.ts";
+import { fractionThroughCircle, gaussianFromLaser, propagate, radiusMm, type GaussianBeam } from "./gaussian-beam.ts";
 import { applyRule, intersect, placeSurface, type Surface, type TracedBeam } from "./surface.ts";
 import { sourceField, type Field } from "./polarization.ts";
 import {
-  AIMED_DETECTORS, COMPONENT_SPECS, componentRadius, fieldValue, referencePoint,
+  AIMED_DETECTORS, COMPONENT_SPECS, componentRadius, fieldValue, laserBeam, referencePoint,
   type BuilderComponent, type BuilderSceneData,
 } from "./types.ts";
 
@@ -17,6 +18,8 @@ export type TraceSegment = {
   path: string[];
   power: number;
   field?: Field;
+  /** the beam's size and curvature at `fromMm`; `radiusAfterMm` gives its radius further along */
+  gaussian?: GaussianBeam;
   pathLengthMm: number;
   arm: "through" | "reflected";
 };
@@ -27,7 +30,7 @@ export type TraceLoss = { laserId: string; componentId: string; routeId: string;
 
 export type TraceCheck = {
   routeId?: string;
-  kind: "blocked" | "missed-aperture" | "wrong-height" | "waiting-for-light" | "segment-limit" | "path-mismatch";
+  kind: "blocked" | "missed-aperture" | "wrong-height" | "waiting-for-light" | "clipped" | "segment-limit" | "path-mismatch";
   componentId: string;
   message: string;
 };
@@ -64,6 +67,8 @@ type TraceState = {
 };
 
 const OPEN_BEAM_MM = 500;
+// Below this share of power through an optic's aperture the beam counts as clipped: 1% is about a 1.5 beam radii to the edge.
+const CLIP_LOSS_LIMIT = 0.01;
 // While settling, these catch light passing near their Reference point whichever way they face, so they can be turned toward it.
 const SETTLED_TYPES = new Set<BuilderComponent["type"]>(["mirror-mount", "beam-splitter", "delay-line", "beam-block"]);
 const HIT_EPSILON_MM = 1e-7;
@@ -115,6 +120,18 @@ function missedAperture(surfaces: LocatedSurface[], beam: TracedBeam, beforeMm: 
   return missed?.component ?? null;
 }
 
+/**
+ * The share of a Gaussian beam's power an aperture lets through, taking the aperture as a circle of its
+ * smaller half-width and the beam's footprint stretched by 1/cos of its angle to the normal. Both are a little
+ * pessimistic: a square or a tilted optic clips less than this says.
+ */
+function apertureTransmission(surface: Surface, beam: TracedBeam, arrived: GaussianBeam): number {
+  const { aperture } = surface;
+  const halfWidthMm = aperture.kind === "circle" ? aperture.radiusMm : Math.min(aperture.widthMm, aperture.heightMm) / 2;
+  const footprintMm = radiusMm(arrived) / Math.max(Math.abs(dot(beam.direction, surface.normal)), 0.1);
+  return fractionThroughCircle(footprintMm, halfWidthMm);
+}
+
 function checkKey(check: TraceCheck): string {
   return `${check.kind}:${check.componentId}:${check.routeId ?? ""}`;
 }
@@ -161,6 +178,7 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
         originMm: start,
         direction: rotate(laser.orientation, [1, 0, 0]),
         power: 1,
+        gaussian: gaussianFromLaser(laserBeam(laser)),
         field: sourceField(rotate(laser.orientation, [0, 0, -1]), rotate(laser.orientation, [0, 1, 0]), fieldValue(laser, "polarizationAngleDeg")),
       },
       fromId: laser.id, path: [laser.id], pathLengthMm: fieldValue(laser, "internalPathMm"), bounces: 0, depth: 0,
@@ -178,7 +196,7 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
       const toId = hit?.located.component.id ?? null;
       const path = toId && toId !== state.path.at(-1) ? [...state.path, toId] : state.path;
       const pathLengthMm = state.pathLengthMm + distanceMm + (hit?.located.surface.extraPathMm ?? 0);
-      segments.push({ routeId: state.routeId, fromMm: state.beam.originMm, toMm, direction: state.beam.direction, fromId: state.fromId, toId, path, power: state.beam.power, field: state.beam.field, pathLengthMm, arm: state.arm });
+      segments.push({ routeId: state.routeId, fromMm: state.beam.originMm, toMm, direction: state.beam.direction, fromId: state.fromId, toId, path, power: state.beam.power, field: state.beam.field, gaussian: state.beam.gaussian, pathLengthMm, arm: state.arm });
       if (!hit) continue;
       reached.add(toId!);
       const { component, surface } = hit.located;
@@ -186,9 +204,19 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
         addCheck({ kind: "blocked", routeId: state.routeId, componentId: component.id, message: `Blocked by ${component.label || component.id}` });
       }
       if (state.depth >= 64) continue;
-      const outgoing = applyRule(surface.rule, surface.normal, state.beam, hit.hitMm, surface.positionMm);
+      const arrived = state.beam.gaussian && propagate(state.beam.gaussian, distanceMm);
+      const passed = arrived ? apertureTransmission(surface, state.beam, arrived) : 1;
+      if (arrived) {
+        const loss = 1 - passed;
+        if (loss > CLIP_LOSS_LIMIT) addCheck({
+          kind: "clipped", routeId: state.routeId, componentId: component.id,
+          message: `${component.label || component.id}: clips ${Math.round(loss * 100)}% of the beam`,
+        });
+      }
+      // The hole takes its share before the optic acts, so a polarizer's loss below is only its own.
+      const outgoing = applyRule(surface.rule, surface.normal, { ...state.beam, gaussian: arrived, power: state.beam.power * passed }, hit.hitMm, surface.positionMm);
       if (surface.rule.kind === "polarizer") {
-        const absorbed = state.beam.power - outgoing.reduce((power, next) => power + next.power, 0);
+        const absorbed = state.beam.power * passed - outgoing.reduce((power, next) => power + next.power, 0);
         if (absorbed > 1e-12) losses.push({ laserId: laser.id, componentId: component.id, routeId: state.routeId, power: absorbed });
       }
       if (surface.rule.kind === "polarizer" && outgoing.length === 0) {

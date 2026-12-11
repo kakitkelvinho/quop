@@ -8,6 +8,7 @@
  */
 
 import { add, cross, dot, length, normalize, type Quat, rotate, scale, type Vec3 } from "./quaternion.ts";
+import { throughThinLens, type GaussianBeam } from "./gaussian-beam.ts";
 import type { Jones } from "./jones.ts";
 import { faradayField, mirrorField, pbsFields, polarizerField, transportField, waveplateField, type Field } from "./polarization.ts";
 
@@ -49,6 +50,8 @@ export type TracedBeam = {
   direction: Vec3;
   power: number;
   field?: Field;
+  /** its size and curvature at `originMm`; a beam made without one is only a line */
+  gaussian?: GaussianBeam;
 };
 
 export type Pose = { positionMm: Vec3; orientation: Quat };
@@ -154,11 +157,12 @@ export function reflectDirection(direction: Vec3, normal: Vec3): Vec3 {
 
 /** What a rule does to one beam arriving at `hitMm`: zero, one or two beams leave from there. */
 export function applyRule(rule: SurfaceRule, normal: Vec3, beam: TracedBeam, hitMm: Vec3, centreMm: Vec3 = hitMm): TracedBeam[] {
-  const leaving = (direction: Vec3, fraction: number, field = beam.field): TracedBeam => ({
+  const leaving = (direction: Vec3, fraction: number, field = beam.field, gaussian = beam.gaussian): TracedBeam => ({
     originMm: hitMm,
     direction,
     power: beam.power * fraction,
     ...(field ? { field } : {}),
+    ...(gaussian ? { gaussian } : {}),
   });
   switch (rule.kind) {
     case "block":
@@ -186,7 +190,8 @@ export function applyRule(rule: SurfaceRule, normal: Vec3, beam: TracedBeam, hit
       const displacement = subtract(hitMm, centreMm);
       const bend = Math.abs(dot(beam.direction, normal)) / rule.focalLengthMm;
       const direction = normalize(add(beam.direction, scale(displacement, -bend)));
-      return [leaving(direction, 1, beam.field ? transportField(beam.field, beam.direction, direction) : undefined)];
+      return [leaving(direction, 1, beam.field ? transportField(beam.field, beam.direction, direction) : undefined,
+        beam.gaussian && throughThinLens(beam.gaussian, rule.focalLengthMm))];
     }
     case "diffract": {
       const first = normalize(add(beam.direction, scale(rule.acousticAxis, rule.orderShift)));

@@ -149,7 +149,7 @@ describe("the kind table", () => {
       ]),
     );
     assert.deepStrictEqual(fields, {
-      "laser-source": ["internalPathMm", "laserLength", "lightColor", "polarizationAngleDeg"],
+      "laser-source": ["beamM2", "beamWaistMm", "beamWaistOffsetMm", "beamWavelengthNm", "internalPathMm", "laserLength", "lightColor", "polarizationAngleDeg"],
       "mirror-mount": ["aim", "fold", "free", "mirrorPhaseDeg", "mountStage"],
       "beam-splitter": ["aim", "cubeMode", "fold", "free", "mountStage"],
       lens: ["focalLength", "lensShape", "mountStage"],

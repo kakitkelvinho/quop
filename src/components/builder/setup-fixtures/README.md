@@ -65,3 +65,8 @@ Older AOMs keep neither and open at 80 % and 10°.
 v25 saves an optional connection `routeOffsetMm`, `[along, across]` in mm
 relative to the direction from its first Component to its second. Older
 connections retain their automatic route with no offset.
+
+v26 saves a laser's Gaussian beam: `beamWaistMm`, `beamWavelengthNm`, `beamM2` and
+`beamWaistOffsetMm`. The fixture's laser has a 1.2 mm waist, 1030 nm, M² 1.3 and
+its waist 80 mm inside the laser. Older lasers keep none and open with a 0.5 mm
+waist at the output face, 780 nm and M² 1.

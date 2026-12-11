@@ -9,6 +9,7 @@ import { joinsOnToggle, membership } from "@/components/builder/groups";
 import { useScenePalette } from "@/components/builder/scene-theme";
 import { useRowDrag } from "@/components/builder/use-row-drag";
 import { fromYawPitchRollDeg, toYawPitchRollDeg } from "@/components/builder/quaternion";
+import { gaussianFromLaser } from "@/components/builder/gaussian-beam";
 import { canAim, type AimStatus } from "@/components/builder/aim-settling";
 import { polarizationLabel } from "@/components/builder/polarization";
 import type { TraceResult } from "@/components/builder/trace-scene";
@@ -35,7 +36,12 @@ import {
   DEFAULT_PARTICLE_COLOR,
   DEFAULT_PHOTODIODE_COLOR,
   DEFAULT_HOUSING_COLORS,
+  BEAM_M2_RANGE,
+  BEAM_WAIST_OFFSET_RANGE_MM,
+  BEAM_WAIST_RANGE_MM,
+  BEAM_WAVELENGTH_RANGE_NM,
   INTERNAL_PATH_RANGE_MM,
+  laserBeam,
   laserLightColor,
   lengthToPicoseconds,
   LASER_LENGTH_RANGE_MM,
@@ -837,6 +843,51 @@ export function ComponentInspector({
             onChange={(next) => onUpdate({ internalPathMm: clamp(next, INTERNAL_PATH_RANGE_MM) })}
             onClear={() => onUpdate({ internalPathMm: undefined })}
           />
+          <NumberField
+            label="Waist radius"
+            unit="mm"
+            step={0.1}
+            decimals={3}
+            min={BEAM_WAIST_RANGE_MM[0]}
+            max={BEAM_WAIST_RANGE_MM[1]}
+            title="The 1/e² intensity radius of the beam at its waist"
+            value={fieldValue(component, "beamWaistMm")}
+            onChange={(next) => onUpdate({ beamWaistMm: clamp(next, BEAM_WAIST_RANGE_MM) })}
+          />
+          <NumberField
+            label="Waist position"
+            unit="mm"
+            step={10}
+            min={BEAM_WAIST_OFFSET_RANGE_MM[0]}
+            max={BEAM_WAIST_OFFSET_RANGE_MM[1]}
+            title="From the output face to the waist: positive is downstream, negative is inside the laser"
+            value={fieldValue(component, "beamWaistOffsetMm")}
+            onChange={(next) => onUpdate({ beamWaistOffsetMm: clamp(next, BEAM_WAIST_OFFSET_RANGE_MM) })}
+          />
+          <NumberField
+            label="Wavelength"
+            unit="nm"
+            step={5}
+            decimals={0}
+            min={BEAM_WAVELENGTH_RANGE_NM[0]}
+            max={BEAM_WAVELENGTH_RANGE_NM[1]}
+            title="In vacuum. It sets how fast the beam spreads; the drawn colour is separate"
+            value={fieldValue(component, "beamWavelengthNm")}
+            onChange={(next) => onUpdate({ beamWavelengthNm: clamp(next, BEAM_WAVELENGTH_RANGE_NM) })}
+          />
+          <NumberField
+            label="M²"
+            unit=""
+            step={0.1}
+            decimals={2}
+            min={BEAM_M2_RANGE[0]}
+            max={BEAM_M2_RANGE[1]}
+            value={fieldValue(component, "beamM2")}
+            onChange={(next) => onUpdate({ beamM2: clamp(next, BEAM_M2_RANGE) })}
+          />
+          <p className="builderInspector__hint">
+            Rayleigh range {Math.round(gaussianFromLaser(laserBeam(component)).rayleighMm)} mm
+          </p>
         </InspectorSection>
       ) : null}
       {["waveplate", "polarizer", "beam-splitter", "faraday-rotator", "lens"].includes(component.type) ? (
