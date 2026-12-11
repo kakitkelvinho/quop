@@ -125,7 +125,7 @@ $$
 
 This gives $\beta_2(795) = -8{,}489$ fs²/m, against −8,500 in the write-up's fit.
 
-The write-up fitted a fourth-order polynomial to 932 digitized data-sheet points. The cubic stands in for that data. Let the engine also take a tabulated $D(\lambda)$, interpolated linearly, so the digitized curve can replace the cubic (open question, §10). Let it also take Taylor coefficients $\beta_2, \beta_3, \dots$ at $\omega_0$: the textbook soliton test (§8) needs a constant $\beta_2$.
+The write-up fitted a fourth-order polynomial to 932 digitized data-sheet points. The cubic stands in for that data. Let the engine also take a tabulated $D(\lambda)$, interpolated linearly, so the digitized curve can replace the cubic (a follow-up, §10). Let it also take Taylor coefficients $\beta_2, \beta_3, \dots$ at $\omega_0$: the textbook soliton test (§8) needs a constant $\beta_2$.
 
 ## 6. Pulse and regime (`pulse.js`, extended)
 
@@ -365,9 +365,36 @@ Decided:
 - **Measured spectra live in QUOP, not the engine.** The engine takes a spectrum as arrays. Each measurement is a dated CSV in QUOP's `public/data/`, as other real lab data already is. Re-measuring adds a file and touches no engine code or test.
 - **The engine ships its own types** (§9). QUOP's hand-written `quop-engine.d.ts` goes, because TypeScript trusted it without checking it against the engine, so a rename in the engine would compile in QUOP and fail at runtime.
 - **`pulse.VITARA` follows the write-up** (55 nm, 0.320 W) for now. It is also a dated measurement, so a later change may move it to QUOP on the same reasoning; nothing in QUOP uses it today.
-
 - **D-ZLAF52LA and TGG get Sellmeier fits** from published data (§4), so every glass works at any wavelength.
 
-Open:
+- **SCG-800 dispersion stays the cubic of §5** for `v0.3.0`, with tabulated $D(\lambda)$ supported alongside it. The bench calibration (§11) absorbs its error together with the larger uncertainties in $\gamma$ and chirp, so a better curve is a follow-up, not a blocker.
 
-1. **SCG-800 dispersion**: is the 932-point digitized curve available? If so, ship it as tabulated data and drop the cubic.
+Follow-ups, not part of `v0.3.0`:
+
+- Digitize the SCG-800 data sheet's dispersion plot and make it the preset through the tabulated $D(\lambda)$; test 7 then checks the curve itself. The coupling kit's guide gives the first zero-dispersion wavelength as 760 nm; the cubic uses 754 nm, read off the data-sheet curve. The digitized curve settles it.
+- Validate against the coupling kit guide's Figure 2.1: a pump under 8 fs at 800 nm, 85 MHz, 150 mW before the fibre and 75 mW after. Compare the spectral span and peak positions in dB, not absolute power, since the plot is normalised. It reaches 1,600 nm, so it checks the cubic far from the pump. Waiting on its raw data.
+
+## 11. Later: calibration against the bench
+
+Not part of `v0.3.0`. Built once the fibre is coupled and the first spectra are measured. The model is a grey box: physics gives the shape, and measurements fix the two inputs least known before the bench.
+
+| Parameter | Why it is uncertain | Range to fit |
+|---|---|---|
+| Coupling efficiency $\eta$, so $P_\text{coupled} = \eta\,P_\text{before}$ | measured power after the fibre includes cladding light and output losses | 0.3–0.9 |
+| Laser's own chirp, $\mathrm{GDD}_\text{laser}$ (with $\mathrm{TOD} = 0.75\,\mathrm{GDD}$, fused silica) | not measured | −500 to +1,000 fs² |
+
+**Data.** A bench map: band powers (and the full spectrum, as a CSV) at a few settings, e.g. 5 powers × 5 added glass thicknesses. Each row records $P_\text{before}$, the added glass, the band powers, and the Vitara's power and spectrum at that time. It lives in QUOP as a dated CSV, like the laser spectrum.
+
+**Fit.** Minimise over $\theta = (\eta, \mathrm{GDD}_\text{laser})$:
+
+$$
+\chi^2(\theta) = \sum_{\text{settings } s}\ \sum_{\text{bands } b} \left( \ln P^\text{meas}_{s,b} - \ln P^\text{model}_{s,b}(\theta) \right)^2 ,
+$$
+
+on logarithms, because band powers span decades and a relative error is what matters. The model is not smooth in $\theta$: in the glass scan, band power swings several-fold over a few hundred fs². So start with a grid, about 10 × 10 points (100 runs, minutes in the worker), then refine around the best cell. Gradient methods would stall.
+
+**Engine API:** `calibrate({ base, settings, measured, grid })` returns the best $\theta$, the $\chi^2$ surface for plotting, and per-band residuals. Each run reuses `simulate()`; `calibrate` holds no new physics.
+
+**Report:** the fitted $\eta$ and $\mathrm{GDD}_\text{laser}$, with the range over which $\chi^2$ stays within 1 of its minimum as their uncertainty. Show measured against model band powers for every setting. A residual pattern left after the fit, such as consistently too much light past 930 nm, points at the next suspect: $\gamma$, or the dispersion curve.
+
+**Use at the bench:** for running the experiment, the measured map is the reference. The calibrated model interpolates between its settings and explains its trends.
