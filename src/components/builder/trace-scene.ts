@@ -1,6 +1,6 @@
 import { add, dot, length, rotate, scale, type Vec3 } from "./quaternion.ts";
 import { OPTIC_DIAMETER_MM } from "./model-dimensions.ts";
-import { fractionThroughCircle, gaussianFromLaser, propagate, radiusMm, type GaussianBeam } from "./gaussian-beam.ts";
+import { fractionThroughCircle, gaussianFromLaser, propagate, radiusAfterMm, radiusMm, type GaussianBeam } from "./gaussian-beam.ts";
 import { applyRule, intersect, placeSurface, type Surface, type TracedBeam } from "./surface.ts";
 import { sourceField, type Field } from "./polarization.ts";
 import {
@@ -36,6 +36,12 @@ export type TraceCheck = {
 };
 
 export type TraceResult = { trees: BeamTree[]; checks: TraceCheck[]; matchedDrawnBeamIds: string[]; losses?: TraceLoss[] };
+
+/** The beam's 1/e² radius at a segment's start or end, mm; undefined for a segment with no Gaussian beam. */
+export function segmentRadiusMm(segment: TraceSegment, at: "start" | "end"): number | undefined {
+  if (!segment.gaussian) return undefined;
+  return radiusAfterMm(segment.gaussian, at === "start" ? 0 : length(add(segment.toMm, scale(segment.fromMm, -1))));
+}
 
 export function tracePathContains(actual: string[], expected: string[]): boolean {
   if (expected.length === 0) return true;

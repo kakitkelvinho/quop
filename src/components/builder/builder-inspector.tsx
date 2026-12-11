@@ -12,7 +12,7 @@ import { fromYawPitchRollDeg, toYawPitchRollDeg } from "@/components/builder/qua
 import { gaussianFromLaser } from "@/components/builder/gaussian-beam";
 import { canAim, type AimStatus } from "@/components/builder/aim-settling";
 import { polarizationLabel } from "@/components/builder/polarization";
-import type { TraceResult } from "@/components/builder/trace-scene";
+import { segmentRadiusMm, type TraceResult } from "@/components/builder/trace-scene";
 import { isPendingDraft, useNumberDraft } from "@/components/use-number-draft";
 import {
   BEAM_COLORS,
@@ -110,6 +110,11 @@ type ComponentPatch = Partial<Omit<BuilderComponent, "id" | "type">>;
  * reads -12.5. With `onClear` the value is optional: missing, the field is
  * empty, and emptying it calls `onClear` instead of reverting.
  */
+/** " · beam radius 0.52 mm": the 1/e² radius to three figures, or nothing for a beam that has none. */
+function beamRadiusLabel(radiusMm: number | undefined): string {
+  return radiusMm === undefined ? "" : ` · beam radius ${Number(radiusMm.toPrecision(3))} mm`;
+}
+
 function NumberField({
   label,
   unit,
@@ -1302,6 +1307,7 @@ export function ComponentInspector({
                 {componentDisplayName(componentById(components, laserId) ?? component)}
                 {component.type === "beam-splitter" ? ` · ${segment.arm}` : ""}: {Math.round(segment.power * 100)}% ·{" "}
                 {segment.field && segment.direction ? polarizationLabel(segment.field, segment.direction) : "polarization unavailable"}
+                {beamRadiusLabel(segmentRadiusMm(segment, outgoingLight.length ? "start" : "end"))}
               </p>
             ))}
           </div>

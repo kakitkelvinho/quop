@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { gaussianFromLaser, propagate, radiusAfterMm, radiusMm, throughThinLens } from "./gaussian-beam.ts";
 import { fromYawDeg } from "./quaternion.ts";
-import { traceScene } from "./trace-scene.ts";
+import { segmentRadiusMm, traceScene } from "./trace-scene.ts";
 import type { BuilderComponent, BuilderSceneData, ComponentType } from "./types.ts";
 import { SCENE_VERSION, parseScene } from "./types.ts";
 
@@ -110,5 +110,15 @@ describe("a clipped beam's power", () => {
   it("is lost only once: a polarizer after a clip does not count it as absorbed", () => {
     const result = traceScene(scene([laser({ beamWaistMm: 20 }), part("lens", "lens", 100), part("p", "polarizer", 300)]));
     assert.ok(!result.losses?.some((loss) => loss.componentId === "p" && loss.power > 0.5));
+  });
+});
+
+describe("a segment's beam radius", () => {
+  it("is w(z) at its start and, one segment length on, at its end", () => {
+    const { trees } = traceScene(scene([laser({ beamWaistMm: 1, beamWavelengthNm: 780 }), part("pd", "photodiode", 2000)]));
+    const [segment] = trees[0].segments;
+    const rayleighMm = (Math.PI * 1) / 780e-6;
+    near(segmentRadiusMm(segment, "start")!, 1);
+    near(segmentRadiusMm(segment, "end")!, Math.hypot(1, 2000 / rayleighMm));
   });
 });
