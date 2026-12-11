@@ -11,7 +11,7 @@ The reference implementation is on QUOP's branch `claude/laughing-bohr-1920cl` (
 | `fft.js`: radix-2 FFT | Web Worker and its hook |
 | `glass.js`: refractive index, GDD and TOD of materials | Page, fields, glass table, scan |
 | `fibre.js`: dispersion model, SCG-800 preset | Spectrum chart, map along the fibre |
-| `gnlse.js`: propagation, band power, density | Glass presets (coupling kit, isolator arm) |
+| `gnlse.js`: propagation, band power, density | Glass presets (coupling kit) |
 | `pulse.js` (extended): regime estimates | Spectrometer CSV parsing |
 | Generated type declarations (`types/`) | Measured laser spectra, as dated CSVs in `public/data/` |
 
@@ -64,7 +64,7 @@ $$
 | Crystal quartz, ordinary | Ghosh | A = 1.28604141, B = 1.07044083, C = 1.00585997e-2, D = 1.10202242, E = 100 | Ghosh 1999 |
 | Calcite, extraordinary | Ghosh | A = 1.35859695, B = 0.8242783, C = 1.06689543e-2, D = 0.14429128, E = 120 | Ghosh 1999 |
 
-D-ZLAF52LA (coupling asphere) and TGG (isolator rotator) have no fit in the reference. It stores them as fixed values at 795 nm: 122 fs²/mm and 76 fs³/mm, and 170 fs²/mm and 94 fs³/mm. In the engine, give both a published Sellmeier fit (refractiveindex.info lists both; decided in §10), and cite the source in `GLASSES`. Check each fit against those values: within 3% for GDD and 5% for TOD, as in test 4. If a fit misses, stop and report it rather than tune the coefficients.
+D-ZLAF52LA (coupling asphere) has no fit in the reference. It stores it as fixed values at 795 nm: 122 fs²/mm and 76 fs³/mm. In the engine, give it a published Sellmeier fit (refractiveindex.info lists one; decided in §10), and cite the source in `GLASSES`. Check the fit against those values: within 3% for GDD and 5% for TOD, as in test 4. If it misses, stop and report it rather than tune the coefficients. The setup has no Faraday isolator, so TGG, its rotator crystal, is not in the table.
 
 ### GDD and TOD
 
@@ -324,7 +324,7 @@ Each test names its source. "Write-up" means the lab's supercontinuum write-up (
 | 1 | FFT: inverse(forward(x)) = x for random x, N = 64 | within 10⁻⁹ |
 | 2 | FFT against the direct DFT sum, N = 16 | within 10⁻⁹ |
 | 3 | $n$ at 795 nm for the 7 fitted materials | write-up table, within 0.1% |
-| 4 | GDD and TOD per mm at 795 nm: BK7 45/32, N-SF1 150/98, N-SF10 158/103, fused silica 37/27, MgF₂ 20/14, quartz 43/31, calcite 41/21, D-ZLAF52LA 122/76, TGG 170/94 | GDD within 3%, TOD within 5% |
+| 4 | GDD and TOD per mm at 795 nm: BK7 45/32, N-SF1 150/98, N-SF10 158/103, fused silica 37/27, MgF₂ 20/14, quartz 43/31, calcite 41/21, D-ZLAF52LA 122/76 | GDD within 3%, TOD within 5% |
 | 5 | 10 mm of N-BK7 | ≈ 450 fs², within 2% |
 | 6 | Coupling kit: 2 × (1.5 mm quartz + 1.5 mm MgF₂), 10 mm N-SF1, 1.9 mm D-ZLAF52LA | 1,850–1,990 fs², 1,210–1,300 fs³ |
 | 7 | SCG-800: $D = 0$ at both ZDWs; $\beta_2(795)$, $\beta_3(795)$; $\beta_2 < 0$ at 1,000 nm, $> 0$ at 700 nm | −8,500 and +68,000, within 1% |
@@ -365,7 +365,8 @@ Decided:
 - **Measured spectra live in QUOP, not the engine.** The engine takes a spectrum as arrays. Each measurement is a dated CSV in QUOP's `public/data/`, as other real lab data already is. Re-measuring adds a file and touches no engine code or test.
 - **The engine ships its own types** (§9). QUOP's hand-written `quop-engine.d.ts` goes, because TypeScript trusted it without checking it against the engine, so a rename in the engine would compile in QUOP and fail at runtime.
 - **`pulse.VITARA` follows the write-up** (55 nm, 0.320 W) for now. It is also a dated measurement, so a later change may move it to QUOP on the same reasoning; nothing in QUOP uses it today.
-- **D-ZLAF52LA and TGG get Sellmeier fits** from published data (§4), so every glass works at any wavelength.
+- **D-ZLAF52LA gets a Sellmeier fit** from published data (§4), so every glass works at any wavelength.
+- **No Faraday isolator.** The setup has none and none is planned, unless the fibre's back-reflection upsets the laser's mode locking. So there is no isolator-arm preset and no TGG.
 
 - **SCG-800 dispersion stays the cubic of §5** for `v0.3.0`, with tabulated $D(\lambda)$ supported alongside it. The bench calibration (§11) absorbs its error together with the larger uncertainties in $\gamma$ and chirp, so a better curve is a follow-up, not a blocker.
 

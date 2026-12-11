@@ -65,12 +65,6 @@ export const GLASSES: readonly GlassMaterial[] = [
     source: "CDGM, via refractiveindex.info; per mm at 795 nm",
     terms: { kind: "fixed", gddFs2PerMm: 122, todFs3PerMm: 76, atNm: 795 },
   },
-  {
-    id: "TGG",
-    label: "TGG",
-    source: "Franta et al., via refractiveindex.info; per mm at 795 nm",
-    terms: { kind: "fixed", gddFs2PerMm: 170, todFs3PerMm: 94, atNm: 795 },
-  },
 ];
 
 export function findGlass(id: string): GlassMaterial | undefined {

@@ -44,21 +44,6 @@ export function glassPresets(): GlassPreset[] {
         custom("Laser's own chirp", 0, 0),
       ],
     },
-    {
-      id: "isolator-arm",
-      label: "Isolator arm: Faraday isolator, Glan-laser, 40x objective (low estimate)",
-      elements: [
-        material("Isolator cubes, 2 × 7 mm", "N-BK7", 14),
-        material("Isolator TGG rotator, 8 mm", "TGG", 8),
-        material("Isolator quartz rotator", "quartz-o", 3.8),
-        ...wavePlate("λ/2 plate 1"),
-        ...wavePlate("λ/2 plate 2"),
-        material("Glan-laser polarizer, 9 mm", "calcite-e", 9),
-        // a 40x objective's glass is not published; 500 fs² is what a 10x measured at 780 nm
-        custom("40x objective", 500, 400),
-        custom("Laser's own chirp", 0, 0),
-      ],
-    },
     { id: "none", label: "No glass: transform-limited at the fibre", elements: [custom("Laser's own chirp", 0, 0)] },
   ];
 }
