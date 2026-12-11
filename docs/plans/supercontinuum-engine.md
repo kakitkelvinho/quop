@@ -64,7 +64,7 @@ $$
 | Crystal quartz, ordinary | Ghosh | A = 1.28604141, B = 1.07044083, C = 1.00585997e-2, D = 1.10202242, E = 100 | Ghosh 1999 |
 | Calcite, extraordinary | Ghosh | A = 1.35859695, B = 0.8242783, C = 1.06689543e-2, D = 0.14429128, E = 120 | Ghosh 1999 |
 
-D-ZLAF52LA (coupling asphere) and TGG (isolator rotator) have no fit in the reference. It stores them as fixed values at 795 nm: 122 fs²/mm and 76 fs³/mm, and 170 fs²/mm and 94 fs³/mm. In the engine, either find their Sellmeier coefficients (refractiveindex.info lists both), or keep the fixed values and throw a `RangeError` more than ~20 nm away from 795 nm. See open question 1 (§10).
+D-ZLAF52LA (coupling asphere) and TGG (isolator rotator) have no fit in the reference. It stores them as fixed values at 795 nm: 122 fs²/mm and 76 fs³/mm, and 170 fs²/mm and 94 fs³/mm. In the engine, give both a published Sellmeier fit (refractiveindex.info lists both; decided in §10), and cite the source in `GLASSES`. Check each fit against those values: within 3% for GDD and 5% for TOD, as in test 4. If a fit misses, stop and report it rather than tune the coefficients.
 
 ### GDD and TOD
 
@@ -125,7 +125,7 @@ $$
 
 This gives $\beta_2(795) = -8{,}489$ fs²/m, against −8,500 in the write-up's fit.
 
-The write-up fitted a fourth-order polynomial to 932 digitized data-sheet points. The cubic stands in for that data. Let the engine also take a tabulated $D(\lambda)$, interpolated linearly, so the digitized curve can replace the cubic (open question 2, §10). Let it also take Taylor coefficients $\beta_2, \beta_3, \dots$ at $\omega_0$: the textbook soliton test (§8) needs a constant $\beta_2$.
+The write-up fitted a fourth-order polynomial to 932 digitized data-sheet points. The cubic stands in for that data. Let the engine also take a tabulated $D(\lambda)$, interpolated linearly, so the digitized curve can replace the cubic (open question, §10). Let it also take Taylor coefficients $\beta_2, \beta_3, \dots$ at $\omega_0$: the textbook soliton test (§8) needs a constant $\beta_2$.
 
 ## 6. Pulse and regime (`pulse.js`, extended)
 
@@ -324,7 +324,7 @@ Each test names its source. "Write-up" means the lab's supercontinuum write-up (
 | 1 | FFT: inverse(forward(x)) = x for random x, N = 64 | within 10⁻⁹ |
 | 2 | FFT against the direct DFT sum, N = 16 | within 10⁻⁹ |
 | 3 | $n$ at 795 nm for the 7 fitted materials | write-up table, within 0.1% |
-| 4 | GDD and TOD per mm at 795 nm: BK7 45/32, N-SF1 150/98, N-SF10 158/103, fused silica 37/27, MgF₂ 20/14, quartz 43/31, calcite 41/21 | GDD within 3%, TOD within 5% |
+| 4 | GDD and TOD per mm at 795 nm: BK7 45/32, N-SF1 150/98, N-SF10 158/103, fused silica 37/27, MgF₂ 20/14, quartz 43/31, calcite 41/21, D-ZLAF52LA 122/76, TGG 170/94 | GDD within 3%, TOD within 5% |
 | 5 | 10 mm of N-BK7 | ≈ 450 fs², within 2% |
 | 6 | Coupling kit: 2 × (1.5 mm quartz + 1.5 mm MgF₂), 10 mm N-SF1, 1.9 mm D-ZLAF52LA | 1,850–1,990 fs², 1,210–1,300 fs³ |
 | 7 | SCG-800: $D = 0$ at both ZDWs; $\beta_2(795)$, $\beta_3(795)$; $\beta_2 < 0$ at 1,000 nm, $> 0$ at 700 nm | −8,500 and +68,000, within 1% |
@@ -366,7 +366,8 @@ Decided:
 - **The engine ships its own types** (§9). QUOP's hand-written `quop-engine.d.ts` goes, because TypeScript trusted it without checking it against the engine, so a rename in the engine would compile in QUOP and fail at runtime.
 - **`pulse.VITARA` follows the write-up** (55 nm, 0.320 W) for now. It is also a dated measurement, so a later change may move it to QUOP on the same reasoning; nothing in QUOP uses it today.
 
+- **D-ZLAF52LA and TGG get Sellmeier fits** from published data (§4), so every glass works at any wavelength.
+
 Open:
 
-1. **D-ZLAF52LA and TGG**: add Sellmeier fits, or keep the fixed 795 nm values with a range guard?
-2. **SCG-800 dispersion**: is the 932-point digitized curve available? If so, ship it as tabulated data and drop the cubic.
+1. **SCG-800 dispersion**: is the 932-point digitized curve available? If so, ship it as tabulated data and drop the cubic.
