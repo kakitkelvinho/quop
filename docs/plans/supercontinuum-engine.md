@@ -13,6 +13,7 @@ The reference implementation is on QUOP's branch `claude/laughing-bohr-1920cl` (
 | `fibre.js`: dispersion model, SCG-800 preset | Spectrum chart, map along the fibre |
 | `gnlse.js`: propagation, band power, density | Glass presets (coupling kit, isolator arm) |
 | `pulse.js` (extended): regime estimates | Spectrometer CSV parsing |
+| Generated type declarations (`types/`) | Measured laser spectra, as dated CSVs in `public/data/` |
 
 ## 2. Conventions
 
@@ -24,6 +25,8 @@ Follow the engine's existing style (`src/tmm.js`, `src/pulse.js`):
 - Time dependence $e^{-i\omega t}$, as `tmm.js` already states.
 - Export each module as a namespace from `src/index.js`: `fft`, `glass`, `fibre`, `gnlse`.
 - Spell `fibre` in names and prose (British, as QUOP does); the product name `SCG-800` stays as is.
+- Types come from the JSDoc. The engine generates `.d.ts` files from it and ships them (§9), so consumers never write the engine's types by hand.
+- The engine holds physics, not lab measurements. A measured spectrum is an input to `simulate()`; the data file lives with whoever measured it (§10).
 - Tests in `test/*.test.js`, run with `node --test`. The engine has no dev dependencies today. Use seeded random arrays for the FFT law, or add `fast-check` as a dev dependency (QUOP already uses it).
 
 Internal units in `gnlse.js`: time in fs, angular frequency in rad/fs, length in m, power in W, envelope $A$ in $\sqrt{\mathrm{W}}$. Then $c = 299.792458$ nm/fs.
@@ -335,18 +338,35 @@ Each test names its source. "Write-up" means the lab's supercontinuum write-up (
 | 15 | Convergence for case 13: 8,192 vs 16,384 points, τ = 10⁻⁶ vs 10⁻⁷ | band powers within 1% |
 | 16 | Smoothed density keeps the integral | within 1% |
 | 17 | Write-up's check: 100 fs transform-limited pump, 25 mW | 881–930 nm ≈ 3.3 mW; run it and record the value, not yet confirmed |
+| 18 | Measured input: a made-up spectrum shaped like the 55 nm Gaussian, passed as arrays | same input FWHM as the Gaussian run, within 1% |
+| 19 | Measured input with shoulders: a fixture built in the test from three Gaussians, not lab data | runs; 930–980 nm lower than for the plain Gaussian (case 13) |
 
-Test 11 is new: it needs the Taylor-coefficient dispersion of §5. Tests 13–15 take a few seconds each.
+Test 11 is new: it needs the Taylor-coefficient dispersion of §5. Tests 13–15 take a few seconds each. No test reads a lab measurement, so a new measurement never changes an engine test.
 
 ## 9. Release and QUOP follow-up
 
-1. Engine PR with §3–§8, then tag `v0.3.0`. Update the README's module list.
-2. QUOP: bump `quop-engine` to `#v0.3.0` and extend `src/quop-engine.d.ts` with the new namespaces, declaring only what QUOP uses. TypeScript does not read JSDoc types inside `node_modules`, which is why that file exists. Copy each declaration from the engine's JSDoc, so the two stay in step.
-3. QUOP: replace `fft.ts`, `glass.ts`, `fiber.ts`, `gnlse.ts` and `regime.ts` with engine imports. Keep the worker, the UI, the presets and the CSV parser. Move the physics tests to the engine. Keep one QUOP test, that the page's default run reports a Stokes band power.
+### Engine
 
-## 10. Open questions
+1. **Generated types.** Add `typescript` as a dev dependency and a `types` script: `tsc -p tsconfig.types.json`. That config sets `allowJs`, `declaration`, `emitDeclarationOnly` and `outDir: "types"`, and includes `src/`. Commit `types/`: QUOP installs the engine from a git tag, so nothing builds on install. Point `package.json` at it, `"types": "./types/index.d.ts"`, also under `exports["."]`, and add `types` to `files`.
+2. **Type check in CI.** Run `tsc --noEmit` over `src/` with `checkJs`, so a JSDoc error fails. Regenerate `types/` and fail if `git diff --exit-code types/` shows a change, so the committed types can't fall behind the code.
+3. **`pulse.VITARA`.** Correct it to the write-up's values: `fwhm_nm: 55` (the measured 54–56 nm) and `power_W: 0.320`. Update its comment and any test that relied on the old values.
+4. Engine PR with §3–§8 and the steps above, then tag `v0.3.0`. Update the README's module list.
 
-1. **`pulse.VITARA` disagrees with the write-up.** The engine has a 50 nm FWHM and 0.150 W. The write-up's November 2026 service report gives 54–56 nm and ~320 mW. Which is current?
-2. **D-ZLAF52LA and TGG**: add Sellmeier fits, or keep the fixed 795 nm values with a range guard?
-3. **SCG-800 dispersion**: is the 932-point digitized curve available? If so, ship it as tabulated data and drop the cubic.
-4. **Measured Vitara spectrum**: should the digitized spectrum (700–900 nm, 1 nm steps) ship with the engine as a preset, like `VITARA`? The write-up's band powers use it, and a Gaussian overestimates 930–980 nm about 10×.
+### QUOP
+
+1. Bump `quop-engine` to `#v0.3.0`. **Delete `src/quop-engine.d.ts`**: the engine's own types replace it. Fix whatever type errors appear: each one is a place where the hand-written file had drifted from the engine.
+2. Replace `fft.ts`, `glass.ts`, `fiber.ts`, `gnlse.ts` and `regime.ts` with engine imports. Keep the worker, the UI, the presets and the CSV parser. Move the physics tests to the engine. Keep one QUOP test, that the page's default run reports a Stokes band power.
+3. **Measured spectrum.** Save the write-up's digitized Vitara spectrum as a dated CSV, `public/data/vitara-spectrum-2026-11.csv` (wavelength in nm, intensity). The page opens with it as its input. Pasting a CSV still overrides it. The page names the file it is using. A new measurement is a new dated file, and the default changes in one line.
+
+## 10. Decisions and open questions
+
+Decided:
+
+- **Measured spectra live in QUOP, not the engine.** The engine takes a spectrum as arrays. Each measurement is a dated CSV in QUOP's `public/data/`, as other real lab data already is. Re-measuring adds a file and touches no engine code or test.
+- **The engine ships its own types** (§9). QUOP's hand-written `quop-engine.d.ts` goes, because TypeScript trusted it without checking it against the engine, so a rename in the engine would compile in QUOP and fail at runtime.
+- **`pulse.VITARA` follows the write-up** (55 nm, 0.320 W) for now. It is also a dated measurement, so a later change may move it to QUOP on the same reasoning; nothing in QUOP uses it today.
+
+Open:
+
+1. **D-ZLAF52LA and TGG**: add Sellmeier fits, or keep the fixed 795 nm values with a range guard?
+2. **SCG-800 dispersion**: is the 932-point digitized curve available? If so, ship it as tabulated data and drop the cubic.
