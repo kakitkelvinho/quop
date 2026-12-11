@@ -25,7 +25,8 @@ export type LabelPlacement = LabelRect & {
   arrowPath?: string;
 };
 export const LABEL_FOOT_CLEARANCE_MM = 20;
-const CIRCLE_SAMPLES = 256;
+// Exact neighbour directions supplement the coarse circle without a dense search every drag frame.
+const CIRCLE_SAMPLES = 32;
 
 /** Maximise the nearest-neighbour clearance, so distant hardware cannot outweigh a close neighbour. */
 export function labelCircle(foot: LabelFoot, neighbours: LabelFoot[]) {
@@ -39,9 +40,11 @@ export function labelCircle(foot: LabelFoot, neighbours: LabelFoot[]) {
   return [...new Set(angles.map((angle) => (angle + 2 * Math.PI) % (2 * Math.PI)))].sort((a, b) => a - b).map((angle) => {
     const xMm = foot.xMm + Math.cos(angle) * radiusMm;
     const zMm = foot.zMm + Math.sin(angle) * radiusMm;
-    const clearanceMm = neighbours.length
-      ? Math.min(...neighbours.map((other) => Math.hypot(xMm - other.xMm, zMm - other.zMm) - other.radiusMm))
-      : 0;
+    let clearanceMm = neighbours.length ? Infinity : 0;
+    for (const other of neighbours) {
+      const dxMm = xMm - other.xMm, dzMm = zMm - other.zMm;
+      clearanceMm = Math.min(clearanceMm, Math.sqrt(dxMm * dxMm + dzMm * dzMm) - other.radiusMm);
+    }
     return { xMm, zMm, clearanceMm };
   });
 }
@@ -156,12 +159,22 @@ export function layoutLabels(anchors: LabelAnchor[], viewport: { width: number; 
       height: Math.max(...anchor.candidates.map((point) => point.y)) - Math.min(...anchor.candidates.map((point) => point.y)) + anchor.height + 2 * anchor.arrowPx,
     };
     const nearby = obstacles.filter((obstacle) => overlap(envelope, obstacle) > 0);
-    for (const point of anchor.candidates) {
+    const nearbyReserved = reserved.filter((obstacle) => overlap(envelope, obstacle) > 0);
+    const nearbyLabels = placed.filter((label) => overlap(envelope, label) > 0);
+    // The first collision-free candidate is optimal once clearance is in descending order.
+    for (const point of [...anchor.candidates].sort((a, b) => b.clearanceMm - a.clearanceMm)) {
       const corner = point.x >= anchor.foot.x ? "left" : "right";
-      const candidate: LabelPlacement = {
-        id: anchor.id, corner,
+      const rect: LabelRect = {
         x: point.x - (corner === "right" ? anchor.width : 0), y: point.y,
-        width: anchor.width, height: anchor.height, clearanceMm: point.clearanceMm,
+        width: anchor.width, height: anchor.height,
+      };
+      if (rect.x < 4 || rect.x + rect.width > viewport.width - 4 || rect.y < 4 || rect.y + rect.height > viewport.height - 4) continue;
+      const collision = nearby.reduce((sum, obstacle) => sum + overlap(rect, obstacle), 0) +
+        nearbyReserved.reduce((sum, obstacle) => sum + overlap(rect, obstacle) * 4, 0) +
+        nearbyLabels.reduce((sum, label) => sum + overlap(rect, label) * 2, 0);
+      if (collision > leastOverlap || (collision === leastOverlap && best && point.clearanceMm <= best.clearanceMm)) continue;
+      const candidate: LabelPlacement = {
+        ...rect, id: anchor.id, corner, clearanceMm: point.clearanceMm,
         ...labelShape(anchor.width, anchor.height, corner, { x: anchor.foot.x - point.x, y: anchor.foot.y - point.y }, anchor.arrowPx, anchor.style),
       };
       const cornerX = corner === "left" ? 0 : candidate.width;
@@ -172,13 +185,9 @@ export function layoutLabels(anchors: LabelAnchor[], viewport: { width: number; 
       const right = Math.max(candidate.x + candidate.width, candidate.x + candidate.tip.x);
       const bottom = Math.max(candidate.y + candidate.height, candidate.y + candidate.tip.y);
       if (left < 4 || right > viewport.width - 4 || top < 4 || bottom > viewport.height - 4) continue;
-      const collision = nearby.reduce((sum, obstacle) => sum + overlap(candidate, obstacle), 0) +
-        reserved.reduce((sum, obstacle) => sum + overlap(candidate, obstacle) * 4, 0) +
-        placed.reduce((sum, label) => sum + overlap(candidate, label) * 2, 0);
-      if (collision < leastOverlap || (collision === leastOverlap && (!best || point.clearanceMm > best.clearanceMm))) {
-        best = candidate;
-        leastOverlap = collision;
-      }
+      best = candidate;
+      leastOverlap = collision;
+      if (collision === 0) break;
     }
     if (best) placed.push(best);
   }

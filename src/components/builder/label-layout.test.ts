@@ -10,6 +10,17 @@ const anchor = (id: string, neighbours: LabelFoot[] = []): LabelAnchor => ({
   candidates: labelCircle(foot, neighbours).map((point) => ({ x: 200 + point.xMm, y: 200 + point.zMm, clearanceMm: point.clearanceMm })),
 });
 
+test("circle search stays small in a large Setup while retaining exact neighbour directions", () => {
+  const neighbours = Array.from({ length: 50 }, (_, i) => ({ xMm: 100 + i, zMm: 3 * i, radiusMm: 14.5 }));
+  const candidates = labelCircle(foot, neighbours);
+  assert.ok(candidates.length <= 32 + neighbours.length);
+  for (const neighbour of neighbours) {
+    const distance = Math.hypot(neighbour.xMm, neighbour.zMm);
+    assert.ok(candidates.some((point) => Math.abs(point.xMm + neighbour.xMm / distance * 34.5) < 1e-6 &&
+      Math.abs(point.zMm + neighbour.zMm / distance * 34.5) < 1e-6));
+  }
+});
+
 test("every corner candidate sits 20 mm beyond the measured foot radius", () => {
   fc.assert(fc.property(fc.record({ xMm: fc.integer({ min: -10000, max: 10000 }), zMm: fc.integer({ min: -10000, max: 10000 }), radiusMm: fc.integer({ min: 0, max: 300 }) }), (foot) => {
     for (const point of labelCircle(foot, [])) {
@@ -77,6 +88,27 @@ test("layout is independent of component order and leaves its inputs intact", ()
 test("selected components get first choice of the free space", () => {
   const placed = layoutLabels([anchor("a"), { ...anchor("b"), priority: true }], { width: 800, height: 600 });
   assert.equal(placed[0].id, "b");
+});
+
+test("clearance ordering chooses the best clear candidate even when a more isolated point is blocked", () => {
+  const a = { ...anchor("a"), style: "station" as const, obstacles: [], candidates: [
+    { x: 100, y: 100, clearanceMm: 1 },
+    { x: 300, y: 100, clearanceMm: 100 },
+    { x: 100, y: 200, clearanceMm: 10 },
+  ] };
+  const label = layoutLabels([a], { width: 800, height: 600 }, [{ x: 300, y: 100, width: 80, height: 20 }])[0];
+  assert.equal(label.clearanceMm, 10);
+  assert.equal(label.y, 200);
+});
+
+test("a clear body cannot win when its pointer would extend outside the viewport", () => {
+  const a = { ...anchor("a"), foot: { x: 0, y: 50 }, obstacles: [], candidates: [
+    { x: 5, y: 30, clearanceMm: 100 },
+    { x: 20, y: 30, clearanceMm: 1 },
+  ] };
+  const label = layoutLabels([a], { width: 800, height: 600 })[0];
+  assert.equal(label.x, 20);
+  assert.ok(label.x + label.tip.x >= 4);
 });
 
 test("the merged outline never crosses itself for outward-pointing arrows", () => {

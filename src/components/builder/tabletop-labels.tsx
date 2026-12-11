@@ -20,11 +20,13 @@ type Entry = {
 type LabelRegistry = {
   entries: Map<string, Entry>;
   offsets: Map<string, { xMm: number; zMm: number }>;
+  markChanged: () => void;
 };
 const Labels = createContext<LabelRegistry | null>(null);
 
 export function TabletopLabels({ children }: { children: ReactNode }) {
-  const [registry] = useState<LabelRegistry>(() => ({ entries: new Map(), offsets: new Map() }));
+  const revision = useRef(0);
+  const [registry] = useState<LabelRegistry>(() => ({ entries: new Map(), offsets: new Map(), markChanged: () => { revision.current++; } }));
   const { entries, offsets } = registry;
   const last = useRef("");
   const circles = useRef({ signature: "", points: new Map<string, ReturnType<typeof labelCircle>>() });
@@ -35,11 +37,15 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
     const workspace = gl.domElement.closest(".builderWorkspace");
     if (!workspace) return;
     const observer = new MutationObserver((changes) => {
-      if (changes.some((change) => change.target instanceof Element && !change.target.closest(".builderCanvasHost"))) invalidate();
+      if (changes.some((change) => change.target instanceof Element &&
+        (!change.target.closest(".builderCanvasHost") || change.target.matches(".builderCanvasHost")))) {
+        registry.markChanged();
+        invalidate();
+      }
     });
     observer.observe(workspace, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class"] });
     return () => observer.disconnect();
-  }, [gl, invalidate]);
+  }, [gl, invalidate, registry]);
   useFrame(({ camera, size }) => {
     if (!entries.size) { last.current = ""; return; }
     const project = (x: number, y: number, z: number) => {
@@ -47,10 +53,15 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
       return { x: (point.current.x + 1) * size.width / 2, y: (1 - point.current.y) * size.height / 2 };
     };
     const feet = [...entries].map(([id, entry]) => {
-      entry.group.parent!.updateWorldMatrix(true, true);
-      entry.group.getWorldPosition(point.current);
+      entry.group.updateWorldMatrix(true, false);
+      point.current.setFromMatrixPosition(entry.group.matrixWorld);
       return { id, xMm: point.current.x, yMm: point.current.y, zMm: point.current.z, radiusMm: entry.radiusMm };
     }).sort((a, b) => a.id.localeCompare(b.id));
+    const signature = JSON.stringify([revision.current, size.width, size.height,
+      camera.matrixWorld.elements, camera.projectionMatrix.elements,
+      feet.map((foot) => [foot, entries.get(foot.id)!.group.matrixWorld.elements]), [...offsets]]);
+    if (signature === last.current) return;
+    last.current = signature;
     const circleSignature = JSON.stringify(feet);
     if (circles.current.signature !== circleSignature) {
       circles.current = { signature: circleSignature, points: new Map(feet.map((foot) => [foot.id, labelCircle(foot, feet.filter((other) => other.id !== foot.id))])) };
@@ -58,6 +69,7 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
     const anchors: LabelAnchor[] = [];
     for (const foot of feet) {
       const entry = entries.get(foot.id)!;
+      entry.group.parent!.updateWorldMatrix(true, true);
       const obstacles: LabelRect[] = [];
       for (const mesh of entry.meshes) {
         const box = mesh.geometry.boundingBox!;
@@ -88,9 +100,6 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
       const rect = element.getBoundingClientRect();
       if (rect.width && rect.height) reserved.push({ x: rect.left - canvasRect.left, y: rect.top - canvasRect.top, width: rect.width, height: rect.height });
     }
-    const signature = JSON.stringify([size.width, size.height, anchors, reserved]);
-    if (signature === last.current) return;
-    last.current = signature;
     const placements = new Map(layoutLabels(anchors, size, reserved).map((placement) => [placement.id, placement]));
     for (const anchor of anchors) {
       const entry = entries.get(anchor.id)!;
@@ -191,15 +200,24 @@ export function TabletopLabel({ id, style, geometryToken, selected, hovered, fad
     moveLabel(rect.left - origin.left + direction[0] * stepPx, rect.top - origin.top + direction[1] * stepPx);
   };
   useLayoutEffect(() => {
-    if (!entries || !group.current || !label || !shape.current || !path.current) return;
+    if (!registry || !entries || !group.current || !label || !shape.current || !path.current) return;
     const foot = measureLabelFoot(group.current.parent!);
     group.current.position.set(foot.xMm, foot.yMm, foot.zMm);
-    entries.set(id, { group: group.current, label, shape: shape.current, path: path.current, radiusMm: foot.radiusMm, meshes: foot.meshes, priority: selected || hovered, style });
-    const observer = new ResizeObserver(() => invalidate());
+    entries.set(id, { group: group.current, label, shape: shape.current, path: path.current, radiusMm: foot.radiusMm, meshes: foot.meshes, priority: false, style });
+    registry.markChanged();
+    const observer = new ResizeObserver(() => { registry.markChanged(); invalidate(); });
     observer.observe(label);
+    observer.observe(label.firstElementChild!);
     invalidate();
-    return () => { observer.disconnect(); entries.delete(id); invalidate(); };
-  }, [entries, id, style, geometryToken, selected, hovered, invalidate, label]);
+    return () => { observer.disconnect(); entries.delete(id); registry.markChanged(); invalidate(); };
+  }, [registry, entries, id, style, geometryToken, invalidate, label]);
+  useLayoutEffect(() => {
+    const entry = entries?.get(id);
+    if (!entry || !registry) return;
+    entry.priority = selected || hovered;
+    registry.markChanged();
+    invalidate();
+  }, [registry, entries, id, selected, hovered, style, geometryToken, label, invalidate]);
   return (
     <group ref={group}>
       <Html zIndexRange={selected || hovered ? [1, 1] : [0, 0]} className="builderHtmlLayer">
