@@ -64,7 +64,7 @@ $$
 | Crystal quartz, ordinary | Ghosh | A = 1.28604141, B = 1.07044083, C = 1.00585997e-2, D = 1.10202242, E = 100 | Ghosh 1999 |
 | Calcite, extraordinary | Ghosh | A = 1.35859695, B = 0.8242783, C = 1.06689543e-2, D = 0.14429128, E = 120 | Ghosh 1999 |
 
-D-ZLAF52LA (coupling asphere) and TGG (isolator rotator) have no fit in the reference. It stores them as fixed values at 795 nm: 122 fs²/mm and 76 fs³/mm, and 170 fs²/mm and 94 fs³/mm. In the engine, either find their Sellmeier coefficients (refractiveindex.info lists both), or keep the fixed values and throw a `RangeError` more than ~20 nm away from 795 nm. See open question 2.
+D-ZLAF52LA (coupling asphere) and TGG (isolator rotator) have no fit in the reference. It stores them as fixed values at 795 nm: 122 fs²/mm and 76 fs³/mm, and 170 fs²/mm and 94 fs³/mm. In the engine, either find their Sellmeier coefficients (refractiveindex.info lists both), or keep the fixed values and throw a `RangeError` more than ~20 nm away from 795 nm. See open question 1 (§10).
 
 ### GDD and TOD
 
@@ -125,7 +125,7 @@ $$
 
 This gives $\beta_2(795) = -8{,}489$ fs²/m, against −8,500 in the write-up's fit.
 
-The write-up fitted a fourth-order polynomial to 932 digitized data-sheet points. The cubic stands in for that data. Let the engine also take a tabulated $D(\lambda)$, interpolated linearly, so the digitized curve can replace the cubic (open question 3). Let it also take Taylor coefficients $\beta_2, \beta_3, \dots$ at $\omega_0$: the textbook soliton test (§8) needs a constant $\beta_2$.
+The write-up fitted a fourth-order polynomial to 932 digitized data-sheet points. The cubic stands in for that data. Let the engine also take a tabulated $D(\lambda)$, interpolated linearly, so the digitized curve can replace the cubic (open question 2, §10). Let it also take Taylor coefficients $\beta_2, \beta_3, \dots$ at $\omega_0$: the textbook soliton test (§8) needs a constant $\beta_2$.
 
 ## 6. Pulse and regime (`pulse.js`, extended)
 
