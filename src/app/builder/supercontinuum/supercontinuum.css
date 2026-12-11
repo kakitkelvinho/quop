@@ -1,0 +1,411 @@
+/* Supercontinuum: the fields in a column on the left, the spectrum and its
+   numbers on the right; one column on a narrow screen. */
+.scTool__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+
+@media (min-width: 1100px) {
+  .scTool__layout {
+    grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.scTool__inputs,
+.scTool__results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+.scTool__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.9rem;
+}
+
+.scTool__pair--four {
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+}
+
+.scTool .field__control {
+  padding: 0.55rem 0.75rem;
+}
+
+.scTool .field__control[data-invalid] {
+  border-color: #c4312b;
+}
+
+.scTool__segmented {
+  display: inline-flex;
+  width: fit-content;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.scTool__segmented button {
+  padding: 0.4rem 0.8rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scTool__segmented button[aria-checked="true"] {
+  background: var(--accent-soft);
+  color: var(--foreground);
+}
+
+.scTool__select,
+.scTool__short {
+  padding: 0.35rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-strong);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+}
+
+.scTool__short {
+  width: 4.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scTool__actions,
+.scTool__chartControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+}
+
+.scTool__chartControls {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.scTool__inline,
+.scTool__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.scTool__check {
+  font-weight: 600;
+}
+
+.scTool__small {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.84rem;
+}
+
+.scTool .buttonLink:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.scTool__status {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 1.4rem;
+}
+
+.scTool__bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.5rem;
+}
+
+.scTool__band {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.scTool__band input {
+  width: 5rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-strong);
+  color: var(--foreground);
+  font: inherit;
+}
+
+.scTool__band input:first-child {
+  width: 9rem;
+}
+
+.scTool__hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.scTool__scroll {
+  overflow-x: auto;
+}
+
+/* tables of numbers: hairlines between rows, figures in columns */
+.scTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scTable :is(th, td) {
+  padding: 0.35rem 0.45rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.scTable thead th {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.scTable tfoot :is(th, td) {
+  border-bottom: 0;
+  font-weight: 800;
+}
+
+.scTable input,
+.scTable select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.25rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-strong);
+  color: var(--foreground);
+  font: inherit;
+}
+
+.scGlass {
+  table-layout: fixed;
+}
+
+.scGlass :is(th, td) {
+  padding-inline: 0.25rem;
+}
+
+.scGlass th:nth-child(1) {
+  width: 32%;
+}
+
+.scGlass th:nth-child(2) {
+  width: 27%;
+}
+
+.scGlass th:nth-child(3) {
+  width: 12%;
+}
+
+.scGlass th:nth-child(4),
+.scGlass th:nth-child(5) {
+  width: 12%;
+}
+
+.scGlass th:nth-child(6) {
+  width: 5%;
+}
+
+.scTable__remove {
+  padding: 0 0.3rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.scTable__remove:hover {
+  color: var(--foreground);
+}
+
+.scRegime th {
+  font-weight: 600;
+}
+
+.scRegime td:nth-child(2) {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.scTable__how {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.scScan td,
+.scScan th {
+  text-align: right;
+}
+
+.scScan th[scope="colgroup"] {
+  text-align: center;
+}
+
+.scScan tr.is-current {
+  background: var(--accent-soft);
+}
+
+.scScan td.is-best {
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+/* the spectrum */
+.scChart {
+  margin: 0;
+}
+
+.scChart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.scChart__grid line {
+  stroke: var(--border);
+}
+
+.scChart__axis line {
+  stroke: var(--muted);
+}
+
+.scChart__axis text,
+.scChart__band text {
+  fill: var(--muted);
+}
+
+.scChart__band rect {
+  fill: var(--accent-soft);
+}
+
+.scChart__line {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.scChart__line.is-input,
+.scChart__swatch.is-input {
+  stroke: var(--muted);
+  border-color: var(--muted);
+  stroke-dasharray: 4 3;
+}
+
+.scChart__line.is-output,
+.scChart__swatch.is-output {
+  stroke: #d9480f;
+  border-color: #d9480f;
+}
+
+.scChart__overlay {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.scChart__cursor {
+  stroke: var(--foreground);
+  stroke-width: 0.6;
+  opacity: 0.5;
+}
+
+.scChart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.4rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scChart__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.scChart__key strong {
+  color: var(--foreground);
+}
+
+.scChart__swatch {
+  width: 1.4rem;
+  border-top: 2px solid;
+}
+
+.scChart__swatch.is-input {
+  border-top-style: dashed;
+}
+
+/* the spectrum along the fibre */
+.scMap {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+.scMap__frame {
+  position: relative;
+  padding-left: 3.4rem;
+}
+
+.scMap__canvas {
+  display: block;
+  width: 100%;
+  height: 16rem;
+  image-rendering: pixelated;
+}
+
+.scMap__yLabel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scMap__yLabel--bottom {
+  top: auto;
+  bottom: 0;
+}
+
+.scMap__ticks {
+  position: relative;
+  height: 1.1rem;
+  margin-left: 3.4rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scMap__ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}

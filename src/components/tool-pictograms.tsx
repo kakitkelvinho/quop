@@ -22,6 +22,8 @@ const PICTOGRAMS: Record<string, ReactNode> = {
   "/builder/tabletop": <path d="M2 12h20M12 4c2.6 3.5 2.6 12.5 0 16M12 4c-2.6 3.5-2.6 12.5 0 16" />,
   // a stack of layers with a beam entering from the left
   "/builder/thinfilm": <path d="M2 12h6M10 4v16M14 4v16M18 4v16M10 8h8M10 16h8" />,
+  // a narrow pulse entering a fibre and leaving as a broad spectrum
+  "/builder/supercontinuum": <path d="M2 12h2l1-4 1 4h2M8 10h8v4H8zM16 12c1.5-5 2.5-5 3 0s1.5 5 3 0" />,
   // a trace on axes
   "/plotters": <path d="M3 3v18h18M6 16l4-7 3 4 5-8" />,
   // a keypad
