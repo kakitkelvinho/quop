@@ -86,8 +86,8 @@ const REFINE_JUMP = 0.01;
  */
 export function sampleSpectrum(
   sample: Sample,
-  minNm = SPECTRUM_RANGE_NM.min,
-  maxNm = SPECTRUM_RANGE_NM.max,
+  minNm: number = SPECTRUM_RANGE_NM.min,
+  maxNm: number = SPECTRUM_RANGE_NM.max,
 ): SpectrumPoint[] {
   const at = (lambda_nm: number): SpectrumPoint => ({
     lambda_nm,

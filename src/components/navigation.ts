@@ -130,6 +130,12 @@ export const navSections: NavSection[] = [
         description: "Reflectance and transmittance of a layered stack.",
         status: "beta",
       },
+      {
+        href: "/builder/supercontinuum",
+        label: "Supercontinuum",
+        description: "The spectrum a chirped pulse makes in a nonlinear fibre.",
+        status: "beta",
+      },
     ],
   },
 ];

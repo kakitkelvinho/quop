@@ -130,6 +130,20 @@ _Avoid_: window, island, layout
 A strip of buttons pinned over the table (File, Add, Tools, View). It never moves, so it can always be reached.
 _Avoid_: island, panel
 
+## Supercontinuum
+
+**Coupled power**:
+The average power that enters the fibre's core, after coupling losses: the power the model propagates. Pulse energy is coupled power over repetition rate.
+_Avoid_: input power, power before the fibre
+
+**Glass before the fibre**:
+Every element the pulse crosses between the laser and the fibre, as a list of thicknesses of a material or of typed GDD and TOD (an objective, a prism pair, the laser's own chirp). Their GDD and TOD at the centre wavelength add, and the sum is the spectral phase the pulse enters the fibre with.
+_Avoid_: pre-chirp, dispersion budget
+
+**Band**:
+A wavelength range whose power the tool reports, such as a Stokes band, summed over the spectrum's bins without smoothing.
+_Avoid_: window, filter
+
 ## Plotters
 
 **Image view**:
