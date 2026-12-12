@@ -1915,7 +1915,7 @@ export default function BuilderHud(props: BuilderHudProps) {
 
   return (
     <>
-      {/* top left: the QUOP mark is the file menu, and the + under it adds; both menus open sideways, to the right */}
+      {/* top left: the QUOP mark is the file menu, and the + beside it adds; both menus drop down, as at the top right */}
       <div className="builderHud__topLeft">
         <div className="builderIsland builderHud__file">
           <FileFan
@@ -1925,23 +1925,22 @@ export default function BuilderHud(props: BuilderHudProps) {
             onClear={props.onClear}
           />
         </div>
+        <div className="builderIsland builderHud__add">
+          <CornerFan
+            corner="tl"
+            label={adding ? "Stop adding" : "Add"}
+            title={adding ? "Stop adding (Esc)" : "Add"}
+            items={addItems}
+            active={adding}
+            onTrigger={stopAdding}
+            guide="add"
+          >
+            <Icon name="add" />
+          </CornerFan>
+        </div>
       </div>
 
       {panelsMove ? null : aboutPanels}
-
-      <div className="builderIsland builderHud__add">
-        <CornerFan
-          corner="tl"
-          label={adding ? "Stop adding" : "Add"}
-          title={adding ? "Stop adding (Esc)" : "Add"}
-          items={addItems}
-          active={adding}
-          onTrigger={stopAdding}
-          guide="add"
-        >
-          <Icon name="add" />
-        </CornerFan>
-      </div>
 
       {/* top right: search, Share, and help out of the way until it's wanted; both menus run down the edge */}
       <div className="builderHud__topRight">

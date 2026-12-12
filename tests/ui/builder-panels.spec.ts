@@ -1,4 +1,5 @@
 import { expect, test } from "./checks";
+import type { Page } from "@playwright/test";
 
 test("AI brief opens on the right side of the table", async ({ page }) => {
   await page.goto("builder/tabletop/");
@@ -29,4 +30,76 @@ test("replacing from a file updates the table immediately", async ({ page }) => 
   await expect.poll(async () => JSON.parse(await json.inputValue()).components.length).toBe(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(async () => JSON.parse(await json.inputValue()).components.length).toBe(original.components.length);
+});
+
+type Rect = { x: number; y: number; width: number; height: number };
+
+/** The trigger's island and the first box of the column it opens, after a click. */
+async function openTopLeft(page: Page, name: "QUOP" | "Add") {
+  const trigger = page.getByRole("button", { name, exact: true });
+  await trigger.click();
+  const column = page.locator(".builderHud__topLeft .fanBoxes");
+  await expect(column).toBeVisible();
+  const island = (await trigger.locator("xpath=ancestor::*[contains(@class, 'builderIsland')][1]").boundingBox()) as Rect;
+  const first = (await column.locator(".fanBoxes__island").first().boundingBox()) as Rect;
+  return { island, first, column };
+}
+
+for (const viewport of [
+  { width: 1280, height: 900 },
+  { width: 375, height: 740 },
+]) {
+  test(`the top-left menus drop down under their buttons, on one row, at ${viewport.width} px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("builder/tabletop/");
+    const quop = (await page.getByRole("button", { name: "QUOP", exact: true }).boundingBox()) as Rect;
+    const add = (await page.getByRole("button", { name: "Add", exact: true }).boundingBox()) as Rect;
+    expect(Math.abs(add.y - quop.y)).toBeLessThan(1);
+    expect(add.x).toBeGreaterThan(quop.x + quop.width);
+
+    const dock = (await page.getByRole("toolbar", { name: "Undo, show, redo" }).boundingBox()) as Rect;
+    expect(add.x + add.width <= dock.x || add.y + add.height <= dock.y).toBe(true);
+
+    for (const name of ["QUOP", "Add"] as const) {
+      const { island, first } = await openTopLeft(page, name);
+      expect(first.y).toBeGreaterThan(island.y + island.height);
+      expect(Math.abs(first.x - island.x)).toBeLessThanOrEqual(3);
+      // Down walks away from a top trigger
+      const items = page.getByRole("menuitem");
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(items.nth(1)).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".fanBoxes")).toHaveCount(0);
+    }
+  });
+}
+
+test("the parts panel opens under the top-left row, and a top-left menu draws over it", async ({ page }) => {
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
+  const parts = page.getByRole("complementary", { name: "Parts" });
+  await expect(parts).toBeVisible();
+  const panel = (await parts.boundingBox()) as Rect;
+  const row = (await page.locator(".builderHud__topLeft").boundingBox()) as Rect;
+  expect(panel.y).toBeGreaterThan(row.y + row.height);
+  expect(panel.y - (row.y + row.height)).toBeLessThan(16);
+
+  const { first } = await openTopLeft(page, "QUOP");
+  const onTop = await page.evaluate(
+    ([x, y]) => !!document.elementFromPoint(x, y)?.closest(".fanBoxes"),
+    [first.x + first.width / 2, first.y + first.height / 2],
+  );
+  expect(onTop).toBe(true);
+});
+
+test("on a phone the dock steps aside while the + column is open", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto("builder/tabletop/");
+  const dock = page.getByRole("toolbar", { name: "Undo, show, redo" });
+  await openTopLeft(page, "Add");
+  await expect(dock).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(dock).toBeVisible();
 });
