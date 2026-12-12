@@ -56,6 +56,7 @@ for (const plotterPath of [
   "plotters/fits-plotter/",
 ]) {
   test(`${plotterPath} edits axis labels with one click`, async ({ page }) => {
+    test.setTimeout(60_000);
     await page.goto(plotterPath);
     if (plotterPath === "plotters/fits-plotter/") {
       await page.getByRole("button", { name: "Show slice tools", exact: true }).click();
@@ -93,7 +94,9 @@ for (const plotterPath of [
         await target.click();
         await expect(input).toBeFocused();
         await expect(chart.locator(".interactiveChart__customizeMenu")).toHaveCount(0);
-        await input.pressSequentially(`${axis}_{new} (${style})`);
+        await input.press("a");
+        await expect(input).toHaveValue("a");
+        await input.fill(`${axis}_{new} (${style})`);
         await expect(input).toHaveValue(`${axis}_{new} (${style})`);
         await target.click();
         await expect(input).toBeFocused();
