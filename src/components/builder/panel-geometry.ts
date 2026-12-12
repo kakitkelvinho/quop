@@ -106,10 +106,10 @@ export function movePanel(
 
 /**
  * Where a maximised panel goes, px: between the Parts panel's own top and
- * bottom (7.3rem and 3.8rem), so its bar clears the + toolbar and its foot the
- * View toolbar, and the workspace's inset at the sides.
+ * bottom (4.1rem and 3.8rem), so its bar clears the top-left row (QUOP and the
+ * +) and its foot the View toolbar, and the workspace's inset at the sides.
  */
-export const PANEL_MAX_TOP_PX = 117;
+export const PANEL_MAX_TOP_PX = 66;
 export const PANEL_MAX_BOTTOM_PX = 61;
 
 /** A maximised panel's rect: the workspace below the toolbars, whole pixels, never below the minimum. */

@@ -7,7 +7,7 @@ import { CornerFan, type CornerFanItem } from "@/components/builder/corner-fan";
 
 /**
  * The QUOP mark, top left, is the file menu, as a logo menu is: a column of
- * boxes opening to its right with Home (the site, through the router so the
+ * boxes dropping down under it with Home (the site, through the router so the
  * base path holds), .json (the Setup JSON panel, which saves, opens and
  * imports), .png (export the view), Example and Clear.
  */

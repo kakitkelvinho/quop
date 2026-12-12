@@ -540,17 +540,17 @@ panel rail. The day/night switch sits in the status bar, left of the theme menu.
 button each, in the spirit of a game's minimal HUD.
 
 **One menu idiom: boxes.** Every menu is made of the dock's own parts: square
-buttons, each in its own island (`builderIsland`), 0.6 rem apart as the QUOP
-and + islands are, each name floating beside its box with no plate, over the
+buttons, each in its own island (`builderIsland`), 0.6 rem apart as the top
+right's islands are, each name floating beside its box with no plate, over the
 table (a scrim, a soft oval of the page colour fading to nothing, and a 1 px outline keep it legible on any part). A box
 that is on is pressed in, neutral, with a bar along its foot, as a rail slot
 whose list shows; the accent stays for what is live. The corner menus
 (`corner-fan.tsx`, `CornerFan` and `FanBoxes`) are columns that unfold from
 their trigger along the workspace's edge, the boxes sliding out one behind
-another: to the right of QUOP and the +, down from Share and the ?, up from
+another: down from QUOP and the +, and from Share and the ?, up from
 the camera, names on the side towards the table. A column is a `menu` with a
-roving tab stop: Up/Down walk it (from the bottom corner Up walks away from
-the trigger), Home/End jump to its ends, Enter or Space runs a box, and Esc or
+roving tab stop: Up/Down walk it (Down walks away from a top trigger; from
+the bottom corner Up does), Home/End jump to its ends, Enter or Space runs a box, and Esc or
 Tab closes it and puts the focus back on its trigger. Picking a box closes it,
 and so does a pointer-down outside. One corner menu is open at a time. Only
 the keys a menu uses are kept from the table; ⌘Z and the rest still reach it.
@@ -560,9 +560,11 @@ Keyboard shortcuts to open the menus are issue #347.
   logo menu is. Its column: **Home** (the site, through the router so the base
   path holds), **.json** (the Setup JSON panel, which saves, opens and
   imports), **.png** (export the view), **Example** (load the example) and
-  **Clear** (empty the table; tinted orange). The **+** under it opens its own
-  column to the right: **Part** (the parts panel),
-  **Beam**, **Frame** and **Cable** (Beam and Cable need two parts). While
+  **Clear** (empty the table; tinted orange). The **+** beside it, on the
+  same row, opens its own column: **Part** (the parts panel),
+  **Beam**, **Frame** and **Cable** (Beam and Cable need two parts). Both
+  columns drop straight down under their own button, as Share's and the ?'s
+  do at the top right. While
   adding is live (the parts panel is open, or a beam, frame or cable is being
   drawn) the + is lit, and pressing it again stops it.
 - **Left**: the parts panel, shown from + → Part: every part with its
@@ -587,6 +589,9 @@ Keyboard shortcuts to open the menus are issue #347.
   drawing, connecting or grouping, a mode badge under the dock carries that
   mode's key hints; on a phone it wraps, between the + and the right edge.
   Select has no button: it is the resting state, and Esc returns to it.
+  On a phone the top row (QUOP, the +, search, Share, the ?) fills the
+  width, so the dock drops to a row of its own under it, and steps aside
+  while the +'s column, which drops through that row, is open.
 - **Top right**: Share (see *Sharing*), and right of it the ? (help). Its
   column: **Guide** (the coach marks), **Keys** (the cheat sheet) and **AI
   brief** (the setup brief).
