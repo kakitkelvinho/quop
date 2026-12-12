@@ -42,7 +42,7 @@ export type LegendMarker = "points" | "boxes";
 export type XFormat = { kind: "clock"; seconds: boolean };
 
 export type AxisTicks = {
-  /** 10 to the power the user picked */
+  /** Tick values are multiplied by this; the axis annotation shows its reciprocal. */
   multiplier: number;
   /** null: automatic, from the ticks on the axis */
   decimalPlaces: number | null;
@@ -253,7 +253,7 @@ function axisOptions(
       includeBounds: false,
     },
     title: {
-      display: Boolean(label),
+      display: Boolean(label) || (!clock && ticks.multiplier !== 1),
       color: "transparent",
       text: plainLabel(label),
       ...(matplotlib ? { padding: { top: 4 * scale, bottom: 4 * scale } } : {}),
@@ -280,6 +280,8 @@ export function figureOptions(state: FigureState, target: FigureTarget): ChartOp
   const colors = targetColors(state, target);
   const family = state.fontFamily;
   const clock = state.xFormat?.kind === "clock" ? state.xFormat : null;
+  const xExponent = clock ? 0 : Math.round(-Math.log10(state.xTicks.multiplier));
+  const yExponent = Math.round(-Math.log10(state.yTicks.multiplier));
 
   return {
     responsive: target.kind === "screen",
@@ -297,6 +299,7 @@ export function figureOptions(state: FigureState, target: FigureTarget): ChartOp
         labels: { x: state.xLabel, y: state.yLabel },
         ...(target.kind === "export" ? { scale } : {}),
         frame: isMatplotlib,
+        ...(xExponent || yExponent ? { exponents: { x: xExponent, y: yExponent } } : {}),
       },
       legend: state.legend
         ? {
