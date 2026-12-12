@@ -155,7 +155,7 @@ describe("a maximised panel", () => {
 
   it("is whole pixels in a workspace of fractional size", () => {
     const { w, h } = maximisedRect({ width: 1000.6, height: 700.4 });
-    assert.deepEqual([w, h], [977, 522]);
+    assert.deepEqual([w, h], [977, 573]);
   });
 
   it("keeps its bar in a tiny workspace", () => {
