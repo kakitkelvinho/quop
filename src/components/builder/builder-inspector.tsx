@@ -1659,19 +1659,23 @@ export function BeamInspector({
           onBegin={onCheckpoint}
           onChange={(next) => onUpdate({ opacity: next }, false)}
         />
-        <div className="builderChoice" role="group" aria-label="Direction arrows">
-          <button
-            type="button"
-            className="builderButton"
-            aria-pressed={beam.arrows !== false}
-            onClick={() => onUpdate({ arrows: undefined })}
-          >
-            Arrow
-          </button>
-          <button type="button" className="builderButton" aria-pressed={beam.arrows === false} onClick={() => onUpdate({ arrows: false })}>
-            No arrow
-          </button>
+        <div className="builderField">
+          <span className="builderField__label" id={`arrow-${beam.id}`}>Direction arrow</span>
+          <div className="builderChoice" role="group" aria-labelledby={`arrow-${beam.id}`}>
+            <button
+              type="button"
+              className="builderButton"
+              aria-pressed={beam.arrows !== false}
+              onClick={() => onUpdate({ arrows: undefined })}
+            >
+              On
+            </button>
+            <button type="button" className="builderButton" aria-pressed={beam.arrows === false} onClick={() => onUpdate({ arrows: false })}>
+              Off
+            </button>
+          </div>
         </div>
+        <p className="builderInspector__hint">Off also leaves the beam as its soft glow, with no bright core.</p>
       </InspectorSection>
     </div>
   );

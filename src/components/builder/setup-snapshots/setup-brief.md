@@ -103,7 +103,7 @@ A saved path through Components, recording where light is meant to go and stylin
 - `inheritHidden`: `true` follows the parent branch's visibility; omit to use this Beam's hidden value.
 - `width`: diameter of a hand-drawn Beam, or of the traced Beam shown while this path is selected, mm, 0.5–10; default 2.
 - `opacity`: opacity of a hand-drawn Beam, or of the traced Beam shown while this path is selected, 0.1–1; default 1.
-- `arrows`: `false` gives a hand-drawn Beam, or the traced Beam shown while this path is selected, a glow without direction arrows; leave it out otherwise.
+- `arrows`: `false` turns off the Beam's Direction arrow, the flat arrow on the table under each leg, and draws it as a glow without its core; leave it out otherwise.
 - `hidden`: `true` hides this branch of the traced tree and any hand-drawn Beam; `false` explicitly shows a child of a hidden branch.
 
 ### A connection

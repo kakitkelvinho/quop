@@ -92,8 +92,9 @@ test("a selected traced Beam keeps its width, opacity and arrow controls", async
   await expect(width).toHaveValue("10");
   await opacity.press("Home");
   await expect(opacity).toHaveValue("0.1");
-  await page.getByRole("button", { name: "No arrow" }).click();
-  await expect(page.getByRole("button", { name: "No arrow" })).toHaveAttribute("aria-pressed", "true");
+  const arrowOff = page.getByRole("group", { name: "Direction arrow" }).getByRole("button", { name: "Off" });
+  await arrowOff.click();
+  await expect(arrowOff).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Traced length")).toBeVisible();
 });
 

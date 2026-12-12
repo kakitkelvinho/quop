@@ -114,7 +114,7 @@ colour, label and visibility with the Setup. Unpinning removes those display
 settings and leaves the traced light in place. Older saved paths that disagree
 with the trace remain hand-drawn Beams for editing. A pinned route or hand-drawn
 Beam uses its width (a diameter in millimetres, 0.5–10 mm, 2 mm by default),
-opacity (10–100%), halo and Arrow or No arrow
+opacity (10–100%), halo and Direction arrow On or Off
 setting. Those settings are edited in its inspector; they do not change the
 passive orange guides.
 
@@ -129,7 +129,7 @@ PNG without deleting it. Hiding changes the drawing only: its traced branch
 and any hand-drawn path are absent from the view and export, but its row stays
 in the box, dimmed, with its length. Hiding changes no Component orientation.
 Selecting a hidden hand-drawn Beam draws it on screen as a faint glow, with no core and no
-arrows, so you can see what you are editing; the export still leaves it out. Hidden is
+Direction arrow, so you can see what you are editing; the export still leaves it out. Hidden is
 saved with the setup (scene version 4; older setups open with every beam
 shown) and each toggle is one undo step.
 
@@ -221,12 +221,30 @@ reads as light passing through the parts rather than a flat stroke. Its halo
 is a wider translucent tube that is densest facing you and fades to nothing at
 its edge, so the glow has depth instead of being one flat band of colour.
 
-**Arrow or no arrow, per beam.** A beam's inspector switches it between
-*Arrow* and *No arrow*. No arrow draws that beam as its soft halo alone, with
-no core and no arrows, closer to how a laser really looks and quieter on a busy
-layout. The halo is stronger then, and still follows the beam's width and
-opacity. It is saved with the beam; there is no table-wide switch. The beam
-being drawn always keeps its core and arrows.
+**Direction arrow, per beam.** A beam's direction is shown by one flat arrow
+per leg, printed on the table under the leg like a marking on the plate,
+rather than an object on the beam: the tube's radius and opacity are left to
+mean the beam's size and power, and nothing on it can hide a focus. Its tail
+sits 30 mm along the leg's shadow on the table from where the leg leaves its
+Component (a leg too short for that gets it centred), and it points along the
+light. It has a shaft and a filled head and a fixed size, 30 mm long and 9 mm
+across the head, whatever the beam's width. It takes the beam's colour, and a
+beam faded with its parts fades its arrow by the same amount; Blueprint draws
+it as an outline in its ink, like its dashed beams. A leg whose shadow is under
+40 mm, such as a periscope's vertical leg, has none. Light running both ways
+along one line puts each leg's arrow near its own start; where the two would
+still overlap, the second steps 8 mm to the side. Pinned routes, hand-drawn
+beams, the beam being drawn and a route revealed from the Light panel all show
+it, on screen and in the PNG; a hidden beam's glow and the passive orange
+guides don't. Placement is the pure helper in `floor-arrows.ts`.
+
+A beam's inspector switches its **Direction arrow** On or Off. Off hides the
+arrow and, as the earlier *No arrow* did, draws the beam as its soft halo
+alone, with no core, closer to how a laser really looks and quieter on a busy
+layout; the halo is stronger then, and still follows the beam's width and
+opacity. It is saved with the beam as `arrows: false`, the same field and
+meaning as before, so saved setups draw as they did; there is no table-wide
+switch. The beam being drawn always keeps its core and arrows.
 
 **A part in a beam snaps back onto its line.** Dragging a part that is a stop in
 the middle of a beam, it locks onto the straight line between the stops before
