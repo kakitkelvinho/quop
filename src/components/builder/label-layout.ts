@@ -1,8 +1,10 @@
 export type LabelStyle = "space" | "station" | "blueprint";
 export type LabelPoint = { x: number; y: number };
 export type LabelRect = LabelPoint & { width: number; height: number };
+export type LabelSegment = { from: LabelPoint; to: LabelPoint };
 export type LabelFoot = { xMm: number; zMm: number; radiusMm: number };
-export type CirclePoint = LabelPoint & { clearanceMm: number };
+export type RingPoint = { xMm: number; zMm: number; clearanceMm: number; ringMm: number };
+export type CirclePoint = LabelPoint & { clearanceMm: number; ringMm: number };
 export type LabelAnchor = {
   id: string;
   foot: LabelPoint;
@@ -24,34 +26,74 @@ export type LabelPlacement = LabelRect & {
   markerPath?: string;
   arrowPath?: string;
 };
-export const LABEL_FOOT_CLEARANCE_MM = 20;
+/** Rings beyond the foot's outer radius, nearest first: a label moves out only when the nearer rings are more crowded. */
+export const LABEL_RINGS_MM = [20, 45, 80, 120] as const;
+export const LABEL_FOOT_CLEARANCE_MM = LABEL_RINGS_MM[0];
 // Exact neighbour directions supplement the coarse circle without a dense search every drag frame.
 const CIRCLE_SAMPLES = 32;
+// Collision weights per px² covered. A plate drawn over hardware still reads, so hardware counts least; a Beam
+// under a name hides where the light goes; two names on each other can't be read; a Panel must stay usable.
+// The steps are wide, so on a crowded bench a label would rather lie on a part than on a Beam or another name.
+const BEAM_CROSSING_WEIGHT = 4;
+const LABEL_OVERLAP_WEIGHT = 10;
+const RESERVED_OVERLAP_WEIGHT = 20;
 
-/** Maximise the nearest-neighbour clearance, so distant hardware cannot outweigh a close neighbour. */
-export function labelCircle(foot: LabelFoot, neighbours: LabelFoot[]) {
-  const radiusMm = foot.radiusMm + LABEL_FOOT_CLEARANCE_MM;
-  const angles = Array.from({ length: CIRCLE_SAMPLES }, (_, index) => index * 2 * Math.PI / CIRCLE_SAMPLES);
+/**
+ * Each ring's candidates, with each point's nearest-neighbour clearance, so distant hardware cannot outweigh a close
+ * neighbour. Only the nearest ring adds the exact directions away from each neighbour: the outer rings are a fallback
+ * for crowded views, and the even samples keep their search, every drag frame, about the size of the nearest ring's.
+ */
+export function labelRings(foot: LabelFoot, neighbours: LabelFoot[], ringsMm: readonly number[] = LABEL_RINGS_MM): RingPoint[] {
+  const even = Array.from({ length: CIRCLE_SAMPLES }, (_, index) => index * 2 * Math.PI / CIRCLE_SAMPLES);
+  const away = [...even];
   for (const neighbour of neighbours) {
     if (neighbour.xMm !== foot.xMm || neighbour.zMm !== foot.zMm) {
-      angles.push(Math.atan2(foot.zMm - neighbour.zMm, foot.xMm - neighbour.xMm));
+      away.push(Math.atan2(foot.zMm - neighbour.zMm, foot.xMm - neighbour.xMm));
     }
   }
-  return [...new Set(angles.map((angle) => (angle + 2 * Math.PI) % (2 * Math.PI)))].sort((a, b) => a - b).map((angle) => {
-    const xMm = foot.xMm + Math.cos(angle) * radiusMm;
-    const zMm = foot.zMm + Math.sin(angle) * radiusMm;
-    let clearanceMm = neighbours.length ? Infinity : 0;
-    for (const other of neighbours) {
-      const dxMm = xMm - other.xMm, dzMm = zMm - other.zMm;
-      clearanceMm = Math.min(clearanceMm, Math.sqrt(dxMm * dxMm + dzMm * dzMm) - other.radiusMm);
-    }
-    return { xMm, zMm, clearanceMm };
-  });
+  const directions = (angles: number[]) => [...new Set(angles.map((angle) => (angle + 2 * Math.PI) % (2 * Math.PI)))]
+    .sort((a, b) => a - b).map((angle) => ({ cos: Math.cos(angle), sin: Math.sin(angle) }));
+  const nearest = directions(away), outer = directions(even);
+  const innerMm = Math.min(...ringsMm);
+  return ringsMm.flatMap((ringMm) => {
+    const radiusMm = foot.radiusMm + ringMm;
+    return (ringMm === innerMm ? nearest : outer).map(({ cos, sin }) => {
+      const xMm = foot.xMm + cos * radiusMm;
+      const zMm = foot.zMm + sin * radiusMm;
+      let clearanceMm = neighbours.length ? Infinity : 0;
+      for (const other of neighbours) {
+        const dxMm = xMm - other.xMm, dzMm = zMm - other.zMm;
+        clearanceMm = Math.min(clearanceMm, Math.sqrt(dxMm * dxMm + dzMm * dzMm) - other.radiusMm);
+      }
+      return { xMm, zMm, clearanceMm, ringMm };
+    });
+  }).sort(byRank);
 }
+
+// Already in this order, the per-frame sort in layoutLabels is a single pass.
+const byRank = (a: { ringMm: number; clearanceMm: number }, b: { ringMm: number; clearanceMm: number }) =>
+  a.ringMm - b.ringMm || b.clearanceMm - a.clearanceMm;
 
 function overlap(a: LabelRect, b: LabelRect): number {
   return Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
     Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+}
+
+/** The length of a segment inside a rectangle (Liang–Barsky), so a diagonal Beam counts only where it crosses. */
+export function segmentInRect(segment: LabelSegment, rect: LabelRect): number {
+  const { from, to } = segment;
+  const right = rect.x + rect.width, bottom = rect.y + rect.height;
+  if (Math.max(from.x, to.x) < rect.x || Math.min(from.x, to.x) > right || Math.max(from.y, to.y) < rect.y || Math.min(from.y, to.y) > bottom) return 0;
+  const dx = to.x - from.x, dy = to.y - from.y;
+  let enter = 0, leave = 1;
+  const clip = (p: number, q: number) => {
+    if (p === 0) return q >= 0;
+    const t = q / p;
+    if (p < 0) enter = Math.max(enter, t); else leave = Math.min(leave, t);
+    return enter <= leave;
+  };
+  if (!clip(-dx, from.x - rect.x) || !clip(dx, right - from.x) || !clip(-dy, from.y - rect.y) || !clip(dy, bottom - from.y)) return 0;
+  return (leave - enter) * Math.hypot(dx, dy);
 }
 
 export function labelShape(width: number, height: number, corner: "left" | "right", toward: LabelPoint, arrowPx: number, style: LabelStyle = "space") {
@@ -143,36 +185,51 @@ function manualPlacement(anchor: LabelAnchor, viewport: { width: number; height:
   return { id: anchor.id, x, y, width: anchor.width, height: anchor.height, corner, clearanceMm: 0, ...shape };
 }
 
-/** Keep the corner on the circle; use the most isolated point whose label clears the hardware. */
-export function layoutLabels(anchors: LabelAnchor[], viewport: { width: number; height: number }, reserved: LabelRect[] = []): LabelPlacement[] {
+/**
+ * Keep the corner on a ring around the foot. Candidates rank by collision, then ring (nearest first), then clearance,
+ * so a label moves out only when a farther ring is less crowded. Beams count where they cross a label, between
+ * hardware and labels in weight; a crossing costs its length times the label height, as if it hid that strip.
+ */
+export function layoutLabels(anchors: LabelAnchor[], viewport: { width: number; height: number }, reserved: LabelRect[] = [], beams: LabelSegment[] = []): LabelPlacement[] {
   const placed: LabelPlacement[] = [];
   const obstacles = [...new Map(anchors.flatMap((anchor) => anchor.obstacles).map((rect) => [JSON.stringify(rect), rect])).values()];
   const ordered = [...anchors].sort((a, b) => Number(!!b.manual) - Number(!!a.manual) || Number(b.priority) - Number(a.priority) || a.id.localeCompare(b.id));
   for (const anchor of ordered) {
     if (anchor.manual) { placed.push(manualPlacement(anchor, viewport)); continue; }
     let best: LabelPlacement | undefined;
-    let leastOverlap = Infinity;
+    let leastCollision = Infinity;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const point of anchor.candidates) {
+      minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x);
+      minY = Math.min(minY, point.y); maxY = Math.max(maxY, point.y);
+    }
     const envelope = {
-      x: Math.min(...anchor.candidates.map((point) => point.x)) - anchor.width - anchor.arrowPx,
-      y: Math.min(...anchor.candidates.map((point) => point.y)) - anchor.arrowPx,
-      width: Math.max(...anchor.candidates.map((point) => point.x)) - Math.min(...anchor.candidates.map((point) => point.x)) + 2 * (anchor.width + anchor.arrowPx),
-      height: Math.max(...anchor.candidates.map((point) => point.y)) - Math.min(...anchor.candidates.map((point) => point.y)) + anchor.height + 2 * anchor.arrowPx,
+      x: minX - anchor.width - anchor.arrowPx, y: minY - anchor.arrowPx,
+      width: maxX - minX + 2 * (anchor.width + anchor.arrowPx), height: maxY - minY + anchor.height + 2 * anchor.arrowPx,
     };
     const nearby = obstacles.filter((obstacle) => overlap(envelope, obstacle) > 0);
     const nearbyReserved = reserved.filter((obstacle) => overlap(envelope, obstacle) > 0);
     const nearbyLabels = placed.filter((label) => overlap(envelope, label) > 0);
-    // The first collision-free candidate is optimal once clearance is in descending order.
-    for (const point of [...anchor.candidates].sort((a, b) => b.clearanceMm - a.clearanceMm)) {
+    const nearbyBeams = beams.filter((segment) => segmentInRect(segment, envelope) > 0);
+    // Stops summing once a candidate is already no better than the best, which is where a crowded search spends its time.
+    const collisionUpTo = (rect: LabelRect, limit: number) => {
+      let collision = 0;
+      for (const label of nearbyLabels) if ((collision += overlap(rect, label) * LABEL_OVERLAP_WEIGHT) >= limit) return collision;
+      for (const obstacle of nearby) if ((collision += overlap(rect, obstacle)) >= limit) return collision;
+      for (const obstacle of nearbyReserved) if ((collision += overlap(rect, obstacle) * RESERVED_OVERLAP_WEIGHT) >= limit) return collision;
+      for (const segment of nearbyBeams) if ((collision += segmentInRect(segment, rect) * rect.height * BEAM_CROSSING_WEIGHT) >= limit) return collision;
+      return collision;
+    };
+    // The first collision-free candidate is optimal once candidates are in rank order.
+    for (const point of [...anchor.candidates].sort(byRank)) {
       const corner = point.x >= anchor.foot.x ? "left" : "right";
       const rect: LabelRect = {
         x: point.x - (corner === "right" ? anchor.width : 0), y: point.y,
         width: anchor.width, height: anchor.height,
       };
       if (rect.x < 4 || rect.x + rect.width > viewport.width - 4 || rect.y < 4 || rect.y + rect.height > viewport.height - 4) continue;
-      const collision = nearby.reduce((sum, obstacle) => sum + overlap(rect, obstacle), 0) +
-        nearbyReserved.reduce((sum, obstacle) => sum + overlap(rect, obstacle) * 4, 0) +
-        nearbyLabels.reduce((sum, label) => sum + overlap(rect, label) * 2, 0);
-      if (collision > leastOverlap || (collision === leastOverlap && best && point.clearanceMm <= best.clearanceMm)) continue;
+      const collision = collisionUpTo(rect, leastCollision);
+      if (collision >= leastCollision) continue;
       const candidate: LabelPlacement = {
         ...rect, id: anchor.id, corner, clearanceMm: point.clearanceMm,
         ...labelShape(anchor.width, anchor.height, corner, { x: anchor.foot.x - point.x, y: anchor.foot.y - point.y }, anchor.arrowPx, anchor.style),
@@ -186,7 +243,7 @@ export function layoutLabels(anchors: LabelAnchor[], viewport: { width: number; 
       const bottom = Math.max(candidate.y + candidate.height, candidate.y + candidate.tip.y);
       if (left < 4 || right > viewport.width - 4 || top < 4 || bottom > viewport.height - 4) continue;
       best = candidate;
-      leastOverlap = collision;
+      leastCollision = collision;
       if (collision === 0) break;
     }
     if (best) placed.push(best);

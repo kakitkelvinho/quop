@@ -4,7 +4,7 @@ import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Group, Plane, Raycaster, Vector2, Vector3, type Mesh } from "three";
-import { labelCircle, layoutLabels, type LabelAnchor, type LabelRect, type LabelStyle } from "./label-layout";
+import { labelRings, layoutLabels, type LabelAnchor, type LabelRect, type LabelSegment, type LabelStyle } from "./label-layout";
 import { measureLabelFoot } from "./label-foot";
 
 type Entry = {
@@ -20,16 +20,18 @@ type Entry = {
 type LabelRegistry = {
   entries: Map<string, Entry>;
   offsets: Map<string, { xMm: number; zMm: number }>;
+  /** polylines in world mm that automatic labels keep off: drawn and traced Beams, fibres and cables */
+  paths: Map<string, readonly Vector3[]>;
   markChanged: () => void;
 };
 const Labels = createContext<LabelRegistry | null>(null);
 
 export function TabletopLabels({ children }: { children: ReactNode }) {
   const revision = useRef(0);
-  const [registry] = useState<LabelRegistry>(() => ({ entries: new Map(), offsets: new Map(), markChanged: () => { revision.current++; } }));
-  const { entries, offsets } = registry;
+  const [registry] = useState<LabelRegistry>(() => ({ entries: new Map(), offsets: new Map(), paths: new Map(), markChanged: () => { revision.current++; } }));
+  const { entries, offsets, paths } = registry;
   const last = useRef("");
-  const circles = useRef({ signature: "", points: new Map<string, ReturnType<typeof labelCircle>>() });
+  const circles = useRef({ signature: "", points: new Map<string, ReturnType<typeof labelRings>>() });
   const point = useRef(new Vector3());
   const gl = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
@@ -64,7 +66,7 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
     last.current = signature;
     const circleSignature = JSON.stringify(feet);
     if (circles.current.signature !== circleSignature) {
-      circles.current = { signature: circleSignature, points: new Map(feet.map((foot) => [foot.id, labelCircle(foot, feet.filter((other) => other.id !== foot.id))])) };
+      circles.current = { signature: circleSignature, points: new Map(feet.map((foot) => [foot.id, labelRings(foot, feet.filter((other) => other.id !== foot.id))])) };
     }
     const anchors: LabelAnchor[] = [];
     for (const foot of feet) {
@@ -83,6 +85,7 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
       }
       const style = getComputedStyle(entry.label);
       const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      // The text box, not the plate, whose width the layout sets: wrapped text is at most its max-width.
       const width = Math.ceil(entry.label.firstElementChild!.getBoundingClientRect().width + padding);
       const offset = offsets.get(foot.id);
       anchors.push({
@@ -90,7 +93,7 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
         height: Math.ceil(entry.label.getBoundingClientRect().height), arrowPx: Math.max(7, parseFloat(style.fontSize) * 0.85),
         manual: offset ? project(foot.xMm + offset.xMm, foot.yMm, foot.zMm + offset.zMm) : undefined,
         priority: entry.priority, style: entry.style, obstacles,
-        candidates: circles.current.points.get(foot.id)!.map((candidate) => ({ ...project(candidate.xMm, foot.yMm, candidate.zMm), clearanceMm: candidate.clearanceMm })),
+        candidates: circles.current.points.get(foot.id)!.map((candidate) => ({ ...project(candidate.xMm, foot.yMm, candidate.zMm), clearanceMm: candidate.clearanceMm, ringMm: candidate.ringMm })),
       });
     }
     const canvasRect = gl.domElement.getBoundingClientRect();
@@ -100,7 +103,16 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
       const rect = element.getBoundingClientRect();
       if (rect.width && rect.height) reserved.push({ x: rect.left - canvasRect.left, y: rect.top - canvasRect.top, width: rect.width, height: rect.height });
     }
-    const placements = new Map(layoutLabels(anchors, size, reserved).map((placement) => [placement.id, placement]));
+    const beams: LabelSegment[] = [];
+    for (const line of paths.values()) {
+      let from = project(line[0].x, line[0].y, line[0].z);
+      for (const next of line.slice(1)) {
+        const to = project(next.x, next.y, next.z);
+        beams.push({ from, to });
+        from = to;
+      }
+    }
+    const placements = new Map(layoutLabels(anchors, size, reserved, beams).map((placement) => [placement.id, placement]));
     for (const anchor of anchors) {
       const entry = entries.get(anchor.id)!;
       const placement = placements.get(anchor.id);
@@ -123,6 +135,25 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
     }
   });
   return <Labels.Provider value={registry}>{children}</Labels.Provider>;
+}
+
+/** Keeps automatic labels off a Beam or cable; `points` in world mm, or null while it should not count. */
+export function useLabelObstaclePath(points: readonly Vector3[] | null) {
+  const registry = useContext(Labels);
+  const key = useId();
+  const invalidate = useThree((state) => state.invalidate);
+  // Callers rebuild their point arrays every render; only a moved path should re-run the layout.
+  const signature = points && points.length >= 2 ? points.map((point) => `${point.x},${point.y},${point.z}`).join(";") : "";
+  useLayoutEffect(() => {
+    if (!registry || !signature) return;
+    registry.paths.set(key, signature.split(";").map((point) => {
+      const [x, y, z] = point.split(",").map(Number);
+      return new Vector3(x, y, z);
+    }));
+    registry.markChanged();
+    invalidate();
+    return () => { registry.paths.delete(key); registry.markChanged(); invalidate(); };
+  }, [registry, key, signature, invalidate]);
 }
 
 export function TabletopLabel({ id, style, geometryToken, selected, hovered, faded, children }: {
@@ -237,7 +268,8 @@ export function TabletopLabel({ id, style, geometryToken, selected, hovered, fad
             </> : null}
           </svg>
           <span ref={setLabel} role="button" tabIndex={0} aria-label={`Move ${typeof children === "string" ? children : "Component"} label`}
-            title="Drag to move · Double-click to reset · Arrow keys to nudge"
+            // the full name, as a long one is cut short after two lines
+            title={`${typeof children === "string" ? `${children}\n` : ""}Drag to move · Double-click to reset · Arrow keys to nudge`}
             onPointerDown={onPointerDown} onPointerMove={onPointerMove}
             onPointerUp={(event) => { event.stopPropagation(); endDrag(false); }}
             onPointerCancel={() => endDrag(true)} onLostPointerCapture={() => endDrag(true)}

@@ -444,13 +444,20 @@ from a file shows its labels as its author saw them. A drag is one undo step;
 setups from before version 11 open at 100 %.
 
 **Component labels sit around the pedestal foot in every Theme.** Automatic
-placement puts the closest top corner of each
-label sits on a horizontal circle 20 mm beyond the foot's outer radius. Round
-feet use their drawn radius; a rectangular foot uses a circle enclosing its
-corners. The location maximises clearance from the closest other Component
-foot among positions that keep the label clear of the projected hardware,
-other names and Panels. If the view is too crowded to fit, the layout chooses
-the least overlap while retaining the circle. Space merges an arrowhead into
+placement puts the closest top corner of each label on one of four horizontal
+rings 20, 45, 80 and 120 mm beyond the foot's outer radius. Round feet use
+their drawn radius; a rectangular foot uses a circle enclosing its corners.
+Candidates rank by collision with the projected hardware, other names, Panels
+and Beams, then by ring, nearest first, then by clearance from the closest
+other Component foot. So a label stays on the 20 mm ring when anything there
+is clear and moves out only when a farther ring collides less; if the view is
+too crowded for any clear spot, it takes the least collision. Drawn and traced
+Beams, fibres and cables count where they actually cross a label's rectangle
+(a diagonal Beam's bounding box does not), weighted between hardware and
+other names; the leader may cross a Beam. A beam being drawn and a route
+shown only while its row is hovered do not move labels. A long name wraps at
+220 px times the label size, to at most two lines, then ends in an ellipsis;
+hovering it shows the whole name. Space merges an arrowhead into
 the acrylic label's closest top corner. Station uses a wider blue sign, with
 a white arrow in a square at the end nearest the Component. Blueprint leaves
 the text unboxed over an underline whose near end continues towards the foot.

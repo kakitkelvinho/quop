@@ -208,6 +208,46 @@ function setupFileName(extension: "json" | "png"): string {
 }
 
 /**
+ * A Component name the page wrapped or cut short, line by line as shown, or null for a single whole line.
+ * A canvas cannot wrap text, so each line is found from where the browser put its characters.
+ */
+function wrappedLines(label: HTMLElement): { text: string; left: number; middle: number }[] | null {
+  const box = label.querySelector(":scope > span");
+  if (!box) return null;
+  const clip = box.getBoundingClientRect();
+  const lines: { text: string; left: number; top: number; bottom: number }[] = [];
+  let cut = false;
+  const range = document.createRange();
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const content = node.textContent ?? "";
+    for (let index = 0; index < content.length; index += 1) {
+      range.setStart(node, index);
+      range.setEnd(node, index + 1);
+      const rect = range.getBoundingClientRect();
+      if (!rect.height) continue;
+      if (rect.top >= clip.bottom - 1) { cut = true; continue; }
+      const line = lines.at(-1);
+      if (line && rect.top < line.bottom - 1) line.text += content[index];
+      else lines.push({ text: content[index], left: rect.left, top: rect.top, bottom: rect.bottom });
+    }
+  }
+  if (lines.length < 2 && !cut) return null;
+  const last = lines.at(-1);
+  if (cut && last) {
+    const context = document.createElement("canvas").getContext("2d");
+    const style = getComputedStyle(label);
+    if (context) {
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      context.letterSpacing = style.letterSpacing;
+      while (last.text && context.measureText(`${last.text.trimEnd()}…`).width > clip.right - last.left) last.text = last.text.slice(0, -1);
+    }
+    last.text = `${last.text.trimEnd()}…`;
+  }
+  return lines.map((line) => ({ text: line.text.trimEnd(), left: line.left, middle: (line.top + line.bottom) / 2 }));
+}
+
+/**
  * The view as a PNG data URL, part labels included. The labels are HTML laid
  * over the canvas (drei's Html), so the canvas's own pixels leave them out;
  * each one is drawn back on where it sits on screen, in its own colours.
@@ -290,6 +330,14 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
     context.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
     context.textAlign = "center";
     context.textBaseline = "middle";
+    const lines = wrappedLines(label);
+    if (lines) {
+      context.textAlign = "left";
+      for (const line of lines) {
+        context.fillText(line.text, (line.left - box.left) * scale, (line.middle - box.top) * scale);
+      }
+      continue;
+    }
     const paddingLeft = parseFloat(style.paddingLeft) * scale;
     const paddingRight = parseFloat(style.paddingRight) * scale;
     context.fillText(text, x + (width + paddingLeft - paddingRight) / 2, y + height / 2);
