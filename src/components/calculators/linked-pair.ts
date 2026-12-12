@@ -169,6 +169,43 @@ export function timeQuantity(unit: TimeUnit): Quantity {
   };
 }
 
+export type FrequencyUnit = "Hz" | "kHz" | "MHz" | "GHz" | "THz";
+
+export const FREQUENCY_UNITS: Record<FrequencyUnit, number> = {
+  Hz: 1,
+  kHz: 1e3,
+  MHz: 1e6,
+  GHz: 1e9,
+  THz: 1e12,
+};
+
+// Frequency and period share the period in seconds, T = 1/f.
+export function frequencyQuantity(unit: FrequencyUnit): Quantity {
+  return {
+    read: (text) => {
+      const frequency = readNumber(text);
+      if (frequency === null || frequency <= 0) return null;
+      const frequencyHz = frequency * FREQUENCY_UNITS[unit];
+      const seconds = 1 / frequencyHz;
+      return Number.isFinite(frequencyHz) && Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+    },
+    write: (seconds) => formatSignificant(1 / seconds / FREQUENCY_UNITS[unit], 6),
+  };
+}
+
+export function periodQuantity(unit: TimeUnit): Quantity {
+  const time = timeQuantity(unit);
+  return {
+    read: (text) => {
+      const seconds = time.read(text);
+      return seconds !== null && seconds > 0 && Number.isFinite(seconds) && Number.isFinite(1 / seconds)
+        ? seconds
+        : null;
+    },
+    write: time.write,
+  };
+}
+
 export function distanceQuantity(unit: DistanceUnit): Quantity {
   return {
     read: (text) => {
