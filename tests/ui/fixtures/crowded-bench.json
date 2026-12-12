@@ -1,0 +1,278 @@
+{
+  "version": 23,
+  "components": [
+    {
+      "id": "laser",
+      "type": "laser-source",
+      "position": [
+        -280,
+        100,
+        -120
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "780 nm ECDL master laser, 40 mW output"
+    },
+    {
+      "id": "lens-1",
+      "type": "lens",
+      "position": [
+        -215,
+        100,
+        -120
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "f = 100 mm plano-convex lens, AR coated"
+    },
+    {
+      "id": "hwp",
+      "type": "waveplate",
+      "position": [
+        -160,
+        100,
+        -120
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "Half-wave plate for power control"
+    },
+    {
+      "id": "pol",
+      "type": "polarizer",
+      "position": [
+        -105,
+        100,
+        -120
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "Glan-Taylor polariser, 10 mm aperture"
+    },
+    {
+      "id": "m1",
+      "type": "mirror-mount",
+      "position": [
+        -30,
+        100,
+        -120
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "Steering mirror M1, broadband dielectric",
+      "aim": "m2"
+    },
+    {
+      "id": "m2",
+      "type": "mirror-mount",
+      "position": [
+        -30,
+        100,
+        70
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "Steering mirror M2 on a kinematic mount",
+      "aim": "pbs"
+    },
+    {
+      "id": "iris",
+      "type": "iris",
+      "position": [
+        40,
+        100,
+        70
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "Iris diaphragm for the alignment check"
+    },
+    {
+      "id": "pbs",
+      "type": "beam-splitter",
+      "position": [
+        110,
+        100,
+        70
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "Polarising beam splitter cube, 1 inch",
+      "aim": "pd"
+    },
+    {
+      "id": "pd",
+      "type": "photodiode",
+      "position": [
+        110,
+        100,
+        -90
+      ],
+      "orientation": [
+        0,
+        0.7071067811865475,
+        0,
+        0.7071067811865476
+      ],
+      "label": "Reference photodiode for the intensity lock"
+    },
+    {
+      "id": "fc",
+      "type": "fiber-collimator",
+      "position": [
+        260,
+        100,
+        70
+      ],
+      "orientation": [
+        0,
+        1.0,
+        0,
+        1e-16
+      ],
+      "label": "Fibre coupler into the PM fibre to the trap"
+    },
+    {
+      "id": "spcm",
+      "type": "single-photon-detector",
+      "position": [
+        250,
+        100,
+        -120
+      ],
+      "orientation": [
+        0,
+        0.7071067811865475,
+        0,
+        0.7071067811865476
+      ],
+      "label": "SPCM for photon counting, fibre input"
+    },
+    {
+      "id": "camera",
+      "type": "camera",
+      "position": [
+        190,
+        100,
+        -30
+      ],
+      "orientation": [
+        0,
+        1.0,
+        0,
+        1e-16
+      ],
+      "label": "CMOS camera imaging the trapped particle"
+    },
+    {
+      "id": "nd",
+      "type": "filter",
+      "position": [
+        -210,
+        100,
+        20
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "Neutral density filter wheel, OD 0.5 to 3"
+    },
+    {
+      "id": "sample",
+      "type": "sample",
+      "position": [
+        -110,
+        100,
+        -10
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "Holder for the alignment target card"
+    },
+    {
+      "id": "lens-2",
+      "type": "lens",
+      "position": [
+        -200,
+        100,
+        130
+      ],
+      "orientation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ],
+      "label": "f = 50 mm aspheric lens for the probe beam"
+    }
+  ],
+  "beams": [
+    {
+      "id": "beam-main",
+      "path": [
+        "laser",
+        "lens-1",
+        "hwp",
+        "pol",
+        "m1",
+        "m2",
+        "iris",
+        "pbs",
+        "pd"
+      ],
+      "color": "#ef4444",
+      "label": "Probe beam"
+    }
+  ],
+  "connections": [
+    {
+      "id": "fiber-spcm",
+      "kind": "fiber",
+      "from": "fc",
+      "to": "spcm",
+      "color": "#eab308",
+      "lengthM": 2
+    }
+  ],
+  "frames": [],
+  "groups": []
+}
