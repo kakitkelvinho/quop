@@ -18,6 +18,7 @@ import {
   Title,
   Tooltip,
   type ChartConfiguration,
+  type Plugin,
 } from "chart.js";
 
 import {
@@ -54,7 +55,7 @@ import {
   type Series,
   type XFormat,
 } from "@/components/plotters/figure-spec";
-import { matplotlibFrame } from "@/components/plotters/matplotlib-skin";
+import { axisLabelBounds, matplotlibFrame } from "@/components/plotters/matplotlib-skin";
 import { renderChartPdf } from "@/components/plotters/pdf-export";
 import { renderChartSvg } from "@/components/plotters/svg-export";
 import { ChartInfo, DragGesture, ToolGesture } from "@/components/plotters/chart-info";
@@ -335,6 +336,21 @@ function InteractiveScatterChartInner({
   animate = true,
 }: InteractiveScatterChartProps) {
   const chartRef = useRef<ChartJS<"scatter"> | null>(null);
+  const xAxisInputRef = useRef<HTMLInputElement>(null);
+  const yAxisInputRef = useRef<HTMLInputElement>(null);
+  const [axisLabelAreas, setAxisLabelAreas] = useState<{
+    x: ReturnType<typeof axisLabelBounds>;
+    y: ReturnType<typeof axisLabelBounds>;
+  }>({ x: null, y: null });
+  const axisLabelTargets = useMemo<Plugin<"scatter">>(() => ({
+    id: "axisLabelTargets",
+    afterLayout(chart) {
+      const next = { x: axisLabelBounds(chart, "x"), y: axisLabelBounds(chart, "y") };
+      setAxisLabelAreas((current) =>
+        JSON.stringify(current) === JSON.stringify(next) ? current : next,
+      );
+    },
+  }), []);
   const [dragSelection, setDragSelection] = useState<DragSelection | null>(
     null,
   );
@@ -386,6 +402,21 @@ function InteractiveScatterChartInner({
   const [chartTitle, setChartTitle] = useState(initialChartTitle);
   const [chartTitleFontSize, setChartTitleFontSize] = useState(18);
   const [axisControlsOpen, setAxisControlsOpen] = useState(false);
+  const [focusedAxis, setFocusedAxis] = useState<"x" | "y" | null>(null);
+  useEffect(() => {
+    if (axisControlsOpen && focusedAxis) {
+      (focusedAxis === "x" ? xAxisInputRef : yAxisInputRef).current?.focus();
+      (focusedAxis === "x" ? xAxisInputRef : yAxisInputRef).current?.select();
+    }
+  }, [axisControlsOpen, focusedAxis]);
+
+  function editAxisLabel(axis: "x" | "y") {
+    setFocusedAxis(axis);
+    setAxisControlsOpen(true);
+    setCustomizeMenuOpen(false);
+    (axis === "x" ? xAxisInputRef : yAxisInputRef).current?.focus();
+    (axis === "x" ? xAxisInputRef : yAxisInputRef).current?.select();
+  }
   const [xAxisLabel, setXAxisLabel] = useState(initialXAxisLabel);
   const [yAxisLabel, setYAxisLabel] = useState(initialYAxisLabel);
   const [axisLabelFontSize, setAxisLabelFontSize] = useState(14);
@@ -886,9 +917,21 @@ function InteractiveScatterChartInner({
         <Scatter
           data={chartData}
           options={chartOptions}
-          plugins={[matplotlibFrame]}
+          plugins={[matplotlibFrame, axisLabelTargets]}
           ref={chartRef}
         />
+        {(["x", "y"] as const).map((axis) => axisLabelAreas[axis] ? (
+          <button
+            key={axis}
+            type="button"
+            className="interactiveChart__axisLabelTarget"
+            aria-label={`Edit ${axis}-axis label`}
+            title={`Edit ${axis}-axis label`}
+            style={axisLabelAreas[axis]}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => editAxisLabel(axis)}
+          />
+        ) : null)}
         {selectionStyle ? (
           <div
             className={`interactiveChart__selection interactiveChart__selection--${dragSelection?.axis}`}
@@ -1032,6 +1075,9 @@ function InteractiveScatterChartInner({
         <span aria-hidden="true" className="interactiveChart__footerDivider" />
         <ChartInfo
           hints={[
+            {
+              text: <><strong>Click an axis label</strong> to edit it.</>,
+            },
             {
               gesture: <DragGesture axis="x" />,
               text: <><strong>Drag</strong>: horizontal windowing.</>,
@@ -1200,6 +1246,8 @@ function InteractiveScatterChartInner({
             <input
               className="interactiveChart__textInput"
               onChange={(event) => setXAxisLabel(event.target.value)}
+              aria-label="x-axis label"
+              ref={xAxisInputRef}
               placeholder="λ_0 (nm)"
               title="^ sup · _ sub · {} group"
               type="text"
@@ -1211,6 +1259,8 @@ function InteractiveScatterChartInner({
             <input
               className="interactiveChart__textInput"
               onChange={(event) => setYAxisLabel(event.target.value)}
+              aria-label="y-axis label"
+              ref={yAxisInputRef}
               placeholder="|E|^2 (a.u.)"
               title="^ sup · _ sub · {} group"
               type="text"

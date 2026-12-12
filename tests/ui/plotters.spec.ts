@@ -48,6 +48,68 @@ test("the Time CSV Plotter plots an uploaded file", async ({ page }) => {
   await expect(page.locator("canvas").first()).toBeVisible();
 });
 
+for (const plotterPath of [
+  "plotters/csv-plotter/",
+  "plotters/generic-csv-plotter/",
+  "plotters/array-plotter/",
+  "plotters/csv-fits-viewer/",
+  "plotters/fits-plotter/",
+]) {
+  test(`${plotterPath} edits axis labels with one click`, async ({ page }) => {
+    await page.goto(plotterPath);
+    if (plotterPath === "plotters/fits-plotter/") {
+      await page.getByRole("button", { name: "Show slice tools", exact: true }).click();
+    }
+    const chart = page.locator(".interactiveChart").first();
+
+    await expect(chart.getByRole("button", { name: "Edit x-axis label", exact: true })).toBeVisible();
+    const canvas = await chart.locator("canvas").boundingBox();
+    if (!canvas) throw new Error("Chart canvas has no bounds");
+    await page.mouse.move(canvas.x + canvas.width * 0.4, canvas.y + canvas.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(canvas.x + canvas.width * 0.7, canvas.y + canvas.height * 0.5, { steps: 5 });
+    await expect(chart.locator(".interactiveChart__selection")).toBeVisible();
+    await page.mouse.up();
+    await expect(chart.locator(".interactiveChart__selection")).toHaveCount(0);
+    await expect(chart.getByRole("textbox", { name: "x-axis label", exact: true })).toHaveCount(0);
+    await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
+
+    const xLabel = await chart.getByRole("button", { name: "Edit x-axis label", exact: true }).boundingBox();
+    if (!xLabel) throw new Error("Axis label has no bounds");
+    await page.mouse.move(xLabel.x + xLabel.width / 2, xLabel.y - 8);
+    await page.mouse.down();
+    await page.mouse.move(xLabel.x + xLabel.width / 2 + 30, xLabel.y - 8, { steps: 5 });
+    await page.mouse.up();
+    await expect(chart.getByRole("textbox", { name: "x-axis label", exact: true })).toHaveCount(0);
+
+    for (const style of ["matplotlib", "chartjs"]) {
+      if (style === "chartjs") {
+        await chart.getByRole("button", { name: "Switch all charts to the Chart.js style" }).click();
+      }
+      await expect(chart).toHaveClass(new RegExp(`interactiveChart--${style}`));
+      for (const axis of ["x", "y"]) {
+        const target = chart.getByRole("button", { name: `Edit ${axis}-axis label`, exact: true });
+        const input = chart.getByRole("textbox", { name: `${axis}-axis label`, exact: true });
+        await target.click();
+        await expect(input).toBeFocused();
+        await expect(chart.locator(".interactiveChart__customizeMenu")).toHaveCount(0);
+        await input.pressSequentially(`${axis}_{new} (${style})`);
+        await expect(input).toHaveValue(`${axis}_{new} (${style})`);
+        await target.click();
+        await expect(input).toBeFocused();
+      }
+    }
+
+    await page.setViewportSize({ width: 900, height: 900 });
+    await chart.getByRole("button", { name: "Edit x-axis label", exact: true }).click();
+    await expect(chart.getByRole("textbox", { name: "x-axis label", exact: true })).toBeFocused();
+    const yTarget = chart.getByRole("button", { name: "Edit y-axis label", exact: true });
+    await yTarget.focus();
+    await page.keyboard.press("Enter");
+    await expect(chart.getByRole("textbox", { name: "y-axis label", exact: true })).toBeFocused();
+  });
+}
+
 // When the bundled sample can't be fetched, a FITS plotter says so, rather
 // than "No file." as though nothing had been asked for.
 for (const plotterPath of ["plotters/fits-plotter/", "plotters/csv-fits-viewer/"]) {
