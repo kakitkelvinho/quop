@@ -45,6 +45,13 @@ const LIGHT_SPEED_ROW: FormulaSymbol = {
 };
 
 export const FORMULA_SHEETS: Record<string, FormulaSheet> = {
+  "/calculators/frequency-period": {
+    equations: ["T = \\frac{1}{f}", "f = \\frac{1}{T}"],
+    symbols: [
+      { symbol: "f", meaning: "Frequency", unit: "\\text{chosen above}" },
+      { symbol: "T", meaning: "Period", unit: "\\text{chosen above}" },
+    ],
+  },
   "/calculators/energy-wavelength-calculator": {
     equations: [
       "E = \\frac{hc}{\\lambda}",
