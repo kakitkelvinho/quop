@@ -64,6 +64,7 @@ for (const plotterPath of [
     const chart = page.locator(".interactiveChart").first();
 
     await expect(chart.getByRole("button", { name: "Edit x-axis label", exact: true })).toBeVisible();
+    await chart.locator("canvas").scrollIntoViewIfNeeded();
     const canvas = await chart.locator("canvas").boundingBox();
     if (!canvas) throw new Error("Chart canvas has no bounds");
     await page.mouse.move(canvas.x + canvas.width * 0.4, canvas.y + canvas.height * 0.5);
