@@ -17,9 +17,9 @@ import { Icon, type IconName } from "@/components/builder/builder-icons";
  * The HUD's corner menus: a column of boxes, the dock's own square buttons,
  * each in its own island, that unfolds from its trigger along the workspace's
  * edge, each name floating beside its box on the side towards the table. The
- * QUOP mark's file menu and the + open from the top left (sideways, clear of
- * each other), Share and the ? from the top right, the camera from the bottom
- * right.
+ * QUOP mark's file menu and the + beside it drop down from the top left, Share
+ * and the ? from the top right, the camera rises from the bottom right. Only
+ * one is open at a time, so the two top-left columns never meet.
  */
 
 /** The workspace corner a menu opens from. */

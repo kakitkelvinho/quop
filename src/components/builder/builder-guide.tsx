@@ -26,8 +26,8 @@ type Side = "below" | "above" | "right" | "left";
  * they use.
  */
 const TAGS: { key: string; text: string; sides: Side[] }[] = [
-  { key: "file", text: "Home · .json · .png · example · clear", sides: ["right", "below"] },
-  { key: "add", text: "Add: part · beam · frame · cable", sides: ["right", "below"] },
+  { key: "file", text: "Home · .json · .png · example · clear", sides: ["below", "right"] },
+  { key: "add", text: "Add: part · beam · frame · cable", sides: ["below", "right"] },
   { key: "dock", text: "Undo · show: holes, labels, posts, distances · redo", sides: ["right", "below"] },
   { key: "search", text: "Search: parts, beams, commands (⌘K)", sides: ["below", "left"] },
   { key: "help", text: "Guide · keys · AI brief", sides: ["left", "below"] },
