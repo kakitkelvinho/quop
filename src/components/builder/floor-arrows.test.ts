@@ -9,6 +9,7 @@ import {
   ARROW_LENGTH_MM,
   ARROW_MIN_FLOOR_LEG_MM,
   ARROW_PAIR_OFFSET_MM,
+  ARROW_SHAFT_WIDTH_MM,
   floorArrow,
   floorArrowOutline,
   placeFloorArrows,
@@ -35,11 +36,11 @@ function onProjection({ fromMm, toMm }: { fromMm: Vec3; toMm: Vec3 }, p: FloorPo
   return { alongMm: dx * ux + dz * uz, asideMm: dx * uz - dz * ux };
 }
 
-it("gives no arrow when the leg's floor projection is under 40 mm", () => {
-  assert.equal(floorArrow({ fromMm: [0, 100, 0], toMm: [39.9, 100, 0] }), null);
+it("gives no arrow when the leg's floor projection is under the minimum", () => {
+  assert.equal(floorArrow({ fromMm: [0, 100, 0], toMm: [ARROW_MIN_FLOOR_LEG_MM - 0.1, 100, 0] }), null);
   assert.notEqual(floorArrow({ fromMm: [0, 100, 0], toMm: [ARROW_MIN_FLOOR_LEG_MM, 100, 0] }), null);
   // a sloped leg is judged by its shadow on the table, not its 3D length
-  assert.equal(floorArrow({ fromMm: [0, 0, 0], toMm: [30, 200, 0] }), null);
+  assert.equal(floorArrow({ fromMm: [0, 0, 0], toMm: [ARROW_MIN_FLOOR_LEG_MM - 10, 200, 0] }), null);
 });
 
 it("gives a vertical periscope leg no arrow", () => {
@@ -48,16 +49,17 @@ it("gives a vertical periscope leg no arrow", () => {
   }));
 });
 
-it("puts the tail 30 mm from the leg's start when the leg is long enough", () => {
+it("puts the tail the lead from the leg's start when the leg is long enough", () => {
   const arrow = floorArrow({ fromMm: [100, 100, 50], toMm: [100, 100, 450] })!;
   close(arrow.tailMm, [100, 50 + ARROW_LEAD_MM]);
   close(arrow.tipMm, [100, 50 + ARROW_LEAD_MM + ARROW_LENGTH_MM]);
 });
 
 it("centres the arrow on a leg too short for the lead", () => {
-  const arrow = floorArrow({ fromMm: [0, 100, 0], toMm: [50, 100, 0] })!;
-  close(arrow.tailMm, [10, 0]);
-  close(arrow.tipMm, [40, 0]);
+  const legMm = ARROW_MIN_FLOOR_LEG_MM;
+  const arrow = floorArrow({ fromMm: [0, 100, 0], toMm: [legMm, 100, 0] })!;
+  close(arrow.tailMm, [(legMm - ARROW_LENGTH_MM) / 2, 0]);
+  close(arrow.tipMm, [(legMm + ARROW_LENGTH_MM) / 2, 0]);
 });
 
 it("lies inside the leg's floor projection, a fixed length, pointing along the light", () => {
@@ -80,11 +82,17 @@ it("lies inside the leg's floor projection, a fixed length, pointing along the l
 it("draws a shaft and a head that ends at the tip and spans the head's width", () => {
   const arrow: FloorArrow = { tailMm: [0, 0], tipMm: [ARROW_LENGTH_MM, 0] };
   const outline = floorArrowOutline(arrow);
-  assert.equal(outline.length, 7);
   close(outline[3], arrow.tipMm);
   const widthMm = Math.max(...outline.map(([, z]) => z)) - Math.min(...outline.map(([, z]) => z));
   close([widthMm], [ARROW_HEAD_WIDTH_MM]);
   close([Math.min(...outline.map(([x]) => x))], [0]);
+});
+
+it("rounds the shaft's tail like a marker stroke's end, within the shaft's width", () => {
+  const outline = floorArrowOutline({ tailMm: [0, 0], tipMm: [ARROW_LENGTH_MM, 0] });
+  const behindShaft = outline.filter(([x]) => x < ARROW_SHAFT_WIDTH_MM / 2 - 1e-9);
+  assert.ok(behindShaft.length >= 3);
+  for (const [x, z] of behindShaft) close([Math.hypot(x - ARROW_SHAFT_WIDTH_MM / 2, z)], [ARROW_SHAFT_WIDTH_MM / 2]);
 });
 
 it("places arrows for light both ways along a long line at opposite ends, both on the line", () => {
@@ -95,12 +103,12 @@ it("places arrows for light both ways along a long line at opposite ends, both o
   close(second.arrow.tailMm, [300 - ARROW_LEAD_MM, 0]);
 });
 
-it("steps the second of two overlapping opposite arrows on one line sideways by 8 mm", () => {
-  const out = { fromMm: [0, 100, 0] as Vec3, toMm: [100, 100, 0] as Vec3 };
+it("steps the second of two overlapping opposite arrows on one line sideways", () => {
+  const out = { fromMm: [0, 100, 0] as Vec3, toMm: [ARROW_LEAD_MM + ARROW_LENGTH_MM + 40, 100, 0] as Vec3 };
   const back = { fromMm: out.toMm, toMm: out.fromMm };
   const [first, second] = placeFloorArrows([out, back]);
   close(first.arrow.tailMm, [ARROW_LEAD_MM, 0]);
-  close([second.arrow.tailMm[0]], [100 - ARROW_LEAD_MM]);
+  close([second.arrow.tailMm[0]], [out.toMm[0] - ARROW_LEAD_MM]);
   assert.ok(Math.abs(Math.abs(second.arrow.tailMm[1]) - ARROW_PAIR_OFFSET_MM) < 1e-9);
   // still parallel to the line, pointing back
   close([second.arrow.tipMm[1]], [second.arrow.tailMm[1]]);
@@ -120,9 +128,13 @@ it("steps aside exactly when an opposite pair on one line would overlap", () => 
   }));
 });
 
-it("draws an arrow on a shared leg once, in the colour of the tube drawn last", () => {
-  const trunk = { fromMm: [0, 100, 0] as Vec3, toMm: [200, 100, 0] as Vec3, color: "red" };
-  const placed = placeFloorArrows([trunk, { ...trunk, color: "blue" }]);
+it("draws an arrow on a shared leg once, with the fade of the tube drawn last", () => {
+  const trunk = { fromMm: [0, 100, 0] as Vec3, toMm: [200, 100, 0] as Vec3, fade: 0.3 };
+  const placed = placeFloorArrows([trunk, { ...trunk, fade: 1 }]);
   assert.equal(placed.length, 1);
-  assert.equal(placed[0].leg.color, "blue");
+  assert.equal(placed[0].leg.fade, 1);
+});
+
+it("keeps two stepped-aside opposite arrows' heads apart", () => {
+  assert.ok(ARROW_PAIR_OFFSET_MM > ARROW_HEAD_WIDTH_MM);
 });

@@ -30,6 +30,12 @@ export type ScenePalette = {
    */
   holeGrid: { plate: string; plateOpacity: number; hole: string; rim: string; row: string };
   /**
+   * the ink of the Direction arrows drawn on the table: dark on a light plate,
+   * a white paint marker on a dark one, so they read as a drawing and not as
+   * light, whatever the Beam's colour
+   */
+  marker: string;
+  /**
    * the ink accent — selection rings, the beam being drawn: the site's
    * `--focus-ring`, the ink as a thin mark, lifted toward red at night
    */
@@ -100,6 +106,7 @@ export const LIGHT_PALETTE: Inkless = {
   shadow: "#3a352c",
   shadowOpacity: 0.3,
   holeGrid: { plate: "#c9ccd1", plateOpacity: 0.85, hole: "#2a2c31", rim: "#f4f5f7", row: "#b2b6bd" },
+  marker: "#1e2024",
   ambient: 0.2,
   keyLight: 1.6,
   // a white rim on white parts is a no-op; a faint cool one at least does work
@@ -121,6 +128,7 @@ export const DARK_PALETTE: Inkless = {
   shadow: "#000000",
   shadowOpacity: 0.5,
   holeGrid: { plate: "#1d1f23", plateOpacity: 0.92, hole: "#050506", rim: "#4b4f57", row: "#30333a" },
+  marker: "#e6e3da",
   ambient: 0.1,
   keyLight: 2.2,
   rimLight: 2.2,
@@ -149,6 +157,7 @@ export const LIGHT_SPACE_PALETTE: Inkless = {
   shadow: "#1d2733",
   shadowOpacity: 0.26,
   holeGrid: { plate: "#d9dce0", plateOpacity: 0.8, hole: "#1a1d22", rim: "#ffffff", row: "#c3c7cd" },
+  marker: "#1d2733",
   ambient: 0.28,
   keyLight: 1.7,
   rimLight: 0.4,
@@ -170,6 +179,7 @@ export const DARK_SPACE_PALETTE: Inkless = {
   backdrop: ["#000000", "#000000", "#000000"],
   shadowOpacity: 0.6,
   holeGrid: { plate: "#111318", plateOpacity: 0.9, hole: "#000000", rim: "#3a4250", row: "#1e222a" },
+  marker: "#e4e3df",
   ambient: 0.06,
   keyLight: 2.4,
   rimLight: 2.8,
@@ -195,12 +205,14 @@ export const LIGHT_BLUEPRINT_PALETTE: Inkless = {
   ...LIGHT_PALETTE,
   backdrop: ["#ffffff", "#ffffff", "#ffffff"],
   holeGrid: { plate: "#ffffff", plateOpacity: 0, hole: "#111111", rim: "#ffffff", row: "#d5d5d5" },
+  marker: "#111111",
 };
 
 export const DARK_BLUEPRINT_PALETTE: Inkless = {
   ...DARK_PALETTE,
   backdrop: ["#000000", "#000000", "#000000"],
   holeGrid: { plate: "#000000", plateOpacity: 0, hole: "#62f5e3", rim: "#000000", row: "#14524b" },
+  marker: BLUEPRINT_NEON,
 };
 
 /** The root attributes carry both preferences; the scene redraws when either changes. */

@@ -1485,28 +1485,26 @@ export default function BuilderCanvas({
   const matchedDrawnBeamIds = useMemo(() => new Set(routes.flatMap((route) => route.beam ? [route.beam.id] : [])), [routes]);
   // one list for every drawn Beam, so light running back along another Beam's line steps aside from its arrow too
   const floorArrows = useMemo(() => {
-    const legs: (FloorLeg & { key: string; color: string; fade: number })[] = [];
-    const add = (key: string, points: Vec3[], color: string, fade: number) => {
+    const legs: (FloorLeg & { key: string; fade: number })[] = [];
+    const add = (key: string, points: Vec3[], fade: number) => {
       for (let index = 1; index < points.length; index += 1) {
-        legs.push({ key: `${key}-${index}`, fromMm: points[index - 1], toMm: points[index], color, fade });
+        legs.push({ key: `${key}-${index}`, fromMm: points[index - 1], toMm: points[index], fade });
       }
     };
     for (const beam of beams) {
       if (beam.arrows === false || matchedDrawnBeamIds.has(beam.id) || !isBeamDrawn(beam, shown)) continue;
-      add(`beam:${beam.id}`, measureBeam(components, beam).points, beam.color, isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1);
+      add(`beam:${beam.id}`, measureBeam(components, beam).points, isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1);
     }
     for (const route of routes) {
       const beam = route.beam;
       const reveal = !beam && (hoveredRouteId === route.id || hoveredRouteId === "*");
       if (beam ? beam.arrows === false || !isBeamDrawn(beam, shown) : !reveal) continue;
-      const laser = components.find((part) => part.id === route.laserId);
-      const color = beam?.color ?? (laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0]);
       const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
-      route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], color, fade));
+      route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], fade));
     }
-    if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), palette.accent, 1);
+    if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), 1);
     return placeFloorArrows(legs);
-  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, palette.accent]);
+  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft]);
   const traceDistances = useMemo(() => showDistances && trace
     ? tracedDistanceLegs(routes, components)
     : [], [showDistances, trace, routes, components]);
@@ -1712,7 +1710,7 @@ export default function BuilderCanvas({
       })}
 
       {floorArrows.map(({ leg, arrow }) => (
-        <FloorArrowMesh key={leg.key} arrow={arrow} color={leg.color} fade={leg.fade} blueprintInk={blueprintInk} />
+        <FloorArrowMesh key={leg.key} arrow={arrow} ink={palette.marker} fade={leg.fade} />
       ))}
 
       {traceDistances.map((leg, index) => <BeamDistances

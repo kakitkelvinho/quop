@@ -222,21 +222,24 @@ is a wider translucent tube that is densest facing you and fades to nothing at
 its edge, so the glow has depth instead of being one flat band of colour.
 
 **Direction arrow, per beam.** A beam's direction is shown by one flat arrow
-per leg, printed on the table under the leg like a marking on the plate,
-rather than an object on the beam: the tube's radius and opacity are left to
-mean the beam's size and power, and nothing on it can hide a focus. Its tail
-sits 30 mm along the leg's shadow on the table from where the leg leaves its
-Component (a leg too short for that gets it centred), and it points along the
-light. It has a shaft and a filled head and a fixed size, 30 mm long and 9 mm
-across the head, whatever the beam's width. It takes the beam's colour, and a
-beam faded with its parts fades its arrow by the same amount; Blueprint draws
-it as an outline in its ink, like its dashed beams. A leg whose shadow is under
-40 mm, such as a periscope's vertical leg, has none. Light running both ways
-along one line puts each leg's arrow near its own start; where the two would
-still overlap, the second steps 8 mm to the side. Pinned routes, hand-drawn
-beams, the beam being drawn and a route revealed from the Light panel all show
-it, on screen and in the PNG; a hidden beam's glow and the passive orange
-guides don't. Placement is the pure helper in `floor-arrows.ts`.
+per leg, drawn on the table under the leg as you would with a marker on a real
+optical table, rather than an object on the beam: the tube's radius and
+opacity are left to mean the beam's size and power, and nothing on it can hide
+a focus. Its tail sits 35 mm along the leg's shadow on the table from where
+the leg leaves its Component (a leg too short for that gets it centred), and
+it points along the light. It is a marker stroke, 5.5 mm wide with a rounded
+tail, and a filled head, 70 mm long overall with a head 20 mm long and 18 mm
+across, whatever the beam's width. It is in the theme's marker ink, not the
+beam's colour, so it reads as a drawing on the table rather than as light:
+near-black on a light table, a white paint marker on a dark one, and the ink in
+Blueprint. Every beam's arrows share that ink. A beam faded with its parts
+fades its arrow by the same amount. A leg whose shadow is under 100 mm, such
+as a periscope's vertical leg, has none. Light running both ways along one
+line puts each leg's arrow near its own start; where the two would still
+overlap, the second steps 24 mm to the side, clear of the first one's head.
+Pinned routes, hand-drawn beams, the beam being drawn and a route revealed
+from the Light panel all show it, on screen and in the PNG; a hidden beam's
+glow and the passive orange guides don't. Placement is the pure helper in `floor-arrows.ts`.
 
 A beam's inspector switches its **Direction arrow** On or Off. Off hides the
 arrow and, as the earlier *No arrow* did, draws the beam as its soft halo
