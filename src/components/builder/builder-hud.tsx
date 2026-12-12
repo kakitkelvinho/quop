@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 
@@ -1273,10 +1273,10 @@ const SHOW_ORDER = ["grid", "labels", "posts", "distances", "shadows", "light-gr
 const SHOW_BREAK = 4;
 
 /**
- * What Show has on, at a glance: a faint row of small icons under the eye, in
- * the weight of the old controls hint. An icon is full ink while its thing is
- * on, grey and slashed while off. The whole strip is one button that opens
- * Show, as the eye does; it steps aside while Show is open.
+ * What Show has on, at a glance: a faint row of small icons under the search
+ * field, in the weight of the old controls hint. An icon is full ink while its
+ * thing is on, grey and slashed while off. The whole strip is one button, and
+ * Show's only trigger; it steps aside while Show is open.
  */
 function ShowStatusRow({
   ref,
@@ -1301,6 +1301,7 @@ function ShowStatusRow({
       aria-label={`Show: ${summary}`}
       aria-expanded={open}
       title={`${summary}\nClick to change`}
+      data-guide="show"
       onClick={onClick}
     >
       {items.map((item, i) => (
@@ -1316,14 +1317,14 @@ function ShowStatusRow({
 }
 
 /**
- * Show: the eye, and the row of boxes that fans out under it, one for each
- * thing drawn on the table besides the setup and for how it is drawn: grid,
- * labels, posts, beam lengths, then lighting, shadows and simple graphics.
- * While labels are on, their size slider shows under Labels; it is saved with
- * the setup, and a drag previews as it moves and is one undo step (its first
- * change takes the snapshot). Lighting pops the brightness slider, which is
- * neither saved nor undone. `open` is held by the HUD, so the status strip
- * opens Show too; `also` is that strip, so a press on it isn't a press outside.
+ * Show: the status strip, and the row of boxes that fans out under the search
+ * field from it, one for each thing drawn on the table besides the setup and
+ * for how it is drawn: grid, labels, posts, beam lengths, then lighting,
+ * shadows and simple graphics. While labels are on, their size slider shows
+ * under Labels; it is saved with the setup, and a drag previews as it moves
+ * and is one undo step (its first change takes the snapshot). Lighting pops
+ * the brightness slider, which is neither saved nor undone. `open` is held by
+ * the HUD, so a mode starting can close it.
  */
 function ShowMenu({
   posts,
@@ -1343,11 +1344,9 @@ function ShowMenu({
   onToggleQuality,
   open,
   setOpen,
-  also,
 }: {
   open: boolean;
   setOpen: (open: boolean) => void;
-  also: RefObject<HTMLElement | null>;
   posts: boolean;
   grid: boolean;
   labels: boolean;
@@ -1364,8 +1363,27 @@ function ShowMenu({
   lightGraphics: boolean;
   onToggleQuality: () => void;
 }) {
-  const ref = useBubbleDismiss(open, useCallback(() => setOpen(false), [setOpen]), also);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const stripRef = useRef<HTMLButtonElement>(null);
+  // the strip is hidden while the row is open, so focus can only go back to it once it shows again
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (open || !refocus.current) return;
+    refocus.current = false;
+    stripRef.current?.focus();
+  }, [open]);
+  const closeAndRefocus = useCallback(() => {
+    refocus.current = true;
+    setOpen(false);
+  }, [setOpen]);
+  const dismiss = useBubbleDismiss(open, useCallback(() => setOpen(false), [setOpen]));
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeAndRefocus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, closeAndRefocus]);
   const toggles: Record<string, ShowBox> = {
     grid: { id: "grid", label: "Grid", description: "The grid holes on the table", icon: "grid", on: grid, onToggle: onToggleGrid },
     labels: {
@@ -1422,29 +1440,69 @@ function ShowMenu({
   ];
 
   return (
-    <div className="builderLighting" ref={ref}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={`builderIconBtn${open ? " is-active" : ""}`}
-        aria-label="Show"
-        aria-expanded={open}
-        title="Show"
+    <div className="builderShow" ref={dismiss}>
+      <ShowStatusRow
+        ref={stripRef}
+        open={open}
         onClick={() => setOpen(!open)}
-      >
-        <Icon name="eye" />
-      </button>
-      {open ? (
-        <ShowBoxes
-          items={items}
-          breakAfter={SHOW_BREAK}
-          onClose={() => {
-            setOpen(false);
-            buttonRef.current?.focus();
-          }}
-        />
-      ) : null}
+        breakAfter={SHOW_BREAK}
+        items={[
+          { id: "grid", label: "Grid holes", icon: "grid", on: grid },
+          { id: "labels", label: "Labels", icon: "labels", on: labels },
+          { id: "posts", label: "Posts", icon: "posts", on: posts },
+          { id: "distances", label: "Distances between Components", icon: "ruler", on: distances },
+          { id: "shadows", label: "Shadows", icon: "shadow", on: lighting.shadows },
+          { id: "light-graphics", label: "Light graphics", icon: "gauge", on: lightGraphics },
+        ]}
+      />
+      {open ? <ShowBoxes items={items} breakAfter={SHOW_BREAK} onClose={closeAndRefocus} /> : null}
     </div>
+  );
+}
+
+/** ⌘ on a Mac, Ctrl elsewhere, read on the client only: the export is built without a navigator. */
+function useCommandKeyLabel() {
+  return useSyncExternalStore(
+    noSubscription,
+    () => (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K"),
+    () => "Ctrl K",
+  );
+}
+
+function noSubscription() {
+  return () => {};
+}
+
+/**
+ * The search field, top centre: a button dressed as a text field, which opens
+ * the Spotlight dialog as ⌘K and / do. Below 640 px it is the magnifier alone.
+ */
+function SearchField({ onOpen }: { onOpen: () => void }) {
+  const shortcut = useCommandKeyLabel();
+  return (
+    <div className="builderIsland builderHud__search" data-guide="search">
+      <button type="button" className="builderSearchField" aria-label="Search" title={`Search (${shortcut})`} onClick={onOpen}>
+        <Icon name="search" size={16} />
+        <span className="builderSearchField__text" aria-hidden="true">Search</span>
+        <kbd className="builderSearchField__key" aria-hidden="true">{shortcut}</kbd>
+      </button>
+    </div>
+  );
+}
+
+/** While placing, drawing, connecting or grouping: the mode and its keys, in the Show strip's place. */
+function ModeBadge({ label, hints }: { label: string; hints: Hint[] }) {
+  return (
+    <p className="builderModeBadge">
+      <span className="builderModeBadge__label">{label}</span>
+      <span className="builderModeBadge__hints">
+        {hints.map(([key, action]) => (
+          <span key={`${key} ${action}`}>
+            <kbd>{key}</kbd> {action}
+          </span>
+        ))}
+      </span>
+    </p>
   );
 }
 
@@ -1502,9 +1560,9 @@ export default function BuilderHud(props: BuilderHudProps) {
     window.addEventListener("keydown", close, true);
     return () => window.removeEventListener("keydown", close, true);
   }, [checksOpen, checksHovered]);
-  // whether Show is open: held here, so the eye and the status strip both open it
+  // held here so a mode starting closes Show: the badge takes the strip's place, under the row
   const [showOpen, setShowOpen] = useState(false);
-  const statusRowRef = useRef<HTMLButtonElement>(null);
+  if (mode && showOpen) setShowOpen(false);
   const closeCoach = useCallback(() => setCoachOpen(false), []);
   const showSheet = useCallback(() => setSheetOpen(true), []);
   const closeBrief = useCallback(() => setBriefOpen(false), []);
@@ -1915,7 +1973,7 @@ export default function BuilderHud(props: BuilderHudProps) {
 
   return (
     <>
-      {/* top left: the QUOP mark is the file menu, and the + beside it adds; both menus drop down, as at the top right */}
+      {/* top left: the QUOP mark is the file menu, the + beside it adds, then undo and redo; both menus drop down, as at the top right, so they never cover undo */}
       <div className="builderHud__topLeft">
         <div className="builderIsland builderHud__file">
           <FileFan
@@ -1938,15 +1996,16 @@ export default function BuilderHud(props: BuilderHudProps) {
             <Icon name="add" />
           </CornerFan>
         </div>
+        <div className="builderIsland builderHud__history" role="toolbar" aria-label="Undo, redo" data-guide="undo">
+          <IconButton icon="undo" label="Undo (⌘Z)" onClick={props.onUndo} disabled={!props.canUndo} />
+          <IconButton icon="redo" label="Redo (⇧⌘Z)" onClick={props.onRedo} disabled={!props.canRedo} />
+        </div>
       </div>
 
       {panelsMove ? null : aboutPanels}
 
-      {/* top right: search, Share, and help out of the way until it's wanted; both menus run down the edge */}
+      {/* top right: Share, and help out of the way until it's wanted; both menus run down the edge */}
       <div className="builderHud__topRight">
-        <div className="builderIsland" data-guide="search">
-          <IconButton icon="search" label="Search" onClick={() => setSearching(true)} />
-        </div>
         <div className="builderIsland">
           <ShareMenu getShareUrl={props.getShareUrl} onCopyLink={props.onCopyLink} onDownload={props.onSave} />
         </div>
@@ -1958,10 +2017,12 @@ export default function BuilderHud(props: BuilderHudProps) {
       </div>
       <SpotlightDialog open={searching} entries={spotlight} onGo={runSpotlight} onClose={() => setSearching(false)} />
 
-      {/* top centre: the dock, with the eye between undo and redo so Show's row drops from the middle */}
+      {/* top centre: the search field, and under it Show's strip, or the mode badge in its place */}
       <div className="builderHud__center">
-        <div className="builderIsland builderHud__dock" role="toolbar" aria-label="Undo, show, redo" data-guide="dock">
-          <IconButton icon="undo" label="Undo (⌘Z)" onClick={props.onUndo} disabled={!props.canUndo} />
+        <SearchField onOpen={() => setSearching(true)} />
+        {mode ? (
+          <ModeBadge label={mode.label} hints={mode.hints} />
+        ) : (
           <ShowMenu
             posts={props.showPosts}
             grid={props.showGrid}
@@ -1980,25 +2041,8 @@ export default function BuilderHud(props: BuilderHudProps) {
             onToggleQuality={props.onToggleQuality}
             open={showOpen}
             setOpen={setShowOpen}
-            also={statusRowRef}
           />
-          <IconButton icon="redo" label="Redo (⇧⌘Z)" onClick={props.onRedo} disabled={!props.canRedo} />
-        </div>
-
-        <ShowStatusRow
-          ref={statusRowRef}
-          open={showOpen}
-          onClick={() => setShowOpen(!showOpen)}
-          breakAfter={SHOW_BREAK}
-          items={[
-            { id: "grid", label: "Grid holes", icon: "grid", on: props.showGrid },
-            { id: "labels", label: "Labels", icon: "labels", on: props.showLabels },
-            { id: "posts", label: "Posts", icon: "posts", on: props.showPosts },
-            { id: "distances", label: "Distances between Components", icon: "ruler", on: props.showDistances },
-            { id: "shadows", label: "Shadows", icon: "shadow", on: props.lighting.shadows },
-            { id: "light-graphics", label: "Light graphics", icon: "gauge", on: props.quality === "light" },
-          ]}
-        />
+        )}
 
         {sheetOpen ? <CheatSheet id="builder-cheat-sheet" scheme={props.keyScheme} onClose={() => setSheetOpen(false)} /> : null}
 
