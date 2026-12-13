@@ -3758,6 +3758,11 @@ html[data-mode="dark"] .builderCoach {
 
 .builderInspector__head h2 {
   flex: 1 1 auto;
+  /* a long name gives way to the buttons beside it, so the head stays on one line */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   font-size: 0.92rem;
   font-weight: 700;
@@ -3767,6 +3772,11 @@ html[data-mode="dark"] .builderCoach {
 .builderInspector__rotate {
   display: inline-flex;
   gap: 0.15rem;
+}
+
+/* rotate and flip in the folded head; shown by the is-folded rules (see the fold's media query) */
+.builderInspector__headTurn {
+  display: none;
 }
 
 .builderInspector__hint {
@@ -5732,6 +5742,12 @@ html[data-mode="dark"] .builderStatusBar__checks {
 
   .builderHud__inspector.is-folded .builderInspector {
     padding-bottom: 0.45rem;
+  }
+
+  .builderHud__inspector.is-folded .builderInspector__headTurn {
+    display: inline-flex;
+    flex: none;
+    gap: 0.1rem;
   }
 
   /* in the movable panel the close button sits under the bar and the grip */

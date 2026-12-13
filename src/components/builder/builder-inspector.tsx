@@ -727,6 +727,32 @@ function YawRow({
   );
 }
 
+/**
+ * The turning buttons the folded phone inspector keeps in its head, since a phone has no R
+ * and F keys and the same controls are further down, hidden while it is folded. They are in
+ * the markup at every size; CSS shows them only while the sheet is folded.
+ */
+function HeadTurn({
+  locked = false,
+  flipLabel,
+  onRotate,
+  onFlip,
+}: {
+  locked?: boolean;
+  /** the Reflection section's Flip button, which the head repeats; absent where that button is */
+  flipLabel?: string;
+  onRotate: (direction: 1 | -1) => void;
+  onFlip?: () => void;
+}) {
+  return (
+    <span className="builderInspector__headTurn">
+      <IconButton icon="rotateLeft" label="Rotate −15° (Shift R)" disabled={locked} onClick={() => onRotate(-1)} />
+      <IconButton icon="rotateRight" label="Rotate +15° (R)" disabled={locked} onClick={() => onRotate(1)} />
+      {flipLabel && onFlip ? <IconButton icon="flip" label={flipLabel} onClick={onFlip} /> : null}
+    </span>
+  );
+}
+
 function PitchRollRows({ component, locked, omitRoll = false, onChange }: {
   component: BuilderComponent;
   locked: boolean;
@@ -839,6 +865,12 @@ export function ComponentInspector({
     <div className="builderInspector" key={component.id}>
       <div className="builderInspector__head">
         <h2>{spec.label}</h2>
+        <HeadTurn
+          locked={Boolean(angleBeam)}
+          flipLabel={traced && canAim(component) ? (component.type === "periscope" ? "Step turn (F)" : "Flip (F)") : undefined}
+          onRotate={onRotate}
+          onFlip={onFlipAim}
+        />
         <IconButton icon="duplicate" label="Duplicate (D)" onClick={onDuplicate} />
         <IconButton icon="trash" label="Delete (Delete)" onClick={onDelete} />
       </div>
@@ -1485,6 +1517,7 @@ export function GroupInspector({
     <div className="builderInspector">
       <div className="builderInspector__head">
         <h2>{selected.length} parts selected</h2>
+        <HeadTurn onRotate={onRotate} />
         <IconButton icon="duplicate" label="Duplicate (D)" onClick={onDuplicate} />
         <IconButton icon="trash" label="Delete (Delete)" onClick={onDelete} />
       </div>
