@@ -73,6 +73,8 @@ import { motionShade } from "@/components/builder/motion-shading";
 import { ConnectionPath } from "@/components/builder/connection-path";
 import { FrameDraft, FrameMesh } from "@/components/builder/frame-mesh";
 import HoleGrid from "@/components/builder/hole-grid";
+import { FloorArrowMesh } from "@/components/builder/floor-arrow-mesh";
+import { markerInk, placeFloorArrows, type FloorLeg } from "@/components/builder/floor-arrows";
 import { isBeamDrawn, isBeamFaded, isConnectionDrawn, isFrameDrawn, visibility } from "@/components/builder/groups";
 import type { FrameGrip } from "@/components/builder/frame-reshape";
 import {
@@ -963,6 +965,9 @@ const HALO = {
   aloneSelected: { width: 3.6, opacity: 1 },
 };
 
+/** × a Beam's opacity, and its floor arrow's, while it runs through faded parts */
+const FADED_BEAM_FACTOR = 0.25;
+
 /** A selected hidden beam's glow, × the halo's own opacity: enough to see where it runs, far short of a shown beam. */
 const GHOST_OPACITY = 0.5;
 
@@ -983,7 +988,7 @@ type BeamPathProps = {
   width?: number;
   opacity?: number;
   selected?: boolean;
-  /** off leaves only the halo: no tube core and no arrows */
+  /** off leaves only the halo, no tube core: a Beam's Direction arrow Off (#466) */
   core?: boolean;
   /** a hidden beam that is selected: only a faint glow, so it can be found and edited */
   ghost?: boolean;
@@ -1017,7 +1022,6 @@ const BeamPath = memo(function BeamPath({
   const radius = width / 2;
   const haloRadius = radius * halo.width;
   const haloMaterial = <HaloMaterial color={color} opacity={halo.opacity * haloAlpha} />;
-  const arrowRadius = Math.max(3.5, width * 1.9);
   const legs = useMemo(() => {
     const result: {
       position: [number, number, number];
@@ -1039,7 +1043,6 @@ const BeamPath = memo(function BeamPath({
     }
     return result;
   }, [points]);
-  const arrows = legs.filter((leg) => leg.length >= 40);
   const turns = points.slice(1, -1);
 
 
@@ -1100,17 +1103,6 @@ const BeamPath = memo(function BeamPath({
             </mesh>
           ))
         : null}
-      {(core ? arrows : []).map((arrow, index) => (
-        <mesh
-          key={`arrow-${index}`}
-          position={arrow.position}
-          quaternion={arrow.quaternion}
-          renderOrder={2}
-        >
-          <coneGeometry args={[arrowRadius, arrowRadius * 2.7, 14]} />
-          {coreMaterial}
-        </mesh>
-      ))}
     </group>
   );
 }, sameBeamPath);
@@ -1495,6 +1487,30 @@ export default function BuilderCanvas({
   const isTracedBeamDrawn = useCallback((beam: Beam) => isBeamDrawn(beam, shown), [shown]);
   const routes = useMemo(() => trace ? traceRoutes(trace, beams) : [], [trace, beams]);
   const matchedDrawnBeamIds = useMemo(() => new Set(routes.flatMap((route) => route.beam ? [route.beam.id] : [])), [routes]);
+  // one list for every drawn Beam, so light running back along another Beam's line steps aside from its arrow too
+  const floorArrows = useMemo(() => {
+    const legs: (FloorLeg & { key: string; fade: number; color?: string })[] = [];
+    const add = (key: string, points: Vec3[], fade: number, color?: string) => {
+      for (let index = 1; index < points.length; index += 1) {
+        legs.push({ key: `${key}-${index}`, fromMm: points[index - 1], toMm: points[index], fade, color });
+      }
+    };
+    for (const beam of beams) {
+      if (beam.arrows === false || matchedDrawnBeamIds.has(beam.id) || !isBeamDrawn(beam, shown)) continue;
+      add(`beam:${beam.id}`, measureBeam(components, beam).points, isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1, beam.color);
+    }
+    for (const route of routes) {
+      const beam = route.beam;
+      const reveal = !beam && (hoveredRouteId === route.id || hoveredRouteId === "*");
+      if (beam ? beam.arrows === false || !isBeamDrawn(beam, shown) : !reveal) continue;
+      const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
+      const laser = components.find((part) => part.id === route.laserId);
+      const color = beam?.color ?? (laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0]);
+      route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], fade, color));
+    }
+    if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), 1);
+    return placeFloorArrows(legs);
+  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft]);
   const traceDistances = useMemo(() => showDistances && trace
     ? tracedDistanceLegs(routes, components)
     : [], [showDistances, trace, routes, components]);
@@ -1656,7 +1672,7 @@ export default function BuilderCanvas({
               color={beam.color}
               width={beam.width}
               // a beam through faded parts only fades with them
-              opacity={drawn && isBeamFaded(beam, shown) ? (beam.opacity ?? 1) * 0.25 : beam.opacity}
+              opacity={drawn && isBeamFaded(beam, shown) ? (beam.opacity ?? 1) * FADED_BEAM_FACTOR : beam.opacity}
               selected={selected}
               core={beam.arrows !== false}
               ghost={ghost}
@@ -1692,13 +1708,17 @@ export default function BuilderCanvas({
           blueprintInk={blueprintInk}
           color={color}
           width={beam?.width}
-          opacity={beam && isBeamFaded(beam, shown) ? (beam.opacity ?? 1) * 0.25 : beam?.opacity}
+          opacity={beam && isBeamFaded(beam, shown) ? (beam.opacity ?? 1) * FADED_BEAM_FACTOR : beam?.opacity}
           core={beam ? beam.arrows !== false : false}
           selected={beam?.id === selectedBeamId || reveal}
           ghost={ghost}
           labelsAvoid={!reveal}
         />);
       })}
+
+      {floorArrows.map(({ leg, arrow }) => (
+        <FloorArrowMesh key={leg.key} arrow={arrow} ink={!blueprintInk && leg.color ? markerInk(leg.color, palette.marker) : palette.marker} fade={leg.fade} />
+      ))}
 
       {traceDistances.map((leg, index) => <BeamDistances
         key={`${leg.fromId}-${leg.toId}-${index}`}

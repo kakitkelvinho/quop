@@ -49,11 +49,15 @@ The Component a Mirror or Beam cube sends reflected light toward. The Tabletop w
 The side an unaimed Mirror or Beam cube sends incoming light toward at 45°. Its saved value is `1` or `-1`; F flips the side.
 
 **Traced beam**:
-The visible result of following light from a Laser source through Component surfaces. The Tabletop shows short, fading orange guides where light leaves or enters a Component; selecting a saved Beam path reveals its full traced route with that path's colour, width, opacity, halo and arrow setting. For one release, `?traced=0` restores the earlier drawn-Beam view.
+The visible result of following light from a Laser source through Component surfaces. The Tabletop shows short, fading orange guides where light leaves or enters a Component; selecting a saved Beam path reveals its full traced route with that path's colour, width, opacity, halo and Direction arrow setting. For one release, `?traced=0` restores the earlier drawn-Beam view.
 
 **Beam tree**:
 The paths one Laser source's light takes. A Beam cube splits a path into transmitted and reflected branches, each carrying its own Path length and share of the source's power.
 Saved Beam paths with the same first Component form a matching tree: one is the trunk and later paths can name a parent branch. A branch may inherit its parent's colour, label and hidden state until it sets its own. The saved tree records intent and appearance; the traced tree follows surfaces.
+
+**Direction arrow**:
+A flat arrow drawn on the table under each leg of a drawn Beam, a little after the leg leaves its Component, pointing the way the light goes, as you would draw one with a marker on an optical table. It is a marking on the table, not part of the light, so it is drawn in its laser's marker (the light's colour toned toward the theme's marker ink) rather than in the light's own colour, and keeps one size whatever the Beam's width; a leg that mostly rises or falls, such as a periscope's, has none. Each Beam can turn it off, which also draws that Beam as a glow without its core; the setup file keeps this as `arrows: false`.
+_Avoid_: chevron, cone, beam arrow
 
 **Polarization**:
 The orientation and relative phase of a Beam's electric field across its direction of travel. A Laser starts with linear polarization; a λ/2 plate turns it, a Polarizer projects it and removes rejected power, and a Faraday rotator turns it in the same lab direction on a return trip. A Mirror carries it through a 3D turn and may add a specified phase difference between S and P. Each traced branch carries its own polarization and fraction of the Laser's power. Branches are not recombined for interference. A small mark on the guides just before and after each Component shows it: a double arrow for linear light, an ellipse or circle with an arrowhead in the field's turning sense for elliptical or circular light, drawn across the beam in the plane the field swings in.

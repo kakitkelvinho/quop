@@ -96,7 +96,7 @@ const BEAM_FIELDS: FieldDocs<Beam> = {
   inheritHidden: { text: "`true` follows the parent branch's visibility; omit to use this Beam's hidden value." },
   width: { text: `diameter of a hand-drawn Beam, or of the traced Beam shown while this path is selected, mm, ${range(BEAM_WIDTH_RANGE_MM)}; default ${BEAM_WIDTH_MM}.` },
   opacity: { text: `opacity of a hand-drawn Beam, or of the traced Beam shown while this path is selected, ${range(BEAM_OPACITY_RANGE)}; default 1.` },
-  arrows: { text: "`false` gives a hand-drawn Beam, or the traced Beam shown while this path is selected, a glow without direction arrows; leave it out otherwise." },
+  arrows: { text: "`false` turns off the Beam's Direction arrow, the flat arrow on the table under each leg, and draws it as a glow without its core; leave it out otherwise." },
   hidden: { text: "`true` hides this branch of the traced tree and any hand-drawn Beam; `false` explicitly shows a child of a hidden branch." },
 };
 

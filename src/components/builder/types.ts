@@ -258,7 +258,7 @@ export type Beam = {
   width?: number;
   /** 0.1–1; missing means fully opaque */
   opacity?: number;
-  /** false draws the beam as glow only: no core and no direction arrows; missing means shown */
+  /** false turns the Direction arrow off and draws the beam as glow only, with no core; missing means on */
   arrows?: boolean;
   /** A child can store false to stay shown while its parent is hidden. */
   hidden?: boolean;
