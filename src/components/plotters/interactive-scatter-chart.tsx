@@ -23,7 +23,6 @@ import {
 
 import {
   AxisLabelsIcon,
-  CustomizeIcon,
   FontIcon,
   JoinDotsIcon,
   LegendIcon,
@@ -40,7 +39,6 @@ import {
 } from "@/components/plotters/chart-icons";
 import { CHART_STYLE_FONTS, MATPLOTLIB_FONT_FAMILY, PDF_FONT, SVG_FONT_ALIASES } from "@/components/plotters/chart-fonts";
 import {
-  CHART_STYLE_LABELS,
   CLASSIC_FONT_FAMILY,
   setChartStyle,
   useChartStyle,
@@ -55,11 +53,14 @@ import {
   type Series,
   type XFormat,
 } from "@/components/plotters/figure-spec";
-import { axisLabelBounds, matplotlibFrame } from "@/components/plotters/matplotlib-skin";
+import { axisLabelBounds, axisTickBounds, scaleAnnotationBounds, chartTitleBounds, matplotlibFrame } from "@/components/plotters/matplotlib-skin";
+import { automaticScaleExponent } from "./axis-scaling";
+import { InlineChartText } from "./inline-chart-text";
+import { AxisScaleEditor } from "./axis-scale-editor";
+import { ChartFeatures, type ChartFeature } from "./chart-features";
 import { renderChartPdf } from "@/components/plotters/pdf-export";
 import { renderChartSvg } from "@/components/plotters/svg-export";
 import { ChartInfo, DragGesture, ToolGesture } from "@/components/plotters/chart-info";
-import { SignIcon } from "@/components/sign-icon";
 
 ChartJS.register(
   LinearScale,
@@ -127,10 +128,6 @@ function getDocumentColorMode(): "light" | "dark" {
   }
 
   return document.documentElement.dataset.mode === "dark" ? "dark" : "light";
-}
-
-function getTickMultiplierFromExponent(exponent: number) {
-  return 10 ** exponent;
 }
 
 function parseIntegerDraft(
@@ -336,8 +333,13 @@ function InteractiveScatterChartInner({
   animate = true,
 }: InteractiveScatterChartProps) {
   const chartRef = useRef<ChartJS<"scatter"> | null>(null);
-  const xAxisInputRef = useRef<HTMLInputElement>(null);
-  const yAxisInputRef = useRef<HTMLInputElement>(null);
+  const [inlineEditing, setInlineEditing] = useState<{ kind: "x" | "y" | "title"; original: string; bounds: NonNullable<ReturnType<typeof axisLabelBounds>> } | null>(null);
+  const [titleArea, setTitleArea] = useState<ReturnType<typeof chartTitleBounds>>(null);
+  const tickTargetsRef = useRef<Partial<Record<"x" | "y", HTMLButtonElement | null>>>({});
+  const panStartRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const [scaleEditorAxis, setScaleEditorAxis] = useState<"x" | "y" | null>(null);
+  const [tickAreas, setTickAreas] = useState<Record<"x" | "y", ReturnType<typeof axisTickBounds>>>({ x: null, y: null });
+  const [scaleAreas, setScaleAreas] = useState<Record<"x" | "y", ReturnType<typeof scaleAnnotationBounds>>>({ x: null, y: null });
   const [axisLabelAreas, setAxisLabelAreas] = useState<{
     x: ReturnType<typeof axisLabelBounds>;
     y: ReturnType<typeof axisLabelBounds>;
@@ -349,6 +351,12 @@ function InteractiveScatterChartInner({
       setAxisLabelAreas((current) =>
         JSON.stringify(current) === JSON.stringify(next) ? current : next,
       );
+      const ticks = { x: axisTickBounds(chart, "x"), y: axisTickBounds(chart, "y") };
+      const annotations = { x: scaleAnnotationBounds(chart, "x"), y: scaleAnnotationBounds(chart, "y") };
+      setTickAreas((current) => JSON.stringify(current) === JSON.stringify(ticks) ? current : ticks);
+      setScaleAreas((current) => JSON.stringify(current) === JSON.stringify(annotations) ? current : annotations);
+      const title = chartTitleBounds(chart);
+      setTitleArea((current) => JSON.stringify(current) === JSON.stringify(title) ? current : title);
     },
   }), []);
   const [dragSelection, setDragSelection] = useState<DragSelection | null>(
@@ -402,20 +410,12 @@ function InteractiveScatterChartInner({
   const [chartTitle, setChartTitle] = useState(initialChartTitle);
   const [chartTitleFontSize, setChartTitleFontSize] = useState(18);
   const [axisControlsOpen, setAxisControlsOpen] = useState(false);
-  const [focusedAxis, setFocusedAxis] = useState<"x" | "y" | null>(null);
-  useEffect(() => {
-    if (axisControlsOpen && focusedAxis) {
-      (focusedAxis === "x" ? xAxisInputRef : yAxisInputRef).current?.focus();
-      (focusedAxis === "x" ? xAxisInputRef : yAxisInputRef).current?.select();
-    }
-  }, [axisControlsOpen, focusedAxis]);
-
   function editAxisLabel(axis: "x" | "y") {
-    setFocusedAxis(axis);
-    setAxisControlsOpen(true);
-    setCustomizeMenuOpen(false);
-    (axis === "x" ? xAxisInputRef : yAxisInputRef).current?.focus();
-    (axis === "x" ? xAxisInputRef : yAxisInputRef).current?.select();
+    const bounds = axisLabelAreas[axis];
+    if (bounds) setInlineEditing({ kind: axis, original: axis === "x" ? xAxisLabel : yAxisLabel, bounds });
+  }
+  function editTitle() {
+    setInlineEditing({ kind: "title", original: chartTitle, bounds: titleArea ?? { left: "25%", top: "4px", width: "50%", height: "28px" } });
   }
   const [xAxisLabel, setXAxisLabel] = useState(initialXAxisLabel);
   const [yAxisLabel, setYAxisLabel] = useState(initialYAxisLabel);
@@ -423,12 +423,10 @@ function InteractiveScatterChartInner({
   const [legendControlsOpen, setLegendControlsOpen] = useState(false);
   const [legendFontSize, setLegendFontSize] = useState(12);
   const [tickControlsOpen, setTickControlsOpen] = useState(false);
-  const [xTickMultiplier, setXTickMultiplier] = useState(1);
-  const [yTickMultiplier, setYTickMultiplier] = useState(1);
   const [xTickExponent, setXTickExponent] = useState(0);
   const [yTickExponent, setYTickExponent] = useState(0);
-  const [xTickExponentDraft, setXTickExponentDraft] = useState("0");
-  const [yTickExponentDraft, setYTickExponentDraft] = useState("0");
+  const [xScaleAutomatic, setXScaleAutomatic] = useState(false);
+  const [yScaleAutomatic, setYScaleAutomatic] = useState(false);
   // null: automatic, from the ticks on the axis
   const [xTickDecimalPlaces, setXTickDecimalPlaces] = useState<number | null>(null);
   const [yTickDecimalPlaces, setYTickDecimalPlaces] = useState<number | null>(null);
@@ -439,16 +437,30 @@ function InteractiveScatterChartInner({
   const [saveControlsOpen, setSaveControlsOpen] = useState(false);
   const [saveHighQuality, setSaveHighQuality] = useState(true);
   const [saveWhiteBackground, setSaveWhiteBackground] = useState(true);
-  const [customizeMenuOpen, setCustomizeMenuOpen] = useState(false);
-  const anyCustomizeControlOpen =
-    pointSizeControlsOpen ||
-    fontControlsOpen ||
-    titleControlsOpen ||
-    axisControlsOpen ||
-    legendControlsOpen ||
-    tickControlsOpen;
   const baseBounds = useMemo(() => buildBaseBounds(series), [series]);
+  const scaleSamples = useMemo(() => {
+    const samples = { x: 0, y: 0 };
+    for (const entry of series) for (const point of entry.points) {
+      if (Math.abs(point.x) > Math.abs(samples.x)) samples.x = point.x;
+      if (Math.abs(point.y) > Math.abs(samples.y)) samples.y = point.y;
+    }
+    return samples;
+  }, [series]);
   const [viewport, setViewport] = useState<Bounds>(baseBounds);
+  const xScaleExponent = xFormat?.kind === "clock" ? 0 : xScaleAutomatic ? automaticScaleExponent(viewport.xMin, viewport.xMax) : xTickExponent;
+  const yScaleExponent = yScaleAutomatic ? automaticScaleExponent(viewport.yMin, viewport.yMax) : yTickExponent;
+  const xTickMultiplier = 10 ** -xScaleExponent;
+  const yTickMultiplier = 10 ** -yScaleExponent;
+
+  function editAxisScale(axis: "x" | "y") {
+    if (axis === "x" && xFormat?.kind === "clock") return;
+    setScaleEditorAxis(axis);
+  }
+
+  function closeScaleEditor() {
+    setScaleEditorAxis(null);
+    if (scaleEditorAxis) tickTargetsRef.current[scaleEditorAxis]?.focus({ preventScroll: true });
+  }
 
   function zoomY(factor: number, anchor?: number) {
     setViewport((current) => {
@@ -505,6 +517,7 @@ function InteractiveScatterChartInner({
 
   function clearDragSelection() {
     setDragSelection(null);
+    panStartRef.current = null;
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -540,6 +553,7 @@ function InteractiveScatterChartInner({
 
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    panStartRef.current = { x: point.x, y: point.y, moved: false };
 
     if (isWithinYAxis) {
       setDragSelection({
@@ -590,6 +604,12 @@ function InteractiveScatterChartInner({
 
     const point = getCanvasPoint(chart, event.clientX, event.clientY);
     const chartArea = chart.chartArea;
+
+    if (panStartRef.current) {
+      const start = panStartRef.current;
+      if (Math.hypot(point.x - start.x, point.y - start.y) > 4) start.moved = true;
+      if (!start.moved && (dragSelection.axis === "pan-x" || dragSelection.axis === "pan-y")) return;
+    }
 
     if (dragSelection.axis === "pan-y") {
       const nextY = clamp(point.y, chartArea.top, chartArea.bottom);
@@ -656,6 +676,8 @@ function InteractiveScatterChartInner({
     setDragSelection(null);
 
     if (activeSelection.axis === "pan-y" || activeSelection.axis === "pan-x") {
+      if (panStartRef.current && !panStartRef.current.moved) editAxisScale(activeSelection.axis === "pan-x" ? "x" : "y");
+      panStartRef.current = null;
       return;
     }
 
@@ -731,31 +753,6 @@ function InteractiveScatterChartInner({
     const yScale = chart.scales.y;
     const anchor = yScale.getValueForPixel(point.y);
     zoomY(event.deltaY < 0 ? 0.85 : 1.18, anchor);
-  }
-
-  function handleTickExponentChange(axis: "x" | "y", draft: string) {
-    if (axis === "x") {
-      setXTickExponentDraft(draft);
-
-      if (draft.trim() === "" || draft === "-") {
-        return;
-      }
-
-      const nextExponent = parseIntegerDraft(draft, xTickExponent);
-      setXTickExponent(nextExponent);
-      setXTickMultiplier(getTickMultiplierFromExponent(nextExponent));
-      return;
-    }
-
-    setYTickExponentDraft(draft);
-
-    if (draft.trim() === "" || draft === "-") {
-      return;
-    }
-
-    const nextExponent = parseIntegerDraft(draft, yTickExponent);
-    setYTickExponent(nextExponent);
-    setYTickMultiplier(getTickMultiplierFromExponent(nextExponent));
   }
 
   function handleTickDecimalPlacesChange(axis: "x" | "y", draft: string) {
@@ -901,6 +898,28 @@ function InteractiveScatterChartInner({
     [chartStyle, series, joinedPoints, pointSize],
   );
   const chartOptions = figureOptions(figureState, { kind: "screen", theme: colorMode });
+  const features: ChartFeature[] = [
+    { label: "Reset zoom", description: "Restore the full x and y range", icon: <ResetZoomIcon />, run: () => { setViewport(baseBounds); clearDragSelection(); } },
+    { label: "Zoom in", description: "Narrow both axes", icon: <ZoomInIcon />, run: () => zoomBoth(0.8) },
+    { label: "Zoom out", description: "Widen both axes", icon: <ZoomOutIcon />, run: () => zoomBoth(1.25) },
+    { label: scrollZoomEnabled ? "Disable scroll zoom" : "Enable scroll zoom", description: "Use the mouse wheel to zoom vertically", icon: <ScrollIcon />, active: scrollZoomEnabled, run: () => setScrollZoomEnabled((current) => !current) },
+    { label: joinedPoints ? "Show points only" : "Join points", description: "Connect data points with lines", icon: <JoinDotsIcon />, active: joinedPoints, run: () => setJoinedPoints((current) => !current) },
+    { label: "x-axis scale", description: xFormat?.kind === "clock" ? "Clock column uses times of day" : "Multiply by a power of ten · exponent · Auto", icon: <TickAxesIcon />, disabled: xFormat?.kind === "clock", run: () => editAxisScale("x") },
+    { label: "y-axis scale", description: "Multiply by a power of ten · exponent · Auto", icon: <TickAxesIcon />, run: () => editAxisScale("y") },
+    { label: "Title", description: "Edit chart title in place", icon: <TitleIcon />, run: editTitle },
+    { label: "Title font size", description: "Adjust the title's font size", icon: <TitleIcon />, active: titleControlsOpen, run: () => setTitleControlsOpen((current) => !current) },
+    { label: "Axis labels", description: "Edit x and y labels and their font size", icon: <AxisLabelsIcon />, active: axisControlsOpen, run: () => setAxisControlsOpen((current) => !current) },
+    { label: "Legend", description: "Adjust legend font size", icon: <LegendIcon />, active: legendControlsOpen, run: () => setLegendControlsOpen((current) => !current) },
+    { label: "Font", description: "Choose the chart font family", icon: <FontIcon />, active: fontControlsOpen, run: () => setFontControlsOpen((current) => !current) },
+    { label: "Point size", description: "Adjust the size of data markers", icon: <PointSizeIcon />, active: pointSizeControlsOpen, run: () => setPointSizeControlsOpen((current) => !current) },
+    { label: "Ticks", description: "Set decimal places and tick font sizes", icon: <TickAxesIcon />, active: tickControlsOpen, run: () => setTickControlsOpen((current) => !current) },
+    { label: isMatplotlib ? "Switch all charts to the Chart.js style" : "Switch all charts to the matplotlib style", description: "Change the shared chart style", icon: <StyleIcon />, run: () => setChartStyle(isMatplotlib ? "chartjs" : "matplotlib") },
+    { label: colorMode === "dark" ? "Switch this chart to bright mode" : "Switch this chart to dark mode", description: "Change this chart's lighting", icon: <ThemeIcon />, run: () => setColorMode((current) => current === "dark" ? "light" : "dark") },
+    { label: "Save options", description: "High quality and white background for export", icon: <SaveIcon />, active: saveControlsOpen, run: () => setSaveControlsOpen((current) => !current) },
+    { label: "Save PNG", description: "Download the chart as an image", icon: <SaveIcon />, run: handleSave },
+    { label: "Save SVG", description: "Download a vector figure", icon: <SaveIcon />, run: handleSaveSvg },
+    { label: "Save PDF", description: "Download a publication-ready figure", icon: <SaveIcon />, run: handleSavePdf },
+  ];
 
   return (
     <div
@@ -920,6 +939,19 @@ function InteractiveScatterChartInner({
           plugins={[matplotlibFrame, axisLabelTargets]}
           ref={chartRef}
         />
+        <button type="button" aria-label={chartTitle ? "Edit chart title" : "Add chart title"} className={chartTitle ? "interactiveChart__axisLabelTarget" : "interactiveChart__addTitle"} style={chartTitle ? titleArea ?? undefined : undefined} onPointerDown={(event) => event.stopPropagation()} onClick={editTitle}>{chartTitle ? null : "Add title"}</button>
+        {(["x", "y"] as const).map((axis) => tickAreas[axis] && !(axis === "x" && xFormat?.kind === "clock") ? (
+          <button
+            key={`ticks-${axis}`}
+            ref={(element) => { tickTargetsRef.current[axis] = element; }}
+            type="button"
+            aria-label={`Edit ${axis}-axis scale`}
+            title="Click to scale · drag to pan"
+            className="interactiveChart__tickTarget"
+            style={tickAreas[axis]}
+            onClick={(event) => { if (event.detail === 0) editAxisScale(axis); }}
+          />
+        ) : null)}
         {(["x", "y"] as const).map((axis) => axisLabelAreas[axis] ? (
           <button
             key={axis}
@@ -932,152 +964,52 @@ function InteractiveScatterChartInner({
             onClick={() => editAxisLabel(axis)}
           />
         ) : null)}
+        {(["x", "y"] as const).map((axis) => scaleAreas[axis] ? (
+          <button key={`scale-${axis}`} type="button" aria-label={`Edit ${axis}-axis scale factor`} title={`×10^${axis === "x" ? xScaleExponent : yScaleExponent}`} className="interactiveChart__axisLabelTarget" style={scaleAreas[axis]} onPointerDown={(event) => event.stopPropagation()} onClick={() => editAxisScale(axis)} />
+        ) : null)}
+        {inlineEditing ? (
+          <InlineChartText
+            key={inlineEditing.kind}
+            kind={inlineEditing.kind}
+            value={inlineEditing.kind === "title" ? chartTitle : inlineEditing.kind === "x" ? xAxisLabel : yAxisLabel}
+            bounds={(inlineEditing.kind === "title" ? titleArea : axisLabelAreas[inlineEditing.kind]) ?? inlineEditing.bounds}
+            fontFamily={fontFamily}
+            fontSize={inlineEditing.kind === "title" ? chartTitleFontSize : axisLabelFontSize}
+            onChange={(value) => { if (inlineEditing.kind === "title") setChartTitle(value); else if (inlineEditing.kind === "x") setXAxisLabel(value); else setYAxisLabel(value); }}
+            onFinish={() => setInlineEditing(null)}
+            onCancel={() => { if (inlineEditing.kind === "title") setChartTitle(inlineEditing.original); else if (inlineEditing.kind === "x") setXAxisLabel(inlineEditing.original); else setYAxisLabel(inlineEditing.original); setInlineEditing(null); }}
+          />
+        ) : null}
         {selectionStyle ? (
           <div
             className={`interactiveChart__selection interactiveChart__selection--${dragSelection?.axis}`}
             style={selectionStyle}
           />
         ) : null}
+        {scaleEditorAxis ? (
+          <AxisScaleEditor
+            key={scaleEditorAxis}
+            axis={scaleEditorAxis}
+            exponent={scaleEditorAxis === "x" ? xScaleExponent : yScaleExponent}
+            automatic={scaleEditorAxis === "x" ? xScaleAutomatic : yScaleAutomatic}
+            sample={scaleSamples[scaleEditorAxis]}
+            onChange={(exponent) => {
+              if (scaleEditorAxis === "x") { setXScaleAutomatic(exponent === null); if (exponent !== null) setXTickExponent(exponent); }
+              else { setYScaleAutomatic(exponent === null); if (exponent !== null) setYTickExponent(exponent); }
+            }}
+            onClose={closeScaleEditor}
+          />
+        ) : null}
       </div>
 
       <div className="interactiveChart__footer">
-        <button
-          aria-label="Reset zoom"
-          className="interactiveChart__iconButton"
-          onClick={() => {
-            setViewport(baseBounds);
-            setDragSelection(null);
-          }}
-          title="Reset zoom"
-          type="button"
-        >
-          <SignIcon>
-            <ResetZoomIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label="Zoom in"
-          className="interactiveChart__iconButton"
-          onClick={() => zoomBoth(0.8)}
-          title="Zoom in"
-          type="button"
-        >
-          <SignIcon>
-            <ZoomInIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label="Zoom out"
-          className="interactiveChart__iconButton"
-          onClick={() => zoomBoth(1.25)}
-          title="Zoom out"
-          type="button"
-        >
-          <SignIcon>
-            <ZoomOutIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label={
-            scrollZoomEnabled ? "Disable scroll zoom" : "Enable scroll zoom"
-          }
-          aria-pressed={scrollZoomEnabled}
-          className={`interactiveChart__iconButton ${scrollZoomEnabled ? "is-active" : ""}`}
-          onClick={() => setScrollZoomEnabled((current) => !current)}
-          title={scrollZoomEnabled ? "Scroll zoom on" : "Scroll zoom off"}
-          type="button"
-        >
-          <SignIcon>
-            <ScrollIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label={joinedPoints ? "Show points only" : "Join points"}
-          aria-pressed={joinedPoints}
-          className={`interactiveChart__iconButton interactiveChart__iconButton--join ${joinedPoints ? "is-joined" : ""}`}
-          onClick={() => setJoinedPoints((current) => !current)}
-          title={joinedPoints ? "Lines on" : "Lines off"}
-          type="button"
-        >
-          <SignIcon>
-            <JoinDotsIcon />
-          </SignIcon>
-        </button>
-        <span aria-hidden="true" className="interactiveChart__footerDivider" />
-        <button
-          aria-expanded={customizeMenuOpen}
-          aria-label={
-            customizeMenuOpen ? "Hide customize menu" : "Show customize menu"
-          }
-          className={`interactiveChart__iconButton interactiveChart__iconButton--customize ${customizeMenuOpen || anyCustomizeControlOpen ? "is-active" : ""}`}
-          onClick={() => setCustomizeMenuOpen((current) => !current)}
-          title="Customize"
-          type="button"
-        >
-          <SignIcon>
-            <CustomizeIcon />
-          </SignIcon>
-        </button>
-        <span aria-hidden="true" className="interactiveChart__footerDivider" />
-        {/* one click flips every chart on the page between the two looks */}
-        <button
-          aria-label={
-            isMatplotlib
-              ? "Switch all charts to the Chart.js style"
-              : "Switch all charts to the matplotlib style"
-          }
-          aria-pressed={isMatplotlib}
-          className={`interactiveChart__iconButton ${isMatplotlib ? "is-active" : ""}`}
-          onClick={() => setChartStyle(isMatplotlib ? "chartjs" : "matplotlib")}
-          title={
-            isMatplotlib
-              ? `${CHART_STYLE_LABELS.matplotlib} style (all charts)`
-              : `${CHART_STYLE_LABELS.chartjs} style (all charts)`
-          }
-          type="button"
-        >
-          <SignIcon>
-            <StyleIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label={
-            colorMode === "dark"
-              ? "Switch this chart to bright mode"
-              : "Switch this chart to dark mode"
-          }
-          aria-pressed={colorMode === "dark"}
-          className={`interactiveChart__iconButton interactiveChart__iconButton--theme ${colorMode === "dark" ? "is-dark" : ""}`}
-          onClick={() =>
-            setColorMode((current) => (current === "dark" ? "light" : "dark"))
-          }
-          title={colorMode === "dark" ? "Bright mode" : "Dark mode"}
-          type="button"
-        >
-          <SignIcon>
-            <ThemeIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label={
-            saveControlsOpen ? "Hide save options" : "Show save options"
-          }
-          aria-pressed={saveControlsOpen}
-          className={`interactiveChart__iconButton interactiveChart__iconButton--save ${saveControlsOpen ? "is-open" : ""}`}
-          onClick={() => setSaveControlsOpen((current) => !current)}
-          title="Save"
-          type="button"
-        >
-          <SignIcon>
-            <SaveIcon />
-          </SignIcon>
-        </button>
-        <span aria-hidden="true" className="interactiveChart__footerDivider" />
+        <ChartFeatures features={features} />
         <ChartInfo
           hints={[
             {
               text: <><strong>Click an axis label</strong> to edit it.</>,
             },
+            { text: <><strong>Click ticks</strong> to scale an axis; <strong>drag ticks</strong> to pan.</> },
             {
               gesture: <DragGesture axis="x" />,
               text: <><strong>Drag</strong>: horizontal windowing.</>,
@@ -1098,77 +1030,6 @@ function InteractiveScatterChartInner({
           title="Windowing"
         />
       </div>
-
-      {customizeMenuOpen ? (
-        <div className="interactiveChart__customizeMenu">
-          <button
-            aria-pressed={pointSizeControlsOpen}
-            className={`interactiveChart__customizeMenuItem ${pointSizeControlsOpen ? "is-active" : ""}`}
-            onClick={() => setPointSizeControlsOpen((current) => !current)}
-            type="button"
-          >
-            <SignIcon>
-              <PointSizeIcon />
-            </SignIcon>
-            <span>Point size</span>
-          </button>
-          <button
-            aria-pressed={fontControlsOpen}
-            className={`interactiveChart__customizeMenuItem ${fontControlsOpen ? "is-active" : ""}`}
-            onClick={() => setFontControlsOpen((current) => !current)}
-            type="button"
-          >
-            <SignIcon>
-              <FontIcon />
-            </SignIcon>
-            <span>Font</span>
-          </button>
-          <button
-            aria-pressed={titleControlsOpen}
-            className={`interactiveChart__customizeMenuItem ${titleControlsOpen ? "is-active" : ""}`}
-            onClick={() => setTitleControlsOpen((current) => !current)}
-            type="button"
-          >
-            <SignIcon>
-              <TitleIcon />
-            </SignIcon>
-            <span>Title</span>
-          </button>
-          <button
-            aria-pressed={axisControlsOpen}
-            className={`interactiveChart__customizeMenuItem ${axisControlsOpen ? "is-active" : ""}`}
-            onClick={() => setAxisControlsOpen((current) => !current)}
-            type="button"
-          >
-            <SignIcon>
-              <AxisLabelsIcon />
-            </SignIcon>
-            <span>Axis labels</span>
-          </button>
-          <button
-            aria-pressed={legendControlsOpen}
-            className={`interactiveChart__customizeMenuItem ${legendControlsOpen ? "is-active" : ""}`}
-            onClick={() => setLegendControlsOpen((current) => !current)}
-            type="button"
-          >
-            <SignIcon>
-              <LegendIcon />
-            </SignIcon>
-            <span>Legend</span>
-          </button>
-          <button
-            aria-pressed={tickControlsOpen}
-            className={`interactiveChart__customizeMenuItem ${tickControlsOpen ? "is-active" : ""}`}
-            onClick={() => setTickControlsOpen((current) => !current)}
-            type="button"
-          >
-            <SignIcon>
-              <TickAxesIcon />
-            </SignIcon>
-            <span>Ticks</span>
-          </button>
-        </div>
-      ) : null}
 
       {pointSizeControlsOpen ? (
         <div className="interactiveChart__sliderBar">
@@ -1247,7 +1108,6 @@ function InteractiveScatterChartInner({
               className="interactiveChart__textInput"
               onChange={(event) => setXAxisLabel(event.target.value)}
               aria-label="x-axis label"
-              ref={xAxisInputRef}
               placeholder="λ_0 (nm)"
               title="^ sup · _ sub · {} group"
               type="text"
@@ -1260,7 +1120,6 @@ function InteractiveScatterChartInner({
               className="interactiveChart__textInput"
               onChange={(event) => setYAxisLabel(event.target.value)}
               aria-label="y-axis label"
-              ref={yAxisInputRef}
               placeholder="|E|^2 (a.u.)"
               title="^ sup · _ sub · {} group"
               type="text"
@@ -1307,21 +1166,9 @@ function InteractiveScatterChartInner({
 
       {tickControlsOpen ? (
         <div className="interactiveChart__editorBar">
-          <label className="interactiveChart__fieldRow">
-            <span>
-              <i>x</i>: 10<sup>x</sup>
-            </span>
-            <input
-              className="interactiveChart__textInput interactiveChart__textInput--mono"
-              inputMode="numeric"
-              onChange={(event) =>
-                handleTickExponentChange("x", event.target.value)
-              }
-              step="1"
-              type="number"
-              value={xTickExponentDraft}
-            />
-          </label>
+          <button type="button" className="interactiveChart__applyButton" disabled={xFormat?.kind === "clock"} onClick={() => editAxisScale("x")}>
+            x-axis scale
+          </button>
           <label className="interactiveChart__fieldRow">
             <span>
               <i>x</i> decimals
@@ -1354,21 +1201,9 @@ function InteractiveScatterChartInner({
             type="range"
             value={xTickFontSize}
           />
-          <label className="interactiveChart__fieldRow">
-            <span>
-              <i>y</i>: 10<sup>x</sup>
-            </span>
-            <input
-              className="interactiveChart__textInput interactiveChart__textInput--mono"
-              inputMode="numeric"
-              onChange={(event) =>
-                handleTickExponentChange("y", event.target.value)
-              }
-              step="1"
-              type="number"
-              value={yTickExponentDraft}
-            />
-          </label>
+          <button type="button" className="interactiveChart__applyButton" disabled={false} onClick={() => editAxisScale("y")}>
+            y-axis scale
+          </button>
           <label className="interactiveChart__fieldRow">
             <span>
               <i>y</i> decimals
