@@ -5,6 +5,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { memo, useMemo } from "react";
 
 import { connectionCurve, connectionRouteHandle } from "@/components/builder/connection-geometry";
+import { useLabelObstaclePath } from "@/components/builder/tabletop-labels";
 import { CONNECTION_KINDS, type BuilderComponent, type Connection } from "@/components/builder/types";
 
 /** how much wider than the drawn tube a click may land and still pick it, mm */
@@ -36,6 +37,9 @@ export const ConnectionPath = memo(function ConnectionPath({
   const curve = useMemo(() => (from && to ? connectionCurve(from, to, kind, connection.routeOffsetMm) : null), [from, to, kind, connection.routeOffsetMm]);
   const handle = useMemo(() => from && to ? connectionRouteHandle(from, to, kind, connection.routeOffsetMm) : null, [from, to, kind, connection.routeOffsetMm]);
   const middle = useMemo(() => curve?.getPointAt(0.5), [curve]);
+  // enough points that a gentle bend stays within a few pixels of the drawn tube
+  const run = useMemo(() => curve?.getSpacedPoints(24) ?? null, [curve]);
+  useLabelObstaclePath(run);
   if (!curve || !middle) return null;
 
   const { radius } = CONNECTION_KINDS[kind];

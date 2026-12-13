@@ -5735,6 +5735,20 @@ html[data-theme] .builderCallout .builderLabel.is-callout {
   overflow: visible;
 }
 
+/* A long name wraps to two lines, then ends in an ellipsis; the label's title holds the whole
+   name. max-content, not the plate's width, sizes the text, as the layout sets the plate from it. */
+.builderCallout .builderLabel.is-callout > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  width: max-content;
+  max-width: calc(220px * var(--label-size, 1));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .builderCallout__shape {
   position: absolute;
   top: 0;
@@ -5775,6 +5789,12 @@ html[data-theme="station"] .builderCallout[data-corner="right"] .builderLabel.is
 
 html[data-theme="station"] .builderCallout__shape > path:first-of-type {
   stroke: none;
+}
+
+/* the sign's edge colour is drawn on the sign; off it, on the table, the leader takes the sign's own colour */
+html[data-theme="station"] .builderCallout__leader {
+  stroke: var(--callout-start);
+  stroke-width: calc(1.5px * var(--label-size, 1));
 }
 
 html[data-theme="station"] .builderCallout__marker {
