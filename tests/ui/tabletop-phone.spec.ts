@@ -91,3 +91,48 @@ test("two fingers twisting turn the view, even when the first lands on a part", 
   expect(await savedPositions(page)).toEqual(before);
   await expect(page.getByRole("button", { name: /^Undo/ })).toBeDisabled();
 });
+
+const BUTTONS = "button, [role=button], [role=menuitem]";
+
+/** Buttons whose hit area misses a point 20 px left, right, above or below their centre. */
+function smallTargets(page: Page) {
+  return page.evaluate((selector) => {
+    const missed: string[] = [];
+    for (const button of document.querySelectorAll(`.builderWorkspace :is(${selector})`)) {
+      if (button.closest(".builderHtmlLayer")) continue;
+      const rect = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      if (!rect.width || !rect.height || style.visibility === "hidden") continue;
+      const name = button.getAttribute("aria-label") ?? button.textContent?.trim().slice(0, 30) ?? button.className;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      // a button under another box (the sheet over the status strip) can't be tapped at all
+      if (!document.elementFromPoint(cx, cy)?.closest(selector)?.isSameNode(button)) continue;
+      for (const [dx, dy, side] of [[-20, 0, "left"], [20, 0, "right"], [0, -20, "above"], [0, 20, "below"]] as const) {
+        const x = cx + dx, y = cy + dy;
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        if (!document.elementFromPoint(x, y)?.closest(selector)) missed.push(`${name} (${side})`);
+      }
+    }
+    return missed;
+  }, BUTTONS);
+}
+
+test("every Tabletop button has a 44 px hit area on a touch screen", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const cdp = await context.newCDPSession(page);
+  const foot = await footOf(page, "L1");
+  await touch(cdp, "touchStart", [foot]);
+  await touch(cdp, "touchEnd", []);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
+  expect(await smallTargets(page), "buttons with a hit area under 44 px").toEqual([]);
+
+  await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
+  expect(await smallTargets(page), "buttons with a hit area under 44 px, inspector unfolded").toEqual([]);
+
+  await page.getByRole("button", { name: "Add", exact: true }).tap();
+  await expect(page.getByRole("menuitem", { name: /Part: Open the parts panel/ })).toBeVisible();
+  expect(await smallTargets(page), "buttons with a hit area under 44 px, + menu open").toEqual([]);
+});
