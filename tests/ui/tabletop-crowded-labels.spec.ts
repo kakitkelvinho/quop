@@ -7,9 +7,8 @@ const setup = JSON.parse(readFileSync("tests/ui/fixtures/crowded-bench.json", "u
 const BEAM_RGB = [255, 0, 255];
 setup.beams[0].color = "#ff00ff";
 
-// Not Station: its wider signs leave the last label on this bench no free spot on any ring, so it takes the least overlap.
-for (const theme of ["space", "blueprint"] as const) {
-  test(`${theme} labels on a crowded bench do not overlap${theme === "space" ? " or cover the Beam" : ""}`, async ({ page }) => {
+for (const theme of ["space", "station", "blueprint"] as const) {
+  test(`${theme} labels on a crowded bench do not overlap${theme === "space" ? ", cover the Beam or cover parts" : ""}`, async ({ page }, testInfo) => {
     test.setTimeout(90_000);
     await page.addInitScript(({ setup, theme }) => {
       localStorage.setItem("site-theme", theme);
@@ -51,7 +50,7 @@ for (const theme of ["space", "blueprint"] as const) {
     // Blueprint draws Beams and parts in one ink, so only Space's coloured Beam can be found by its pixels.
     if (theme !== "space") return;
     // The labels are HTML over the canvas, so the canvas still holds the Beam drawn under each of them.
-    const { covered, beamPixels } = await page.evaluate(({ rects, rgb }) => {
+    const { covered, beamPixels, onParts } = await page.evaluate(({ rects, rgb, dark }) => {
       const source = document.querySelector<HTMLCanvasElement>(".builderCanvasHost canvas")!;
       const box = source.getBoundingClientRect();
       const scale = source.width / box.width;
@@ -59,24 +58,33 @@ for (const theme of ["space", "blueprint"] as const) {
       copy.width = source.width; copy.height = source.height;
       const context = copy.getContext("2d")!;
       context.drawImage(source, 0, 0);
-      const beamPixelsIn = (x: number, y: number, width: number, height: number) => {
+      const pixelsIn = (x: number, y: number, width: number, height: number) => {
         const data = context.getImageData(x, y, width, height).data;
-        let beam = 0;
+        let beam = 0, part = 0;
         for (let index = 0; index < data.length; index += 4) {
-          if (Math.abs(data[index] - rgb[0]) < 60 && data[index + 1] < 90 && Math.abs(data[index + 2] - rgb[2]) < 60) beam += 1;
+          const [r, g, b] = [data[index], data[index + 1], data[index + 2]];
+          if (Math.abs(r - rgb[0]) < 60 && g < 90 && Math.abs(b - rgb[2]) < 60) beam += 1;
+          // the parts are grey and white; the Beam, fibres and lens glass are coloured
+          else if (Math.max(r, g, b) > 70 && Math.max(r, g, b) - Math.min(r, g, b) < 40) part += 1;
         }
-        return beam;
+        return { beam, part, area: data.length / 4 };
       };
-      const covered = rects.filter((rect) => {
+      const inside = rects.map((rect) => {
         // inset, so the Beam's glow along a label's edge does not count
         const x = Math.round((rect.x - box.left + 2) * scale), y = Math.round((rect.y - box.top + 2) * scale);
         const width = Math.round((rect.width - 4) * scale), height = Math.round((rect.height - 4) * scale);
-        return beamPixelsIn(x, y, width, height) > 4 * scale * scale;
-      }).map((rect) => rect.name);
-      return { covered, beamPixels: beamPixelsIn(0, 0, copy.width, copy.height) };
-    }, { rects, rgb: BEAM_RGB });
+        return { name: rect.name, ...pixelsIn(x, y, width, height) };
+      });
+      return {
+        covered: inside.filter((rect) => rect.beam > 4 * scale * scale).map((rect) => rect.name),
+        // Only Space by night has a black table, so grey and white pixels there are parts.
+        onParts: dark ? inside.filter((rect) => rect.part > 0.02 * rect.area).map((rect) => `${rect.name}: ${Math.round(100 * rect.part / rect.area)}%`) : [],
+        beamPixels: pixelsIn(0, 0, copy.width, copy.height).beam,
+      };
+    }, { rects, rgb: BEAM_RGB, dark: testInfo.project.name === "dark" });
     // the colour test finds the Beam at all, so an empty list below means something
     expect(beamPixels).toBeGreaterThan(500);
     expect(covered, "labels lying across the Beam").toEqual([]);
+    expect(onParts, "labels lying on parts").toEqual([]);
   });
 }

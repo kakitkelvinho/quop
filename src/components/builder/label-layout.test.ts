@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import fc from "fast-check";
-import { LABEL_RINGS_MM, labelRings, labelShape, layoutLabels, segmentInRect, type CirclePoint, type LabelAnchor, type LabelFoot, type LabelRect, type LabelSegment } from "./label-layout.ts";
+import { LABEL_RINGS_MM, LABEL_WEIGHTS, labelRings, labelShape, layoutLabels, segmentInRect, type CirclePoint, type LabelAnchor, type LabelFoot, type LabelRect, type LabelSegment } from "./label-layout.ts";
 
 const foot = { xMm: 0, zMm: 0, radiusMm: 14.5 };
 const anchor = (id: string, neighbours: LabelFoot[] = []): LabelAnchor => ({
@@ -265,6 +265,28 @@ test("when the 20 mm ring is blocked and a farther ring is clear, the label move
   const label = layoutLabels([{ ...a, obstacles: [block] }], { width: 800, height: 600 })[0];
   assert.equal(rectOverlap(label, block), 0);
   assert.ok(Math.abs(ringOf(label, a) - 45) < 1e-6);
+});
+
+test("when parts cover every ring spot, the label goes out to free space beyond them with a leader in to its foot", () => {
+  for (const style of ["space", "station", "blueprint"] as const) {
+    const a = ringAnchor("a", { x: 500, y: 350 }, [], { style });
+    const outerReachPx = 10 + Math.max(...LABEL_RINGS_MM) + a.width;
+    const parts = { x: 500 - outerReachPx, y: 350 - outerReachPx, width: 2 * outerReachPx, height: 2 * outerReachPx };
+    assert.ok(a.candidates.every((point) => {
+      const rect = { x: point.x >= a.foot.x ? point.x : point.x - a.width, y: point.y, width: a.width, height: a.height };
+      return rectOverlap(rect, parts) > 0;
+    }), "the parts cover every ring spot");
+    const label = layoutLabels([{ ...a, obstacles: [parts] }], { width: 1200, height: 900 })[0];
+    assert.equal(rectOverlap(label, parts), 0, style);
+    if (style === "blueprint") assert.ok(label.path.includes("L"));
+    else assert.ok(label.leaderPath, `${style} draws a leader to the foot`);
+  }
+});
+
+test("parts weigh as much as other names, Panels more and Beams less", () => {
+  assert.ok(LABEL_WEIGHTS.panel > LABEL_WEIGHTS.part);
+  assert.equal(LABEL_WEIGHTS.part, LABEL_WEIGHTS.label);
+  assert.ok(LABEL_WEIGHTS.label > LABEL_WEIGHTS.beam);
 });
 
 test("a label keeps to the nearest ring that is clear", () => {
