@@ -206,7 +206,61 @@ export type MatplotlibFrameOptions = {
   scale?: number;
   /** false paints only the labels, over Chart.js's own axes (the Chart.js style) */
   frame?: boolean;
+  exponents?: { x?: number; y?: number };
 };
+
+function percentBounds(chart: Chart, left: number, top: number, width: number, height: number) {
+  return { left: `${left / chart.width * 100}%`, top: `${top / chart.height * 100}%`, width: `${width / chart.width * 100}%`, height: `${height / chart.height * 100}%` };
+}
+
+export function axisTickBounds(chart: Chart, axis: "x" | "y") {
+  const scale = chart.scales[axis];
+  if (!scale) return null;
+  const font = toFont((scale.options as CartesianScaleOptions).ticks.font as Partial<FontSpec>);
+  const area = chart.chartArea;
+  if (axis === "x") return percentBounds(chart, area.left, area.bottom + 2, area.right - area.left, font.lineHeight + 8);
+  chart.ctx.save();
+  chart.ctx.font = font.string;
+  const width = Math.max(16, ...scale.ticks.map((tick) => chart.ctx.measureText(String(tick.label ?? "")).width)) + 12;
+  chart.ctx.restore();
+  return percentBounds(chart, area.left - width, area.top, width, area.bottom - area.top);
+}
+
+function scaleAnnotation(chart: Chart, axis: "x" | "y") {
+  const exponent = chart.options.plugins?.matplotlibFrame?.exponents?.[axis];
+  const scale = chart.scales[axis];
+  if (!scale || !exponent) return null;
+  const font = toFont((scale.options as CartesianScaleOptions).ticks.font as Partial<FontSpec>);
+  const label = `×10^{${exponent}}`;
+  const factor = chart.options.plugins?.matplotlibFrame?.scale ?? 1;
+  chart.ctx.save();
+  chart.ctx.font = font.string;
+  const width = chart.ctx.measureText(plainLabel(label)).width + 8 * factor;
+  chart.ctx.restore();
+  const title = (scale.options as CartesianScaleOptions).title;
+  const titleFont = toFont(title.font as Partial<FontSpec>);
+  const padding = toPadding(title.padding as number | TRBL);
+  const x = axis === "x" ? chart.chartArea.right - width / 2 : scale.left + width / 2;
+  const y = axis === "x" ? scale.bottom - titleFont.lineHeight / 2 - padding.bottom : chart.chartArea.top - font.lineHeight * 0.65;
+  return { label, font, x, y, bounds: percentBounds(chart, x - width / 2, y - font.lineHeight / 2 - 4 * factor, width, font.lineHeight + 8 * factor) };
+}
+
+export function scaleAnnotationBounds(chart: Chart, axis: "x" | "y") {
+  return scaleAnnotation(chart, axis)?.bounds ?? null;
+}
+
+export function chartTitleBounds(chart: Chart) {
+  const title = chart.options.plugins?.title;
+  const block = (chart as Chart & { titleBlock?: { left: number; right: number; top: number } }).titleBlock;
+  if (!title || !title.display || !block) return null;
+  const font = toFont(title.font as Partial<FontSpec>);
+  const padding = toPadding(title.padding as number | TRBL);
+  chart.ctx.save();
+  chart.ctx.font = font.string;
+  const width = chart.ctx.measureText(String(title.text)).width + 12;
+  chart.ctx.restore();
+  return percentBounds(chart, (block.left + block.right - width) / 2, block.top + padding.top - 4, width, font.lineHeight + 8);
+}
 
 export function axisLabelBounds(chart: Chart, axis: "x" | "y") {
   const scale = chart.scales[axis];
@@ -288,6 +342,14 @@ export const matplotlibFrame: Plugin<"scatter", MatplotlibFrameOptions> = {
         ctx.rotate(-Math.PI / 2);
       }
       drawRuns(ctx, parseLabelMarkup(label), font.family, font.size, options.colors.text);
+      ctx.restore();
+    }
+    for (const axis of ["x", "y"] as const) {
+      const annotation = scaleAnnotation(chart, axis);
+      if (!annotation) continue;
+      ctx.save();
+      ctx.translate(annotation.x, annotation.y);
+      drawRuns(ctx, parseLabelMarkup(annotation.label), annotation.font.family, annotation.font.size, options.colors.text);
       ctx.restore();
     }
     ctx.restore();

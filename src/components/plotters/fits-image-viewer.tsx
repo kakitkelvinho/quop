@@ -49,7 +49,8 @@ import {
 } from "@/components/plotters/chart-icons";
 import { ChartInfo, ToolGesture } from "@/components/plotters/chart-info";
 import { titleFromFileName } from "@/components/plotters/figure-spec";
-import { SignIcon } from "@/components/sign-icon";
+import { ChartFeatures, type ChartFeature } from "./chart-features";
+import { EditableFigureText } from "./inline-chart-text";
 import { useNumberDraft } from "@/components/use-number-draft";
 
 // three.js loads only once someone opens the Surface view
@@ -846,6 +847,19 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
     [sliceSeries],
   );
 
+  const features: ChartFeature[] = [
+    { label: isSurface ? "Show the Image view" : "Show the Surface view", description: "Draw the frame as an image or a 3D surface", icon: <SurfaceIcon />, disabled: !canShowSurface, run: () => { setViewMode(isSurface ? "image" : "surface"); setHoverSample(null); setDragSelection(null); } },
+    { label: "Reset zoom", description: "Restore the full frame", icon: <ResetZoomIcon />, active: isZoomed, disabled: isSurface, run: () => { setViewport(baseViewport); setDragSelection(null); } },
+    { label: "Zoom in", description: "Narrow the image viewport", icon: <ZoomInIcon />, disabled: isSurface, run: () => zoomStep(0.8) },
+    { label: "Zoom out", description: "Widen the image viewport", icon: <ZoomOutIcon />, disabled: isSurface, run: () => zoomStep(1.25) },
+    { label: "Title", description: "Edit chart title and font size", icon: <TitleIcon />, active: titleControlsOpen, run: () => setTitleControlsOpen((current) => !current) },
+    { label: "Axis labels", description: "Edit x and y labels and font size", icon: <AxisLabelsIcon />, active: axisControlsOpen, run: () => setAxisControlsOpen((current) => !current) },
+    { label: "Pixel aspect", description: "Adjust how tall pixels are drawn", icon: <AspectIcon />, active: aspectControlsOpen, run: () => setAspectControlsOpen((current) => !current) },
+    { label: "Slice tools", description: "Plot one row or column as a profile", icon: <SliceIcon />, active: sliceControlsOpen, run: () => setSliceControlsOpen((current) => !current) },
+    { label: "Save options", description: "High quality and white background for PNG export", icon: <SaveIcon />, active: saveControlsOpen, run: () => setSaveControlsOpen((current) => !current) },
+    { label: "Save PNG", description: "Download the current image or surface", icon: <SaveIcon />, run: handleSave },
+  ];
+
   return (
     <div className="fitsImageFrame">
       <div className="fitsImageFigure" ref={figureRef}>
@@ -855,7 +869,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
             ref={titleRef}
             style={{ fontSize: `${chartTitleFontSize}px` }}
           >
-            {chartTitle}
+            <EditableFigureText label="image title" value={chartTitle} onChange={setChartTitle} />
           </div>
         ) : null}
         <div className="fitsImageFigure__body">
@@ -865,7 +879,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
           ) : yAxisLabel ? (
             <div className="fitsImageFigure__axis fitsImageFigure__axis--y" ref={yAxisRef}>
               <span className="fitsImageFigure__axisLabel fitsImageFigure__axisLabel--y" style={{ fontSize: `${axisLabelFontSize}px` }}>
-                {yAxisLabel}
+                <EditableFigureText label="image y-axis label" value={yAxisLabel} onChange={setYAxisLabel} />
               </span>
             </div>
           ) : null}
@@ -982,139 +996,13 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
             ref={xAxisRef}
             style={{ fontSize: `${axisLabelFontSize}px` }}
           >
-            {xAxisLabel}
+            <EditableFigureText label="image x-axis label" value={xAxisLabel} onChange={setXAxisLabel} />
           </div>
         ) : null}
       </div>
 
       <div className="interactiveChart__footer">
-        <button
-          aria-label={isSurface ? "Show the Image view" : "Show the Surface view"}
-          aria-pressed={isSurface}
-          className={`interactiveChart__iconButton ${isSurface ? "is-active" : ""}`}
-          disabled={!canShowSurface}
-          onClick={() => {
-            setViewMode(isSurface ? "image" : "surface");
-            setHoverSample(null);
-            setDragSelection(null);
-          }}
-          title={
-            canShowSurface
-              ? isSurface
-                ? "Image view"
-                : "Surface view (3D)"
-              : "The Surface view needs a frame of at least 2 × 2 pixels"
-          }
-          type="button"
-        >
-          <SignIcon>
-            <SurfaceIcon />
-          </SignIcon>
-        </button>
-        <span aria-hidden="true" className="interactiveChart__footerDivider" />
-        {isSurface ? null : (
-        <>
-        <button
-          aria-label="Reset zoom"
-          className={`interactiveChart__iconButton ${isZoomed ? "is-active" : ""}`}
-          onClick={() => {
-            setViewport(baseViewport);
-            setDragSelection(null);
-          }}
-          title="Reset zoom"
-          type="button"
-        >
-          <SignIcon>
-            <ResetZoomIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label="Zoom in"
-          className="interactiveChart__iconButton"
-          onClick={() => zoomStep(0.8)}
-          title="Zoom in"
-          type="button"
-        >
-          <SignIcon>
-            <ZoomInIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label="Zoom out"
-          className="interactiveChart__iconButton"
-          onClick={() => zoomStep(1.25)}
-          title="Zoom out"
-          type="button"
-        >
-          <SignIcon>
-            <ZoomOutIcon />
-          </SignIcon>
-        </button>
-        <span aria-hidden="true" className="interactiveChart__footerDivider" />
-        </>
-        )}
-        <button
-          aria-label={titleControlsOpen ? "Hide title editor" : "Show title editor"}
-          aria-pressed={titleControlsOpen}
-          className={`interactiveChart__iconButton interactiveChart__iconButton--title ${titleControlsOpen ? "is-open" : ""}`}
-          onClick={() => setTitleControlsOpen((current) => !current)}
-          title="Title"
-          type="button"
-        >
-          <SignIcon>
-            <TitleIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label={axisControlsOpen ? "Hide axis label editor" : "Show axis label editor"}
-          aria-pressed={axisControlsOpen}
-          className={`interactiveChart__iconButton interactiveChart__iconButton--axis ${axisControlsOpen ? "is-open" : ""}`}
-          onClick={() => setAxisControlsOpen((current) => !current)}
-          title="Axis labels"
-          type="button"
-        >
-          <SignIcon>
-            <AxisLabelsIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label={aspectControlsOpen ? "Hide pixel aspect controls" : "Show pixel aspect controls"}
-          aria-pressed={aspectControlsOpen}
-          className={`interactiveChart__iconButton interactiveChart__iconButton--aspect ${aspectControlsOpen ? "is-open" : ""}`}
-          onClick={() => setAspectControlsOpen((current) => !current)}
-          title="Pixel aspect"
-          type="button"
-        >
-          <SignIcon>
-            <AspectIcon />
-          </SignIcon>
-        </button>
-        <button
-          aria-label={sliceControlsOpen ? "Hide slice tools" : "Show slice tools"}
-          aria-pressed={sliceControlsOpen}
-          className={`interactiveChart__iconButton interactiveChart__iconButton--slice ${sliceControlsOpen ? "is-open" : ""}`}
-          onClick={() => setSliceControlsOpen((current) => !current)}
-          title="Slice tools"
-          type="button"
-        >
-          <SignIcon>
-            <SliceIcon />
-          </SignIcon>
-        </button>
-        <span aria-hidden="true" className="interactiveChart__footerDivider" />
-        <button
-          aria-label={saveControlsOpen ? "Hide save options" : "Show save options"}
-          aria-pressed={saveControlsOpen}
-          className={`interactiveChart__iconButton interactiveChart__iconButton--save ${saveControlsOpen ? "is-open" : ""}`}
-          onClick={() => setSaveControlsOpen((current) => !current)}
-          title="Save"
-          type="button"
-        >
-          <SignIcon>
-            <SaveIcon />
-          </SignIcon>
-        </button>
-        <span aria-hidden="true" className="interactiveChart__footerDivider" />
+        <ChartFeatures features={features} />
         <ChartInfo
           hints={
             isSurface
