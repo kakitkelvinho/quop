@@ -92,6 +92,51 @@ test("two fingers twisting turn the view, even when the first lands on a part", 
   await expect(page.getByRole("button", { name: /^Undo/ })).toBeDisabled();
 });
 
+const BUTTONS = "button, [role=button], [role=menuitem]";
+
+/** Buttons whose hit area misses a point 20 px left, right, above or below their centre. */
+function smallTargets(page: Page) {
+  return page.evaluate((selector) => {
+    const missed: string[] = [];
+    for (const button of document.querySelectorAll(`.builderWorkspace :is(${selector})`)) {
+      if (button.closest(".builderHtmlLayer")) continue;
+      const rect = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      if (!rect.width || !rect.height || style.visibility === "hidden") continue;
+      const name = button.getAttribute("aria-label") ?? button.textContent?.trim().slice(0, 30) ?? button.className;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      // a button under another box (the sheet over the status strip) can't be tapped at all
+      if (!document.elementFromPoint(cx, cy)?.closest(selector)?.isSameNode(button)) continue;
+      for (const [dx, dy, side] of [[-20, 0, "left"], [20, 0, "right"], [0, -20, "above"], [0, 20, "below"]] as const) {
+        const x = cx + dx, y = cy + dy;
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        if (!document.elementFromPoint(x, y)?.closest(selector)) missed.push(`${name} (${side})`);
+      }
+    }
+    return missed;
+  }, BUTTONS);
+}
+
+test("every Tabletop button has a 44 px hit area on a touch screen", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const cdp = await context.newCDPSession(page);
+  const foot = await footOf(page, "L1");
+  await touch(cdp, "touchStart", [foot]);
+  await touch(cdp, "touchEnd", []);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
+  expect(await smallTargets(page), "buttons with a hit area under 44 px").toEqual([]);
+
+  await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
+  expect(await smallTargets(page), "buttons with a hit area under 44 px, inspector unfolded").toEqual([]);
+
+  await page.getByRole("button", { name: "Add", exact: true }).tap();
+  await expect(page.getByRole("menuitem", { name: /Part: Open the parts panel/ })).toBeVisible();
+  expect(await smallTargets(page), "buttons with a hit area under 44 px, + menu open").toEqual([]);
+});
+
 test.describe("a landscape phone", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
@@ -126,6 +171,80 @@ test.describe("a landscape phone", () => {
 
     await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
     await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
+  });
+});
+
+type SceneComponent = { id: string; type: string; label: string; position: number[]; orientation: number[] };
+
+async function openSceneOnPhone(page: Page, components: SceneComponent[]) {
+  await page.addInitScript(([key, parts]) => {
+    localStorage.setItem(key as string, JSON.stringify({ version: 23, components: parts, beams: [], connections: [], frames: [], groups: [] }));
+  }, [SCENE_KEY, components] as const);
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await page.getByRole("button", { name: "Camera", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+}
+
+const savedOrientations = (page: Page) =>
+  page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).components.map((part: { orientation: number[] }) => part.orientation), SCENE_KEY);
+
+async function tapPart(page: Page, context: import("@playwright/test").BrowserContext, name: string) {
+  const cdp = await context.newCDPSession(page);
+  const foot = await footOf(page, name);
+  await touch(cdp, "touchStart", [foot]);
+  await touch(cdp, "touchEnd", []);
+}
+
+const LASER: SceneComponent = { id: "laser", type: "laser-source", label: "Laser", position: [-150, 100, 0], orientation: [0, 0, 0, 1] };
+
+test("the folded head turns a part without unfolding", async ({ page, context }) => {
+  await openSceneOnPhone(page, [LASER, { id: "l1", type: "lens", label: "L1", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
+  const before = await savedOrientations(page);
+  await tapPart(page, context, "L1");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  await inspector.getByRole("button", { name: /^Rotate \+15°/ }).tap();
+  await expect.poll(async () => (await savedOrientations(page))[1]).not.toEqual(before[1]);
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  // a lens has no Reflection section, so no Flip
+  await expect(inspector.getByRole("button", { name: /^Flip|^Step turn/ })).toHaveCount(0);
+
+  // unfolded, the head's buttons give way to the ones in Placement: one Rotate +15° shows
+  await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
+  await expect(inspector.getByRole("button", { name: /^Rotate \+15°/ })).toHaveCount(1);
+});
+
+test("the folded head flips a mirror", async ({ page, context }) => {
+  await openSceneOnPhone(page, [LASER, { id: "m1", type: "mirror-mount", label: "M1", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
+  const before = await savedOrientations(page);
+  await tapPart(page, context, "M1");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("heading", { name: "Mirror", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  await inspector.getByRole("button", { name: "Flip (F)" }).tap();
+  await expect.poll(async () => (await savedOrientations(page))[1]).not.toEqual(before[1]);
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+});
+
+test.describe("a 375 px phone", () => {
+  test.use({ viewport: { width: 375, height: 664 } });
+
+  test("the folded head of a long-named part stays on one line", async ({ page, context }) => {
+    await openSceneOnPhone(page, [LASER, { id: "fc", type: "fiber-collimator", label: "FC", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
+    await tapPart(page, context, "FC");
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    await expect(inspector.getByRole("heading", { name: "Fibre collimator", exact: true })).toBeVisible();
+    await expect(inspector.getByRole("button", { name: /^Rotate \+15°/ })).toBeVisible();
+    const head = await inspector.locator(".builderInspector__head").evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      height: element.getBoundingClientRect().height,
+    }));
+    expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
+    expect(head.height).toBeLessThan(48);
   });
 });
 

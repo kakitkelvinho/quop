@@ -110,3 +110,9 @@ test("a waveplate keeps its fast axis in Optics and rotation preserves its setti
     return toYawPitchRollDeg(orientation).rollDeg;
   }).toBeCloseTo(90);
 });
+
+test("the desktop inspector's head has no turning buttons of its own", async ({ page }) => {
+  await openInspector(page);
+  await expect(page.locator(".builderInspector__headTurn")).toBeHidden();
+  await expect(page.locator(".builderInspector").getByRole("button", { name: /^Rotate \+15°/ })).toHaveCount(1);
+});
