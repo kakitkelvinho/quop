@@ -4531,6 +4531,24 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   }
 }
 
+/* On a touch screen every Tabletop button has a hit area of at least 44px (Apple asks 44pt,
+   Material 48dp), though its plate, icon and gaps keep their size. A transparent ::after grows
+   the hit area; its inset is negative only on the axis where the button is shorter than 44px.
+   :where() keeps the rule at zero specificity, so a button that is position: absolute (the
+   close button, the grip) stays so. The 3D labels are not buttons to size up: they sit in
+   the table's own space. Hit areas of close neighbours overlap; a tap between two goes to one. */
+@media (pointer: coarse) {
+  :where(.builderWorkspace :is(button, [role="button"], [role="menuitem"]):not(.builderHtmlLayer *)) {
+    position: relative;
+  }
+
+  :where(.builderWorkspace :is(button, [role="button"], [role="menuitem"]):not(.builderHtmlLayer *))::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
+}
+
 .builderBeamRow__dot {
   flex: none;
   width: 0.6rem;
@@ -7168,3 +7186,21 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   }
 }
 
+/* The grip is the sheet's top edge, which clips a pseudo-element, so on a touch screen it has a
+   real 44px height. The phone sheet is anchored to its bottom edge, so it grows upward and the
+   head stays where it was; the chevron stays at the foot of the grip, next to the head. */
+@media (pointer: coarse) {
+  .builderHud__sheetGrip {
+    height: 44px;
+    align-content: end;
+    padding-bottom: 0.2rem;
+  }
+
+  .builderHud__inspector:has(.builderHud__sheetGrip) > .builderHud__close {
+    top: calc(44px + 0.15rem);
+  }
+
+  .builderHud__inspector.builderPanel:has(.builderHud__sheetGrip) > .builderHud__close {
+    top: calc(30px + 0.55rem + 44px + 0.15rem);
+  }
+}
