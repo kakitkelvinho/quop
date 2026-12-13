@@ -15,7 +15,7 @@ const FLOOR_ARROW_OPACITY = 0.88;
 
 type FloorArrowMeshProps = {
   arrow: FloorArrow;
-  /** the palette's marker ink, the same for every Beam */
+  /** its laser's marker (markerInk), or the theme's plain marker in Blueprint, where everything is one ink, and for the Beam being drawn */
   ink: string;
   /** × the arrow's own opacity: a Beam faded with its parts fades its arrow by the same factor */
   fade?: number;

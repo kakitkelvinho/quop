@@ -74,7 +74,7 @@ import { ConnectionPath } from "@/components/builder/connection-path";
 import { FrameDraft, FrameMesh } from "@/components/builder/frame-mesh";
 import HoleGrid from "@/components/builder/hole-grid";
 import { FloorArrowMesh } from "@/components/builder/floor-arrow-mesh";
-import { placeFloorArrows, type FloorLeg } from "@/components/builder/floor-arrows";
+import { markerInk, placeFloorArrows, type FloorLeg } from "@/components/builder/floor-arrows";
 import { isBeamDrawn, isBeamFaded, isConnectionDrawn, isFrameDrawn, visibility } from "@/components/builder/groups";
 import type { FrameGrip } from "@/components/builder/frame-reshape";
 import {
@@ -1485,22 +1485,24 @@ export default function BuilderCanvas({
   const matchedDrawnBeamIds = useMemo(() => new Set(routes.flatMap((route) => route.beam ? [route.beam.id] : [])), [routes]);
   // one list for every drawn Beam, so light running back along another Beam's line steps aside from its arrow too
   const floorArrows = useMemo(() => {
-    const legs: (FloorLeg & { key: string; fade: number })[] = [];
-    const add = (key: string, points: Vec3[], fade: number) => {
+    const legs: (FloorLeg & { key: string; fade: number; color?: string })[] = [];
+    const add = (key: string, points: Vec3[], fade: number, color?: string) => {
       for (let index = 1; index < points.length; index += 1) {
-        legs.push({ key: `${key}-${index}`, fromMm: points[index - 1], toMm: points[index], fade });
+        legs.push({ key: `${key}-${index}`, fromMm: points[index - 1], toMm: points[index], fade, color });
       }
     };
     for (const beam of beams) {
       if (beam.arrows === false || matchedDrawnBeamIds.has(beam.id) || !isBeamDrawn(beam, shown)) continue;
-      add(`beam:${beam.id}`, measureBeam(components, beam).points, isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1);
+      add(`beam:${beam.id}`, measureBeam(components, beam).points, isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1, beam.color);
     }
     for (const route of routes) {
       const beam = route.beam;
       const reveal = !beam && (hoveredRouteId === route.id || hoveredRouteId === "*");
       if (beam ? beam.arrows === false || !isBeamDrawn(beam, shown) : !reveal) continue;
       const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
-      route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], fade));
+      const laser = components.find((part) => part.id === route.laserId);
+      const color = beam?.color ?? (laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0]);
+      route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], fade, color));
     }
     if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), 1);
     return placeFloorArrows(legs);
@@ -1710,7 +1712,7 @@ export default function BuilderCanvas({
       })}
 
       {floorArrows.map(({ leg, arrow }) => (
-        <FloorArrowMesh key={leg.key} arrow={arrow} ink={palette.marker} fade={leg.fade} />
+        <FloorArrowMesh key={leg.key} arrow={arrow} ink={!blueprintInk && leg.color ? markerInk(leg.color, palette.marker) : palette.marker} fade={leg.fade} />
       ))}
 
       {traceDistances.map((leg, index) => <BeamDistances

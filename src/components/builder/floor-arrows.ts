@@ -17,9 +17,34 @@ export type FloorLeg = { fromMm: Vec3; toMm: Vec3 };
 
 export type FloorArrow = { tailMm: FloorPoint; tipMm: FloorPoint };
 
+/**
+ * How much of the theme's marker goes into an arrow's ink. Each laser gets its
+ * own marker, its light's colour pulled toward the plain marker: darker and
+ * duller on a light table, paler on a dark one. That keeps it reading as ink on
+ * the table, not as light, while two lasers' arrows on one bench stay apart.
+ */
+export const MARKER_INK_SHARE = 0.4;
+
+function hexChannels(hex: string): [number, number, number] | null {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return null;
+  const value = parseInt(match[1], 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+/** The arrow ink for light of `lightColor` on a table whose plain marker is `marker`; the plain marker when either isn't #rrggbb. */
+export function markerInk(lightColor: string, marker: string): string {
+  const light = hexChannels(lightColor);
+  const base = hexChannels(marker);
+  if (!light || !base) return marker;
+  return `#${light
+    .map((channel, index) => Math.round(channel * (1 - MARKER_INK_SHARE) + base[index] * MARKER_INK_SHARE).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
 /** How far along the leg's floor projection the arrow's tail sits, clear of the Component it leaves. */
 export const ARROW_LEAD_MM = 35;
-export const ARROW_LENGTH_MM = 70;
+export const ARROW_LENGTH_MM = 45;
 export const ARROW_HEAD_LENGTH_MM = 20;
 export const ARROW_HEAD_WIDTH_MM = 18;
 /** a marker's stroke */
@@ -28,7 +53,7 @@ export const ARROW_SHAFT_WIDTH_MM = 5.5;
  * A leg whose floor projection is shorter, such as a periscope's vertical leg,
  * gets no arrow: a centred arrow on it would run under the Components at both ends.
  */
-export const ARROW_MIN_FLOOR_LEG_MM = 100;
+export const ARROW_MIN_FLOOR_LEG_MM = 70;
 /**
  * How far the second of two overlapping arrows on one line, pointing opposite
  * ways, steps aside: past both heads' half-widths, with a gap between them.

@@ -30,9 +30,10 @@ export type ScenePalette = {
    */
   holeGrid: { plate: string; plateOpacity: number; hole: string; rim: string; row: string };
   /**
-   * the ink of the Direction arrows drawn on the table: dark on a light plate,
-   * a white paint marker on a dark one, so they read as a drawing and not as
-   * light, whatever the Beam's colour
+   * the plain marker of the Direction arrows drawn on the table: dark on a
+   * light plate, a white paint marker on a dark one. Each laser's arrows mix
+   * their light's colour into it (markerInk), so they read as a drawing and
+   * not as light
    */
   marker: string;
   /**

@@ -12,6 +12,7 @@ import {
   ARROW_SHAFT_WIDTH_MM,
   floorArrow,
   floorArrowOutline,
+  markerInk,
   placeFloorArrows,
   type FloorArrow,
   type FloorPoint,
@@ -137,4 +138,22 @@ it("draws an arrow on a shared leg once, with the fade of the tube drawn last", 
 
 it("keeps two stepped-aside opposite arrows' heads apart", () => {
   assert.ok(ARROW_PAIR_OFFSET_MM > ARROW_HEAD_WIDTH_MM);
+});
+
+it("draws each laser's arrows in its own marker, pulled toward the theme's plain marker", () => {
+  assert.equal(markerInk("#ff9d5c", "#1e2024"), "#a56b46");
+  assert.equal(markerInk("#ffffff", "#000000"), "#999999");
+  assert.equal(markerInk("teal", "#1e2024"), "#1e2024");
+  const channels = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
+  fc.assert(fc.property(
+    fc.tuple(fc.integer({ min: 0, max: 0xffffff }), fc.integer({ min: 0, max: 0xffffff })),
+    ([light, marker]) => {
+      const hex = (value: number) => `#${value.toString(16).padStart(6, "0")}`;
+      const ink = channels(markerInk(hex(light), hex(marker)));
+      const [l, m] = [channels(hex(light)), channels(hex(marker))];
+      ink.forEach((channel, index) => {
+        assert.ok(channel >= Math.min(l[index], m[index]) && channel <= Math.max(l[index], m[index]));
+      });
+    },
+  ));
 });
