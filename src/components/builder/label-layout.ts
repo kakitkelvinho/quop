@@ -251,7 +251,7 @@ const framesItsText = (anchor: LabelAnchor, placement: LabelRect) => (anchor.sty
   anchor.foot.y < placement.y && anchor.foot.x >= placement.x && anchor.foot.x <= placement.x + placement.width;
 
 /** The leader a placed label draws, in screen px, for the layout to keep other names and leaders off it. */
-function placedLeader(anchor: LabelAnchor, placement: LabelPlacement): LabelSegment {
+export function placedLeader(anchor: LabelAnchor, placement: LabelPlacement): LabelSegment {
   const foot = { x: anchor.foot.x - placement.x, y: anchor.foot.y - placement.y };
   const start = leaderStart(anchor.style ?? "space", placement.width, placement.height, placement.corner, placement.tip, foot);
   return { from: { x: placement.x + start.x, y: placement.y + start.y }, to: anchor.foot };

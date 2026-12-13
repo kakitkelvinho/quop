@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import fc from "fast-check";
-import { LABEL_RINGS_MM, LABEL_WEIGHTS, labelRings, labelShape, layoutLabels, segmentInRect, type CirclePoint, type LabelAnchor, type LabelFoot, type LabelRect, type LabelSegment } from "./label-layout.ts";
+import { LABEL_RINGS_MM, LABEL_WEIGHTS, labelRings, labelShape, layoutLabels, placedLeader, segmentInRect, type CirclePoint, type LabelAnchor, type LabelFoot, type LabelRect, type LabelSegment } from "./label-layout.ts";
 
 const foot = { xMm: 0, zMm: 0, radiusMm: 14.5 };
 const anchor = (id: string, neighbours: LabelFoot[] = []): LabelAnchor => ({
@@ -309,38 +309,54 @@ test("a label never crosses a Beam segment when an uncrossed candidate exists", 
   }));
 });
 
-test("on random crowded layouts, no label overlaps another label or a Beam when a collision-free candidate exists on any ring", () => {
-  // far enough from the edges that every candidate and its pointer fit, so the viewport rules out none
-  const viewport = { width: 1300, height: 1100 };
+// far enough from the edges that every candidate and its pointer fit, so the viewport rules out none
+const crowdedViewport = { width: 1300, height: 1100 };
+type Foot = { x: number; y: number };
+// layoutLabels counts a leader struck through a name as a collision, so a ring spot is free only when it covers nothing,
+// its Station leader (from the corner, half-way down) crosses no earlier name and no earlier leader crosses it.
+function checkCrowdedLayout(feet: Foot[], beamEnds: [Foot, Foot][], widths: number[]) {
+  const footRects = feet.map((point) => ({ x: point.x - 10, y: point.y - 10, width: 20, height: 20 }));
+  const anchors = feet.map((point, index) => ringAnchor(`p${index}`, point,
+    feet.filter((other) => other !== point).map((other) => ({ xMm: other.x, zMm: other.y, radiusMm: 10 })),
+    { width: widths[index], obstacles: [footRects[index]] }));
+  const beams = beamEnds.map(([from, to]) => ({ from, to }));
+  const placed = layoutLabels(anchors, crowdedViewport, [], beams);
+  const byId = new Map(anchors.map((anchor) => [anchor.id, anchor]));
+  const leaders = placed.map((label) => placedLeader(byId.get(label.id)!, label));
+  const covered = (rect: LabelRect, before: LabelRect[]) =>
+    footRects.reduce((sum, obstacle) => sum + rectOverlap(rect, obstacle), 0) +
+    before.reduce((sum, label) => sum + rectOverlap(rect, label), 0) +
+    beams.reduce((sum, beam) => sum + segmentInRect(beam, rect), 0);
+  placed.forEach((label, index) => {
+    const before = placed.slice(0, index);
+    if (covered(label, before) === 0) return;
+    const anchor = byId.get(label.id)!;
+    const free = anchor.candidates.some((point: CirclePoint) => {
+      const rect = { x: point.x >= anchor.foot.x ? point.x : point.x - anchor.width, y: point.y, width: anchor.width, height: anchor.height };
+      const leader = { from: { x: point.x, y: point.y + anchor.height / 2 }, to: anchor.foot };
+      return covered(rect, before) === 0 && before.every((other) => segmentInRect(leader, other) === 0) &&
+        leaders.slice(0, index).every((other) => segmentInRect(other, rect) === 0);
+    });
+    assert.equal(free, false, `${label.id} covers something although a free ring spot exists`);
+  });
+}
+
+test("on random crowded layouts, no label covers a part, another label or a Beam when a ring spot is free", () => {
   const margin = 350;
-  const foot = fc.record({ x: fc.integer({ min: margin, max: viewport.width - margin }), y: fc.integer({ min: margin, max: viewport.height - margin }) });
+  const foot = fc.record({ x: fc.integer({ min: margin, max: crowdedViewport.width - margin }), y: fc.integer({ min: margin, max: crowdedViewport.height - margin }) });
   fc.assert(fc.property(
     fc.uniqueArray(foot, { minLength: 2, maxLength: 14, selector: (point) => `${point.x},${point.y}` }),
     fc.array(fc.tuple(foot, foot), { maxLength: 4 }),
     fc.array(fc.integer({ min: 40, max: 200 }), { minLength: 14, maxLength: 14 }),
-    (feet, beamEnds, widths) => {
-      const footRects = feet.map((point) => ({ x: point.x - 10, y: point.y - 10, width: 20, height: 20 }));
-      const anchors = feet.map((point, index) => ringAnchor(`p${index}`, point,
-        feet.filter((other) => other !== point).map((other) => ({ xMm: other.x, zMm: other.y, radiusMm: 10 })),
-        { width: widths[index], obstacles: [footRects[index]] }));
-      const beams = beamEnds.map(([from, to]) => ({ from, to }));
-      const placed = layoutLabels(anchors, viewport, [], beams);
-      const byId = new Map(anchors.map((anchor) => [anchor.id, anchor]));
-      const collision = (rect: LabelRect, before: LabelRect[]) =>
-        footRects.reduce((sum, obstacle) => sum + rectOverlap(rect, obstacle), 0) +
-        before.reduce((sum, label) => sum + rectOverlap(rect, label), 0) +
-        beams.reduce((sum, beam) => sum + segmentInRect(beam, rect), 0);
-      placed.forEach((label, index) => {
-        if (collision(label, placed.slice(0, index)) === 0) return;
-        const anchor = byId.get(label.id)!;
-        const free = anchor.candidates.some((point: CirclePoint) => {
-          const rect = { x: point.x >= anchor.foot.x ? point.x : point.x - anchor.width, y: point.y, width: anchor.width, height: anchor.height };
-          return collision(rect, placed.slice(0, index)) === 0;
-        });
-        assert.equal(free, false, `${label.id} collides although a free candidate exists`);
-      });
-    },
+    checkCrowdedLayout,
   ), { numRuns: 200 });
+});
+
+test("a label takes a sliver of a part rather than strike its leader through a name (fast-check seed 1618282078)", () => {
+  // Every spot of p9 that covers nothing draws its leader through p6's name.
+  checkCrowdedLayout([{ x: 724, y: 623 }, { x: 350, y: 351 }, { x: 748, y: 387 }, { x: 350, y: 350 }, { x: 510, y: 671 }, { x: 350, y: 352 },
+    { x: 540, y: 585 }, { x: 507, y: 548 }, { x: 350, y: 445 }, { x: 650, y: 598 }, { x: 400, y: 652 }, { x: 540, y: 590 }, { x: 698, y: 651 }],
+  [], [88, 40, 40, 40, 170, 40, 192, 40, 40, 109, 40, 40, 173, 40]);
 });
 
 test("60 labels on a crowded bench with Beams lay out well within a frame", () => {
