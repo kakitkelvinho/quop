@@ -59,7 +59,8 @@ for (const plotterPath of [
     test.setTimeout(60_000);
     await page.goto(plotterPath);
     if (plotterPath === "plotters/fits-plotter/") {
-      await page.getByRole("button", { name: "Show slice tools", exact: true }).click();
+      await page.getByRole("button", { name: "Features", exact: true }).click();
+      await page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: "Slice tools" }).click();
     }
     const chart = page.locator(".interactiveChart").first();
 
@@ -73,8 +74,9 @@ for (const plotterPath of [
     await expect(chart.locator(".interactiveChart__selection")).toBeVisible();
     await page.mouse.up();
     await expect(chart.locator(".interactiveChart__selection")).toHaveCount(0);
-    await expect(chart.getByRole("textbox", { name: "x-axis label", exact: true })).toHaveCount(0);
-    await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
+    await expect(chart.getByRole("textbox", { name: "x-axis label text", exact: true })).toHaveCount(0);
+    await chart.getByRole("button", { name: "Features", exact: true }).click();
+    await chart.getByRole("button", { name: "Reset zoom", exact: false }).click();
 
     const xLabel = await chart.getByRole("button", { name: "Edit x-axis label", exact: true }).boundingBox();
     if (!xLabel) throw new Error("Axis label has no bounds");
@@ -82,16 +84,17 @@ for (const plotterPath of [
     await page.mouse.down();
     await page.mouse.move(xLabel.x + xLabel.width / 2 + 30, xLabel.y - 8, { steps: 5 });
     await page.mouse.up();
-    await expect(chart.getByRole("textbox", { name: "x-axis label", exact: true })).toHaveCount(0);
+    await expect(chart.getByRole("textbox", { name: "x-axis label text", exact: true })).toHaveCount(0);
 
     for (const style of ["matplotlib", "chartjs"]) {
       if (style === "chartjs") {
+        await chart.getByRole("button", { name: "Features", exact: true }).click();
         await chart.getByRole("button", { name: "Switch all charts to the Chart.js style" }).click();
       }
       await expect(chart).toHaveClass(new RegExp(`interactiveChart--${style}`));
       for (const axis of ["x", "y"]) {
         const target = chart.getByRole("button", { name: `Edit ${axis}-axis label`, exact: true });
-        const input = chart.getByRole("textbox", { name: `${axis}-axis label`, exact: true });
+        const input = chart.getByRole("textbox", { name: `${axis}-axis label text`, exact: true });
         await target.click();
         await expect(input).toBeFocused();
         await expect(chart.locator(".interactiveChart__customizeMenu")).toHaveCount(0);
@@ -99,18 +102,21 @@ for (const plotterPath of [
         await expect(input).toHaveValue("a");
         await input.fill(`${axis}_{new} (${style})`);
         await expect(input).toHaveValue(`${axis}_{new} (${style})`);
+        await input.press("Enter");
         await target.click();
         await expect(input).toBeFocused();
+        await input.press("Enter");
       }
     }
 
     await page.setViewportSize({ width: 900, height: 900 });
     await chart.getByRole("button", { name: "Edit x-axis label", exact: true }).click();
-    await expect(chart.getByRole("textbox", { name: "x-axis label", exact: true })).toBeFocused();
+    await expect(chart.getByRole("textbox", { name: "x-axis label text", exact: true })).toBeFocused();
+    await chart.getByRole("textbox", { name: "x-axis label text", exact: true }).press("Enter");
     const yTarget = chart.getByRole("button", { name: "Edit y-axis label", exact: true });
     await yTarget.focus();
     await page.keyboard.press("Enter");
-    await expect(chart.getByRole("textbox", { name: "y-axis label", exact: true })).toBeFocused();
+    await expect(chart.getByRole("textbox", { name: "y-axis label text", exact: true })).toBeFocused();
   });
 }
 

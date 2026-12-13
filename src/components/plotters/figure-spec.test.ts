@@ -211,6 +211,16 @@ describe("the legend", () => {
 });
 
 describe("the x ticks", () => {
+  it("keeps shared scale factors in both on-screen and exported figures", () => {
+    const scaled = { ...state, xTicks: { ...state.xTicks, multiplier: 0.001 }, yTicks: { ...state.yTicks, multiplier: 1000000 } };
+    for (const target of [{ kind: "screen", theme: "light" }, { kind: "export", scale: 3 }] as const) {
+      const options = figureOptions(scaled, target);
+      assert.deepEqual(options.plugins?.matplotlibFrame?.exponents, { x: 3, y: -6 });
+      assert.equal(axis(options, "x").ticks.callback(2500, 0, [{ value: 2500 }]), "2.5");
+      assert.equal(axis(options, "y").ticks.callback(0.000002, 0, [{ value: 0.000002 }]), "2");
+    }
+    assert.equal(figureOptions({ ...scaled, xFormat: { kind: "clock", seconds: false } }, { kind: "screen", theme: "light" }).plugins?.matplotlibFrame?.exponents?.x, 0);
+  });
   it("write plain numbers by default, with the user's power of ten", () => {
     const x = axis(figureOptions({ ...state, xTicks: { multiplier: 1000, decimalPlaces: null, fontSize: 12 } }, { kind: "screen", theme: "light" }), "x");
     const ticks = [{ value: 0.001 }, { value: 0.002 }];
