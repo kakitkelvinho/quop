@@ -128,3 +128,77 @@ test.describe("a landscape phone", () => {
     await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
   });
 });
+
+type SceneComponent = { id: string; type: string; label: string; position: number[]; orientation: number[] };
+
+async function openSceneOnPhone(page: Page, components: SceneComponent[]) {
+  await page.addInitScript(([key, parts]) => {
+    localStorage.setItem(key as string, JSON.stringify({ version: 23, components: parts, beams: [], connections: [], frames: [], groups: [] }));
+  }, [SCENE_KEY, components] as const);
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await page.getByRole("button", { name: "Camera", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+}
+
+const savedOrientations = (page: Page) =>
+  page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).components.map((part: { orientation: number[] }) => part.orientation), SCENE_KEY);
+
+async function tapPart(page: Page, context: import("@playwright/test").BrowserContext, name: string) {
+  const cdp = await context.newCDPSession(page);
+  const foot = await footOf(page, name);
+  await touch(cdp, "touchStart", [foot]);
+  await touch(cdp, "touchEnd", []);
+}
+
+const LASER: SceneComponent = { id: "laser", type: "laser-source", label: "Laser", position: [-150, 100, 0], orientation: [0, 0, 0, 1] };
+
+test("the folded head turns a part without unfolding", async ({ page, context }) => {
+  await openSceneOnPhone(page, [LASER, { id: "l1", type: "lens", label: "L1", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
+  const before = await savedOrientations(page);
+  await tapPart(page, context, "L1");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  await inspector.getByRole("button", { name: /^Rotate \+15°/ }).tap();
+  await expect.poll(async () => (await savedOrientations(page))[1]).not.toEqual(before[1]);
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  // a lens has no Reflection section, so no Flip
+  await expect(inspector.getByRole("button", { name: /^Flip|^Step turn/ })).toHaveCount(0);
+
+  // unfolded, the head's buttons give way to the ones in Placement: one Rotate +15° shows
+  await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
+  await expect(inspector.getByRole("button", { name: /^Rotate \+15°/ })).toHaveCount(1);
+});
+
+test("the folded head flips a mirror", async ({ page, context }) => {
+  await openSceneOnPhone(page, [LASER, { id: "m1", type: "mirror-mount", label: "M1", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
+  const before = await savedOrientations(page);
+  await tapPart(page, context, "M1");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("heading", { name: "Mirror", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  await inspector.getByRole("button", { name: "Flip (F)" }).tap();
+  await expect.poll(async () => (await savedOrientations(page))[1]).not.toEqual(before[1]);
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+});
+
+test.describe("a 375 px phone", () => {
+  test.use({ viewport: { width: 375, height: 664 } });
+
+  test("the folded head of a long-named part stays on one line", async ({ page, context }) => {
+    await openSceneOnPhone(page, [LASER, { id: "fc", type: "fiber-collimator", label: "FC", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
+    await tapPart(page, context, "FC");
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    await expect(inspector.getByRole("heading", { name: "Fibre collimator", exact: true })).toBeVisible();
+    await expect(inspector.getByRole("button", { name: /^Rotate \+15°/ })).toBeVisible();
+    const head = await inspector.locator(".builderInspector__head").evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      height: element.getBoundingClientRect().height,
+    }));
+    expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
+    expect(head.height).toBeLessThan(48);
+  });
+});

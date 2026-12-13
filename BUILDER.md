@@ -824,6 +824,19 @@ and stay put. The geometry is `panel-geometry.ts`, the arrangement
 Shortcuts live in button tooltips and in the mode badge; the cheat sheet
 gathers the ones worth learning, and stays shut until asked for.
 
+**The inspector on a phone** is a sheet over the lower table. Selecting a part
+opens it folded to its head, so the part stays in view and can be dragged: the
+name, then **Rotate −15°**, **Rotate +15°** and, for a Mirror, Beam cube or
+Periscope in a traced setup, **Flip** (**Step turn** for a Periscope), then
+duplicate and delete, with close at the right. A phone has no `R` or `F` key, so
+these are the same actions as the keys and as the buttons under **Placement** and
+**Reflection**; Rotate is disabled while a beam sets the angle. With several
+parts selected the head has the two Rotate buttons, about their centre. The grip
+above the head unfolds the sheet to its fields, and the head's extra buttons
+give way to the ones inside. Starting a drag folds it again. A long name is cut
+short with an ellipsis so the head stays on one line. On a desktop the
+inspector never folds, and none of these buttons are in its head.
+
 Left-drag pans the table and the wheel zooms toward the cursor; a press that
 travels more than a few pixels is a pan, not a click, so panning never drops a
 component by accident. Middle-drag, right-drag or Shift + left-drag on empty

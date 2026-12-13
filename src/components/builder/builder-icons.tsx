@@ -149,6 +149,13 @@ const ICONS = {
       <path d="M19 13a7 7 0 1 1-1.5-6.5L20 10" />
     </>
   ),
+  flip: (
+    <>
+      <path d="M12 4v16" />
+      <path d="M9 7 4 17h5z" />
+      <path d="m15 7 5 10h-5z" />
+    </>
+  ),
   duplicate: (
     <>
       <rect x="8" y="8" width="12" height="12" rx="1.5" />
