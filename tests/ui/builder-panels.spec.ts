@@ -57,8 +57,8 @@ for (const viewport of [
     expect(Math.abs(add.y - quop.y)).toBeLessThan(1);
     expect(add.x).toBeGreaterThan(quop.x + quop.width);
 
-    const dock = (await page.getByRole("toolbar", { name: "Undo, show, redo" }).boundingBox()) as Rect;
-    expect(add.x + add.width <= dock.x || add.y + add.height <= dock.y).toBe(true);
+    const search = (await page.getByRole("button", { name: "Search", exact: true }).boundingBox()) as Rect;
+    expect(add.x + add.width <= search.x || add.y + add.height <= search.y).toBe(true);
 
     for (const name of ["QUOP", "Add"] as const) {
       const { island, first } = await openTopLeft(page, name);
@@ -94,12 +94,12 @@ test("the parts panel opens under the top-left row, and a top-left menu draws ov
   expect(onTop).toBe(true);
 });
 
-test("on a phone the dock steps aside while the + column is open", async ({ page }) => {
+test("on a phone the search row steps aside while the + column is open", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto("builder/tabletop/");
-  const dock = page.getByRole("toolbar", { name: "Undo, show, redo" });
+  const search = page.getByRole("button", { name: "Search", exact: true });
   await openTopLeft(page, "Add");
-  await expect(dock).toBeHidden();
+  await expect(search).toBeHidden();
   await page.keyboard.press("Escape");
-  await expect(dock).toBeVisible();
+  await expect(search).toBeVisible();
 });
