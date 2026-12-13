@@ -54,7 +54,7 @@ import { BeamDistances } from "@/components/builder/beam-distances";
 import { BLUEPRINT_STYLES, BlueprintPass } from "@/components/builder/blueprint-pass";
 import { beamPoints, measureBeam } from "@/components/builder/beam-measurement";
 import { beamsHit } from "@/components/builder/beam-pick";
-import { TabletopLabels } from "@/components/builder/tabletop-labels";
+import { TabletopLabels, useLabelObstaclePath } from "@/components/builder/tabletop-labels";
 import { ComponentMesh } from "@/components/builder/component-models";
 import type { TraceResult } from "@/components/builder/trace-scene";
 import { traceRoutes, tracedDistanceLegs } from "@/components/builder/trace-routes";
@@ -993,6 +993,8 @@ type BeamPathProps = {
   /** a hidden beam that is selected: only a faint glow, so it can be found and edited */
   ghost?: boolean;
   blueprintInk?: string;
+  /** false for a beam being drawn or a route shown only while its row is hovered, so labels hold still */
+  labelsAvoid?: boolean;
 };
 
 const BeamPath = memo(function BeamPath({
@@ -1004,7 +1006,9 @@ const BeamPath = memo(function BeamPath({
   core: coreWanted = true,
   ghost = false,
   blueprintInk,
+  labelsAvoid = true,
 }: BeamPathProps) {
+  useLabelObstaclePath(labelsAvoid && !ghost ? points : null);
   const core = coreWanted && !ghost;
   const alpha = ghost ? GHOST_OPACITY : opacity;
   const haloAlpha = selected && !ghost ? Math.max(alpha, SELECTED_HALO_FLOOR) : alpha;
@@ -1708,6 +1712,7 @@ export default function BuilderCanvas({
           core={beam ? beam.arrows !== false : false}
           selected={beam?.id === selectedBeamId || reveal}
           ghost={ghost}
+          labelsAvoid={!reveal}
         />);
       })}
 
@@ -1728,6 +1733,7 @@ export default function BuilderCanvas({
           points={beamVectors(components, beamDraft)}
           blueprintInk={blueprintInk}
           color={palette.accent}
+          labelsAvoid={false}
         />
       ) : null}
 

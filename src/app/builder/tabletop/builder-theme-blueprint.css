@@ -112,6 +112,12 @@ html[data-theme="blueprint"] .builderCallout .builderLabel.is-callout {
   text-shadow: none;
 }
 
+/* Paper behind the words breaks any part outline, Beam or leader that runs behind them, as a drawing breaks a line
+   for its lettering; no border, so the name stays drafted rather than boxed. PNG export paints the same backing. */
+html[data-theme="blueprint"] .builderCallout .builderLabel.is-callout > span {
+  background: var(--bp-paper);
+}
+
 html[data-theme="blueprint"] .builderCallout.is-selected .builderLabel.is-callout {
   font-weight: 700;
 }

@@ -465,18 +465,34 @@ lighting, which is the viewer's, the size is saved with the setup as
 from a file shows its labels as its author saw them. A drag is one undo step;
 setups from before version 11 open at 100 %.
 
-**Component labels sit around the pedestal foot in every Theme.** Automatic
-placement puts the closest top corner of each
-label sits on a horizontal circle 20 mm beyond the foot's outer radius. Round
-feet use their drawn radius; a rectangular foot uses a circle enclosing its
-corners. The location maximises clearance from the closest other Component
-foot among positions that keep the label clear of the projected hardware,
-other names and Panels. If the view is too crowded to fit, the layout chooses
-the least overlap while retaining the circle. Space merges an arrowhead into
-the acrylic label's closest top corner. Station uses a wider blue sign, with
-a white arrow in a square at the end nearest the Component. Blueprint leaves
-the text unboxed over an underline whose near end continues towards the foot.
-These decorations and text appear in PNG exports too. See the
+**Component labels keep off the parts in every Theme.** Automatic placement
+first puts the closest top corner of each label on one of three horizontal
+rings 20, 45 and 80 mm beyond the foot's outer radius. Round feet use their
+drawn radius; a rectangular foot uses a circle enclosing its corners.
+Candidates rank by collision, then by ring, nearest first, then by clearance
+from the closest other Component foot. A label over a part costs as much as
+one over another name, so a part is never covered while a free spot exists;
+Panels cost more, and drawn and traced Beams, fibres and cables less, counted
+where they actually cross a label's rectangle (a diagonal Beam's bounding box
+does not). A leader running through a name costs as much as a Beam under it.
+When every ring spot covers something, as on a crowded bench, the label moves
+outside the screen bounds of all the parts, as a callout on a technical drawing:
+along the direction away from the centre of the labelled feet, then turned
+either side, so it stays on its part's side, with a leader in to the foot,
+however long. Among spots that cover the same, the one whose leader crosses
+fewer leaders wins, and two outside labels whose leaders still cross swap
+places when that covers no more. If nothing is free anywhere, a label takes
+the least collision. A beam being drawn and a route shown only while its row
+is hovered do not move labels. A long name wraps at 220 px times the label
+size, to at most two lines, then ends in an ellipsis; hovering it shows the
+whole name. Space merges an arrowhead into the acrylic label's closest top
+corner and draws a thin leader on from it to the foot. Station uses a wider
+blue sign, with a white arrow in a square at the end nearest the Component,
+and a leader in the sign's blue. Blueprint leaves the text unboxed over an
+underline whose near end continues to the foot; the words sit on paper, in the
+theme's paper colour, so a part outline, Beam or leader behind them breaks
+rather than striking them through. These decorations and text appear in PNG
+exports too. See the
 [Station and Blueprint review captures](docs/reviews/station-blueprint-labels/README.md).
 
 **Labels can be moved independently in every Theme.** Drag a Component name to
