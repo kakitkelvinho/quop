@@ -91,3 +91,40 @@ test("two fingers twisting turn the view, even when the first lands on a part", 
   expect(await savedPositions(page)).toEqual(before);
   await expect(page.getByRole("button", { name: /^Undo/ })).toBeDisabled();
 });
+
+test.describe("a landscape phone", () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test("a part on the right of the table opens a folded inspector, so it can still be dragged", async ({ page, context }) => {
+    await page.addInitScript((key) => {
+      localStorage.setItem(key, JSON.stringify({
+        version: 23,
+        components: [
+          { id: "laser", type: "laser-source", label: "Laser", position: [-150, 100, 0], orientation: [0, 0, 0, 1] },
+          { id: "l1", type: "lens", label: "L1", position: [300, 100, 0], orientation: [0, 0, 0, 1] },
+        ],
+        beams: [], connections: [], frames: [], groups: [],
+      }));
+    }, SCENE_KEY);
+    await page.goto("builder/tabletop/");
+    await page.getByRole("button", { name: "Got it", exact: true }).click();
+    await page.getByRole("button", { name: "Camera", exact: true }).click();
+    await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+
+    const cdp = await context.newCDPSession(page);
+    const foot = await footOf(page, "L1");
+    // the part stands where the wide inspector panel would cover it
+    expect(foot.x).toBeGreaterThan(844 - 0.9 * 16 - 16.5 * 16);
+    await touch(cdp, "touchStart", [foot]);
+    for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: foot.x - 8 * step, y: foot.y - 2 * step }]);
+    await touch(cdp, "touchEnd", []);
+
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
+    await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+    await expect.poll(async () => (await savedPositions(page))[1]).not.toEqual([300, 100, 0]);
+
+    await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
+    await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
+  });
+});

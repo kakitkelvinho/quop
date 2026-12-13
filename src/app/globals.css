@@ -3716,7 +3716,7 @@ html[data-mode="dark"] .builderCoach {
   animation: builderSlide 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* the phone sheet's fold toggle (see the max-width: 640px rules) */
+/* the inspector's fold toggle (shown by the max-width: 640px, pointer: coarse rules) */
 .builderHud__sheetGrip {
   display: none;
 }
@@ -5672,7 +5672,13 @@ html[data-mode="dark"] .builderStatusBar__checks {
     max-height: 45vh;
     padding-top: 0;
   }
+}
 
+/* The inspector's fold: the grip, and the head alone when folded. It applies on a phone-width
+   screen and on any touch screen, so a landscape phone or a tablet keeps a part on the right
+   of the table reachable. Wider than 640px it stays the right-hand panel. The JS sets
+   is-folded at every width; a mouse never sees the grip or the fold. */
+@media (max-width: 640px), (pointer: coarse) {
   .builderHud__sheetGrip {
     display: grid;
     place-items: center;
@@ -5710,6 +5716,10 @@ html[data-mode="dark"] .builderStatusBar__checks {
     padding-bottom: 0.45rem;
   }
 
+  /* in the movable panel the close button sits under the bar and the grip */
+  .builderHud__inspector.builderPanel:has(.builderHud__sheetGrip) > .builderHud__close {
+    top: calc(30px + 0.55rem + 1.6rem + 0.15rem);
+  }
 }
 
 /* Passive annotations let clicks reach the hardware; Component names opt in to dragging. */

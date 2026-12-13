@@ -1764,9 +1764,11 @@ export default function BuilderHud(props: BuilderHudProps) {
     : connectDraft
       ? { label: "Cancel connection", run: props.onCancelConnect }
       : null;
-  // On a phone the inspector is a sheet over the lower table. A selection
-  // opens it folded to its head (name, duplicate, delete, close), so the part
-  // stays in view and can be dragged; the author unfolds it for the fields.
+  // On a phone the inspector is a sheet over the lower table, and on any touch
+  // screen it can fold. A selection opens it folded to its head (name,
+  // duplicate, delete, close), so the part stays in view and can be dragged;
+  // the author unfolds it for the fields. The CSS applies the fold to phone
+  // widths and to coarse pointers; a mouse never folds it.
   // It folds again for each new selection and whenever a drag starts. A draft
   // stays unfolded: its head alone has no way to finish it.
   const [unfoldedKey, setUnfoldedKey] = useState<string | null>(null);
