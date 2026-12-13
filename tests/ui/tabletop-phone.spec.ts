@@ -247,3 +247,50 @@ test.describe("a 375 px phone", () => {
     expect(head.height).toBeLessThan(48);
   });
 });
+
+test("a touch drag shows the part's position above the finger", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const cdp = await context.newCDPSession(page);
+  const foot = await footOf(page, "L1");
+  const readout = page.locator(".builderDragReadout");
+  await expect(readout).toHaveCount(0);
+  await touch(cdp, "touchStart", [foot]);
+  // a press that hasn't moved the part shows nothing yet
+  await expect(readout).toHaveCount(0);
+  let finger = foot;
+  for (let step = 1; step <= 8; step++) {
+    finger = { x: foot.x + 8 * step, y: foot.y - 4 * step };
+    await touch(cdp, "touchMove", [finger]);
+  }
+  await expect(readout).toBeVisible();
+  await expect(readout).toHaveAttribute("aria-hidden", "true");
+  const shown = (await readout.textContent())!;
+  expect(shown).toMatch(/^X [−\d.]+ mm · Z [−\d.]+ mm$/);
+  const box = (await readout.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(finger.y);
+  expect(box.x).toBeGreaterThanOrEqual(8);
+  expect(box.x + box.width).toBeLessThanOrEqual(390 - 8);
+  // it never takes a touch
+  expect(await readout.evaluate((element) => getComputedStyle(element).pointerEvents)).toBe("none");
+
+  await touch(cdp, "touchEnd", []);
+  await expect(readout).toHaveCount(0);
+  await expect.poll(async () => (await savedPositions(page))[1]).not.toEqual([0, 100, 0]);
+  const [x, , z] = (await savedPositions(page))[1];
+  expect(shown).toBe(`X ${x} mm · Z ${z} mm`.replaceAll("-", "−"));
+});
+
+test.describe("with a mouse", () => {
+  test.use({ viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false });
+
+  test("dragging a part shows no readout", async ({ page }) => {
+    await openPhoneTable(page);
+    const foot = await footOf(page, "L1");
+    await page.mouse.move(foot.x, foot.y);
+    await page.mouse.down();
+    for (let step = 1; step <= 8; step++) await page.mouse.move(foot.x + 30 * step, foot.y - 10 * step, { steps: 3 });
+    await expect.poll(async () => (await savedPositions(page))[1]).not.toEqual([0, 100, 0]);
+    await expect(page.locator(".builderDragReadout")).toHaveCount(0);
+    await page.mouse.up();
+  });
+});
