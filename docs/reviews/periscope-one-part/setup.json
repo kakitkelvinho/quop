@@ -1,0 +1,115 @@
+{
+ "version": 27,
+ "components": [
+  {
+   "id": "laser",
+   "type": "laser-source",
+   "position": [
+    -250,
+    100,
+    0
+   ],
+   "orientation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "label": "780 nm",
+   "lightColor": "#ff9d5c"
+  },
+  {
+   "id": "p0",
+   "type": "periscope",
+   "position": [
+    0,
+    100,
+    0
+   ],
+   "yaw": 180,
+   "label": "Periscope",
+   "riseMm": 100,
+   "turnDeg": 0
+  },
+  {
+   "id": "dump",
+   "type": "beam-block",
+   "position": [
+    250,
+    200,
+    0
+   ],
+   "orientation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "laser2",
+   "type": "laser-source",
+   "position": [
+    -250,
+    100,
+    250
+   ],
+   "orientation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "label": "1064 nm",
+   "lightColor": "#22b8cf"
+  },
+  {
+   "id": "p90",
+   "type": "periscope",
+   "position": [
+    0,
+    100,
+    250
+   ],
+   "yaw": 180,
+   "label": "Periscope 90\u00b0",
+   "riseMm": 100,
+   "turnDeg": 90
+  },
+  {
+   "id": "pd",
+   "type": "photodiode",
+   "position": [
+    0,
+    200,
+    100
+   ],
+   "yaw": 90
+  }
+ ],
+ "beams": [
+  {
+   "id": "b1",
+   "path": [
+    "laser",
+    "p0",
+    "dump"
+   ],
+   "color": "#ea580c",
+   "label": "780 nm"
+  },
+  {
+   "id": "b2",
+   "path": [
+    "laser2",
+    "p90",
+    "pd"
+   ],
+   "color": "#0891b2",
+   "label": "1064 nm"
+  }
+ ],
+ "connections": [],
+ "frames": [],
+ "groups": []
+}

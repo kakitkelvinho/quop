@@ -76,7 +76,7 @@ const OPEN_BEAM_MM = 500;
 // Below this share of power through an optic's aperture the beam counts as clipped: 1% is about a 1.5 beam radii to the edge.
 const CLIP_LOSS_LIMIT = 0.01;
 // While settling, these catch light passing near their Reference point whichever way they face, so they can be turned toward it.
-const SETTLED_TYPES = new Set<BuilderComponent["type"]>(["mirror-mount", "beam-splitter", "delay-line", "beam-block"]);
+const SETTLED_TYPES = new Set<BuilderComponent["type"]>(["mirror-mount", "beam-splitter", "delay-line", "beam-block", "periscope"]);
 const HIT_EPSILON_MM = 1e-7;
 
 function placedSurfaces(components: BuilderComponent[], settling: boolean): LocatedSurface[] {
@@ -259,7 +259,7 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
   }
 
   for (const component of scene.components) {
-    if ((component.type === "mirror-mount" || component.type === "beam-splitter") && !reached.has(component.id)) {
+    if ((component.type === "mirror-mount" || component.type === "beam-splitter" || component.type === "periscope") && !reached.has(component.id)) {
       addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: waiting for light` });
     }
   }

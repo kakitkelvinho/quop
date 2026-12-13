@@ -115,7 +115,7 @@ _Avoid_: delay stage, translation stage, retro
 A fixed visual mount for one optic, placed separately on the table. Its selected X, Y and Z axes determine the visible plates and thumbscrews, not travel. Moving or turning it carries the mounted optic. It adds no beam path length; use a delay line for optical delay.
 
 **Periscope**:
-A pair of ordinary Mirrors, one above the other, that takes a Beam up or down to a new height. Each is a separate Component and Beam stop; the lower aims at the upper, and the upper aims at the next stop.
+One Component that takes a Beam up or down to a new height: an upright post with a fixed 45° mirror at its height and a second mirror its rise above (or below) it, turning in yaw only (RS99 style). The light always leaves level, straight on, at its turn, or toward its aim. The leg between its mirrors counts in Path length. Two stacked Mirrors aimed at each other also work (ADR 0003).
 _Avoid_: beam elevator, riser
 
 **Mode**:

@@ -75,6 +75,7 @@ const BUILT: Record<ComponentType, BuilderComponent> = {
   "faraday-isolator": { id: "p", type: "faraday-isolator", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "faraday-rotator": { id: "p", type: "faraday-rotator", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "delay-line": { id: "p", type: "delay-line", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
+  periscope: { id: "p", type: "periscope", position: [10, 100, 20], orientation: fromYawDeg(0), color: MOUNT, label: undefined },
   "translation-stage": { id: "p", type: "translation-stage", position: [10, 0, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
 };
 
@@ -133,6 +134,7 @@ describe("the kind table", () => {
       "filter",
       "iris",
       "fiber-collimator",
+      "periscope",
     ]);
     sameSet(STAGED_TYPES, ["objective", "sample", "translation-stage"]);
     sameSet(MIRROR_LIKE, ["mirror-mount", "delay-line"]);
@@ -166,6 +168,7 @@ describe("the kind table", () => {
       aom: ["aomEfficiency", "aomOrderAngleDeg"],
       "faraday-rotator": ["faradayAngleDeg"],
       "delay-line": ["delayMinPathMm", "delayStageMm", "delayTravelMm", "lightColor", "lightHidden"],
+      periscope: ["aim", "free", "riseMm", "turnDeg"],
       "translation-stage": ["stageAxes", "stageColor"],
     });
   });

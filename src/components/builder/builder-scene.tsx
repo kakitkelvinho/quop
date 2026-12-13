@@ -1955,7 +1955,7 @@ export default function BuilderScene() {
       if (selectedIds.length !== 1) return;
       const component = componentById(sceneRef.current.components, selectedIds[0]);
       api.updateComponent(selectedIds[0], traced && patch.orientation && component && canAim(component)
-        ? { ...patch, aim: undefined, free: true }
+        ? { ...patch, ...(component.type === "periscope" ? { free: true as const } : { aim: undefined, free: true as const }) }
         : patch, record);
     },
     [api, selectedIds, traced],

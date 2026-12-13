@@ -13,6 +13,7 @@ import {
   STAGE_MOUNTABLE_TYPES,
   SCENE_VERSION,
   fieldValue,
+  kindSince,
   parseScene,
 } from "./types.ts";
 
@@ -63,6 +64,8 @@ const GOOD: Record<KindField, unknown> = {
   beamWavelengthNm: 1030,
   beamM2: 1.3,
   beamWaistOffsetMm: -40,
+  riseMm: 150,
+  turnDeg: 45,
 };
 
 /** What a part refers to by id: a cavity for a particle's host. */
@@ -188,13 +191,15 @@ describe("COMPONENT_FIELDS", () => {
 
   it("ignores a field in a file from before its version, and reads it from that version on", () => {
     const versioned = FIELDS.filter((field) => "since" in COMPONENT_FIELDS[field]);
-    assert.deepEqual(versioned, ["polarizationAngleDeg", "cubeMode", "mirrorPhaseDeg", "faradayAngleDeg", "aomEfficiency", "aomOrderAngleDeg", "aim", "fold", "free", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm", "objectiveLength", "mountStage", "sampleStage", "stageColor", "stageAxes", "sampleStageLeft", "symbol"]);
+    assert.deepEqual(versioned, ["polarizationAngleDeg", "cubeMode", "mirrorPhaseDeg", "faradayAngleDeg", "aomEfficiency", "aomOrderAngleDeg", "aim", "fold", "free", "riseMm", "turnDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm", "objectiveLength", "mountStage", "sampleStage", "stageColor", "stageAxes", "sampleStageLeft", "symbol"]);
     for (const field of versioned) {
       const { since } = COMPONENT_FIELDS[field] as { since: number };
       const extra = field === "sampleStageLeft" ? { sampleStage: "side", [field]: GOOD[field] } : { [field]: GOOD[field] };
       for (const type of kindsWith(field)) {
-        assert.equal(opened(type, extra, since - 1)[field], undefined, `${type}: ${field} before ${since}`);
-        assert.deepEqual(opened(type, extra, since)[field], GOOD[field], `${type}: ${field} at ${since}`);
+        // a kind newer than the field has no file from before it
+        if (since > kindSince(type)) assert.equal(opened(type, extra, since - 1)[field], undefined, `${type}: ${field} before ${since}`);
+        const from = Math.max(since, kindSince(type));
+        assert.deepEqual(opened(type, extra, from)[field], GOOD[field], `${type}: ${field} at ${from}`);
       }
     }
   });

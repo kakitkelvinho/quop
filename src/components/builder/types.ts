@@ -29,7 +29,7 @@ import {
   FARADAY_ROTATOR_SURFACES, FIBRE_COLLIMATOR_SURFACES, FILTER_SURFACES, IRIS_SURFACES, ISOLATOR_SURFACES,
   OBJECTIVE_SURFACES, PARTICLE_SURFACES, SAMPLE_SURFACES, TIME_TAGGER_SURFACES,
   POLARIZER_SURFACES, TRAP_SURFACES, WAVEPLATE_SURFACES, beamCubeSurfaces, delayLineSurfaces,
-  detectorSurfaces, lensSurfaces, mirrorSurfaces, noSurfaces, rectangularSurface,
+  detectorSurfaces, lensSurfaces, mirrorSurfaces, noSurfaces, periscopeSurfaces, rectangularSurface,
 } from "./component-surfaces.ts";
 import type { Surface } from "./surface.ts";
 import { migrateLegacyPeriscopes } from "./legacy-periscope.ts";
@@ -77,6 +77,7 @@ export type ComponentType =
   | "faraday-isolator"
   | "faraday-rotator"
   | "delay-line"
+  | "periscope"
   | "translation-stage";
 
 export type LensShape = "plano-convex" | "biconvex";
@@ -147,12 +148,20 @@ export type BuilderComponent = {
   position: Vec3;
   /** unit quaternion [x, y, z, w], with w ≥ 0 */
   orientation: Quat;
-  /** mirror or Beam cube: the Component this one sends its reflected light toward */
+  /** mirror, Beam cube or periscope: the Component this one sends its reflected light toward */
   aim?: string;
   /** mirror or Beam cube: which side an unaimed 45° reflection takes */
   fold?: 1 | -1;
-  /** mirror or Beam cube: its orientation was turned by hand */
+  /** mirror, Beam cube or periscope: its orientation was turned by hand */
   free?: true;
+  /** periscope only: how far its top mirror sits above its lower one, negative for below; missing means DEFAULT_PERISCOPE_RISE_MM */
+  riseMm?: number;
+  /**
+   * periscope only: which way the light leaves its top mirror, measured from
+   * straight on, counter-clockwise from above (positive is left); missing means 0.
+   * An aim overwrites it.
+   */
+  turnDeg?: number;
   /** laser source: initial linear polarization, measured from its local horizontal axis */
   polarizationAngleDeg?: number;
   /** laser source: 1/e² radius of its beam at the waist, mm; missing means DEFAULT_BEAM_WAIST_MM */
@@ -333,7 +342,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 26 as const;
+export const SCENE_VERSION = 27 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -370,6 +379,12 @@ export const AOM_EFFICIENCY_RANGE: [number, number] = [0, 1];
 export const AOM_ORDER_ANGLE_RANGE_DEG: [number, number] = [0.1, 30];
 export const DEFAULT_CAVITY_LENGTH_MM = 50;
 export const DEFAULT_BLOCK_COLOR = "#3b4a6b";
+/** An RS99-style periscope's top mirror, 100 mm over its lower one unless set. */
+export const DEFAULT_PERISCOPE_RISE_MM = 100;
+export const PERISCOPE_RISE_RANGE_MM: [number, number] = [-300, 300];
+/** The two clamps on its post can come no closer than this, mm, so a rise is never smaller. */
+export const PERISCOPE_MIN_RISE_MM = 40;
+export const PERISCOPE_TURN_RANGE_DEG: [number, number] = [-180, 180];
 export const BLOCK_SIZE_MM: Vec3 = [30, 30, 30];
 
 export type ComponentSpec = {
@@ -723,6 +738,18 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     lit: true,
     angle: "mirror",
   },
+  periscope: {
+    label: "Periscope",
+    surfaces: (component) => periscopeSurfaces(periscopeRiseMm(component), periscopeTurnDeg(component)),
+    tag: "Periscope",
+    aliases: ["RS99", "periscope assembly", "beam steering periscope"],
+    top: 25,
+    minHeight: 27,
+    radius: 34,
+    fields: ["aim", "free", "riseMm", "turnDeg"],
+    created: { color: DEFAULT_MOUNT_COLOR },
+    mounted: true,
+  },
   "translation-stage": {
     label: "Translation stage",
     surfaces: noSurfaces,
@@ -760,7 +787,7 @@ export type PartCategory = { name: string; types: ComponentType[] };
 /** Palette grouping — reads as a bench walk-through: make it, steer it, shape it, read it. */
 export const PART_CATEGORIES: PartCategory[] = [
   { name: "Source", types: ["laser-source", "fiber-collimator"] },
-  { name: "Steering", types: ["mirror-mount", "beam-splitter", "delay-line"] },
+  { name: "Steering", types: ["mirror-mount", "beam-splitter", "periscope", "delay-line"] },
   { name: "Shaping", types: ["lens", "objective", "waveplate", "polarizer", "filter", "iris"] },
   { name: "Modulation", types: ["aom", "eom", "faraday-rotator", "faraday-isolator"] },
   { name: "Target", types: ["sample", "paul-trap", "cavity", "particle"] },
@@ -958,7 +985,7 @@ export const COMPONENT_FIELDS = {
   aim: {
     read: { as: "id" },
     since: 18,
-    brief: "the id of the Component this Mirror or Beam cube sends its reflected light toward. The Tabletop derives its orientation from incoming light and this target; leave it out to use a 45° fold.",
+    brief: "the id of the Component this Mirror, Beam cube or Periscope sends its reflected light toward. The Tabletop derives a Mirror's or Beam cube's orientation from incoming light and this target; leave it out to use a 45° fold. A Periscope's top mirror turns toward it in yaw only, overwriting `turnDeg`.",
   },
   fold: {
     read: { as: "own", read: (raw: Record<string, unknown>) => raw.fold === -1 || raw.fold === 1 ? { fold: raw.fold } : {} },
@@ -969,7 +996,19 @@ export const COMPONENT_FIELDS = {
   free: {
     read: { as: "flag" },
     since: 18,
-    brief: "`true` keeps an unaimed Mirror or Beam cube at its hand-turned orientation until it is aimed or snapped back to 45°.",
+    brief: "`true` keeps an unaimed Mirror or Beam cube at its hand-turned orientation until it is aimed or snapped back to 45°. On a Periscope it keeps its hand-turned yaw instead of facing the Component before it.",
+  },
+  riseMm: {
+    read: { as: "number", range: PERISCOPE_RISE_RANGE_MM },
+    default: DEFAULT_PERISCOPE_RISE_MM,
+    since: 27,
+    brief: `mm from a Periscope's lower mirror, at its height, up to its top mirror, ${briefRange(PERISCOPE_RISE_RANGE_MM)}; default ${DEFAULT_PERISCOPE_RISE_MM}. Negative puts the top mirror below, so the light goes down. Its size is at least ${PERISCOPE_MIN_RISE_MM}, and going down it stops where the top mirror is ${COMPONENT_SPECS.periscope.minHeight} mm above the table.`,
+  },
+  turnDeg: {
+    read: { as: "number", range: PERISCOPE_TURN_RANGE_DEG },
+    default: 0,
+    since: 27,
+    brief: `degrees the light leaving a Periscope's top mirror turns from straight on, counter-clockwise seen from above, ${briefRange(PERISCOPE_TURN_RANGE_DEG)}; default 0. 90 sends it left, -90 right. It always leaves level. An \`aim\` overwrites it.`,
   },
   lensShape: {
     read: { as: "enum", options: ["plano-convex", "biconvex"] },
@@ -1284,6 +1323,39 @@ export function delayRailOffset(component: BuilderComponent, x: number, z: numbe
 }
 
 /**
+ * How far a periscope's top mirror sits above its lower one, mm, held to its
+ * range and at least PERISCOPE_MIN_RISE_MM either way (0 counts as up). Going
+ * down, it stops where the top mirror reaches the lowest a post holds it,
+ * unless that leaves less than the smallest rise.
+ */
+export function periscopeRiseMm(component: BuilderComponent): number {
+  const rise = clamp(fieldValue(component, "riseMm"), PERISCOPE_RISE_RANGE_MM);
+  const sized = Math.abs(rise) < PERISCOPE_MIN_RISE_MM ? (rise < 0 ? -1 : 1) * PERISCOPE_MIN_RISE_MM : rise;
+  const lowest = COMPONENT_SPECS.periscope.minHeight - component.position[1];
+  return sized >= 0 ? sized : Math.min(-PERISCOPE_MIN_RISE_MM, Math.max(sized, lowest));
+}
+
+/** Which way a periscope's light leaves, degrees from straight on, in (−180, 180]. */
+export function periscopeTurnDeg(component: BuilderComponent): number {
+  const turn = wrapYaw(clamp(fieldValue(component, "turnDeg"), PERISCOPE_TURN_RANGE_DEG));
+  return turn > 180 ? turn - 360 : turn;
+}
+
+/** Where a periscope's top mirror is on the table. Its orientation is yaw only, so it is straight above or below the lower one. */
+export function periscopeTopMirror(component: BuilderComponent): Vec3 {
+  const [x, y, z] = component.position;
+  return [x, y + periscopeRiseMm(component), z];
+}
+
+/**
+ * Where light that went in at a part's Reference point comes out: a
+ * periscope's top mirror, every other part's Reference point.
+ */
+export function lightLeavesFrom(component: BuilderComponent): Vec3 {
+  return component.type === "periscope" ? periscopeTopMirror(component) : referencePoint(component);
+}
+
+/**
  * Where a part's port sits along its local x, mm from its body's centre. A
  * delay line's port is the front of its rail, half the rail ahead of its middle.
  */
@@ -1394,6 +1466,7 @@ export function componentRadius(component: BuilderComponent): number {
 /** How far the part reaches above its optical centre, mm. */
 export function componentTop(component: BuilderComponent): number {
   if (component.type === "block") return blockSize(component)[1] / 2;
+  if (component.type === "periscope") return Math.max(0, periscopeRiseMm(component)) + COMPONENT_SPECS.periscope.top;
   if (component.type === "particle") {
     return Math.max(COMPONENT_SPECS.particle.top, fieldValue(component, "particleRadius") + 4);
   }
@@ -1752,6 +1825,40 @@ export function facingYaw(detector: Vec3, source: Vec3): number | undefined {
 }
 
 /**
+ * The yaw, degrees in [0, 360), that turns a periscope's lower mirror (its face,
+ * local +x) toward the stop its light comes from, so θ = atan2(−d.z, d.x).
+ * Heights don't affect it. Undefined when the two stand on each other.
+ */
+export function periscopeFacingYaw(periscope: Vec3, source: Vec3): number | undefined {
+  const toward = unitXZ(periscope, source);
+  return toward ? yawDegrees(Math.atan2(-toward[1], toward[0])) : undefined;
+}
+
+/**
+ * The turn, degrees in (−180, 180], that sends a periscope's light from its top
+ * mirror toward `target` in the table plane: from straight on (local −x, at
+ * yaw + 180°) to the target, counter-clockwise from above. The light still
+ * leaves level, so a target at another height is missed (see
+ * periscopeHeightGapMm). Undefined when the target is straight above or below.
+ */
+export function periscopeAimTurn(periscope: BuilderComponent, target: Vec3): number | undefined {
+  const toward = unitXZ(periscopeTopMirror(periscope), target);
+  if (!toward) return undefined;
+  const turn = wrapYaw(yawDegrees(Math.atan2(-toward[1], toward[0])) - yawOf(periscope) - 180);
+  return Math.round((turn > 180 ? turn - 360 : turn) * 100) / 100;
+}
+
+/** How far `target` sits above a periscope's top mirror, mm, negative for below. */
+export function periscopeHeightGapMm(periscope: BuilderComponent, target: Vec3): number {
+  return Math.round((target[1] - periscopeTopMirror(periscope)[1]) * 100) / 100;
+}
+
+/** The turn F steps a periscope to next: straight on, then 90° left, then 90° right. */
+export function nextPeriscopeTurn(turnDeg: number): number {
+  return turnDeg === 0 ? 90 : turnDeg === 90 ? -90 : 0;
+}
+
+/**
  * The yaw, degrees in [0, 360), of a delay line: it stands across the beam
  * line, its rail perpendicular to the way the light travels through its port.
  * Its two fold mirrors sit on the line and send the light down the rail to the
@@ -2060,6 +2167,18 @@ export function isRectangle(corners: Corner[]): boolean {
 
 const KNOWN_TYPES = new Set<string>(Object.keys(COMPONENT_SPECS));
 
+/**
+ * Kinds that came in after version 1, and the version each came in. A file
+ * from before it keeps none: a version-18 `periscope` was the old part, which
+ * legacy-periscope.ts has turned into a Mirror by now (ADR 0003).
+ */
+const KIND_SINCE: Partial<Record<ComponentType, number>> = { periscope: 27 };
+
+/** The setup version a kind came in; a file from before it has none. */
+export function kindSince(type: ComponentType): number {
+  return KIND_SINCE[type] ?? 1;
+}
+
 /** Types from older scenes, and what they load as now. */
 const LEGACY_TYPES: Record<string, ComponentType> = {
   beamsplitter: "beam-splitter",
@@ -2103,6 +2222,7 @@ function parseComponent(value: unknown, version: number): BuilderComponent | nul
   if (typeof raw.id !== "string" || typeof raw.type !== "string") return null;
   const type = LEGACY_TYPES[raw.type] ?? raw.type;
   if (!KNOWN_TYPES.has(type)) return null;
+  if (version < kindSince(type as ComponentType)) return null;
   if (!isVec3(raw.position)) return null;
   const [x, z] = clampToTable(raw.position[0], raw.position[2]);
   const symbol = version >= 14 && type === "block" && BLOCK_SYMBOLS.includes(raw.symbol as BlockSymbol)
@@ -2362,6 +2482,7 @@ export function labelText(raw: unknown): string | undefined {
  * Version 25 adds optional route offsets; missing offsets retain the automatic route.
  * Version 26 adds a laser's beam waist, wavelength, M² and waist position; older lasers
  * open with the defaults, a 0.5 mm waist at the output face at 780 nm.
+ * Version 27 adds the one-part periscope, with its rise and turn; older files have none.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 

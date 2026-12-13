@@ -1,6 +1,6 @@
 # Beams are traced from component surfaces in 3D
 
-_Status: accepted._
+_Status: accepted. Its periscope bullet is superseded by [ADR 0003](0003-periscope-is-one-component.md)._
 
 Beams are traced in 3D from Component surfaces rather than drawn only from ordered Component lists. The author says where a Mirror sends the light; the Tabletop works out its orientation and follows the light. Tracing catches a Beam that misses a Mirror or arrives at the wrong height and gives every Component kind one shared description of what it does to light. Saved Beam paths remain to record intent and style branches; paths that disagree with the trace stay visible for editing.
 

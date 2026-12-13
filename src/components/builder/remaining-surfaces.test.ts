@@ -17,8 +17,8 @@ describe("surfaces for every Component kind", () => {
   it("has an explicit entry for every kind", () => {
     for (const type of Object.keys(COMPONENT_SPECS) as ComponentType[]) {
       assert.ok(COMPONENT_SPECS[type].surfaces, `${type} has no surfaces entry`);
-      // A Beam cube's faces and a Delay line's stage sit off the Reference point by design.
-      const atReference = type === "beam-splitter" ? [] : type === "delay-line" ? surfaces(type).slice(0, 1) : surfaces(type);
+      // A Beam cube's faces, a Delay line's stage and a Periscope's top mirror sit off the Reference point by design.
+      const atReference = type === "beam-splitter" ? [] : type === "delay-line" || type === "periscope" ? surfaces(type).slice(0, 1) : surfaces(type);
       for (const surface of atReference) {
         assert.deepEqual(surface.positionMm, [0, 0, 0], `${type} needs a Reference point offset`);
       }

@@ -41,6 +41,12 @@ import {
   BEAM_WAIST_RANGE_MM,
   BEAM_WAVELENGTH_RANGE_NM,
   INTERNAL_PATH_RANGE_MM,
+  PERISCOPE_RISE_RANGE_MM,
+  PERISCOPE_TURN_RANGE_DEG,
+  periscopeHeightGapMm,
+  periscopeRiseMm,
+  periscopeTurnDeg,
+  referencePoint,
   laserBeam,
   laserLightColor,
   lengthToPicoseconds,
@@ -238,6 +244,87 @@ function SliderField({ label, display, ...slider }: SliderProps & { label: strin
       </span>
       <Slider {...slider} />
     </label>
+  );
+}
+
+/** A periscope's Rise and Turn. Turn is set by the aim while there is one. */
+function PeriscopeFields({ component, onUpdate, onCheckpoint }: {
+  component: BuilderComponent;
+  onUpdate: (patch: ComponentPatch, record?: boolean) => void;
+  onCheckpoint: () => void;
+}) {
+  const rise = periscopeRiseMm(component);
+  return (
+    <>
+      <div className="builderFieldRow">
+        <NumberField
+          label="Rise"
+          unit="mm"
+          step={5}
+          min={PERISCOPE_RISE_RANGE_MM[0]}
+          max={PERISCOPE_RISE_RANGE_MM[1]}
+          title="From the lower mirror up to the top one; negative goes down"
+          value={rise}
+          onChange={(next) => onUpdate({ riseMm: clamp(next, PERISCOPE_RISE_RANGE_MM) })}
+        />
+        <NumberField
+          label="Turn"
+          unit="°"
+          step={15}
+          min={PERISCOPE_TURN_RANGE_DEG[0]}
+          max={PERISCOPE_TURN_RANGE_DEG[1]}
+          title={component.aim ? "Set by the aim" : "From straight on: positive turns left, seen from above"}
+          disabled={Boolean(component.aim)}
+          value={periscopeTurnDeg(component)}
+          onChange={(next) => onUpdate({ turnDeg: clamp(next, PERISCOPE_TURN_RANGE_DEG) })}
+        />
+      </div>
+      <Slider
+        label="Rise"
+        value={rise}
+        range={PERISCOPE_RISE_RANGE_MM}
+        step={5}
+        onBegin={onCheckpoint}
+        onChange={(next) => onUpdate({ riseMm: next }, false)}
+      />
+    </>
+  );
+}
+
+/** Below 0.5 mm a target counts as level with a periscope's output. */
+const LEVEL_TOLERANCE_MM = 0.5;
+
+/** A periscope's aim at the wrong height, with the fix, and what its turn does to the polarisation. */
+function PeriscopeReflectionNotes({ component, components, onUpdate }: {
+  component: BuilderComponent;
+  components: BuilderComponent[];
+  onUpdate: (patch: ComponentPatch, record?: boolean) => void;
+}) {
+  const target = component.aim ? componentById(components, component.aim) : undefined;
+  const gap = target ? periscopeHeightGapMm(component, referencePoint(target)) : 0;
+  const turn = Math.abs(Math.round(periscopeTurnDeg(component)));
+  return (
+    <>
+      {Math.abs(gap) > LEVEL_TOLERANCE_MM ? (
+        <div className="builderField">
+          <p className="builderInspector__hint" role="status">
+            Target is {Math.abs(Math.round(gap * 10) / 10)} mm {gap < 0 ? "below" : "above"} the output
+          </p>
+          <div className="builderInspector__actions">
+            <button
+              type="button"
+              className="builderButton"
+              onClick={() => onUpdate({ riseMm: clamp(periscopeRiseMm(component) + gap, PERISCOPE_RISE_RANGE_MM) })}
+            >
+              Match height
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {turn !== 0 ? (
+        <p className="builderInspector__hint">Turning {turn}° rotates the polarisation {turn}°.</p>
+      ) : null}
+    </>
   );
 }
 
@@ -785,6 +872,11 @@ export function ComponentInspector({
           />
         </div>
       </InspectorSection>
+      {component.type === "periscope" ? (
+        <InspectorSection title="Periscope">
+          <PeriscopeFields component={component} onUpdate={onUpdate} onCheckpoint={onCheckpoint} />
+        </InspectorSection>
+      ) : null}
       {traced && canAim(component) ? (
         <InspectorSection title="Reflection">
           <label className="builderField">
@@ -794,7 +886,7 @@ export function ComponentInspector({
                 value={component.aim ?? ""}
                 onChange={(event) => (event.target.value ? onSetAim?.(event.target.value) : onUpdate({ aim: undefined }))}
               >
-                <option value="">No target (45° fold)</option>
+                <option value="">{component.type === "periscope" ? "No target (use Turn)" : "No target (45° fold)"}</option>
                 {components
                   .filter((part) => part.id !== component.id)
                   .map((part) => (
@@ -810,14 +902,17 @@ export function ComponentInspector({
               {pickingAim ? "Picking… (Esc to cancel)" : "Pick on table"}
             </button>
             <button type="button" className="builderButton" onClick={onFlipAim}>
-              Flip (F)
+              {component.type === "periscope" ? "Step turn (F)" : "Flip (F)"}
             </button>
             {component.free ? (
               <button type="button" className="builderButton" onClick={onSnapAim}>
-                Snap 45° to the light
+                {component.type === "periscope" ? "Face the light" : "Snap 45° to the light"}
               </button>
             ) : null}
           </div>
+          {component.type === "periscope" ? (
+            <PeriscopeReflectionNotes component={component} components={components} onUpdate={onUpdate} />
+          ) : null}
           {aimStatus?.kind === "waiting" ? (
             <p className="builderInspector__hint" role="status">
               ◌ {aimStatus.reason}
@@ -1291,14 +1386,14 @@ export function ComponentInspector({
           {component.type === "delay-line" ? <LightFields component={component} onUpdate={onUpdate} /> : null}
         </InspectorSection>
       ) : null}
-      <InspectorSection title="3D orientation" collapsed>
+      {component.type === "periscope" ? null : <InspectorSection title="3D orientation" collapsed>
         <PitchRollRows
           component={component}
           locked={Boolean(angleBeam)}
           omitRoll={component.type === "waveplate" || component.type === "polarizer"}
           onChange={(orientation) => onUpdate({ orientation })}
         />
-      </InspectorSection>
+      </InspectorSection>}
       {liveLight.length > 0 ? (
         <InspectorSection title="Live light" collapsed>
           <div className="builderField" aria-label="Live light">
