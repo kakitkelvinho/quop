@@ -41,6 +41,7 @@ const FIXTURES = [
   "setup-v24.json",
   "setup-v25.json",
   "setup-v26.json",
+  "setup-v27.json",
 ];
 
 /** Older files name beam cubes these ways; they open as beam cubes. */
@@ -114,6 +115,34 @@ describe("setup-v26.json, the first version with a laser's Gaussian beam", () =>
         [0.5, 780, 1, 0],
         `v${version}`,
       );
+    }
+  });
+});
+
+describe("setup-v27.json, the first version with the one-part Periscope", () => {
+  it("keeps the Periscope as one part with its rise, turn and aim", () => {
+    const periscope = open("setup-v27.json").components.find(({ id }) => id === "periscope");
+    assert.deepEqual(
+      [periscope?.type, periscope?.riseMm, periscope?.turnDeg, periscope?.aim, periscope?.label],
+      ["periscope", 100, 90, "pd-high", "RS99"],
+    );
+  });
+
+  it("is not touched by the version-18 migration that turned the old periscope into Mirrors", () => {
+    const saved = readSaved("setup-v27.json");
+    const opened = open("setup-v27.json");
+    const kinds = (components: { type: string }[], type: string) => components.filter((part) => part.type === type).length;
+    assert.equal(kinds(opened.components, "periscope"), 1);
+    assert.equal(kinds(opened.components, "mirror-mount"), kinds(saved.components, "mirror-mount"));
+  });
+
+  it("drops a `periscope` from a version-19 to 26 file, as those versions did", () => {
+    const saved = readSaved("setup-v27.json");
+    for (const version of [19, 26]) {
+      const setup = parseScene({ ...saved, version });
+      assert.ok(setup, `v${version} opens`);
+      assert.equal(setup.components.some(({ type }) => type === "periscope"), false, `v${version}`);
+      assert.equal(setup.components.length, saved.components.length - 1, `v${version}`);
     }
   });
 });

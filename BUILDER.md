@@ -292,12 +292,30 @@ hide that light or give it another colour, on screen and in a PNG; both are
 saved with the setup (`lightColor`, `lightHidden`). The light is a drawing
 only: it is not a beam and adds nothing to any path.
 
-**A Periscope uses two Mirrors.** Place ordinary Mirrors at the same x and z
-with different heights, and include both as Beam stops. The rise between them
-counts in Path length. Aim the lower Mirror at the upper one and the upper
-Mirror at the next stop. They can be selected, moved, copied and deleted
-independently. Older Setup files convert their linked pair into two Mirrors,
-keeping their ids, heights, labels, groups and Beams.
+**A Periscope is one part.** The Periscope, under Steering, is an RS99-style
+assembly: one upright post, a fixed 45° lower clamp and a top clamp that turns
+in yaw only, with a 1" mirror in each (ADR 0003). Its height is its lower
+mirror's, where the light comes in; its post turns to face the Component
+before it unless it is Free. Under **Periscope** in its inspector, **Rise**
+(a slider and a field, −300 to +300 mm, 100 by default, at least 40 mm either
+way) puts the top mirror above it, or below for a negative rise; there is no
+drag handle for it. The light always leaves the top mirror level. **Turn**
+says which way: 0 is straight on, positive turns left as seen from above, and
+F steps 0 → 90° left → 90° right. Under **Reflection**, **Aim reflected light
+at** turns the top mirror toward a Component instead, and Turn greys out while
+it is set. A target at another height is missed; the inspector then says, for
+example, "Target is 12 mm below the output" and offers **Match height**, which
+sets the rise to fit. Whenever the light doesn't leave straight on, a note says
+the polarisation turns with it ("Turning 90° rotates the polarisation 90°"),
+which the trace works out from the two reflections. The leg between the
+mirrors is drawn and counts in Path length; light that comes in at the top
+mirror goes down and out the same way. Saved from setup version 27 as
+`riseMm`, `turnDeg`, `aim` and `free`.
+
+Two ordinary Mirrors at the same x and z, the lower aimed at the upper and the
+upper at the next stop, still make a periscope, and setups that use them keep
+them. Older Setup files convert the linked pair from before version 19 into
+two such Mirrors, keeping their ids, heights, labels, groups and Beams.
 
 **A detector turns by hand.** A photodiode, camera, spectrometer or
 single-photon detector keeps the orientation it is given; turn its face to the
@@ -305,7 +323,7 @@ arriving light. Only the old drawn-mode fallback turns a detector that is a
 Beam's last stop to the stop before it, with its yaw read-only.
 
 **Mount colour marks the beam line.** Any part held in a mount (mirror, beam
-cube, waveplate, polarizer, filter, iris, fiber collimator) can have its mount tinted; the
+cube, waveplate, polarizer, filter, iris, fiber collimator, periscope) can have its mount tinted; the
 convention is that the tint matches the beam it serves, so a crowded table can
 still be read at a glance. This is a user-facing convention, not a design-system
 colour — see `DESIGN.md` on keeping the section wayfinding colours out of it.
@@ -609,8 +627,9 @@ Keyboard shortcuts to open the menus are issue #347.
   a height while they all stand at one (and none sits in a host), and a mount
   colour for those held in a mount. It closes when nothing is selected.
   Component inspectors group X/Z and Height/Rotation under **Placement**,
-  then show relevant sections such as **Beam**, **Reflection**, **Optics**,
-  **Delay**, **Dimensions** and **Mounting**. Small headings and thin dividers
+  then show relevant sections such as **Beam**, **Periscope**, **Reflection**,
+  **Optics**, **Delay**, **Dimensions** and **Mounting**. A Periscope has no
+  **3D orientation** section: its post stays upright. Small headings and thin dividers
   separate sections. Station uses muted signal blue and Space uses muted amber
   for open section headings; collapsed headings stay grey until hovered,
   focused or opened.

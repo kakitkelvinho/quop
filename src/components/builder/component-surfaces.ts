@@ -10,6 +10,7 @@ import {
   SPECTROMETER_PORT_RADIUS_MM,
 } from "./model-dimensions.ts";
 import { rotator, waveplate } from "./jones.ts";
+import { normalize } from "./quaternion.ts";
 import { makeSurface, type Surface } from "./surface.ts";
 
 const opticRadiusMm = OPTIC_DIAMETER_MM / 2;
@@ -21,6 +22,27 @@ export function mirrorSurfaces(phaseDeg = 0): Surface[] {
     positionMm: [0, 0, 0], normal: [1, 0, 0],
     aperture: { kind: "circle", radiusMm: opticRadiusMm }, rule: { kind: "reflect", phaseDeg },
   })];
+}
+
+/**
+ * An RS99-style periscope's two mirrors, in its frame: light arrives along
+ * local −x at the lower one, at the origin, which turns it straight up (or down,
+ * for a negative rise) to the top one, `riseMm` above. That one sends it on
+ * level, `turnDeg` counter-clockwise from straight on (local −x). Each normal
+ * bisects the reflection it makes, n ∝ d_out − d_in.
+ */
+export function periscopeSurfaces(riseMm: number, turnDeg: number): Surface[] {
+  const vertical = Math.sign(riseMm) || 1;
+  const turn = (turnDeg * Math.PI) / 180;
+  const out: [number, number, number] = [-Math.cos(turn), 0, Math.sin(turn)];
+  const mirror = (positionMm: [number, number, number], normal: [number, number, number]) => makeSurface({
+    positionMm, normal: normalize(normal),
+    aperture: { kind: "circle", radiusMm: opticRadiusMm }, rule: { kind: "reflect" },
+  });
+  return [
+    mirror([0, 0, 0], [1, vertical, 0]),
+    mirror([0, riseMm, 0], [out[0], -vertical, out[2]]),
+  ];
 }
 
 export function beamCubeSurfaces(polarizing = false): Surface[] {

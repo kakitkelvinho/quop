@@ -70,3 +70,8 @@ v26 saves a laser's Gaussian beam: `beamWaistMm`, `beamWavelengthNm`, `beamM2` a
 `beamWaistOffsetMm`. The fixture's laser has a 1.2 mm waist, 1030 nm, M² 1.3 and
 its waist 80 mm inside the laser. Older lasers keep none and open with a 0.5 mm
 waist at the output face, 780 nm and M² 1.
+
+v27 adds the one-part `periscope` (ADR 0003) with `riseMm`, `turnDeg`, an `aim`
+and a label. The fixture's second laser, at z = −500, rises 100 mm through it and
+turns 90° to a photodiode; v26's two stacked Mirrors stay as they were. A file
+from versions 19 to 26 never held this kind, and drops one as those versions did.

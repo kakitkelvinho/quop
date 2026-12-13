@@ -8,6 +8,7 @@ import {
   Mesh,
   MeshPhysicalMaterial,
   Path,
+  Quaternion,
   Shape,
   Vector2,
   Vector3,
@@ -31,6 +32,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import type { ScenePalette } from "@/components/builder/scene-theme";
 import { BlockSymbolFaces } from "@/components/builder/block-symbol";
 import { LABEL_FOOT_NAME } from "@/components/builder/label-foot";
+import { periscopeSurfaces } from "@/components/builder/component-surfaces";
 import { TabletopLabel } from "@/components/builder/tabletop-labels";
 import { HalEye, TraceRing } from "@/components/builder/theme-space-parts";
 import {
@@ -54,6 +56,8 @@ import {
   fieldValue,
   laserLengthMm,
   laserLightColor,
+  periscopeRiseMm,
+  periscopeTurnDeg,
   stageAxes,
   type BuilderComponent,
   type ComponentType,
@@ -892,6 +896,69 @@ function MirrorMount({ palette, color, axis, post = true }: ModelProps & { post?
         <ringGeometry args={[OPTIC_D / 2 - 1.1, OPTIC_D / 2, 48]} />
         <meshBasicMaterial userData={{ blueprintDetail: true }} color="#7de8a0" toneMapped={false} />
       </mesh>
+    </group>
+  );
+}
+
+/**
+ * An RS99-style periscope: one upright post beside the light, a clamp on it at
+ * each mirror's height, and a 1" mirror in a cell on each clamp's arm. The
+ * mirrors are drawn from the surfaces the trace uses, so what is drawn is
+ * what reflects. The post stands to the side (local −z), clear of the light
+ * coming in along +x; the top clamp sits a little under its mirror so light
+ * leaving that way passes over it.
+ */
+const PERISCOPE_POST_OFFSET_MM = 32;
+const PERISCOPE_TOP_CLAMP_DROP_MM = 16;
+const PERISCOPE_CLAMP_MM = 14;
+const PERISCOPE_CELL_REACH_MM = OPTIC_D / 2 + 2;
+const Y_AXIS = new Vector3(0, 1, 0);
+const Z_AXIS = new Vector3(0, 0, 1);
+
+function Periscope({ palette, color, axis, riseMm, turnDeg }: ModelProps & { riseMm: number; turnDeg: number }) {
+  const clampColor = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
+  const mirrors = useMemo(() => periscopeSurfaces(riseMm, turnDeg).map((surface) => ({
+    height: axis + surface.positionMm[1],
+    normal: surface.normal,
+    turn: new Quaternion().setFromUnitVectors(Y_AXIS, new Vector3(...surface.normal)),
+    ring: new Quaternion().setFromUnitVectors(Z_AXIS, new Vector3(...surface.normal)),
+  })), [axis, riseMm, turnDeg]);
+  const higher = Math.max(...mirrors.map(({ height }) => height));
+  const clampHeight = (height: number) => height === higher ? height - PERISCOPE_TOP_CLAMP_DROP_MM : height;
+  const armLength = PERISCOPE_POST_OFFSET_MM - PERISCOPE_CELL_REACH_MM;
+  return (
+    <group>
+      <group position={[0, 0, -PERISCOPE_POST_OFFSET_MM]}>
+        <Pillar palette={palette} top={clampHeight(higher) + PERISCOPE_CLAMP_MM / 2} />
+      </group>
+      {mirrors.map(({ height, normal, turn, ring }) => (
+        <group key={height}>
+          <mesh position={[0, clampHeight(height), -PERISCOPE_POST_OFFSET_MM]}>
+            <cylinderGeometry args={[palette.theme === "space" ? 8 : 13, palette.theme === "space" ? 8 : 13, PERISCOPE_CLAMP_MM, 32]} />
+            <meshStandardMaterial color={clampColor} roughness={0.36} metalness={0.4} />
+          </mesh>
+          <mesh position={[0, clampHeight(height), -PERISCOPE_POST_OFFSET_MM + armLength / 2]}>
+            <boxGeometry args={[10, 8, armLength]} />
+            <meshStandardMaterial color={clampColor} roughness={0.36} metalness={0.4} />
+          </mesh>
+          {/* the cell behind the mirror, then the mirror: its face toward the light (+y of
+              the cylinder, along the normal), a green substrate edge as on a Mirror, ground glass behind */}
+          <mesh position={[-normal[0] * 4, height - normal[1] * 4, -normal[2] * 4]} quaternion={turn}>
+            <cylinderGeometry args={[OPTIC_D / 2 + 3, OPTIC_D / 2 + 3, 3, 40]} />
+            <meshStandardMaterial color={palette.anodise} roughness={0.5} metalness={0.35} />
+          </mesh>
+          <mesh position={[-normal[0] * 1.5, height - normal[1] * 1.5, -normal[2] * 1.5]} quaternion={turn}>
+            <cylinderGeometry args={[OPTIC_D / 2, OPTIC_D / 2, 3, 40]} />
+            <meshStandardMaterial attach="material-0" color="#9fe6b4" emissive="#3fbf6a" emissiveIntensity={0.6} roughness={0.15} metalness={0} />
+            <meshStandardMaterial attach="material-1" color="#ffffff" roughness={0.04} metalness={1} envMapIntensity={3.2} />
+            <meshStandardMaterial attach="material-2" color="#c9ced6" roughness={0.6} metalness={0.2} />
+          </mesh>
+          <mesh position={[0, height, 0]} quaternion={ring}>
+            <torusGeometry args={[OPTIC_D / 2 - 0.5, 0.6, 6, 48]} />
+            <meshBasicMaterial userData={{ blueprintDetail: true }} color="#7de8a0" toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -2509,6 +2576,9 @@ const COMPONENT_MODELS: Record<
       arm={delayArmMm(component)}
       light={innerLight(component)}
     />
+  ),
+  periscope: (component, { modelProps }) => (
+    <Periscope {...modelProps} riseMm={periscopeRiseMm(component)} turnDeg={periscopeTurnDeg(component)} />
   ),
   "translation-stage": (component, { modelProps: { palette } }) => (
     <TranslationStage palette={palette} axes={stageAxes(component)} color={component.stageColor ?? palette.stage} standalone />

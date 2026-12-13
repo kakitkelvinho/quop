@@ -563,6 +563,16 @@ const PART_ICONS: Record<ComponentType, ReactNode> = {
       <path d="M8 12a4 4 0 0 1 7-3m1-1v3h-3" />
     </>
   ),
+  // light in low, up between two 45° mirrors, out high
+  periscope: (
+    <>
+      <path d="M2 18h7" />
+      <path d="M7 20l4-4M7 10l4-4" />
+      <path d="M9 18V8" strokeDasharray="1.6 1.6" />
+      <path d="M9 8h12" />
+      <path d="M15 21v-9M12.5 21h5" />
+    </>
+  ),
   // the beam line along the top, folded down the rail to the carriage's V of mirrors and back
   "delay-line": (
     <>

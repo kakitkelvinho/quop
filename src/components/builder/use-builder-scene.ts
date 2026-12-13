@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import * as groupEdits from "@/components/builder/group-edits";
 import * as groups from "@/components/builder/groups";
 import { removeBeamBranch } from "@/components/builder/beam-branches";
-import { aimAt, canAim, catchAims, flipFold, insertIntoAimedPath, settleAims } from "@/components/builder/aim-settling";
+import { aimAt, canAim, catchAims, flipFold, insertIntoAimedPath, settleAims, turnedByHand } from "@/components/builder/aim-settling";
 import {
   BEAM_COLORS,
   CONNECTION_KINDS,
@@ -285,9 +285,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
       preview((current) => {
         const turned = groupEdits.turnComponents(current, origins, centre, degrees);
         if (!traced) return turned;
-        return { ...turned, components: turned.components.map((part) => origins[part.id] && canAim(part)
-          ? { ...part, aim: undefined, free: true }
-          : part) };
+        return { ...turned, components: turned.components.map((part) => origins[part.id] ? turnedByHand(part) : part) };
       }),
     [preview, traced],
   );
@@ -297,9 +295,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
       commit((current) => {
         const turned = groupEdits.rotateComponents(current, ids, direction);
         if (!traced) return turned;
-        return { ...turned, components: turned.components.map((part) => ids.includes(part.id) && canAim(part)
-          ? { ...part, aim: undefined, free: true }
-          : part) };
+        return { ...turned, components: turned.components.map((part) => ids.includes(part.id) ? turnedByHand(part) : part) };
       }),
     [commit, traced],
   );
@@ -307,7 +303,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
   const setAim = useCallback((id: string, targetId: string) => commit((current) => aimAt(current, id, targetId)), [commit]);
   const flipAim = useCallback((id: string) => commit((current) => flipFold(current, id)), [commit]);
   const snapAim = useCallback((id: string) => commit((current) => ({ ...current, components: current.components.map((part) =>
-    part.id === id && canAim(part) ? { ...part, aim: undefined, free: undefined } : part,
+    part.id !== id || !canAim(part) ? part : part.type === "periscope" ? { ...part, free: undefined } : { ...part, aim: undefined, free: undefined },
   ) })), [commit]);
   const finishAimDrag = useCallback((id: string) => {
     if (!traced) return;
