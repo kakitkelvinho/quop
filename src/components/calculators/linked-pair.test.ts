@@ -6,23 +6,70 @@ import {
   distanceQuantity,
   editField,
   energyQuantity,
+  frequencyQuantity,
+  FREQUENCY_UNITS,
   linkedTexts,
   paceQuantity,
+  periodQuantity,
   rayleighRangeQuantity,
   ramanShiftQuantity,
   scatteredWavelengthQuantity,
   readNumber,
   speedQuantity,
   timeQuantity,
+  TIME_UNITS,
   waistQuantity,
   wavelengthQuantity,
   wavenumberFromEnergy,
   type LinkedQuantities,
+  type FrequencyUnit,
+  type TimeUnit,
 } from "./linked-pair.ts";
 import { parsePace } from "./pace.ts";
 
 const photon: LinkedQuantities = [wavelengthQuantity, energyQuantity];
 const pace: LinkedQuantities = [paceQuantity, speedQuantity];
+
+describe("frequency and period", () => {
+  const quantities: LinkedQuantities = [frequencyQuantity("MHz"), periodQuantity("ns")];
+
+  it("converts 80 MHz to 12.5 ns and back", () => {
+    // T = 1 / (80 × 10⁶ Hz) = 12.5 × 10⁻⁹ s.
+    assert.deepEqual(linkedTexts(editField(0, "80"), quantities), ["80", "12.5000"]);
+    assert.deepEqual(linkedTexts(editField(1, "12.5"), quantities), ["80.0000", "12.5"]);
+  });
+
+  it("converts with every frequency and period unit", () => {
+    for (const unit of Object.keys(FREQUENCY_UNITS) as FrequencyUnit[]) {
+      const text = String(80e6 / FREQUENCY_UNITS[unit]);
+      assert.equal(linkedTexts(editField(0, text), [frequencyQuantity(unit), periodQuantity("ns")])[1], "12.5000");
+    }
+    for (const unit of Object.keys(TIME_UNITS) as TimeUnit[]) {
+      const text = String(12.5e-9 / TIME_UNITS[unit]);
+      assert.equal(linkedTexts(editField(1, text), [frequencyQuantity("MHz"), periodQuantity(unit)])[0], "80.0000");
+    }
+  });
+
+  it("preserves the physical value when either source unit changes", () => {
+    const frequency = changeUnit(editField(0, "80"), 0, frequencyQuantity("MHz"), frequencyQuantity("GHz"));
+    assert.deepEqual(linkedTexts(frequency, [frequencyQuantity("GHz"), periodQuantity("ns")]), ["0.08", "12.5000"]);
+    const period = changeUnit(editField(1, "12.5"), 1, periodQuantity("ns"), periodQuantity("ps"));
+    assert.deepEqual(linkedTexts(period, [frequencyQuantity("MHz"), periodQuantity("ps")]), ["80.0000", "12500"]);
+  });
+
+  it("leaves the other field empty for invalid or non-positive values", () => {
+    for (const text of ["", "abc", "0", "-80", "Infinity", "NaN", "1e309", "1e-320"]) {
+      assert.deepEqual(linkedTexts(editField(0, text), quantities), [text, ""]);
+      assert.deepEqual(linkedTexts(editField(1, text), quantities), ["", text]);
+    }
+    assert.equal(frequencyQuantity("THz").read("1e300"), null);
+  });
+
+  it("reads decimal commas and scientific notation", () => {
+    assert.deepEqual(linkedTexts(editField(1, "12,5"), quantities), ["80.0000", "12,5"]);
+    assert.deepEqual(linkedTexts(editField(0, "8 × 10¹"), quantities), ["8 × 10¹", "12.5000"]);
+  });
+});
 
 describe("linkedTexts", () => {
   it("agrees with the tool index samples on first load", () => {

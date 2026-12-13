@@ -1235,6 +1235,21 @@ html[data-mode="dark"] .beamProfile {
   background: var(--interactive-chart-stage-bg);
 }
 
+.interactiveChart__axisLabelTarget {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: text;
+}
+
+.interactiveChart__axisLabelTarget:hover,
+.interactiveChart__axisLabelTarget:focus-visible {
+  outline: 1px solid var(--foreground);
+  outline-offset: -1px;
+}
+
 .interactiveChart__selection {
   position: absolute;
   border: 1px solid rgb(156 255 143 / 0.8);

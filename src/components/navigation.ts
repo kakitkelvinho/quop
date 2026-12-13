@@ -56,6 +56,11 @@ export const navSections: NavSection[] = [
         description:
           "Beam waist ↔ Rayleigh range.",
       },
+      {
+        href: "/calculators/frequency-period",
+        label: "Frequency-Period",
+        description: "Frequency ↔ period.",
+      },
     ],
   },
   {

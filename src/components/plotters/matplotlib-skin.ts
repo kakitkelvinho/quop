@@ -208,6 +208,35 @@ export type MatplotlibFrameOptions = {
   frame?: boolean;
 };
 
+export function axisLabelBounds(chart: Chart, axis: "x" | "y") {
+  const scale = chart.scales[axis];
+  const label = chart.options.plugins?.matplotlibFrame?.labels?.[axis];
+  if (!scale || !label) return null;
+  const title = (scale.options as CartesianScaleOptions).title;
+  if (!title.display) return null;
+  const font = toFont(title.font as Partial<FontSpec>);
+  const padding = toPadding(title.padding as number | TRBL);
+  // Match the markup painter's position and run widths so only the label,
+  // rather than the ticks used for panning, opens the editor.
+  const offset = font.lineHeight / 2 + (axis === "x" ? padding.bottom : padding.top);
+  chart.ctx.save();
+  const length = parseLabelMarkup(label).reduce((total, run) => {
+    chart.ctx.font = `${run.shift ? font.size * SCRIPT_SCALE : font.size}px ${font.family}`;
+    return total + chart.ctx.measureText(run.text).width;
+  }, 0);
+  chart.ctx.restore();
+  const width = axis === "x" ? Math.max(24, length + 8) : font.lineHeight + 8;
+  const height = axis === "x" ? font.lineHeight + 8 : Math.max(24, length + 8);
+  const x = axis === "x" ? (scale.left + scale.right) / 2 : scale.left + offset;
+  const y = axis === "x" ? scale.bottom - offset : (scale.top + scale.bottom) / 2;
+  return {
+    left: `${(x - width / 2) / chart.width * 100}%`,
+    top: `${(y - height / 2) / chart.height * 100}%`,
+    width: `${width / chart.width * 100}%`,
+    height: `${height / chart.height * 100}%`,
+  };
+}
+
 declare module "chart.js" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface PluginOptionsByType<TType extends ChartType> {
