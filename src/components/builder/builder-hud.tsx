@@ -97,6 +97,8 @@ export type BuilderHudProps = {
   placingType: ComponentType | null;
   placingSymbol: BlockSymbol | null;
   trayOpen: boolean;
+  /** a part, handle or frame is being dragged on the table */
+  dragging: boolean;
   beamMode: boolean;
   /** "Add a frame" is drawing one */
   drawingFrame: boolean;
@@ -1762,6 +1764,15 @@ export default function BuilderHud(props: BuilderHudProps) {
     : connectDraft
       ? { label: "Cancel connection", run: props.onCancelConnect }
       : null;
+  // On a phone the inspector is a sheet over the lower table. A selection
+  // opens it folded to its head (name, duplicate, delete, close), so the part
+  // stays in view and can be dragged; the author unfolds it for the fields.
+  // It folds again for each new selection and whenever a drag starts. A draft
+  // stays unfolded: its head alone has no way to finish it.
+  const [unfoldedKey, setUnfoldedKey] = useState<string | null>(null);
+  if (props.dragging && unfoldedKey !== null) setUnfoldedKey(null);
+  const sheetFolds = !cancelDraft;
+  const sheetUnfolded = !sheetFolds || (inspectorKey !== undefined && unfoldedKey === inspectorKey);
 
   const aboutPanels = (
     <>
@@ -2062,11 +2073,22 @@ export default function BuilderHud(props: BuilderHudProps) {
 
             key={inspectorKey}
             {...inspectorPanel.frame}
-            className={`builderIsland builderHud__inspector${inspectorPanel.className}`}
+            className={`builderIsland builderHud__inspector${sheetUnfolded ? "" : " is-folded"}${inspectorPanel.className}`}
             aria-label="Inspector"
             data-guide="inspector"
           >
             {panelsMove ? <PanelBar title="Inspector" {...inspectorPanel.bar} /> : null}
+            {sheetFolds ? (
+              <button
+                type="button"
+                className="builderHud__sheetGrip"
+                aria-expanded={sheetUnfolded}
+                aria-label={sheetUnfolded ? "Fold the inspector" : "Unfold the inspector"}
+                onClick={() => setUnfoldedKey(sheetUnfolded ? null : (inspectorKey ?? null))}
+              >
+                <Icon name="chevron" size={16} />
+              </button>
+            ) : null}
             {inspector}
             <button
               type="button"
