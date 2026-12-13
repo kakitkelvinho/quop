@@ -49,6 +49,7 @@ import {
 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { publishCameraOrientation } from "@/components/builder/camera-orientation";
+import { startTwist, stepTwist, touchAngleRad, type ScreenPoint, type Twist } from "@/components/builder/twist-gesture";
 
 import { BeamDistances } from "@/components/builder/beam-distances";
 import { BLUEPRINT_STYLES, BlueprintPass } from "@/components/builder/blueprint-pass";
@@ -490,6 +491,94 @@ function OrbitPivot({
     return () => {
       element.removeEventListener("pointerdown", onPointerDown, true);
       controls.removeEventListener("change", onChange);
+    };
+  }, [controls, get, pivotRef]);
+
+  return null;
+}
+
+/**
+ * Two fingers twisting turn the view about the table point between them, as
+ * on a map. OrbitControls' touch modes can't twist, so this listens beside
+ * them: its pinch and two-finger pan keep working, as a twist moves neither
+ * the fingers' midpoint nor their spread. The turn is about the vertical
+ * only, so the tilt (and the floor limit on it) is untouched.
+ */
+function TwistOrbit({ pivotRef }: { pivotRef: RefObject<Vector3 | null> }) {
+  const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
+  const get = useThree((state) => state.get);
+
+  useEffect(() => {
+    const element = controls?.domElement;
+    if (!controls || !element) return;
+    const touches = new Map<number, ScreenPoint>();
+    const raycaster = new Raycaster();
+    const pointer = new Vector2();
+    const up = new Vector3(0, 1, 0);
+    let twist: Twist | null = null;
+    let pivot: Vector3 | null = null;
+
+    const pair = (): [ScreenPoint, ScreenPoint] | null => {
+      if (touches.size !== 2) return null;
+      const [a, b] = touches.values();
+      return [a, b];
+    };
+
+    const tablePointBetween = (a: ScreenPoint, b: ScreenPoint): Vector3 => {
+      const rect = element.getBoundingClientRect();
+      pointer.set(
+        (((a.x + b.x) / 2 - rect.left) / rect.width) * 2 - 1,
+        -(((a.y + b.y) / 2 - rect.top) / rect.height) * 2 + 1,
+      );
+      raycaster.setFromCamera(pointer, get().camera);
+      return raycaster.ray.intersectPlane(TABLE_PLANE, new Vector3()) ?? controls.target.clone();
+    };
+
+    const restart = () => {
+      const fingers = pair();
+      twist = fingers ? startTwist(touchAngleRad(...fingers)) : null;
+      pivot = fingers ? tablePointBetween(...fingers) : null;
+    };
+
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return;
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      restart();
+    };
+
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType !== "touch" || !touches.has(event.pointerId)) return;
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const fingers = pair();
+      if (!twist || !pivot || !fingers || !controls.enabled) return;
+      const next = stepTwist(twist, touchAngleRad(...fingers));
+      twist = next.twist;
+      if (next.turnRad === 0) return;
+      // fingers twisting clockwise on screen carry the table clockwise under
+      // them, which from above the table is the camera turning about +y
+      const camera = get().camera;
+      camera.position.sub(pivot).applyAxisAngle(up, next.turnRad).add(pivot);
+      controls.target.sub(pivot).applyAxisAngle(up, next.turnRad).add(pivot);
+      // this turn is already about its own pivot: OrbitPivot mustn't move it again
+      pivotRef.current = null;
+      controls.update();
+    };
+
+    const onUp = (event: PointerEvent) => {
+      if (!touches.delete(event.pointerId)) return;
+      restart();
+    };
+
+    // capture, so a finger is counted even when a part's handler stops the event
+    element.addEventListener("pointerdown", onDown, true);
+    element.addEventListener("pointermove", onMove, true);
+    element.addEventListener("pointerup", onUp, true);
+    element.addEventListener("pointercancel", onUp, true);
+    return () => {
+      element.removeEventListener("pointerdown", onDown, true);
+      element.removeEventListener("pointermove", onMove, true);
+      element.removeEventListener("pointerup", onUp, true);
+      element.removeEventListener("pointercancel", onUp, true);
     };
   }, [controls, get, pivotRef]);
 
@@ -1793,6 +1882,7 @@ export default function BuilderCanvas({
         touches={{ ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_PAN }}
       />
       <OrbitPivot pivotRef={pivotRef} selected={selectedPosition} />
+      <TwistOrbit pivotRef={pivotRef} />
       <CameraRig
         view={view}
         fitToken={fitToken}

@@ -11,6 +11,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import { flushSync } from "react-dom";
 
 import BuilderCanvas, {
   CLICK_SLOP_PX,
@@ -480,6 +481,8 @@ export default function BuilderScene() {
   // the turn in flight, for drawing: its centre and how far it has gone
   const [turning, setTurning] = useState<{ centre: [number, number]; turned: number } | null>(null);
   const slideRef = useRef<SlideState | null>(null);
+  // fingers on the screen now, counted ahead of every handler (see the effect below)
+  const touchCountRef = useRef(0);
   const [sliding, setSliding] = useState(false);
   const frameDragRef = useRef<FrameDragState | null>(null);
   const frameReshapeRef = useRef<FrameReshapeState | null>(null);
@@ -627,6 +630,8 @@ export default function BuilderScene() {
       // middle and right drags orbit the camera, even when they start on a part;
       // while a frame is drawn, a click on a part puts a corner on the table under it
       if (event.nativeEvent.button !== 0 || editMode.kind === "frame") return;
+      // a second finger is a pinch or a twist of the view, not a press on a part
+      if (event.nativeEvent.pointerType === "touch" && touchCountRef.current > 1) return;
       const pressed = componentById(sceneRef.current.components, id);
       if (!pressed) return;
       if (editMode.kind === "aim-pick") {
@@ -953,6 +958,49 @@ export default function BuilderScene() {
     },
     [api],
   );
+
+  // A second finger turns a drag into a view gesture, as on a map: the drag is
+  // dropped, and the part goes back to where it was. It happens in the
+  // capture phase with the controls re-enabled at once (flushSync), so they
+  // count this finger and pinch, pan or twist from here.
+  useEffect(() => {
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return;
+      touchCountRef.current += 1;
+      if (touchCountRef.current < 2) return;
+      const started =
+        dragRef.current?.started || turnRef.current?.started || slideRef.current?.started ||
+        frameDragRef.current?.started || connectionDragRef.current?.started;
+      const any =
+        dragRef.current || turnRef.current || slideRef.current ||
+        frameDragRef.current || frameReshapeRef.current || connectionDragRef.current;
+      if (!any) return;
+      dragRef.current = null;
+      turnRef.current = null;
+      slideRef.current = null;
+      frameDragRef.current = null;
+      frameReshapeRef.current = null;
+      connectionDragRef.current = null;
+      flushSync(() => {
+        if (started) api.undo();
+        setTurning(null);
+        setSliding(false);
+        setSnapGuide(null);
+        setDragging(false);
+      });
+    };
+    const onUp = (event: PointerEvent) => {
+      if (event.pointerType === "touch") touchCountRef.current = Math.max(0, touchCountRef.current - 1);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+    };
+  }, [api]);
 
   useEffect(() => {
     const endDrag = (event: PointerEvent) => {
@@ -2079,6 +2127,7 @@ export default function BuilderScene() {
 
       <BuilderHud
         components={scene.components}
+        dragging={dragging}
         beams={shownBeams}
         trace={trace}
         frames={scene.frames}

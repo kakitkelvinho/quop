@@ -1,0 +1,93 @@
+import type { CDPSession, Page } from "@playwright/test";
+import { expect, test } from "./checks";
+
+test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+
+const SCENE_KEY = "quop.builder.scene.v1";
+
+async function openPhoneTable(page: Page) {
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, JSON.stringify({
+      version: 23,
+      components: [
+        { id: "laser", type: "laser-source", label: "Laser", position: [-150, 100, 0], orientation: [0, 0, 0, 1] },
+        { id: "l1", type: "lens", label: "L1", position: [0, 100, 0], orientation: [0, 0, 0, 1] },
+      ],
+      beams: [], connections: [], frames: [], groups: [],
+    }));
+  }, SCENE_KEY);
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await page.getByRole("button", { name: "Camera", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+}
+
+/** Where a part stands on screen: its label's foot. */
+async function footOf(page: Page, name: string) {
+  const label = page.locator(".builderLabel").filter({ hasText: new RegExp(`^${name}$`) });
+  await expect(label).toBeVisible();
+  return label.evaluate((element) => {
+    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
+    return { x: rect.left, y: rect.top };
+  });
+}
+
+const savedPositions = (page: Page) =>
+  page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).components.map((part: { position: number[] }) => part.position), SCENE_KEY);
+
+type Finger = { x: number; y: number };
+const touch = (cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", fingers: Finger[]) =>
+  cdp.send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map((finger, index) => ({ ...finger, id: index + 1 })) });
+
+test("a tapped part opens a folded sheet, so it stays in view to drag", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const cdp = await context.newCDPSession(page);
+  const foot = await footOf(page, "L1");
+  await touch(cdp, "touchStart", [foot]);
+  for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: foot.x + 8 * step, y: foot.y - 4 * step }]);
+  await touch(cdp, "touchEnd", []);
+
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  await expect.poll(async () => (await savedPositions(page))[1]).not.toEqual([0, 100, 0]);
+
+  await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
+  await inspector.getByRole("button", { name: "Fold the inspector" }).tap();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+});
+
+test("two fingers twisting turn the view, even when the first lands on a part", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const cdp = await context.newCDPSession(page);
+  const before = await savedPositions(page);
+  const laser = await footOf(page, "Laser");
+  const lens = await footOf(page, "L1");
+  // one finger on the laser's body (behind its output face, the label's foot), the other on bare
+  // table above it, turning 60° clockwise about their midpoint
+  const radius = 60;
+  const centre = { x: laser.x - 50, y: laser.y - radius };
+  const startRad = -Math.PI / 2;
+  const bare = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, { x: centre.x, y: centre.y - radius });
+  expect(bare).toBe("CANVAS");
+  const fingersAt = (rad: number): Finger[] => [
+    { x: centre.x - radius * Math.cos(rad), y: centre.y - radius * Math.sin(rad) },
+    { x: centre.x + radius * Math.cos(rad), y: centre.y + radius * Math.sin(rad) },
+  ];
+  await touch(cdp, "touchStart", [fingersAt(startRad)[0]]);
+  await touch(cdp, "touchStart", fingersAt(startRad));
+  for (let step = 1; step <= 20; step++) await touch(cdp, "touchMove", fingersAt(startRad + (Math.PI / 3) * (step / 20)));
+  await touch(cdp, "touchEnd", []);
+
+  const after = await footOf(page, "L1");
+  const angleDeg = (point: Finger) => (Math.atan2(point.y - centre.y, point.x - centre.x) * 180) / Math.PI;
+  const turnedDeg = ((angleDeg(after) - angleDeg(lens) + 540) % 360) - 180;
+  // looking straight down, the table turns with the fingers, less the 12° it takes to engage
+  expect(turnedDeg).toBeGreaterThan(44);
+  expect(turnedDeg).toBeLessThan(52);
+  // the first finger did land on the laser: it is selected, yet it hasn't moved
+  await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  expect(await savedPositions(page)).toEqual(before);
+  await expect(page.getByRole("button", { name: /^Undo/ })).toBeDisabled();
+});
