@@ -130,6 +130,8 @@ type DragState = {
   group: string[] | null;
   /** the group's positions at its first move; every step is measured from these */
   origins: Record<string, Vec3> | null;
+  /** pressed on a selected part while picking by touch: a tap with no drag takes it out of the selection */
+  tapToggle: boolean;
 };
 
 type FrameDragState = {
@@ -176,7 +178,9 @@ type EditMode =
   | { kind: "frame"; drawing: FrameDrawing }
   | { kind: "add-stops"; beamId: string }
   | { kind: "aim-pick"; aimerId: string }
-  | { kind: "group-pick" };
+  | { kind: "group-pick" }
+  // touch: taps add parts to the selection, a held box adds too (#486)
+  | { kind: "select-more" };
 
 const IDLE: EditMode = { kind: "idle" };
 
@@ -492,6 +496,9 @@ export default function BuilderScene() {
   const tableAtRef = useRef<CanvasApi["tableAt"] | null>(null);
   // the part under the pointer, for a selection click the canvas never sees
   const hoveredRef = useRef<string | null>(null);
+  // a touch hold on the table has taken and its finger is still down, or has only just lifted:
+  // the release must not count as a click on the table, which would deselect what the box took
+  const holdingRef = useRef(false);
   // Pointer handlers run outside React's render pass and need the newest
   // scene without re-subscribing on every edit.
   const sceneRef = useRef(scene);
@@ -597,6 +604,7 @@ export default function BuilderScene() {
 
   const handleSurfaceClick = useCallback(
     (x: number, z: number) => {
+      if (holdingRef.current) return;
       if (editMode.kind !== "idle" && editMode.kind !== "place" && editMode.kind !== "group-pick") return;
       if (editMode.kind === "place") {
         // a particle clicked onto a trap or cavity goes inside it
@@ -634,6 +642,18 @@ export default function BuilderScene() {
       if (event.nativeEvent.pointerType === "touch" && touchCountRef.current > 1) return;
       const pressed = componentById(sceneRef.current.components, id);
       if (!pressed) return;
+      // Picking by tap has no hover for a click to find, so a tap toggles the pressed part (#486):
+      // an unselected one joins at once, with no drag; a selected one drags the selection, as
+      // any press does, and only a tap that doesn't travel takes it out (see tapToggle).
+      const pickingByTap =
+        editMode.kind === "select-more" || (event.nativeEvent.pointerType === "touch" && editMode.kind === "group-pick");
+      if (pickingByTap && !selectedIds.includes(id)) {
+        setSelection((current) => [...current, id]);
+        setSelectedBeamId(null);
+        setSelectedFrameId(null);
+        setSelectedConnectionId(null);
+        return;
+      }
       if (editMode.kind === "aim-pick") {
         if (id === editMode.aimerId) {
           announce("Pick another Component to aim at.");
@@ -702,6 +722,7 @@ export default function BuilderScene() {
         pressY: event.nativeEvent.clientY,
         group,
         origins: null,
+        tapToggle: pickingByTap,
       };
       setDragging(true);
     },
@@ -767,6 +788,15 @@ export default function BuilderScene() {
     setSelectedConnectionId(null);
   }, []);
 
+  /** a part, frame, connection or handle drag has begun for the press now held, so it is not on bare table */
+  const pressClaimed = useCallback(
+    () => Boolean(
+      dragRef.current || turnRef.current || slideRef.current ||
+      frameDragRef.current || frameReshapeRef.current || connectionDragRef.current,
+    ),
+    [],
+  );
+
   // A selection drag takes parts whose body centres fall in the box.
   // Group mode adds them to picks already made; otherwise Shift adds them.
   const selectInBox = useCallback((box: ScreenBox, adding: boolean) => {
@@ -781,7 +811,9 @@ export default function BuilderScene() {
       })
       .map((component) => component.id);
     setSelection((current) =>
-      adding || editMode.kind === "group-pick" ? [...current, ...inside.filter((id) => !current.includes(id))] : inside,
+      adding || editMode.kind === "group-pick" || editMode.kind === "select-more"
+        ? [...current, ...inside.filter((id) => !current.includes(id))]
+        : inside,
     );
     setSelectedBeamId(null);
     setSelectedFrameId(null);
@@ -1033,7 +1065,9 @@ export default function BuilderScene() {
       setSnapGuide(null);
       // a click on one of several selected parts, with no drag, picks it alone
       const travelled = Math.hypot(event.clientX - drag.pressX, event.clientY - drag.pressY);
-      if (drag.group && !drag.started && event.type === "pointerup" && travelled <= CLICK_SLOP_PX) {
+      if (drag.tapToggle && !drag.started && event.type === "pointerup" && travelled <= CLICK_SLOP_PX) {
+        setSelection((current) => current.filter((id) => id !== drag.id));
+      } else if (drag.group && !drag.started && event.type === "pointerup" && travelled <= CLICK_SLOP_PX) {
         setSelection([drag.id]);
       }
       if (traced && drag.started && event.type === "pointerup") api.finishAimDrag(drag.id);
@@ -1584,6 +1618,15 @@ export default function BuilderScene() {
 
   const groupMode = editMode.kind === "group-pick";
 
+  /** Select mode on a touch screen: the folded head's Select button starts it, Done or Esc ends it. */
+  const selectMore = editMode.kind === "select-more";
+  const toggleSelectMore = useCallback(() => {
+    setEditMode((mode) => (mode.kind === "select-more" ? IDLE : { kind: "select-more" }));
+    setTrayOpen(false);
+  }, []);
+  // with nothing selected there is nothing to add to, so the mode ends on its own
+  if (selectMore && selectedIds.length === 0) endMode();
+
   const startGroupMode = useCallback(() => {
     enterMode({ kind: "group-pick" });
     setTrayOpen(false);
@@ -2118,10 +2161,14 @@ export default function BuilderScene() {
         />
         <BoxSelect
           hostRef={hostRef}
-          enabled={editMode.kind === "idle" || editMode.kind === "group-pick"}
+          enabled={editMode.kind === "idle" || editMode.kind === "group-pick" || editMode.kind === "select-more"}
           plain={editMode.kind === "group-pick"}
           onClick={togglePointedPart}
           onBox={selectInBox}
+          pressClaimed={pressClaimed}
+          onHold={(holding) => {
+            holdingRef.current = holding;
+          }}
         />
       </div>
 
@@ -2257,6 +2304,8 @@ export default function BuilderScene() {
         onDeleteGroup={handleDeleteGroup}
         onGroupSelected={groupSelected}
         groupMode={groupMode}
+        selectMore={selectMore}
+        onToggleSelectMore={toggleSelectMore}
         onStartGroupMode={startGroupMode}
         onFinishGroupMode={finishGrouping}
         onExportGroup={handleExportGroup}

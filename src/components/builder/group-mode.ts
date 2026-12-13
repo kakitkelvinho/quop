@@ -30,3 +30,16 @@ export function groupModeHints(picked: number): ModeHint[] {
 export function groupSlotLabel(picked: number): string {
   return finishGroupMode(picked) === "group" ? `Group the ${picked} picked parts` : "Stop grouping";
 }
+
+/**
+ * Select mode, from the folded inspector's Select button on a touch screen (#486): taps add parts
+ * to the selection one at a time, or hold the table and drag a box. It is a selection, not a
+ * Group, so the hints never say group.
+ */
+export function selectMoreHints(): ModeHint[] {
+  return [
+    ["Tap", "pick"],
+    ["Hold, drag", "box"],
+    ["Done", "finish"],
+  ];
+}
