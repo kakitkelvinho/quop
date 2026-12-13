@@ -135,6 +135,7 @@ test("every Tabletop button has a 44 px hit area on a touch screen", async ({ pa
   await page.getByRole("button", { name: "Add", exact: true }).tap();
   await expect(page.getByRole("menuitem", { name: /Part: Open the parts panel/ })).toBeVisible();
   expect(await smallTargets(page), "buttons with a hit area under 44 px, + menu open").toEqual([]);
+});
 
 test.describe("a landscape phone", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
