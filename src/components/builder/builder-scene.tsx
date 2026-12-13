@@ -325,6 +325,14 @@ function exportViewPng(canvas: HTMLCanvasElement): string {
       }
     }
 
+    const words = label.querySelector<HTMLElement>(":scope > span");
+    const backing = words ? getComputedStyle(words).backgroundColor : "";
+    if (words && backing && backing !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(backing)) {
+      const wordsRect = words.getBoundingClientRect();
+      context.fillStyle = backing;
+      context.fillRect((wordsRect.left - box.left) * scale, (wordsRect.top - box.top) * scale, wordsRect.width * scale, wordsRect.height * scale);
+    }
+
     context.fillStyle = style.color;
     context.letterSpacing = `${(parseFloat(style.letterSpacing) || 0) * scale}px`;
     context.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;

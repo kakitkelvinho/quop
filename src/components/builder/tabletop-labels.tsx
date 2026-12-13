@@ -99,7 +99,7 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
     const canvasRect = gl.domElement.getBoundingClientRect();
     const reserved: LabelRect[] = [];
     const workspace = gl.domElement.closest(".builderWorkspace");
-    for (const element of workspace?.querySelectorAll<HTMLElement>(".builderIsland, .builderParts, .builderBrief, .builderStatusBar, .builderWhatsNew, .builderLabel:not(.is-callout)") ?? []) {
+    for (const element of workspace?.querySelectorAll<HTMLElement>(".builderIsland, .builderShowStatus, .builderParts, .builderBrief, .builderStatusBar, .builderWhatsNew, .builderLabel:not(.is-callout)") ?? []) {
       const rect = element.getBoundingClientRect();
       if (rect.width && rect.height) reserved.push({ x: rect.left - canvasRect.left, y: rect.top - canvasRect.top, width: rect.width, height: rect.height });
     }
@@ -132,6 +132,7 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
       entry.path.setAttribute("d", placement.path);
       entry.shape.querySelector(".builderCallout__marker")?.setAttribute("d", placement.markerPath ?? "");
       entry.shape.querySelector(".builderCallout__arrow")?.setAttribute("d", placement.arrowPath ?? "");
+      entry.shape.querySelector(".builderCallout__leader")?.setAttribute("d", placement.leaderPath ?? "");
     }
   });
   return <Labels.Provider value={registry}>{children}</Labels.Provider>;
@@ -266,6 +267,7 @@ export function TabletopLabel({ id, style, geometryToken, selected, hovered, fad
               <path className="builderCallout__marker" d="" fill="none" />
               <path className="builderCallout__arrow" d="" fill="none" />
             </> : null}
+            {style === "blueprint" ? null : <path className="builderCallout__leader" d="" fill="none" />}
           </svg>
           <span ref={setLabel} role="button" tabIndex={0} aria-label={`Move ${typeof children === "string" ? children : "Component"} label`}
             // the full name, as a long one is cut short after two lines

@@ -5589,6 +5589,12 @@ html[data-theme="station"] .builderCallout__shape > path:first-of-type {
   stroke: none;
 }
 
+/* the sign's edge colour is drawn on the sign; off it, on the table, the leader takes the sign's own colour */
+html[data-theme="station"] .builderCallout__leader {
+  stroke: var(--callout-start);
+  stroke-width: calc(1.5px * var(--label-size, 1));
+}
+
 html[data-theme="station"] .builderCallout__marker {
   stroke-width: calc(1px * var(--label-size, 1));
 }

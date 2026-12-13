@@ -144,9 +144,10 @@ test("Station arrows stay inside the near-end square and point at the foot", () 
     for (const corner of ["left", "right"] as const) {
       const toward = { x: corner === "left" ? -x : x, y };
       const shape = labelShape(width, height, corner, toward, 12, "station");
-      const inset = height * 0.15;
-      const side = height * 0.7;
-      const squareX = corner === "left" ? inset : width - inset - side;
+      const [squareX, inset, side] = shape.markerPath!.match(/^M([^,]+),(\S+) h(\S+)/)!.slice(1).map(Number);
+      assert.ok(squareX + side <= width && inset >= 0 && inset + side <= height);
+      // as wide as Station's padding at most, 2.3 em with arrowPx at 0.85 em, whatever the sign's height
+      assert.ok((corner === "left" ? squareX + side : width - squareX) <= 2.3 / 0.85 * 12 + 1e-9);
       const cx = squareX + side / 2, cy = height / 2;
       const dx = (corner === "left" ? 0 : width) + toward.x - cx, dy = y - cy;
       assert.ok(Math.abs((shape.tip.x - cx) * dy - (shape.tip.y - cy) * dx) < 1e-6);
