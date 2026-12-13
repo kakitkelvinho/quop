@@ -266,11 +266,11 @@ test("Light reveals an unpinned route, pins it for export, and labels distances 
   const pin = route.getByRole("button", { name: "Pin route to Dump" });
   await expect(pin).toHaveAttribute("aria-pressed", "false");
   await expect(pin.locator("svg mask")).toHaveCount(1);
-  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await page.getByRole("button", { name: /^Show: / }).click();
   await page.getByRole("toolbar", { name: "Show" }).getByRole("button", { name: "Distances between Components reached by light" }).click();
   await expect(page.locator(".builderDistance")).toHaveText("200 mm");
   await expect(page.locator(".builderDistance")).toBeVisible();
-  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await page.keyboard.press("Escape");
   const panel = light;
   const pathLength = route.getByRole("button", { name: /^Path length:/ });
   const closedWidth = await panel.evaluate((element) => element.getBoundingClientRect().width);
@@ -292,7 +292,7 @@ test("Light reveals an unpinned route, pins it for export, and labels distances 
   const before = await canvas.screenshot();
   await route.getByRole("button", { name: "Highlight route to Dump" }).focus();
   await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
-  await page.getByRole("button", { name: "Show", exact: true }).focus();
+  await page.getByRole("button", { name: /^Show: / }).focus();
   await route.hover();
   await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
   await pin.click();

@@ -13,10 +13,10 @@ test("⌘K opens the search box, and a part's name selects it", async ({ page })
   await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
 });
 
-test("the magnifier opens the search box, and a command runs from it", async ({ page }) => {
+test("the search field opens the search box, and a command runs from it", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await expect(page.locator("canvas")).toBeVisible();
-  await page.getByRole("button", { name: /^Search/ }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   const input = page.getByTestId("spotlight-input");
   await input.fill("shortcuts");
   await input.press("Enter");

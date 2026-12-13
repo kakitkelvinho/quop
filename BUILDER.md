@@ -44,7 +44,7 @@ drawn as tall as the port needs. The time tagger is the exception: it sits on
 the table with its inputs at 27 mm. Traced light can climb between aimed
 mirrors at different heights; its path length and time of flight are 3D.
 
-**A search box finds anything by name.** ⌘K / Ctrl K, `/` outside a text field, or the magnifier top right (left of Share) opens a box near the top of the table, as Spotlight does. It finds the parts on the table, the kinds of part to add, beams, frames, groups, commands and the Show toggles, by name, synonym or a near miss; Enter runs the top match. A part on the table comes before adding another of its kind. Its scoring matches levtrap's search box, so both tools answer the same words the same way.
+**A search box finds anything by name.** ⌘K / Ctrl K, `/` outside a text field, or the search field at the top centre opens a box near the top of the table, as Spotlight does. It finds the parts on the table, the kinds of part to add, beams, frames, groups, commands and the Show toggles, by name, synonym or a near miss; Enter runs the top match. A part on the table comes before adding another of its kind. Its scoring matches levtrap's search box, so both tools answer the same words the same way.
 
 **Beams are traced.** Light leaves each Laser source and meets Component
 surfaces in 3D. Mirrors reflect, Beam cubes split it, and apertures can be
@@ -452,9 +452,9 @@ group, and its inner beams and connections) and brings the file's in;
 the table alone. A merge that would go over the setup limits is refused with
 a notice, and the table is left as it was.
 
-**Label size is the setup's.** The Show button (an eye) in the middle of the dock
-fans out a row of boxes for what is drawn besides the setup and how (see the
-dock, below). While labels are on, a Label size slider (50–200 % in 5 % steps)
+**Label size is the setup's.** Show's status strip, under the search field,
+fans out a row of boxes for what is drawn besides the setup and how (see Top
+centre, below). While labels are on, a Label size slider (50–200 % in 5 % steps)
 shows under the Labels box. The slider scales every
 component, connection and frame label whole (text, padding, corners, border
 and the lift that keeps a part's label clear of the part) through one CSS
@@ -538,12 +538,12 @@ The builder is a full-window workspace: the site nav steps aside and the canvas
 fills the viewport. A few small islands float over its edges, and nothing else
 is on screen until it is needed:
 
-At rest there are eleven controls and nothing else: the QUOP mark, the +, the
-dock (undo, the eye, redo), Share, the ?, the camera and the three slots of the
-panel rail. The day/night switch sits in the status bar, left of the theme menu. Related controls are grouped behind one
+At rest there are eleven controls and nothing else: the QUOP mark, the +, undo
+and redo, the search field, Share, the ?, the camera and the three slots of the
+panel rail, with Show's faint status strip under the search field. The day/night switch sits in the status bar, left of the theme menu. Related controls are grouped behind one
 button each, in the spirit of a game's minimal HUD.
 
-**One menu idiom: boxes.** Every menu is made of the dock's own parts: square
+**One menu idiom: boxes.** Every menu is made of the toolbars' own parts: square
 buttons, each in its own island (`builderIsland`), 0.6 rem apart as the top
 right's islands are, each name floating beside its box with no plate, over the
 table (a scrim, a soft oval of the page colour fading to nothing, and a 1 px outline keep it legible on any part). A box
@@ -568,35 +568,45 @@ Keyboard shortcuts to open the menus are issue #347.
   same row, opens its own column: **Part** (the parts panel),
   **Beam**, **Frame** and **Cable** (Beam and Cable need two parts). Both
   columns drop straight down under their own button, as Share's and the ?'s
-  do at the top right. While
+  do at the top right, so neither covers what is beside them. While
   adding is live (the parts panel is open, or a beam, frame or cable is being
-  drawn) the + is lit, and pressing it again stops it.
+  drawn) the + is lit, and pressing it again stops it. Right of the + is one
+  island holding **undo** and **redo** (⌘Z, ⇧⌘Z), each disabled while there is
+  nothing to undo or redo.
 - **Left**: the parts panel, shown from + → Part: every part with its
   icon and name, grouped as a bench walk-through, with a search box
   on top. It stays open while placing, so a run of parts goes down without
   reopening it. The JSON panel
   and the setup brief open in the same spot, so opening one
   closes the others.
-- **Top centre**: the dock: undo, the eye (Show) and redo. The eye sits in the
-  middle, so Show's row fans out symmetrically under it (`show-boxes.tsx`), a
-  `toolbar` of boxes for what is drawn on the table and how: **Grid** (the
-  holes), **Labels**, **Posts**, **Lengths** (between Components reached by
-  traced light), then a wider
-  gap, **Lighting**, **Shadows** and **Simple** (light graphics). Toggles are
+- **Top centre**: the search field, alone: a button dressed as a text field,
+  with the magnifier, "Search" and the shortcut (⌘K on a Mac, Ctrl K
+  elsewhere). It opens the search box (see above). Under it sits Show's status
+  strip: the icons of Show's toggles at 13 px in Show's order, full ink while
+  on and grey and slashed while off, so what Show holds is visible at rest. The
+  strip is one button, Show's only trigger, named for what is on ("Show: Grid
+  holes on · Labels on · …"). Pressing it, or Enter or Space on it, fans out
+  Show's row under the search field (`show-boxes.tsx`), and the strip steps
+  aside while the row is open: a `toolbar` of boxes for what is drawn on the
+  table and how: **Grid** (the holes), **Labels**, **Posts**, **Lengths**
+  (between Components reached by traced light), then a wider gap,
+  **Lighting**, **Shadows** and **Simple** (light graphics). Toggles are
   `aria-pressed`, and an off one wears a `/` slash. One slider shows at a time
   under its box: Label size while labels are on, or brightness while Lighting
   is pressed. Left/Right walk the row, Esc closes a popped slider and then the
-  row. On a phone the row wraps into two, four boxes over three. Under the eye
-  sits Show's status strip: the same icons at 13 px in the same order, full ink
-  while on and grey and slashed while off, one button that opens Show too, so
-  what Show holds is visible at rest; it steps aside while Show is open. While placing,
-  drawing, connecting or grouping, a mode badge under the dock carries that
-  mode's key hints; on a phone it wraps, between the + and the right edge.
+  row, and puts the focus back on the strip. On a phone the row wraps into
+  two, four boxes over three. While placing, drawing, connecting or grouping,
+  a mode badge takes the strip's place, carrying that mode's key hints; the
+  strip comes back when the mode ends, and a mode starting closes Show. On a
+  phone it wraps, between the edges.
   Select has no button: it is the resting state, and Esc returns to it.
-  On a phone the top row (QUOP, the +, search, Share, the ?) fills the
-  width, so the dock drops to a row of its own under it, and steps aside
-  while the +'s column, which drops through that row, is open.
-- **Top right**: Share (see *Sharing*), and right of it the ? (help). Its
+  Below 640 px the search field is the magnifier alone. On a 375 px phone the
+  top row (QUOP, the +, undo/redo, Share, the ?) leaves no room even for the
+  magnifier between undo/redo and Share, so the magnifier, with the strip
+  under it, drops to a row of its own under the top row, still centred, and
+  steps aside while the +'s column, which drops through that row, is open.
+- **Top right**: Share (see *Sharing*), and right of it the ? (help). There
+  is no magnifier here: search is the field at the top centre. The ?'s
   column: **Guide** (the coach marks), **Keys** (the cheat sheet) and **AI
   brief** (the setup brief).
 - **Right**: the inspector, below the ?, shown only while something is
@@ -687,7 +697,7 @@ Keyboard shortcuts to open the menus are issue #347.
   selection keys in a card. A control under another island, or with no free
   spot for its tag, goes untagged; its tooltip still names it. Any click, Esc
   or "Got it" closes them, and focus returns to the ?. **Keys** opens the
-  *cheat sheet*: a strip under the dock of one-line how-tos in four groups
+  *cheat sheet*: a strip under the search field of one-line how-tos in four groups
   (build, edit, lists and panels, camera), covering frames, group mode,
   dragging beam and stop rows, `Alt+↑` / `Alt+↓`, the snap back onto a beam
   line and `⌥0`. It doesn't block the table, so it can stay open while you
@@ -727,7 +737,7 @@ file, the JSON panel or the brief (`panel-memory.ts`). The bar replaces the pane
 labelled by it. Dragging the bar with the left button moves the panel
 anywhere in the workspace; until then it sits where it always has. The panel
 last pressed comes to the front, and every panel sits in one layer under the
-toolbars (the QUOP mark, the +, the dock, the ?, the camera and the rail),
+toolbars (the QUOP mark, the +, undo/redo, the search field, the ?, the camera and the rail),
 so it never covers one. While dragged, its
 edges snap, gently and with no guide lines, to the workspace's edges 12 px in
 and to the other panels' edges: lined up with one, or 8 px beside, above or
@@ -884,10 +894,10 @@ file in another wrapping.
 | `src/components/builder/frame-mesh.tsx` | A frame: flat fill of its outline, one edge strip per side, label, and the edge strips that take a press |
 | `src/components/builder/connection-geometry.ts` | A fibre or cable's route and movable middle, keeping its connector leads attached |
 | `src/components/builder/connection-path.tsx` | A connection's tube, picking surface, label and selected route handle |
-| `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP and + menus, the dock and Show, Share and the ? menu, mode badge, lists, the panel rail, the camera, the setup brief and JSON panels |
+| `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP and + menus, undo/redo, the search field, Show and its status strip, Share and the ? menu, mode badge, lists, the panel rail, the camera, the setup brief and JSON panels |
 | `src/components/builder/corner-fan.tsx` | A corner menu: a column of boxes that unfolds from its trigger along the edge, a keyboard menu |
 | `src/components/builder/file-fan.tsx` | The QUOP mark's file menu |
-| `src/components/builder/show-boxes.tsx` | Show's row of boxes under the eye, and the slider each box pops |
+| `src/components/builder/show-boxes.tsx` | Show's row of boxes under the search field, and the slider each box pops |
 | `src/components/builder/share-link.ts` | A setup to and from a share link's `#s=` hash |
 | `src/components/builder/share-menu.tsx` | The Share button and its column of boxes |
 | `src/components/builder/panel-rail.tsx` | The panel rail's slots; what a press does is `rail-slots.ts`, group mode `group-mode.ts` |
