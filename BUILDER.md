@@ -609,8 +609,17 @@ Keyboard shortcuts to open the menus are issue #347.
   nothing to undo or redo.
 - **Left**: the parts panel, shown from + → Part: every part with its
   icon and name, grouped as a bench walk-through, with a search box
-  on top. It stays open while placing, so a run of parts goes down without
-  reopening it. The JSON panel
+  on top. With a mouse it stays open while placing, so a run of parts goes down
+  without reopening it. On a touch screen (`pointer: coarse`) it closes when you
+  pick a part, since it would cover the table you tap and there is no hover to
+  preview a click: the part is added at once at the table point under the middle
+  of the view, snapped to the grid and stepped along +X until it is clear of any
+  part already there, and is selected, so its inspector opens folded and it drags
+  like any part. A small island with **Place** (✓) and **Cancel** (✗), each 44 px,
+  floats above it, and steps aside while the part is dragged. **Place** keeps the
+  part and deselects it. **Cancel** deletes it, and Undo brings it back. Anything
+  else keeps the part too: a tap on empty table, selecting another part, opening
+  the parts panel again, or another mode starting. The JSON panel
   and the setup brief open in the same spot, so opening one
   closes the others.
 - **Top centre**: the search field, alone: a button dressed as a text field,
