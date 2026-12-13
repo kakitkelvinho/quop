@@ -12,7 +12,7 @@ import type { KeyScheme } from "@/components/builder/keys-scheme";
  * - Coach marks, from Guide: a one-off tour that dims the builder and tags
  *   each real control where it sits, with the camera and selection keys in a
  *   card in the middle. Any click or Esc closes it.
- * - The cheat sheet, from Keys: a strip of short how-tos under the dock that
+ * - The cheat sheet, from Keys: a strip of short how-tos under the search field that
  *   stays open beside the work until it is closed.
  *
  * A control the coach marks tag carries `data-guide` with its key in TAGS.
@@ -26,10 +26,12 @@ type Side = "below" | "above" | "right" | "left";
  * they use.
  */
 const TAGS: { key: string; text: string; sides: Side[] }[] = [
-  { key: "file", text: "Home · .json · .png · example · clear", sides: ["below", "right"] },
+  // the + before QUOP: under the + first, QUOP's tag can step a row down beside its leader
   { key: "add", text: "Add: part · beam · frame · cable", sides: ["below", "right"] },
-  { key: "dock", text: "Undo · show: holes, labels, posts, distances · redo", sides: ["right", "below"] },
-  { key: "search", text: "Search: parts, beams, commands (⌘K)", sides: ["below", "left"] },
+  { key: "file", text: "Home · .json · .png · example · clear", sides: ["below", "right"] },
+  { key: "undo", text: "Undo · redo", sides: ["right", "below"] },
+  { key: "search", text: "Search: parts, beams, commands (⌘K)", sides: ["right", "left", "below"] },
+  { key: "show", text: "Show: holes, labels, posts, distances", sides: ["below", "right", "left"] },
   { key: "help", text: "Guide · keys · AI brief", sides: ["left", "below"] },
   { key: "inspector", text: "Inspector", sides: ["left", "above"] },
   { key: "beams", text: "Beams", sides: ["above", "right"] },
@@ -357,7 +359,7 @@ function sheetFor(scheme: KeyScheme): typeof SHEET {
 }
 
 /**
- * The cheat sheet: a strip under the dock, from the ? fan's Keys. It doesn't block the table,
+ * The cheat sheet: a strip under the search field, from the ? fan's Keys. It doesn't block the table,
  * so it can stay open while you work; Esc inside it, or its close button,
  * closes it.
  */

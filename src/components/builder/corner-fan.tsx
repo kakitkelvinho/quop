@@ -14,7 +14,7 @@ import {
 import { Icon, type IconName } from "@/components/builder/builder-icons";
 
 /*
- * The HUD's corner menus: a column of boxes, the dock's own square buttons,
+ * The HUD's corner menus: a column of boxes, the toolbars' own square buttons,
  * each in its own island, that unfolds from its trigger along the workspace's
  * edge, each name floating beside its box on the side towards the table. The
  * QUOP mark's file menu and the + beside it drop down from the top left, Share

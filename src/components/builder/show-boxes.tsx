@@ -72,8 +72,8 @@ function BoxSliderPop({ slider, id }: { slider: BoxSlider; id: string }) {
 }
 
 /**
- * Show, as boxes: a toolbar of the dock's square buttons that fans out under
- * the eye, each its own island, each name floating under its box. Toggles are
+ * Show, as boxes: a toolbar of the toolbars' square buttons that fans out under
+ * the search field from Show's strip, each its own island, each name floating under its box. Toggles are
  * pressed in while on. One slider shows at a time, under its box: a plain box
  * (Lighting) pops its own while pressed, and otherwise a toggle that is on
  * (Labels) shows its own. One roving tab stop: Left/Right walk the row,
