@@ -797,12 +797,8 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
 
   const canShowSurface = summary.width >= 2 && summary.height >= 2;
   const isSurface = viewMode === "surface" && canShowSurface;
-  const surfaceStep = chooseSurfaceStep(summary.width, summary.height);  const baseViewport = buildBaseViewport(summary);
-  const isZoomed =
-    viewport.left !== baseViewport.left ||
-    viewport.top !== baseViewport.top ||
-    viewport.width !== baseViewport.width ||
-    viewport.height !== baseViewport.height;
+  const surfaceStep = chooseSurfaceStep(summary.width, summary.height);
+  const baseViewport = buildBaseViewport(summary);
   const activeRow = clamp(selectedRow, 0, summary.height - 1);
   const activeColumn = clamp(selectedColumn, 0, summary.width - 1);
   const activeSliceIndex = sliceAxis === "horizontal" ? activeRow : activeColumn;
@@ -849,7 +845,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
 
   const features: ChartFeature[] = [
     { label: isSurface ? "Show the Image view" : "Show the Surface view", description: "Draw the frame as an image or a 3D surface", icon: <SurfaceIcon />, disabled: !canShowSurface, run: () => { setViewMode(isSurface ? "image" : "surface"); setHoverSample(null); setDragSelection(null); } },
-    { label: "Reset zoom", description: "Restore the full frame", icon: <ResetZoomIcon />, active: isZoomed, disabled: isSurface, run: () => { setViewport(baseViewport); setDragSelection(null); } },
+    { label: "Reset zoom", description: "Restore the full frame", icon: <ResetZoomIcon />, disabled: isSurface, run: () => { setViewport(baseViewport); setDragSelection(null); } },
     { label: "Zoom in", description: "Narrow the image viewport", icon: <ZoomInIcon />, disabled: isSurface, run: () => zoomStep(0.8) },
     { label: "Zoom out", description: "Widen the image viewport", icon: <ZoomOutIcon />, disabled: isSurface, run: () => zoomStep(1.25) },
     { label: "Title", description: "Edit chart title and font size", icon: <TitleIcon />, active: titleControlsOpen, run: () => setTitleControlsOpen((current) => !current) },
