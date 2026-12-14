@@ -337,3 +337,30 @@ test("every saved Setup fixture opens with Light, including hand-drawn Beams", a
     }
   }
 });
+
+test("A part dragged out of the gallery is placed where it is let go", async ({ page }) => {
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
+  const parts = page.getByRole("complementary", { name: "Parts" });
+  await expect(parts).toHaveClass(/builderParts--gallery/);
+  const tile = parts.getByRole("button", { name: "Beam cube" });
+  const from = (await tile.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(600, 300, { steps: 6 });
+  await page.mouse.move(980, 280, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByRole("heading", { name: "Beam cube" })).toBeVisible();
+});
+
+test("The parts panel opens as a gallery and switches to the list", async ({ page }) => {
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
+  const parts = page.getByRole("complementary", { name: "Parts" });
+  await expect(parts).toHaveClass(/builderParts--gallery/);
+  await parts.getByRole("button", { name: "Parts view" }).click();
+  await parts.getByRole("menuitemradio", { name: "List" }).click();
+  await expect(parts).not.toHaveClass(/builderParts--gallery/);
+});

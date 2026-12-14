@@ -64,6 +64,7 @@ import { polarizationMarkGeometry } from "@/components/builder/polarization-mark
 import { beamForTracePath } from "@/components/builder/beam-branches";
 import type { AimStatus } from "@/components/builder/aim-settling";
 import { leavesFromStub } from "@/components/builder/connection-jacks";
+import { PartGhost, type PartGhostAt } from "@/components/builder/part-ghost";
 import { PendingPlaceIsland } from "@/components/builder/pending-place-island";
 import {
   GroupRotationHandle,
@@ -1407,6 +1408,8 @@ export type BuilderCanvasProps = {
   rotationHandle: RotationHandleSpec | null;
   onRotationHandlePointerDown: (event: ThreeEvent<PointerEvent>) => void;
   /** the part just picked on a touch screen, which floats Place and Cancel above it (#485) */
+  /** the part being placed, where a click would put it; null while the pointer is off the table */
+  placeGhost: PartGhostAt | null;
   pendingPlaceId: string | null;
   onPlacePending: () => void;
   onCancelPending: () => void;
@@ -1504,6 +1507,7 @@ export default function BuilderCanvas({
   onComponentHover,
   rotationHandle,
   onRotationHandlePointerDown,
+  placeGhost,
   pendingPlaceId,
   onPlacePending,
   onCancelPending,
@@ -1709,6 +1713,8 @@ export default function BuilderCanvas({
         />
         );
       })}
+
+      {placeGhost ? <PartGhost at={placeGhost} palette={palette} /> : null}
 
       {rotationHandle?.kind === "part" ? (
         <PartRotationHandle
