@@ -645,6 +645,40 @@ export default function BuilderScene() {
     [placePart],
   );
 
+  // While a part is being placed with a mouse, a ghost of it follows the pointer over the table.
+  const [ghostSpot, setGhostSpot] = useState<[number, number] | null>(null);
+  const placing = editMode.kind === "place";
+  useEffect(() => {
+    if (!placing) return;
+    const follow = (event: PointerEvent) => {
+      const spot = event.target === canvasRef.current ? tableAtRef.current?.(event.clientX, event.clientY) : null;
+      setGhostSpot((previous) => {
+        const next: [number, number] | null = spot ? [snapToGrid(spot[0]), snapToGrid(spot[1])] : null;
+        return previous?.[0] === next?.[0] && previous?.[1] === next?.[1] ? previous : next;
+      });
+    };
+    window.addEventListener("pointermove", follow);
+    return () => {
+      window.removeEventListener("pointermove", follow);
+      setGhostSpot(null);
+    };
+  }, [placing]);
+  const placeGhost = useMemo(
+    () => (ghostSpot && placingType ? { type: placingType, symbol: placingSymbol, x: ghostSpot[0], z: ghostSpot[1] } : null),
+    [ghostSpot, placingType, placingSymbol],
+  );
+
+  /** A part dragged out of the parts panel and let go: on the table it is placed there, anywhere else it is dropped. */
+  const dropPickedPart = useCallback(
+    (clientX: number, clientY: number) => {
+      const onTable = document.elementFromPoint(clientX, clientY) === canvasRef.current;
+      const spot = onTable ? tableAtRef.current?.(clientX, clientY) : null;
+      if (spot && editMode.kind === "place") placePart(editMode.type, editMode.symbol, spot[0], spot[1]);
+      endMode();
+    },
+    [editMode, endMode, placePart],
+  );
+
   const handleSurfaceClick = useCallback(
     (x: number, z: number) => {
       if (holdingRef.current) return;
@@ -2211,6 +2245,7 @@ export default function BuilderScene() {
           onComponentHover={handleComponentHover}
           rotationHandle={rotationHandle}
           onRotationHandlePointerDown={handleRotationHandlePointerDown}
+          placeGhost={placeGhost}
           pendingPlaceId={pendingPlaceId}
           onPlacePending={placePending}
           onCancelPending={cancelPending}
@@ -2282,6 +2317,7 @@ export default function BuilderScene() {
           // the panel stays open, so a run of parts goes down without reopening it
           enterMode({ kind: "place", type, symbol: symbol ?? null });
         }}
+        onDropPart={dropPickedPart}
         onCloseTray={() => setTrayOpen(false)}
         onCancelPlace={endMode}
         onDeselect={() => {
