@@ -32,6 +32,7 @@ import { DEFAULT_LIGHTING, useScenePalette, type Lighting } from "@/components/b
 import { readStoredQuality, storeQuality, type GraphicsQuality } from "@/components/builder/graphics-quality";
 import { SETUP_BRIEF_FILENAME, setupBrief } from "@/components/builder/setup-brief";
 import { BoxSelect } from "@/components/builder/box-select";
+import { clearSpot } from "@/components/builder/clear-spot";
 import type { ScreenBox } from "@/components/builder/use-box-select";
 import { groupSubset, leftOutNotice, visibility, type GroupShow } from "@/components/builder/groups";
 import { existingGroups, mergeSetup, type OnExisting } from "@/components/builder/merge-setup";
@@ -460,6 +461,8 @@ export default function BuilderScene() {
   const [view, setView] = useState<CameraView>("iso");
   const [fitToken, setFitToken] = useState(0);
   const [dragging, setDragging] = useState(false);
+  /** the part just picked on a touch screen, which Place keeps and Cancel removes (#485) */
+  const [pendingPlaceId, setPendingPlaceId] = useState<string | null>(null);
   // the straight line a dragged part is locked onto, while it is
   const [snapGuide, setSnapGuide] = useState<[Vec3, Vec3] | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -595,24 +598,47 @@ export default function BuilderScene() {
 
   // ---- placing & selection -------------------------------------------------
 
+  /** Adds a part at a table point, snapped to the grid, and selects it; returns its id. */
+  const placePart = useCallback(
+    (type: ComponentType, symbol: BlockSymbol | null, x: number, z: number) => {
+      // a particle put onto a trap or cavity goes inside it
+      const host = type === "particle" ? findHost(sceneRef.current.components, x, z) : undefined;
+      const id = api.addComponent(
+        type,
+        [snapToGrid(x), 0, snapToGrid(z)],
+        { ...(host ? { host: host.id } : {}), ...(symbol ? { symbol } : {}) },
+      );
+      setSelection([id]);
+      setSelectedBeamId(null);
+      setSelectedConnectionId(null);
+      setSelectedFrameId(null);
+      return id;
+    },
+    [api],
+  );
+
+  /**
+   * On a touch screen a picked part is added at once, in the middle of the view, and waits for
+   * Place or Cancel beside it (#485): there is no hover to preview a click, and the parts panel
+   * would cover the table to tap. It steps clear of any part already there.
+   */
+  const placePickedPart = useCallback(
+    (type: ComponentType, symbol: BlockSymbol | null) => {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const centre = rect ? tableAtRef.current?.(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
+      const [x, z] = centre ?? [0, 0];
+      const [spotX, spotZ] = clearSpot(sceneRef.current.components, snapToGrid(x), snapToGrid(z), GRID_SIZE_MM);
+      setTrayOpen(false);
+      setPendingPlaceId(placePart(type, symbol, spotX, spotZ));
+    },
+    [placePart],
+  );
+
   const handleSurfaceClick = useCallback(
     (x: number, z: number) => {
       if (editMode.kind !== "idle" && editMode.kind !== "place" && editMode.kind !== "group-pick") return;
       if (editMode.kind === "place") {
-        // a particle clicked onto a trap or cavity goes inside it
-        const host =
-          editMode.type === "particle"
-            ? findHost(sceneRef.current.components, x, z)
-            : undefined;
-        const id = api.addComponent(
-          editMode.type,
-          [snapToGrid(x), 0, snapToGrid(z)],
-          { ...(host ? { host: host.id } : {}), ...(editMode.symbol ? { symbol: editMode.symbol } : {}) },
-        );
-        setSelection([id]);
-        setSelectedBeamId(null);
-        setSelectedConnectionId(null);
-        setSelectedFrameId(null);
+        placePart(editMode.type, editMode.symbol, x, z);
         endMode();
         return;
       }
@@ -622,8 +648,28 @@ export default function BuilderScene() {
       setSelectedConnectionId(null);
       setEmptyClicks((count) => count + 1);
     },
-    [api, editMode, endMode],
+    [editMode, endMode, placePart],
   );
+
+  // Anything but Cancel confirms a picked part and keeps it: a tap on the empty table, another
+  // selection, the parts panel opening again, or another edit mode starting.
+  if (
+    pendingPlaceId !== null &&
+    !(selectedIds.length === 1 && selectedIds[0] === pendingPlaceId && editMode.kind === "idle" && !trayOpen)
+  ) {
+    setPendingPlaceId(null);
+  }
+
+  const placePending = useCallback(() => {
+    setPendingPlaceId(null);
+    setSelection([]);
+  }, []);
+
+  const cancelPending = useCallback(() => {
+    if (pendingPlaceId !== null) api.deleteComponents([pendingPlaceId]);
+    setPendingPlaceId(null);
+    setSelection([]);
+  }, [api, pendingPlaceId]);
 
   const handleComponentPointerDown = useCallback(
     (id: string, event: ThreeEvent<PointerEvent>) => {
@@ -2108,6 +2154,9 @@ export default function BuilderScene() {
           onComponentHover={handleComponentHover}
           rotationHandle={rotationHandle}
           onRotationHandlePointerDown={handleRotationHandlePointerDown}
+          pendingPlaceId={pendingPlaceId}
+          onPlacePending={placePending}
+          onCancelPending={cancelPending}
           aimStatuses={aimStatuses}
           onFlipAim={api.flipAim}
           stageHandle={stageHandle}
@@ -2163,6 +2212,10 @@ export default function BuilderScene() {
           setTrayOpen((open) => !open);
         }}
         onPickType={(type, symbol) => {
+          if (window.matchMedia("(pointer: coarse)").matches) {
+            placePickedPart(type, symbol ?? null);
+            return;
+          }
           // the panel stays open, so a run of parts goes down without reopening it
           enterMode({ kind: "place", type, symbol: symbol ?? null });
         }}
