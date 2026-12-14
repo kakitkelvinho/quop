@@ -25,7 +25,7 @@ import { ShareMenu } from "@/components/builder/share-menu";
 import { AxisGizmo } from "@/components/builder/axis-gizmo";
 import { PanelRail, type RailSlot } from "@/components/builder/panel-rail";
 import { toggleListPanel } from "@/components/builder/rail-slots";
-import { groupModeHints, groupSlotLabel, type ModeHint } from "@/components/builder/group-mode";
+import { groupModeHints, groupSlotLabel, selectMoreHints, type ModeHint } from "@/components/builder/group-mode";
 import { JsonPanelFiles } from "@/components/builder/json-panel-files";
 import { spotlightEntries, type Entry as SpotlightEntry } from "@/components/builder/spotlight";
 import { SpotlightDialog } from "@/components/builder/spotlight-dialog";
@@ -196,6 +196,9 @@ export type BuilderHudProps = {
   onGroupSelected: () => void;
   /** group mode, from the empty Groups slot: pick parts, then Enter groups them */
   groupMode: boolean;
+  /** touch Select mode: taps add parts to the selection (#486) */
+  selectMore: boolean;
+  onToggleSelectMore: () => void;
   onStartGroupMode: () => void;
   /** Enter, or the slot pressed again: groups two parts or more, else just stops */
   onFinishGroupMode: () => void;
@@ -255,6 +258,7 @@ type ListId = "beams" | "frames" | "groups";
 function modeHints(props: BuilderHudProps): { label: string; hints: Hint[] } | null {
   if (props.aimPickId) return { label: "Aim", hints: [["Click", "target"], ["Esc", "cancel"]] };
   if (props.groupMode) return { label: "Group", hints: groupModeHints(props.selected.length) };
+  if (props.selectMore) return { label: "Select", hints: selectMoreHints() };
   if (props.beamMode)
     return {
       label: "Beam",
@@ -1654,6 +1658,8 @@ export default function BuilderHud(props: BuilderHudProps) {
         onRotate={props.onRotateSelected}
         onDuplicate={props.onDuplicateSelected}
         onDelete={props.onDeleteSelected}
+        selectMore={props.selectMore}
+        onToggleSelectMore={props.onToggleSelectMore}
         onSetHeight={props.onSetSelectedHeight}
         onSetMountColor={props.onSetSelectedMountColor}
         onSetStageMount={props.onSetStageMount}
@@ -1695,6 +1701,8 @@ export default function BuilderHud(props: BuilderHudProps) {
         onRotate={props.onRotateSelected}
         onDuplicate={props.onDuplicateSelected}
         onDelete={props.onDeleteSelected}
+        selectMore={props.selectMore}
+        onToggleSelectMore={props.onToggleSelectMore}
         groupsField={
           <GroupsMenu
             groups={props.groups}
