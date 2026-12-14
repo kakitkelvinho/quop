@@ -14,19 +14,27 @@ export function BoxSelect({
   plain,
   onClick,
   onBox,
+  pressClaimed,
+  onHold,
 }: {
   hostRef: RefObject<HTMLElement | null>;
   enabled: boolean;
   plain: boolean;
   onClick: () => void;
   onBox: (box: ScreenBox, adding: boolean) => void;
+  pressClaimed: () => boolean;
+  onHold?: (holding: boolean) => void;
 }) {
-  const box = useBoxSelect(hostRef, { enabled, plain, onClick, onBox });
-  if (!box) return null;
+  const { box, ring } = useBoxSelect(hostRef, { enabled, plain, onClick, onBox, pressClaimed, onHold });
   return (
-    <div
-      className="builderBoxSelect"
-      style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }}
-    />
+    <>
+      {ring ? <div className="builderHoldRing" style={{ left: ring.x, top: ring.y }} /> : null}
+      {box ? (
+        <div
+          className="builderBoxSelect"
+          style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }}
+        />
+      ) : null}
+    </>
   );
 }
