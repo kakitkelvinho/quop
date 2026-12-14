@@ -799,7 +799,7 @@ and stay put. The geometry is `panel-geometry.ts`, the arrangement
 | --- | --- |
 | Add a part | ＋ at the top left, pick it in the panel (or search, then `Enter`), click the table |
 | Move | Drag it (snaps to 25 mm; hold Shift for 5 mm), or type x/z, or arrow keys |
-| Select several | `Ctrl`/`⌘` + click a part to add or remove it, `Ctrl`/`⌘` + drag a box around them (add `Shift` to add to the selection), or `⌘A` for every part. A plain click on one of them picks it alone |
+| Select several | `Ctrl`/`⌘` + click a part to add or remove it, `Ctrl`/`⌘` + drag a box around them (add `Shift` to add to the selection), or `⌘A` for every part. A plain click on one of them picks it alone. On a touch screen there is no `⌘`: hold a finger on bare table until the ring shows, then drag a box (it replaces the selection), or press **Select** in the folded inspector's head and tap parts to add or take them out (see below) |
 | Move several | Drag any selected part: it snaps to the grid and the rest keep their spacing from it. Arrow keys nudge them all. One undo step either way. A particle moves with its host when both are selected; selected without its host, it lets go |
 | Raise / lower | Type a height in the inspector |
 | Type a number | Any number field in the inspector: Enter or leaving the field applies it (clicking another part counts, and the edit stays with the part you typed it on), Esc drops what you typed, and text that isn't a number (an empty field, a lone `-`) puts the old value back. The arrows step it at once |
@@ -837,7 +837,8 @@ gathers the ones worth learning, and stays shut until asked for.
 opens it folded to its head, so the part stays in view and can be dragged: the
 name, then **Rotate −15°**, **Rotate +15°** and, for a Mirror, Beam cube or
 Periscope in a traced setup, **Flip** (**Step turn** for a Periscope), then
-duplicate and delete, with close at the right. A phone has no `R` or `F` key, so
+**Select** (**Done** while that mode is on; see below), duplicate and delete,
+with close at the right. A phone has no `R` or `F` key, so
 these are the same actions as the keys and as the buttons under **Placement** and
 **Reflection**; Rotate is disabled while a beam sets the angle. With several
 parts selected the head has the two Rotate buttons, about their centre. The grip
@@ -854,7 +855,28 @@ table orbits, CAD-style, about the point under the cursor when the drag starts
 drag on a part still moves it on the fine grid. Ctrl/⌘ + click adds a part to
 the selection or takes it out, and Ctrl/⌘ + drag draws a box that selects
 every part whose optical centre falls inside it (hold Shift too to add them);
-while placing or drawing a beam, Ctrl/⌘ + drag orbits instead. A faint hint
+while placing or drawing a beam, Ctrl/⌘ + drag orbits instead.
+
+**Selecting several parts on a touch screen** has two methods, since a finger has
+no `⌘` and a second finger is a pinch or a twist of the view. *Hold, then drag a
+box:* a finger that rests on bare table for 400 ms without moving shows a small
+ring (and a short buzz where the device has one); dragging it then draws the box,
+the view staying still, and letting go selects the parts whose optical centres are
+inside, **replacing** the selection. A finger that moves before 400 ms is an
+ordinary pan; a second finger, or a press that landed on a part, frame,
+connection or handle, ends the hold; letting go after the hold without moving
+changes nothing. *Select mode:* the folded inspector's head has a **Select**
+button (after the rotate and Flip buttons). Pressing it starts the mode, and the
+mode badge shows `Tap pick · Hold, drag box · Done finish`. While it is on, a tap
+on a part adds it to the selection, and a tap on a selected part takes it out;
+pressing and dragging a selected part still drags the whole selection. A tap on
+bare table does nothing, so nothing is deselected by accident, and a held box
+**adds** to the selection. The button then reads **Done**; Done or `Esc` ends the
+mode, and it ends by itself if the selection becomes empty or another mode
+starts. In Group mode a tap on a touch screen picks a part the same way. A
+selection is not a Group: nothing in these controls calls it one.
+
+A faint hint
 in the top-right corner gives the Shift orbit. The camera is orthographic. It orbits a full turn as a
 turntable (up stays up) but never dips below the table, and Iso / Top jump straight back
 to the isometric or top-down view (no animation). Placing and dragging still
@@ -944,7 +966,7 @@ file in another wrapping.
 | `src/components/builder/types.ts` | Data model, component specs, table geometry, JSON parsing |
 | `src/components/builder/use-builder-scene.ts` | Scene state, undo/redo, autosave |
 | `src/components/builder/group-edits.ts` | Edits to several components at once: move, turn, copy, delete, height, mount colour |
-| `src/components/builder/use-box-select.ts` | Ctrl/⌘ + click and box select on the canvas |
+| `src/components/builder/use-box-select.ts` | Ctrl/⌘ + click and box select on the canvas, and the touch hold-then-drag box |
 | `src/components/builder/scene-theme.ts` | Day/night lighting and backdrop palettes, bound to `data-theme` |
 | `src/components/builder/component-models.tsx` | The 3D part models |
 | `src/components/builder/builder-canvas.tsx` | Canvas, camera fit, lighting, backdrop, table, beams, post effects |
