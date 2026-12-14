@@ -20,7 +20,7 @@ async function clickLabeledPart(page: Page, label: string) {
 }
 
 async function topView(page: Page) {
-  await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await page.getByRole("button", { name: "Camera" }).click();
   await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
 }
@@ -78,7 +78,7 @@ test("traced light is the only view, whatever the address asks", async ({ page }
 test("a selected traced Beam keeps its width, opacity and arrow controls", async ({ page }) => {
   await page.goto("builder/tabletop/");
   // the wider Light panel runs under the centred what's-new card at this width
-  await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await page.getByRole("region", { name: "Light", exact: true }).getByRole("button", { name: /^Pin route to/ }).first().click();
   await page.locator(".builderInspector").getByText("Appearance", { exact: true }).click();
   const width = page.getByRole("slider", { name: /Width/ });
@@ -227,7 +227,7 @@ test("replacing the setup clears Place", async ({ page }) => {
 test("Add stops ends when another beam is selected", async ({ page }) => {
   await page.goto("builder/tabletop/");
   // the wider Light panel runs under the centred what's-new card at this width
-  await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   const light = page.getByRole("region", { name: "Light", exact: true });
   await light.getByRole("button", { name: /^Pin route to/ }).first().click();
   await light.getByRole("button", { name: /^Pin route to/ }).first().click();
@@ -244,7 +244,7 @@ test("Add stops ends when another beam is selected", async ({ page }) => {
 test("Light reveals an unpinned route, pins it for export, and labels distances without pins", async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
-  await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await page.getByRole("button", { name: "QUOP" }).click();
   await page.getByRole("menuitem", { name: /^\.json/ }).click();
   const setup = {

@@ -72,7 +72,7 @@ import {
 } from "@/components/builder/types";
 import { editJson, jsonPanelView, type JsonDraft } from "@/components/builder/json-panel-text";
 
-const WHATS_NEW_KEY = "quop:builder:whats-new:1.2.0";
+const WHATS_NEW_KEY = "quop:builder:whats-new:1.3.0";
 
 function readWhatsNew(): boolean {
   if (typeof window === "undefined") return false;
@@ -2078,11 +2078,11 @@ export default function BuilderHud(props: BuilderHudProps) {
 
       {whatsNewOpen ? <section className="builderWhatsNew" aria-labelledby="builder-whats-new-title">
         <div className="builderWhatsNew__heading">
-          <span>New in 1.2.0</span>
+          <span>New in 1.3.0</span>
           <button type="button" aria-label="Dismiss what’s new" onClick={dismissWhatsNew}>×</button>
         </div>
-        <h2 id="builder-whats-new-title">Light follows the table</h2>
-        <p>Light now starts at each Laser and follows the Components on the table. Drop a Mirror or Beam cube into a Beam path and it turns automatically to catch the light. Hand-drawn Beams are still there, and older Setups still work.</p>
+        <h2 id="builder-whats-new-title">See the beam on a Monitor</h2>
+        <p>Drop a Monitor on the light to see its spot, waist, power and path length. Press ⌘K to search parts and commands. The Tabletop now works on a phone, and traced light is its only view.</p>
         <div className="builderWhatsNew__actions">
           <button type="button" className="is-primary" onClick={dismissWhatsNew}>Got it</button>
         </div>

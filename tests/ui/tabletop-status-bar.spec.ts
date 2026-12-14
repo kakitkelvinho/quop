@@ -5,7 +5,7 @@ const statusBar = (page: import("@playwright/test").Page) => page.getByRole("too
 
 test("what's new appears once", async ({ page }) => {
   await page.goto("builder/tabletop/");
-  const card = page.getByRole("region", { name: "Light follows the table" });
+  const card = page.getByRole("region", { name: "See the beam on a Monitor" });
   await expect(card).toBeVisible();
   const gotItColors = await card.getByRole("button", { name: "Got it" }).evaluate((button) => {
     const style = getComputedStyle(button);
