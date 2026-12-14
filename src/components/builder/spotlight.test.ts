@@ -14,7 +14,6 @@ const state = (over: Partial<SpotlightState> = {}): SpotlightState => ({
   show: { grid: true, labels: true, posts: true, monitors: true, distances: false, shadows: true, "light-graphics": false },
   canUndo: true,
   canRedo: false,
-  traced: true,
   ...over,
 });
 const entries = spotlightEntries(state());

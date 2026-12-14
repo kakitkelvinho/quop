@@ -61,7 +61,7 @@ test("Group mode picks with plain clicks and additive box drags, then restores n
   await expect(page.getByRole("heading", { name: "2 parts selected" })).toHaveCount(0);
 });
 
-test("traced light is the default and the URL fallback lasts one visit", async ({ page }) => {
+test("traced light is the only view, whatever the address asks", async ({ page }) => {
   await page.goto("builder/tabletop/");
   const light = page.getByRole("region", { name: "Light", exact: true });
   await expect(light).toBeVisible();
@@ -72,9 +72,6 @@ test("traced light is the default and the URL fallback lasts one visit", async (
   await expect(light.getByRole("button", { name: /^Pin route to/ })).toHaveCount(2);
 
   await page.goto("builder/tabletop/?traced=0");
-  await expect(page.getByRole("region", { name: "Light", exact: true })).toHaveCount(0);
-
-  await page.goto("builder/tabletop/");
   await expect(page.getByRole("region", { name: "Light", exact: true })).toBeVisible();
 });
 

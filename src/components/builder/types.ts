@@ -1781,20 +1781,6 @@ function detectorAngleStop(
   return beam ? { beam, index: beam.path.length - 1 } : undefined;
 }
 
-/**
- * The beam that sets a part's angle, or undefined when it is turned by hand.
- * A mirror takes its angle from a beam it sits in the middle of, and a
- * photodiode, camera, spectrometer, single-photon detector or Beam block from a beam that
- * ends at it. Beam cubes are never derived (they transmit and reflect, so
- * need a different rule).
- */
-export function derivedAngleBeam(
-  beams: Beam[],
-  component: BuilderComponent,
-): Beam | undefined {
-  return (mirrorAngleStop(beams, component) ?? detectorAngleStop(beams, component))?.beam;
-}
-
 /** Degrees in [0, 360), rounded so a float wobble never reads as an edit. */
 function yawDegrees(radians: number): number {
   const degrees = (((radians * 180) / Math.PI) + 360) % 360;
@@ -1915,9 +1901,9 @@ function derivedYaw(scene: BuilderSceneData, component: BuilderComponent): numbe
 
 /**
  * Turn every mirror in the middle of a beam to its bisecting yaw, and every
- * detector that ends a beam to face the stop before it. Run after every
- * edit, like settleHosts, so the stored rotation is always the drawn one and
- * moving a part or its neighbours re-angles it.
+ * detector that ends a beam to face the stop before it. Only the migration of
+ * Setups older than version 19 runs this: they stored the drawn angle, before
+ * traced light and aims (#397).
  */
 export function settleAngles(scene: BuilderSceneData): BuilderSceneData {
   let changed = false;

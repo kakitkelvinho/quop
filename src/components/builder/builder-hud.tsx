@@ -5,8 +5,6 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 
 import type { CameraView } from "@/components/builder/builder-canvas";
-import { measureBeam } from "@/components/builder/beam-measurement";
-import { branchDepth } from "@/components/builder/beam-branches";
 import { Icon, IconButton, PolarizationIcon, type IconName } from "@/components/builder/builder-icons";
 import { CheatSheet, CoachMarks } from "@/components/builder/builder-guide";
 import type { KeyScheme } from "@/components/builder/keys-scheme";
@@ -60,7 +58,6 @@ import {
   lengthToPicoseconds,
   beamDisplayName,
   componentDisplayName,
-  derivedAngleBeam,
   frameDisplayName,
   type Beam,
   type BuilderComponent,
@@ -89,7 +86,7 @@ export type ConnectDraft = { kind: ConnectionKind; from: string | null };
 export type BuilderHudProps = {
   components: BuilderComponent[];
   beams: Beam[];
-  trace: TraceResult | null;
+  trace: TraceResult;
   frames: Frame[];
   /** the selected parts, in the order they were picked */
   selected: BuilderComponent[];
@@ -139,9 +136,7 @@ export type BuilderHudProps = {
   onUpdateComponent: (id: string, patch: Partial<Omit<BuilderComponent, "id" | "type">>, record?: boolean) => void;
   onSelectComponent: (id: string) => void;
   onRotateSelected: (direction: 1 | -1) => void;
-  traced: boolean;
-  onToggleTraced: () => void;
-  aimStatuses: Map<string, AimStatus> | null;
+  aimStatuses: Map<string, AimStatus>;
   onSetAim: (id: string, targetId: string) => void;
   aimPickId: string | null;
   onPickAim: (id: string) => void;
@@ -172,8 +167,6 @@ export type BuilderHudProps = {
   /** snapshot the scene before a run of unrecorded edits (a slider drag) */
   onCheckpoint: () => void;
   onDeleteBeam: (id: string) => void;
-  /** drop a beam at index `to` of the list; true when it moved */
-  onMoveBeam: (id: string, to: number, how: "drag" | "keyboard") => boolean;
   onSetBeamHidden: (id: string, hidden: boolean) => void;
   onStartFrame: () => void;
   onCancelFrame: () => void;
@@ -326,141 +319,6 @@ function modeHints(props: BuilderHudProps): { label: string; hints: Hint[] } | n
  * on the panel rail, never maximised.
  */
 const LIST_PANEL = { fitWidth: true, minimises: true, maximises: false };
-
-/**
- * The beams box: one row per beam, in list order. Press a row to select its
- * beam, or drag it to a new place in the list (Alt+↑ / Alt+↓ moves a focused
- * row one place); its buttons hide or show it on the table, or delete it. A
- * hidden beam's row stays, dimmed. Keyboard focus follows the edit: a moved
- * beam's row keeps focus on its select button, and a deleted beam's row hands
- * focus to the beam that took its place.
- */
-function BeamList({
-  components,
-  beams,
-  trace,
-  selectedId,
-  besideParts,
-  onSelect,
-  onMove,
-  onSetHidden,
-  onDelete,
-  onSelectComponent,
-}: {
-  components: BuilderComponent[];
-  beams: Beam[];
-  trace: TraceResult | null;
-  selectedId: string | null;
-  besideParts: boolean;
-  onSelect: (id: string) => void;
-  onMove: (id: string, to: number, how: "drag" | "keyboard") => boolean;
-  onSetHidden: (id: string, hidden: boolean) => void;
-  onDelete: (id: string) => void;
-  onSelectComponent: (id: string) => void;
-}) {
-  const listRef = useRef<HTMLOListElement>(null);
-  // a row's buttons, in order: select, hide, delete; the first enabled one wanted gets focus
-  const focusAfter = useRef<{ row: number; wanted: number[] } | null>(null);
-  useEffect(() => {
-    const target = focusAfter.current;
-    focusAfter.current = null;
-    const rows = listRef.current?.children;
-    if (!target || !rows?.length) return;
-    const buttons = Array.from(rows[Math.min(target.row, rows.length - 1)].querySelectorAll("button"));
-    target.wanted.map((at) => buttons[at]).find((button) => button && !button.disabled)?.focus();
-  }, [beams]);
-
-  const { listClass, rowProps } = useRowDrag({
-    listRef,
-    count: beams.length,
-    onMove: (from, to, how) => {
-      if (how === "keyboard") focusAfter.current = { row: to, wanted: [0] };
-      return onMove(beams[from].id, to, how);
-    },
-  });
-  const panel = usePanel("beams", LIST_PANEL);
-
-  const list = (
-    <ol
-      ref={listRef}
-      role="list"
-      aria-label={panel.moves ? undefined : "Beams"}
-      data-guide={panel.moves ? undefined : "beams"}
-      className={`${panel.moves ? "" : "builderIsland "}builderHud__beams${besideParts ? " is-besideParts" : ""} ${listClass}`}
-    >
-      {beams.map((beam, index) => {
-        const name = beamDisplayName(beam);
-        const selected = selectedId === beam.id;
-        const drag = rowProps(index);
-        const tracedLength = trace ? tracedBeamLengthMm(trace, beam) : undefined;
-        return (
-          <li
-            key={beam.id}
-            {...drag}
-            data-branch-depth={branchDepth(beams, beam.id)}
-            style={{ "--beam-branch-depth": branchDepth(beams, beam.id) } as CSSProperties}
-            className={`builderBeamRow${selected ? " is-selected" : ""}${beam.hidden ? " is-hidden" : ""} ${drag.className}`}
-          >
-            <button
-              type="button"
-              className="builderBeamRow__select"
-              aria-pressed={selected}
-              onClick={() => onSelect(beam.id)}
-            >
-              <span className="builderBeamRow__dot" style={{ background: beam.color }} />
-              <span className="builderBeamRow__name">{beam.parentId ? "↳ " : ""}{name}</span>
-              <span className="builderReadout" title={tracedLength === undefined ? "Drawn path length" : "Traced path length"}>
-                {Math.round(tracedLength ?? measureBeam(components, beam).lengthMm)} mm
-              </span>
-            </button>
-            <span className="builderBeamRow__actions" data-no-drag>
-              <IconButton
-                icon={beam.hidden ? "eyeOff" : "eye"}
-                // a toggle: the label stays put and aria-pressed carries the state
-                label={`Hide ${name}`}
-                active={Boolean(beam.hidden)}
-                onClick={() => onSetHidden(beam.id, !beam.hidden)}
-              />
-              <IconButton
-                icon="trash"
-                label={`Delete ${name}`}
-                onClick={() => {
-                  focusAfter.current = { row: index, wanted: [0] };
-                  onDelete(beam.id);
-                }}
-              />
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-  const checks = trace ? (
-    <div className="builderTraceChecks" aria-label="Traced Beam checks">
-      <strong>Traced Beam checks</strong>
-      {trace.checks.length ? trace.checks.map((check) => (
-        <button type="button" key={`${check.kind}-${check.componentId}`} onClick={() => onSelectComponent(check.componentId)}>
-          {check.message}
-        </button>
-      )) : <span>No checks</span>}
-    </div>
-  ) : null;
-  // a list holds only rows, so with a title bar the island is a section around it
-  if (!panel.moves) return <>{list}{checks}</>;
-  return (
-    <section
-      {...panel.frame}
-      className={`builderIsland builderHud__frames builderHud__beamsPanel${panel.className}`}
-      aria-labelledby="builderBeamsTitle"
-      data-guide="beams"
-    >
-      <PanelBar title="Beams" titleId="builderBeamsTitle" grip={false} {...panel.bar} />
-      {list}
-      {checks}
-      {panel.resize ? <PanelResize {...panel.resize} /> : null}
-    </section>
-  );
-}
 
 const KEY_SCHEME_OPTIONS: { value: KeyScheme; label: string }[] = [
   { value: "default", label: "Normal" },
@@ -1719,9 +1577,7 @@ export default function BuilderHud(props: BuilderHudProps) {
         component={selected[0]}
         components={components}
         trace={props.trace}
-        angleBeam={props.traced ? undefined : derivedAngleBeam(beams, selected[0])}
-        traced={props.traced}
-        aimStatus={props.aimStatuses?.get(selected[0].id)}
+        aimStatus={props.aimStatuses.get(selected[0].id)}
         pickingAim={props.aimPickId === selected[0].id}
         onSetAim={(targetId) => props.onSetAim(selected[0].id, targetId)}
         onPickAim={() => props.onPickAim(selected[0].id)}
@@ -1746,12 +1602,12 @@ export default function BuilderHud(props: BuilderHudProps) {
       />
     );
   } else if (selectedBeam) {
-    const pinned = Boolean(props.trace && traceRoutes(props.trace, beams).some((route) => route.beam?.id === selectedBeam.id));
+    const pinned = traceRoutes(props.trace, beams).some((route) => route.beam?.id === selectedBeam.id);
     inspector = (
       <BeamInspector
         beam={selectedBeam}
         components={components}
-        tracedLengthMm={props.trace ? tracedBeamLengthMm(props.trace, selectedBeam) : undefined}
+        tracedLengthMm={tracedBeamLengthMm(props.trace, selectedBeam)}
         pinned={pinned}
         onUpdate={(patch, record) => props.onUpdateBeam(selectedBeam.id, patch, record)}
         onCheckpoint={props.onCheckpoint}
@@ -1903,7 +1759,6 @@ export default function BuilderHud(props: BuilderHudProps) {
         },
         canUndo: props.canUndo,
         canRedo: props.canRedo,
-        traced: props.traced,
       })
     : [];
   const runSpotlight = (entry: SpotlightEntry) => {
@@ -1956,7 +1811,6 @@ export default function BuilderHud(props: BuilderHudProps) {
           case "keys": return setSheetOpen(true);
           case "brief": return briefOpen ? undefined : toggleBrief();
           case "day-night": return props.onToggleMode();
-          case "traced": return props.onToggleTraced();
           case "reset-panels": return props.onResetPanels();
         }
     }
@@ -1966,9 +1820,9 @@ export default function BuilderHud(props: BuilderHudProps) {
   const railSlots: RailSlot[] = [
     {
       id: "beams",
-      title: props.trace ? "Light" : "Beams",
+      title: "Light",
       icon: "beams",
-      count: props.trace ? traceRoutes(props.trace, beams).length : beams.length,
+      count: traceRoutes(props.trace, beams).length,
       shown: !listHidden("beams"),
       live: beamMode,
       canCreate: twoParts,
@@ -2025,7 +1879,7 @@ export default function BuilderHud(props: BuilderHudProps) {
   // a list hidden from the rail leaves the page; a minimised one stays, hidden, so it keeps its place
   const listOn = (id: ListId, count: number) => count > 0 && (panelsMove || !railHidden[id]);
   const anyList =
-    listOn("beams", beams.length + Number(props.trace !== null)) || listOn("frames", props.frames.length) || listOn("groups", props.groups.length);
+    listOn("beams", beams.length + 1) || listOn("frames", props.frames.length) || listOn("groups", props.groups.length);
 
   return (
     <>
@@ -2153,7 +2007,7 @@ export default function BuilderHud(props: BuilderHudProps) {
         {/* the lists stack up from the rail, like windows over a taskbar */}
         {anyList ? (
           <div className={`builderHud__lists${besideParts ? " is-besideParts" : ""}`}>
-            {listOn("beams", beams.length + Number(props.trace !== null)) ? (props.trace ? (
+            {listOn("beams", beams.length + 1) ? (
               <LightList
                 components={components}
                 beams={beams}
@@ -2165,18 +2019,6 @@ export default function BuilderHud(props: BuilderHudProps) {
                 onUnpin={props.onUnpinRoute}
                 onHover={props.onHoverRoute}
                 onSetHidden={props.onSetBeamHidden}
-                onSelectComponent={props.onSelectComponent}
-              />
-            ) : <BeamList
-                components={components}
-                beams={beams}
-                trace={props.trace}
-                selectedId={selectedBeam?.id ?? null}
-                besideParts={besideParts}
-                onSelect={props.onSelectBeam}
-                onMove={props.onMoveBeam}
-                onSetHidden={props.onSetBeamHidden}
-                onDelete={props.onDeleteBeam}
                 onSelectComponent={props.onSelectComponent}
               />
             ) : null}
@@ -2242,17 +2084,16 @@ export default function BuilderHud(props: BuilderHudProps) {
         <h2 id="builder-whats-new-title">Light follows the table</h2>
         <p>Light now starts at each Laser and follows the Components on the table. Drop a Mirror or Beam cube into a Beam path and it turns automatically to catch the light. Hand-drawn Beams are still there, and older Setups still work.</p>
         <div className="builderWhatsNew__actions">
-          <button type="button" onClick={() => { dismissWhatsNew(); if (props.traced) props.onToggleTraced(); }}>Use earlier view</button>
           <button type="button" className="is-primary" onClick={dismissWhatsNew}>Got it</button>
         </div>
       </section> : null}
 
-      <div className={`builderStatusBar${props.traced ? "" : " is-legacy"}`} role="toolbar" aria-label="Tabletop status">
+      <div className="builderStatusBar" role="toolbar" aria-label="Tabletop status">
         <div className="builderStatusBar__mode">
           <strong>{mode?.label ?? "Select"}</strong>
           {mode ? <span className="builderStatusBar__hints">{mode.hints.map(([key, action]) => <span key={`${key} ${action}`}><kbd>{key}</kbd> {action}</span>)}</span> : null}
         </div>
-        {props.trace ? props.trace.checks.length === 0 ? (
+        {props.trace.checks.length === 0 ? (
           <span className="builderStatusBar__clear" role="img" aria-label="Light reaches every stop" title="Light reaches every stop">
             <Icon name="check" size={16} />
           </span>
@@ -2279,15 +2120,11 @@ export default function BuilderHud(props: BuilderHudProps) {
               </button>)}
             </div> : null}
           </div>
-        ) : null}
-        {!props.traced ? <span className="builderStatusBar__legacyNote">Legacy view: drawn Beams, not traced</span> : null}
+        )}
         {props.upgradeMessage ? <span className="builderStatusBar__upgrade" aria-label={props.upgradeMessage} title={props.upgradeMessage}>
           <strong>Upgraded</strong><span className="builderStatusBar__upgradeDetail"> · {props.upgradeMessage.replace(/^This file was upgraded\.\s*/, "")}</span>
         </span> : null}
         <span className="builderStatusBar__message" role="status" aria-live="polite" title={props.status ?? undefined}>{props.status}</span>
-        {props.traced ? null : <button type="button" className="builderStatusBar__switch" onClick={() => { setChecksOpen(false); props.onToggleTraced(); }}>
-          Switch to traced Beams
-        </button>}
         <button
           type="button"
           className="builderIconBtn builderMode"
