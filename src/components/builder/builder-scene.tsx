@@ -32,6 +32,8 @@ import { DEFAULT_LIGHTING, useScenePalette, type Lighting } from "@/components/b
 import { readStoredQuality, storeQuality, type GraphicsQuality } from "@/components/builder/graphics-quality";
 import { SETUP_BRIEF_FILENAME, setupBrief } from "@/components/builder/setup-brief";
 import { BoxSelect } from "@/components/builder/box-select";
+import { DragReadoutBadge } from "@/components/builder/drag-readout-badge";
+import type { DragReadout } from "@/components/builder/drag-readout";
 import { clearSpot } from "@/components/builder/clear-spot";
 import type { ScreenBox } from "@/components/builder/use-box-select";
 import { groupSubset, leftOutNotice, visibility, type GroupShow } from "@/components/builder/groups";
@@ -469,6 +471,8 @@ export default function BuilderScene() {
   const [pendingPlaceId, setPendingPlaceId] = useState<string | null>(null);
   // the straight line a dragged part is locked onto, while it is
   const [snapGuide, setSnapGuide] = useState<[Vec3, Vec3] | null>(null);
+  // the badge above a finger dragging a part (#482); touch only
+  const [dragReadout, setDragReadout] = useState<DragReadout | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const toggleTraced = useCallback(() => {
     const next = !traced;
@@ -866,6 +870,12 @@ export default function BuilderScene() {
     setSelectedConnectionId(null);
   }, [editMode.kind]);
 
+  /** On a touch drag, the badge shows where the pressed part now stands, above the finger. */
+  const showReadout = useCallback((event: PointerEvent, xMm: number, zMm: number, onBeamLine: boolean) => {
+    if (event.pointerType !== "touch") return;
+    setDragReadout({ clientX: event.clientX, clientY: event.clientY, xMm, zMm, onBeamLine });
+  }, []);
+
   const handleSurfaceDrag = useCallback(
     (x: number, z: number, event: PointerEvent) => {
       const connectionDrag = connectionDragRef.current;
@@ -999,6 +1009,7 @@ export default function BuilderScene() {
         }
         const [originX, , originZ] = drag.origins[drag.id];
         api.translateComponents(drag.origins, nextX - originX, nextZ - originZ);
+        showReadout(event, nextX, nextZ, false);
         return;
       }
 
@@ -1022,6 +1033,7 @@ export default function BuilderScene() {
         drag.started = true;
         api.commitCheckpoint(sceneRef.current);
       }
+      showReadout(event, nextX, nextZ, Boolean(lock));
       if (component.type === "particle") {
         api.updateComponent(
           drag.id,
@@ -1034,7 +1046,7 @@ export default function BuilderScene() {
         api.moveComponent(drag.id, nextX, nextZ, false);
       }
     },
-    [api],
+    [api, showReadout],
   );
 
   // A second finger turns a drag into a view gesture, as on a map: the drag is
@@ -1064,6 +1076,7 @@ export default function BuilderScene() {
         setTurning(null);
         setSliding(false);
         setSnapGuide(null);
+        setDragReadout(null);
         setDragging(false);
       });
     };
@@ -1109,6 +1122,7 @@ export default function BuilderScene() {
       dragRef.current = null;
       setDragging(false);
       setSnapGuide(null);
+      setDragReadout(null);
       // a click on one of several selected parts, with no drag, picks it alone
       const travelled = Math.hypot(event.clientX - drag.pressX, event.clientY - drag.pressY);
       if (drag.tapToggle && !drag.started && event.type === "pointerup" && travelled <= CLICK_SLOP_PX) {
@@ -2220,6 +2234,8 @@ export default function BuilderScene() {
           }}
         />
       </div>
+
+      <DragReadoutBadge readout={dragReadout} />
 
       <BuilderHud
         components={scene.components}

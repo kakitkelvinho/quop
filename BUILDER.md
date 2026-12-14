@@ -882,6 +882,16 @@ turntable (up stays up) but never dips below the table, and Iso / Top jump strai
 to the isometric or top-down view (no animation). Placing and dragging still
 work from any angle: they land on the table plane.
 
+**Dragging a part on a touch screen** shows its position above the finger, since
+the fingertip covers the part and the grid hole or beam line it has snapped to.
+From the first move that changes the part's position until the finger lifts (or a
+second finger lands), a small badge reads `X 125 mm · Z −40 mm`, the snapped values
+the drag applies, and `on beam line` under them while the part is locked onto the
+beam line between its neighbours. In a group drag it shows the pressed part. It is
+fixed to the screen, centred on the finger with its foot 64 px above it, and kept
+8 px inside the window. It never takes a touch and is hidden from screen readers,
+and a mouse or pen drag shows nothing.
+
 ## Visual language
 
 The floating islands stay in the site's notebook
