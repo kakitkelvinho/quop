@@ -294,3 +294,102 @@ test.describe("with a mouse", () => {
     await page.mouse.up();
   });
 });
+
+async function openEmptyTable(page: Page) {
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, JSON.stringify({ version: 23, components: [], beams: [], connections: [], frames: [], groups: [] }));
+  }, SCENE_KEY);
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await page.getByRole("button", { name: "Camera", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+}
+
+async function pickPart(page: Page, name: RegExp) {
+  await page.getByRole("button", { name: "Add", exact: true }).tap();
+  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).tap();
+  const parts = page.getByRole("complementary", { name: "Parts" });
+  await parts.getByRole("button", { name }).first().tap();
+  await expect(parts).toBeHidden();
+}
+
+const savedParts = (page: Page, type: string) =>
+  page.evaluate(([key, kind]) => (JSON.parse(localStorage.getItem(key as string)!).components as { type: string; position: number[] }[])
+    .filter((part) => part.type === kind).map((part) => part.position), [SCENE_KEY, type] as const);
+
+test("a picked part lands mid-view with Place and Cancel above it", async ({ page }) => {
+  await openEmptyTable(page);
+  await pickPart(page, /Mirror/);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("heading", { name: "Mirror", exact: true })).toBeVisible();
+  const place = page.getByRole("button", { name: "Place", exact: true });
+  const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+  await expect(place).toBeVisible();
+  await expect(cancel).toBeVisible();
+  await expect.poll(async () => (await savedParts(page, "mirror-mount")).length).toBe(1);
+
+  // near the middle of the view, and the island clears the part, each button a finger's size
+  const centre = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
+  const foot = await footOf(page, "Mirror");
+  expect(Math.hypot(foot.x - centre.x, foot.y - centre.y)).toBeLessThan(120);
+  for (const button of [place, cancel]) {
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height).toBeLessThan(foot.y);
+  }
+
+  await place.tap();
+  await expect(place).toBeHidden();
+  await expect(cancel).toBeHidden();
+  await expect(inspector).toBeHidden();
+  expect(await savedParts(page, "mirror-mount")).toHaveLength(1);
+});
+
+test("a picked part can be dragged before Place keeps it where it was dropped", async ({ page, context }) => {
+  await openEmptyTable(page);
+  await pickPart(page, /^Lens/);
+  const place = page.getByRole("button", { name: "Place", exact: true });
+  await expect(place).toBeVisible();
+  const [landed] = await savedParts(page, "lens");
+  const cdp = await context.newCDPSession(page);
+  const foot = await page.locator(".builderLabel").first().evaluate((element) => {
+    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
+    return { x: rect.left, y: rect.top };
+  });
+  const start = foot;
+  await touch(cdp, "touchStart", [start]);
+  for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: start.x + 15 * step, y: start.y }]);
+  // the island steps aside while the part is dragged
+  await expect(place).toBeHidden();
+  await touch(cdp, "touchEnd", []);
+  await expect.poll(async () => (await savedParts(page, "lens"))[0]).not.toEqual(landed);
+  const dragged = (await savedParts(page, "lens"))[0];
+  await expect(place).toBeVisible();
+
+  await place.tap();
+  await expect(place).toBeHidden();
+  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeHidden();
+  expect(await savedParts(page, "lens")).toEqual([dragged]);
+});
+
+test("Cancel removes a picked part, and Undo brings it back", async ({ page }) => {
+  await openEmptyTable(page);
+  await pickPart(page, /^Lens/);
+  await expect.poll(async () => (await savedParts(page, "lens")).length).toBe(1);
+  await page.getByRole("button", { name: "Cancel", exact: true }).tap();
+  await expect.poll(async () => (await savedParts(page, "lens")).length).toBe(0);
+  await expect(page.getByRole("button", { name: "Place", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: /^Undo/ }).tap();
+  await expect.poll(async () => (await savedParts(page, "lens")).length).toBe(1);
+});
+
+test("two parts picked in a row don't share a spot", async ({ page }) => {
+  await openEmptyTable(page);
+  await pickPart(page, /^Lens/);
+  await pickPart(page, /^Lens/);
+  await expect.poll(async () => (await savedParts(page, "lens")).length).toBe(2);
+  const [first, second] = await savedParts(page, "lens");
+  expect(second).not.toEqual(first);
+  expect(Math.abs(first[0] - second[0]) >= 25 || Math.abs(first[2] - second[2]) >= 25).toBe(true);
+});

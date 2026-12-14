@@ -2921,6 +2921,23 @@ html[data-mode="dark"] .fitsColorControl__select {
   color: var(--muted);
 }
 
+.builderIsland.builderPlaceIsland {
+  /* drei's Html gives it a zero-size anchor at the point 30mm above the part. Its own foot rests
+     there, centred on it, so it clears the part at any zoom, and no wrapper box of drei's
+     lies over the part to catch the touch that should drag it. */
+  position: absolute;
+  left: 0;
+  bottom: 0.5rem;
+  transform: translateX(-50%);
+  gap: 0.4rem;
+}
+
+/* a finger's target: Place and Cancel are 44px, the one place a Tabletop button is drawn bigger */
+.builderPlaceIsland .builderIconBtn {
+  width: 44px;
+  height: 44px;
+}
+
 .builderIsland__sep {
   flex: none;
   width: 1px;
