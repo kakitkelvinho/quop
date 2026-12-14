@@ -10,7 +10,7 @@ async function chooseTheme(page: import("@playwright/test").Page, name: "Bluepri
 
 test("Blueprint draws the example in day and night", async ({ page }, testInfo) => {
   await page.goto("builder/tabletop/");
-  await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await chooseTheme(page, "Blueprint");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "blueprint");
   await expect(page.locator(".builderWorkspace canvas")).toBeVisible();
@@ -23,7 +23,7 @@ test("switching from Space to Blueprint keeps the canvas drawing", async ({ page
   const blitErrors: string[] = [];
   page.on("console", (message) => { if (message.text().includes("glBlitFramebuffer")) blitErrors.push(message.text()); });
   await page.goto("builder/tabletop/");
-  await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await chooseTheme(page, "Space");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "space");
   await chooseTheme(page, "Blueprint");
@@ -42,7 +42,7 @@ test("switching from Space to Blueprint keeps the canvas drawing", async ({ page
 
 test("Blueprint persists, exports the drawing, and restores the lit scene", async ({ page }, testInfo) => {
   await page.goto("builder/tabletop/");
-  await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await chooseTheme(page, "Blueprint");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "blueprint");

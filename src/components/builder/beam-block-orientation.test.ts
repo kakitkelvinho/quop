@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { settleAims } from "./aim-settling.ts";
 import { fromYawDeg, fromYawPitchRollDeg, length, normalize, rotate, type Vec3 } from "./quaternion.ts";
 import { traceScene } from "./trace-scene.ts";
-import { derivedAngleBeam, newComponent, SCENE_VERSION, settleAngles, type BuilderComponent, type BuilderSceneData } from "./types.ts";
+import { newComponent, SCENE_VERSION, settleAngles, type BuilderComponent, type BuilderSceneData } from "./types.ts";
 
 function scene(components: BuilderComponent[]): BuilderSceneData {
   return { version: SCENE_VERSION, components, beams: [], connections: [], frames: [], groups: [] };
@@ -63,7 +63,6 @@ describe("a Beam block faces incoming light with its wide absorbing face", () =>
     data.beams = [{ id: "beam", path: ["laser", "dump"], color: "#ffffff" }];
     const settled = settleAngles(data);
     near(rotate(settled.components[1].orientation, [-1, 0, 0]), [0, 0, 1]);
-    assert.equal(derivedAngleBeam(data.beams, data.components[1])?.id, "beam");
   });
 
   it("does not turn toward a traced Beam that misses its height", () => {
@@ -78,7 +77,6 @@ describe("a Beam block faces incoming light with its wide absorbing face", () =>
       newComponent("photodiode", "pd", 200, 0)]);
     data.beams = [{ id: "beam", path: ["dump", "pd"], color: "#ffffff" }];
     assert.deepEqual(settleAngles(data).components[0], data.components[0]);
-    assert.equal(derivedAngleBeam(data.beams, data.components[0]), undefined);
   });
 
   it("keeps its orientation when no light reaches it", () => {
