@@ -182,7 +182,7 @@ graph LR
 | `builder-parts-panel.tsx` | The searchable parts panel used to add parts. |
 | `builder-guide.tsx` | The quick guide and coach marks. |
 | `builder-icons.tsx` | The builder's icon set, one per control and one per part kind. |
-| `beam-distances.tsx` | Per-leg length labels drawn along a selected beam. |
+| `beam-distances.tsx` | Per-leg length labels drawn along traced light when Show → Distances is on. |
 | `beam-pick.ts` | Which beam a click picks when beams overlap. |
 | `connection-jacks.ts` | Where a fibre or cable plugs into each part kind. |
 | `connection-geometry.ts` | Builds automatic curves or moved routes with straight x/z runs and rounded corners; converts the saved middle offset between endpoint and table directions. |
@@ -202,7 +202,7 @@ graph LR
 | `setup-brief.ts` | Generates the Markdown brief an author pastes into an AI assistant to write a setup file. |
 | `json-panel-text.ts` | What the JSON panel shows: the live table until the author edits it. |
 | `json-panel-files.tsx` | The replace-or-add prompt after opening a `.json`. |
-| `rotation-handle.tsx` | The 3D rotation handle (or padlock when a beam sets the angle). |
+| `rotation-handle.tsx` | The 3D rotation handle. |
 | `stage-handle.tsx` | Drag handle for a delay line's carriage. |
 | `scene-theme.ts` | Day/night colours mirrored as literals for the canvas. |
 | `graphics-quality.ts` | Render-quality tiers (AO, shadows, pixel ratio). |

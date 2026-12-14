@@ -43,7 +43,6 @@ export type Command =
   | "keys"
   | "brief"
   | "day-night"
-  | "traced"
   | "reset-panels";
 
 export type ShowToggle = "grid" | "labels" | "posts" | "monitors" | "distances" | "shadows" | "light-graphics";
@@ -80,7 +79,6 @@ export type SpotlightState = {
   show: Record<ShowToggle, boolean>;
   canUndo: boolean;
   canRedo: boolean;
-  traced: boolean;
 };
 
 const COMMANDS: { command: Command; title: string; where: string; words: string[]; needsTwoParts?: boolean }[] = [
@@ -105,7 +103,6 @@ const COMMANDS: { command: Command; title: string; where: string; words: string[
   { command: "keys", title: "Keyboard shortcuts", where: "Help", words: ["keys", "cheat sheet", "shortcuts", "hotkeys", "keybindings"] },
   { command: "brief", title: "AI brief", where: "Help", words: ["prompt", "assistant", "chatgpt", "claude", "llm", "markdown"] },
   { command: "day-night", title: "Day / night", where: "Theme", words: ["dark mode", "light mode", "theme", "night mode"] },
-  { command: "traced", title: "Traced or drawn beams", where: "Beams", words: ["legacy", "trace", "hand drawn", "earlier view"] },
   { command: "reset-panels", title: "Reset panels", where: "⌥0", words: ["panel layout", "move panels back", "windows"] },
 ];
 
@@ -164,10 +161,9 @@ export function spotlightEntries(state: SpotlightState): Entry[] {
 
   for (const { command, title, where, words, needsTwoParts } of COMMANDS) {
     const off = (needsTwoParts && !twoParts) || (command === "undo" && !state.canUndo) || (command === "redo" && !state.canRedo);
-    const shown = command === "traced" ? (state.traced ? "Switch to drawn beams" : "Switch to traced beams") : title;
     out.push({
       id: `command:${command}`,
-      title: shown,
+      title,
       kind: "command",
       where: off ? (needsTwoParts ? "Needs two parts" : "Nothing to do") : where,
       words,

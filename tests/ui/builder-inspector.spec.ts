@@ -11,7 +11,7 @@ async function openInspector(page: Page, type = "laser-source", heading = "Laser
     }));
   }, { orientation: fromYawPitchRollDeg({ yawDeg: 0, pitchDeg: 0, rollDeg: 0 }), type });
   await page.goto("builder/tabletop/");
-  await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await page.getByRole("button", { name: "Camera", exact: true }).click();
   await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
   await page.getByRole("button", { name: "Minimise Light" }).click();

@@ -76,7 +76,6 @@ import {
   type StageAxis,
   clampHeight,
   heightRange,
-  beamDisplayName,
   delaySetting,
   DELAY_MIN_PATH_RANGE_MM,
   DELAY_TRAVEL_RANGE_MM,
@@ -690,41 +689,31 @@ function SampleStageFields({
   );
 }
 
-/** A part's yaw, read-only and naming the beam when a beam turns it. */
 function YawRow({
   label,
   yaw,
-  angleBeam,
   keys = false,
   onChange,
   onRotate,
 }: {
   label: string;
   yaw: number;
-  angleBeam?: Beam;
   /** the buttons' titles name R and Shift R, which turn the selected part */
   keys?: boolean;
   onChange: (yaw: number) => void;
   onRotate: (direction: 1 | -1) => void;
 }) {
-  const locked = Boolean(angleBeam);
   return (
     <div className="builderRotationField">
-      <NumberField label={label} unit="°" step={15} value={yaw} disabled={locked} onChange={(yaw) => onChange(((yaw % 360) + 360) % 360)} />
+      <NumberField label={label} unit="°" step={15} value={yaw} onChange={(yaw) => onChange(((yaw % 360) + 360) % 360)} />
       <span className="builderInspector__rotate">
         <IconButton
           icon="rotateLeft"
           label={keys ? "Rotate −15° (Shift R)" : "Rotate −15°"}
-          disabled={locked}
           onClick={() => onRotate(-1)}
         />
-        <IconButton icon="rotateRight" label={keys ? "Rotate +15° (R)" : "Rotate +15°"} disabled={locked} onClick={() => onRotate(1)} />
+        <IconButton icon="rotateRight" label={keys ? "Rotate +15° (R)" : "Rotate +15°"} onClick={() => onRotate(1)} />
       </span>
-      {angleBeam ? (
-        <p className="builderInspector__hint">
-          Angle set by <strong>{beamDisplayName(angleBeam)}</strong>
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -736,14 +725,12 @@ function YawRow({
  * shows them only while the sheet is folded.
  */
 function HeadTurn({
-  locked = false,
   flipLabel,
   onRotate,
   onFlip,
   selectMore,
   onToggleSelectMore,
 }: {
-  locked?: boolean;
   /** the Reflection section's Flip button, which the head repeats; absent where that button is */
   flipLabel?: string;
   onRotate: (direction: 1 | -1) => void;
@@ -754,8 +741,8 @@ function HeadTurn({
 }) {
   return (
     <span className="builderInspector__headTurn">
-      <IconButton icon="rotateLeft" label="Rotate −15° (Shift R)" disabled={locked} onClick={() => onRotate(-1)} />
-      <IconButton icon="rotateRight" label="Rotate +15° (R)" disabled={locked} onClick={() => onRotate(1)} />
+      <IconButton icon="rotateLeft" label="Rotate −15° (Shift R)" onClick={() => onRotate(-1)} />
+      <IconButton icon="rotateRight" label="Rotate +15° (R)" onClick={() => onRotate(1)} />
       {flipLabel && onFlip ? <IconButton icon="flip" label={flipLabel} onClick={onFlip} /> : null}
       <IconButton
         icon={selectMore ? "check" : "select"}
@@ -767,9 +754,8 @@ function HeadTurn({
   );
 }
 
-function PitchRollRows({ component, locked, omitRoll = false, onChange }: {
+function PitchRollRows({ component, omitRoll = false, onChange }: {
   component: BuilderComponent;
-  locked: boolean;
   omitRoll?: boolean;
   onChange: (orientation: BuilderComponent["orientation"]) => void;
 }) {
@@ -783,7 +769,6 @@ function PitchRollRows({ component, locked, omitRoll = false, onChange }: {
           unit="°"
           step={1}
           value={angles[angle]}
-          disabled={locked}
           onChange={(value) => onChange(fromYawPitchRollDeg({ ...angles, [angle]: value }))}
         />
       ))}
@@ -817,8 +802,6 @@ export function ComponentInspector({
   component,
   components,
   trace,
-  angleBeam,
-  traced,
   aimStatus,
   pickingAim,
   onSetAim,
@@ -840,10 +823,7 @@ export function ComponentInspector({
   groupsField?: ReactNode;
   component: BuilderComponent;
   components: BuilderComponent[];
-  trace?: TraceResult | null;
-  /** set when a beam turns this part; its yaw is then read-only */
-  angleBeam?: Beam;
-  traced?: boolean;
+  trace: TraceResult;
   aimStatus?: AimStatus;
   pickingAim?: boolean;
   onSetAim?: (targetId: string) => void;
@@ -869,12 +849,12 @@ export function ComponentInspector({
   const mountedPart = component.type === "translation-stage"
     ? components.find((part) => part.mountStage === component.id)
     : undefined;
-  const outgoingLight = trace?.trees.flatMap((tree) => tree.segments
+  const outgoingLight = trace.trees.flatMap((tree) => tree.segments
     .filter((segment) => segment.fromId === component.id && segment.toId !== component.id)
-    .map((segment) => ({ laserId: tree.laserId, segment }))) ?? [];
-  const incomingLight = outgoingLight.length ? [] : trace?.trees.flatMap((tree) => tree.segments
+    .map((segment) => ({ laserId: tree.laserId, segment })));
+  const incomingLight = outgoingLight.length ? [] : trace.trees.flatMap((tree) => tree.segments
     .filter((segment) => segment.toId === component.id)
-    .map((segment) => ({ laserId: tree.laserId, segment }))) ?? [];
+    .map((segment) => ({ laserId: tree.laserId, segment })));
   const liveLight = outgoingLight.length ? outgoingLight : incomingLight;
   const moveTo = (nextX: number, nextZ: number) => {
     onUpdate({ position: [nextX, component.position[1], nextZ] as Vec3 });
@@ -885,8 +865,7 @@ export function ComponentInspector({
       <div className="builderInspector__head">
         <h2>{spec.label}</h2>
         <HeadTurn
-          locked={Boolean(angleBeam)}
-          flipLabel={traced && canAim(component) ? (component.type === "periscope" ? "Step turn (F)" : "Flip (F)") : undefined}
+          flipLabel={canAim(component) ? (component.type === "periscope" ? "Step turn (F)" : "Flip (F)") : undefined}
           onRotate={onRotate}
           onFlip={onFlipAim}
           selectMore={selectMore}
@@ -906,7 +885,7 @@ export function ComponentInspector({
           />
         </span>
       </label>
-      {component.type === "monitor" && trace ? (
+      {component.type === "monitor" ? (
         <InspectorSection title="Light here">
           <MonitorView
             reading={readMonitor(trace, component.position, rotate(component.orientation, [1, 0, 0]), (id) => componentDisplayName(componentById(components, id) ?? component))}
@@ -927,7 +906,6 @@ export function ComponentInspector({
           {component.type === "monitor" ? null : <YawRow
             label="Rotation"
             yaw={yawOf(component)}
-            angleBeam={angleBeam}
             keys
             onChange={(yaw) => onUpdate({ orientation: withYaw(component, yaw).orientation })}
             onRotate={onRotate}
@@ -939,7 +917,7 @@ export function ComponentInspector({
           <PeriscopeFields component={component} onUpdate={onUpdate} onCheckpoint={onCheckpoint} />
         </InspectorSection>
       ) : null}
-      {traced && canAim(component) ? (
+      {canAim(component) ? (
         <InspectorSection title="Reflection">
           <label className="builderField">
             <span className="builderField__label">Aim reflected light at</span>
@@ -1451,7 +1429,6 @@ export function ComponentInspector({
       {component.type === "periscope" || component.type === "monitor" ? null : <InspectorSection title="3D orientation" collapsed>
         <PitchRollRows
           component={component}
-          locked={Boolean(angleBeam)}
           omitRoll={component.type === "waveplate" || component.type === "polarizer"}
           onChange={(orientation) => onUpdate({ orientation })}
         />

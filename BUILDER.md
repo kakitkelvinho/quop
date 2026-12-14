@@ -672,7 +672,7 @@ Keyboard shortcuts to open the menus are issue #347.
   Connections group **Connection**, Delay and Appearance; Frames group
   **Size** and Appearance. Groups stay last.
 - **Bottom left**: the *panel rail*, an island with three slots that are
-  always there: **Light** (called **Beams** in the earlier view), **Frames** and **Groups**, each with its count in
+  always there: **Light**, **Frames** and **Groups**, each with its count in
   small mono type in its corner (`panel-rail.tsx`, `rail-slots.ts`). A slot
   with items shows or hides its list, which stacks up from the rail like a
   window over a taskbar; a slot whose list is minimised brings it back. A
@@ -685,7 +685,7 @@ Keyboard shortcuts to open the menus are issue #347.
   its mode is live, a slot stops it, and the slot is lit in the accent while
   it is. Starting any other mode ends group mode (`group-mode.ts`).
 
-  In traced view the Light box groups routes by Laser. A route shows its
+  The Light box groups routes by Laser. A route shows its
   endpoint, length, time of flight and power as a filled battery bar with a
   percentage and polarization. Selecting a Component shows live power and
   polarization under **Live light** in its Inspector; a Polarizer's absorbed
@@ -695,22 +695,14 @@ Keyboard shortcuts to open the menus are issue #347.
   they appear below the traced routes under **Legacy**; the untouched example
   has no Legacy section and no pinned routes.
 
-  In the earlier view the Beams box has one stacked row per beam with its colour,
-  name and path length; click a row to select that beam, or press anywhere on
-  it and drag it to a new place in the list (the rows around it open a gap; on
-  a touch screen, rest a finger on the row first, then drag; `Esc` cancels; a
-  focused row also moves with `Alt+↑` / `Alt+↓`). Each row also has buttons to
-  hide or show it on the table, and to delete it (the beam only: its parts
-  stay); with a mouse they show only on the row under the pointer or with
-  focus, and a hidden row keeps its closed eye. The list order is
-  the setup's beam order, so it is saved, and each move, hide or delete is one
-  undo step. It scrolls once there
-  are more beams than fit. While the parts panel (or the setup brief, which
+  The lists scroll once there are more rows than fit. While the parts panel (or the setup brief, which
   takes its place and size) is open the lists move to sit
   beside it; on a phone, where the panel spans the width, they hide until the
   panel closes. The Frames box, when there are frames, sits under it: one row
   per frame with its colour and label, an eye to hide or show it, and a trash button.
-  Its rows drag to reorder, like the beams box's.
+  Its rows drag to reorder (the rows around it open a gap; on a touch screen,
+  rest a finger on the row first, then drag; `Esc` cancels; a focused row also
+  moves with `Alt+↑` / `Alt+↓`).
   The Groups box, when the setup has groups, sits under that: one row per
   group with its colour (click it to pick another), its name (double-click,
   or ⋯ → Rename, to edit it in place: Enter keeps it, Esc puts it back), its
@@ -838,11 +830,11 @@ gathers the ones worth learning, and stays shut until asked for.
 **The inspector on a phone** is a sheet over the lower table. Selecting a part
 opens it folded to its head, so the part stays in view and can be dragged: the
 name, then **Rotate −15°**, **Rotate +15°** and, for a Mirror, Beam cube or
-Periscope in a traced setup, **Flip** (**Step turn** for a Periscope), then
+Periscope, **Flip** (**Step turn** for a Periscope), then
 **Select** (**Done** while that mode is on; see below), duplicate and delete,
 with close at the right. A phone has no `R` or `F` key, so
 these are the same actions as the keys and as the buttons under **Placement** and
-**Reflection**; Rotate is disabled while a beam sets the angle. With several
+**Reflection**. With several
 parts selected the head has the two Rotate buttons, about their centre. The grip
 above the head unfolds the sheet to its fields, and the head's extra buttons
 give way to the ones inside. Starting a drag folds it again. A long name is cut
