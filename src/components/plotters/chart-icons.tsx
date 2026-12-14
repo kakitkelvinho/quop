@@ -173,55 +173,6 @@ export function PointSizeIcon() {
   );
 }
 
-export function AxisLabelsIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <text
-        x="5"
-        y="16.2"
-        fill="currentColor"
-        fontFamily="Cambria Math, STIX Two Math, Times New Roman, serif"
-        fontSize="12.5"
-        fontStyle="italic"
-        fontWeight="700"
-      >
-        xy
-      </text>
-    </svg>
-  );
-}
-
-export function LegendIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <circle cx="6.5" cy="7" r="1.5" fill="currentColor" />
-      <path
-        d="M10 7h8"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.8"
-      />
-      <circle cx="6.5" cy="12" r="1.5" fill="currentColor" />
-      <path
-        d="M10 12h8"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.8"
-      />
-      <circle cx="6.5" cy="17" r="1.5" fill="currentColor" />
-      <path
-        d="M10 17h8"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.8"
-      />
-    </svg>
-  );
-}
-
 export function StyleIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -263,21 +214,6 @@ export function FontIcon() {
       >
         A
       </text>
-    </svg>
-  );
-}
-
-export function TitleIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <path
-        d="M5.5 5.5h13v13h-13z"
-        fill="none"
-        stroke="currentColor"
-        strokeLinejoin="round"
-        strokeWidth="1.8"
-      />
-      <rect x="8" y="7.4" width="8" height="3.3" rx="0.8" fill="currentColor" />
     </svg>
   );
 }
