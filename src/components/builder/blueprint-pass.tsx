@@ -135,10 +135,13 @@ export function BlueprintPass({ style, ghostsOnly = false }: { style: BlueprintS
       lines.raycast = () => {};
       const extras: Object3D[] = [lines];
       // An inverted hull fills the reverse side of a two-sided sheet instead of outlining it.
-      if (!seeThrough && material.side !== DoubleSide && !(ghost && ghostsOnly)) {
+      if (!seeThrough && material.side !== DoubleSide) {
         const hull = new Mesh(object.geometry, ghost ? materials.ghostHull : materials.hull);
         hull.userData.blueprintExtra = true;
         hull.raycast = () => {};
+        // After every fill, so an outline ghost's invisible fill, which still writes depth, hides the
+        // hull inside the silhouette and leaves only its rim: the outline of a round post.
+        hull.renderOrder = 1;
         extras.push(hull);
       }
       for (const extra of extras) object.add(extra);

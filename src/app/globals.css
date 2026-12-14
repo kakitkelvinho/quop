@@ -3312,33 +3312,68 @@ html[data-mode="dark"] .fitsColorControl__select {
 }
 
 .builderParts__views {
+  position: relative;
   display: flex;
-  gap: 0.25rem;
-  padding: 0.4rem 0.6rem;
-  border-bottom: 1px solid var(--border);
+  justify-content: flex-end;
+  padding: 0.3rem 0.6rem;
 }
 
-.builderParts__view {
-  flex: 1;
-  height: 1.7rem;
+/* a small icon-and-chevron button, as the view menu in a macOS Finder window */
+.builderParts__viewButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  height: 1.6rem;
+  padding: 0 0.45rem;
   border: 1px solid var(--border);
   border-radius: var(--builder-radius);
   background: transparent;
   color: var(--muted);
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
   cursor: pointer;
 }
 
-.builderParts__view:hover {
+.builderParts__viewButton:hover,
+.builderParts__viewButton[aria-expanded="true"] {
+  background: var(--builder-hover);
+  color: var(--foreground);
+}
+
+.builderParts__viewMenu {
+  position: absolute;
+  top: 100%;
+  right: 0.6rem;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 7.5rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--builder-radius);
+  background: var(--background);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+
+.builderParts__viewItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: var(--builder-radius);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.builderParts__viewItem:hover {
   background: var(--builder-hover);
 }
 
-.builderParts__view.is-on {
+.builderParts__viewItem.is-on {
   background: var(--accent-soft);
-  color: var(--foreground);
-  box-shadow: inset 0 0 0 1px var(--focus-ring);
 }
 
 .builderParts__list {

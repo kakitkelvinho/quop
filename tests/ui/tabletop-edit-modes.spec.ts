@@ -360,7 +360,7 @@ test("The parts panel opens as a gallery and switches to the list", async ({ pag
   await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
   const parts = page.getByRole("complementary", { name: "Parts" });
   await expect(parts).toHaveClass(/builderParts--gallery/);
-  await parts.getByRole("button", { name: "List" }).click();
+  await parts.getByRole("button", { name: "Parts view" }).click();
+  await parts.getByRole("menuitemradio", { name: "List" }).click();
   await expect(parts).not.toHaveClass(/builderParts--gallery/);
-  await expect(parts.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
 });

@@ -14,6 +14,7 @@ import {
 } from "@/components/builder/types";
 import { PartThumbnailMaker, thumbnailKey, useThumbnails, type ThumbnailPart } from "@/components/builder/part-thumbnails";
 import { useScenePalette } from "@/components/builder/scene-theme";
+import { useBubbleDismiss } from "@/components/builder/use-bubble-dismiss";
 import { usePanel } from "@/components/builder/use-panel-drag";
 
 /** Name, tag and aliases. */
@@ -58,6 +59,8 @@ export default function PartsPanel({
       return "gallery";
     }
   });
+  const [viewsOpen, setViewsOpen] = useState(false);
+  const viewsRef = useBubbleDismiss(viewsOpen, () => setViewsOpen(false));
   const gallery = mouse && view === "gallery";
   const chooseView = (next: "gallery" | "list") => {
     setView(next);
@@ -154,18 +157,38 @@ export default function PartsPanel({
         </button>
       </header>
       {mouse ? (
-        <div className="builderParts__views" role="group" aria-label="Parts view">
-          {(["gallery", "list"] as const).map((name) => (
-            <button
-              key={name}
-              type="button"
-              className={`builderParts__view${view === name ? " is-on" : ""}`}
-              aria-pressed={view === name}
-              onClick={() => chooseView(name)}
-            >
-              {name === "gallery" ? "Gallery" : "List"}
-            </button>
-          ))}
+        <div className="builderParts__views" ref={viewsRef}>
+          <button
+            type="button"
+            className="builderParts__viewButton"
+            aria-label="Parts view"
+            aria-haspopup="menu"
+            aria-expanded={viewsOpen}
+            onClick={() => setViewsOpen((open) => !open)}
+          >
+            <Icon name={view === "gallery" ? "viewGallery" : "viewList"} size={16} />
+            <Icon name="chevron" size={12} />
+          </button>
+          {viewsOpen ? (
+            <div className="builderParts__viewMenu" role="menu" aria-label="Parts view">
+              {(["gallery", "list"] as const).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={view === name}
+                  className={`builderParts__viewItem${view === name ? " is-on" : ""}`}
+                  onClick={() => {
+                    chooseView(name);
+                    setViewsOpen(false);
+                  }}
+                >
+                  <Icon name={name === "gallery" ? "viewGallery" : "viewList"} size={16} />
+                  {name === "gallery" ? "Gallery" : "List"}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
       <div className="builderParts__list">
