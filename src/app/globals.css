@@ -3311,6 +3311,36 @@ html[data-mode="dark"] .fitsColorControl__select {
   font-size: 0.82rem;
 }
 
+.builderParts__views {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.builderParts__view {
+  flex: 1;
+  height: 1.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--builder-radius);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.builderParts__view:hover {
+  background: var(--builder-hover);
+}
+
+.builderParts__view.is-on {
+  background: var(--accent-soft);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--focus-ring);
+}
+
 .builderParts__list {
   flex: 1;
   overflow-y: auto;

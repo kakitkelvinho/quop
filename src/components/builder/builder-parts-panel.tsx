@@ -22,6 +22,8 @@ function matches(type: ComponentType, query: string): boolean {
   return [spec.label, spec.tag, ...(spec.aliases ?? [])].some((text) => text.toLowerCase().includes(query));
 }
 
+const VIEW_KEY = "quop-builder-parts-view";
+
 /** how far a press on a part must travel before it is a drag out of the panel, not a click, px */
 const DRAG_SLOP_PX = 6;
 
@@ -48,7 +50,23 @@ export default function PartsPanel({
 }) {
   const [query, setQuery] = useState("");
   // A touch screen keeps the plain list: it places a part at once, with no hover or drag to preview.
-  const [gallery] = useState(() => !window.matchMedia("(pointer: coarse)").matches);
+  const [mouse] = useState(() => !window.matchMedia("(pointer: coarse)").matches);
+  const [view, setView] = useState<"gallery" | "list">(() => {
+    try {
+      return window.localStorage.getItem(VIEW_KEY) === "list" ? "list" : "gallery";
+    } catch {
+      return "gallery";
+    }
+  });
+  const gallery = mouse && view === "gallery";
+  const chooseView = (next: "gallery" | "list") => {
+    setView(next);
+    try {
+      window.localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // the choice just isn't remembered
+    }
+  };
   const palette = useScenePalette();
   const thumbnail = useThumbnails();
   const dropRef = useRef(onDrop);
@@ -77,7 +95,7 @@ export default function PartsPanel({
 
   /** A press that travels becomes a drag: the part follows the pointer and is placed where it is let go. */
   const startDrag = (event: React.PointerEvent, type: ComponentType, symbol?: BlockSymbol) => {
-    if (!gallery || event.button !== 0) return;
+    if (!mouse || event.button !== 0) return;
     const [startX, startY] = [event.clientX, event.clientY];
     let moved = false;
     const move = (at: PointerEvent) => {
@@ -135,6 +153,21 @@ export default function PartsPanel({
           <Icon name="close" size={16} />
         </button>
       </header>
+      {mouse ? (
+        <div className="builderParts__views" role="group" aria-label="Parts view">
+          {(["gallery", "list"] as const).map((name) => (
+            <button
+              key={name}
+              type="button"
+              className={`builderParts__view${view === name ? " is-on" : ""}`}
+              aria-pressed={view === name}
+              onClick={() => chooseView(name)}
+            >
+              {name === "gallery" ? "Gallery" : "List"}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="builderParts__list">
         {groups.map((group) => (
           <section key={group.name} className="builderParts__group">
