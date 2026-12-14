@@ -40,8 +40,8 @@ it("draws circular light as a circle whose arrowhead follows the field's turn", 
 it("marks each traced segment where it leaves and where it arrives", () => {
   const trace: TraceResult = {
     trees: [{ laserId: "laser", segments: [
-      { fromMm: [0, 100, 0], toMm: [200, 100, 0], fromId: "laser", toId: "mirror", path: ["laser", "mirror"], power: 1, pathLengthMm: 200, arm: "through", field: [c(0), c(0), c(1)] },
-      { fromMm: [200, 100, 0], toMm: [200, 100, 500], fromId: "mirror", toId: null, path: ["laser", "mirror"], power: 1, pathLengthMm: 700, arm: "reflected", field: [c(1), c(0), c(0)] },
+      { fromMm: [0, 100, 0], toMm: [200, 100, 0], fromId: "laser", toId: "mirror", path: ["laser", "mirror"], power: 1, pathLengthMm: 200, startPathLengthMm: 0, arm: "through", field: [c(0), c(0), c(1)] },
+      { fromMm: [200, 100, 0], toMm: [200, 100, 500], fromId: "mirror", toId: null, path: ["laser", "mirror"], power: 1, pathLengthMm: 700, startPathLengthMm: 200, arm: "reflected", field: [c(1), c(0), c(0)] },
     ] }],
     checks: [], matchedDrawnBeamIds: [],
   };

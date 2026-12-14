@@ -1,6 +1,7 @@
 import { add, dot, length, rotate, scale, type Vec3 } from "./quaternion.ts";
 import { OPTIC_DIAMETER_MM } from "./model-dimensions.ts";
 import { fractionThroughCircle, gaussianFromLaser, propagate, radiusAfterMm, radiusMm, type GaussianBeam } from "./gaussian-beam.ts";
+import { legThrough } from "./monitor.ts";
 import { applyRule, intersect, placeSurface, type Surface, type TracedBeam } from "./surface.ts";
 import { sourceField, type Field } from "./polarization.ts";
 import {
@@ -20,7 +21,10 @@ export type TraceSegment = {
   field?: Field;
   /** the beam's size and curvature at `fromMm`; `radiusAfterMm` gives its radius further along */
   gaussian?: GaussianBeam;
+  /** path length from the laser to `toMm`, including any extra path inside the part it ends in */
   pathLengthMm: number;
+  /** path length from the laser to `fromMm` */
+  startPathLengthMm: number;
   arm: "through" | "reflected";
 };
 
@@ -202,7 +206,7 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
       const toId = hit?.located.component.id ?? null;
       const path = toId && toId !== state.path.at(-1) ? [...state.path, toId] : state.path;
       const pathLengthMm = state.pathLengthMm + distanceMm + (hit?.located.surface.extraPathMm ?? 0);
-      segments.push({ routeId: state.routeId, fromMm: state.beam.originMm, toMm, direction: state.beam.direction, fromId: state.fromId, toId, path, power: state.beam.power, field: state.beam.field, gaussian: state.beam.gaussian, pathLengthMm, arm: state.arm });
+      segments.push({ routeId: state.routeId, fromMm: state.beam.originMm, toMm, direction: state.beam.direction, fromId: state.fromId, toId, path, power: state.beam.power, field: state.beam.field, gaussian: state.beam.gaussian, pathLengthMm, startPathLengthMm: state.pathLengthMm, arm: state.arm });
       if (!hit) continue;
       reached.add(toId!);
       const { component, surface } = hit.located;
@@ -258,7 +262,11 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
     });
   }
 
+  const result = { trees, checks: [], matchedDrawnBeamIds, losses };
   for (const component of scene.components) {
+    if (component.type === "monitor" && !legThrough(result, component.position)) {
+      addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: no light here` });
+    }
     if ((component.type === "mirror-mount" || component.type === "beam-splitter" || component.type === "periscope") && !reached.has(component.id)) {
       addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: waiting for light` });
     }

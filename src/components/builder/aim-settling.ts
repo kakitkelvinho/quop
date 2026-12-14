@@ -1,5 +1,6 @@
 import { cross, length, normalize, scale, canonical, compose, fromYawDeg, type Quat, type Vec3 } from "./quaternion.ts";
-import { traceScene } from "./trace-scene.ts";
+import { legThrough } from "./monitor.ts";
+import { traceScene, type TraceResult } from "./trace-scene.ts";
 import {
   type BuilderComponent, type BuilderSceneData, delayLineYaw, lightLeavesFrom, nextPeriscopeTurn, periscopeAimTurn,
   periscopeFacingYaw, periscopeTurnDeg, referencePoint, yawOf,
@@ -55,9 +56,9 @@ function sameOrientation(a: Quat, b: Quat): boolean {
   return a.every((value, index) => Math.abs(value - b[index]) < 1e-10);
 }
 
-function arrivals(scene: BuilderSceneData): Map<string, string> {
+function arrivals(trace: TraceResult): Map<string, string> {
   const first = new Map<string, string>();
-  for (const tree of traceScene(scene, { settling: true }).trees) {
+  for (const tree of trace.trees) {
     for (const segment of tree.segments) {
       if (segment.toId && segment.fromId && !first.has(segment.toId)) first.set(segment.toId, segment.fromId);
     }
@@ -87,7 +88,8 @@ function preceding(scene: BuilderSceneData, reachedFrom: Map<string, string>): M
 
 function onePass(scene: BuilderSceneData): { scene: BuilderSceneData; statuses: Map<string, AimStatus>; changed: boolean } {
   const byId = new Map(scene.components.map((component) => [component.id, component]));
-  const before = preceding(scene, arrivals(scene));
+  const trace = traceScene(scene, { settling: true });
+  const before = preceding(scene, arrivals(trace));
   const statuses = new Map<string, AimStatus>();
   let changed = false;
   const components = scene.components.map((component) => {
@@ -107,6 +109,14 @@ function onePass(scene: BuilderSceneData): { scene: BuilderSceneData; statuses: 
       const next = turn === undefined || turn === periscopeTurnDeg(faced) ? faced : { ...faced, turnDeg: turn };
       if (next !== component) changed = true;
       return next;
+    }
+    if (component.type === "monitor") {
+      // Square to the light it sits on; with none it keeps its orientation.
+      const leg = legThrough(trace, component.position);
+      const orientation = leg?.segment.direction && orientationForNormal(leg.segment.direction);
+      if (!orientation || sameOrientation(component.orientation, orientation)) return component;
+      changed = true;
+      return { ...component, orientation };
     }
     if (component.type === "beam-block") {
       const previous = byId.get(before.get(component.id) ?? "");
@@ -190,7 +200,8 @@ export function flipFold(scene: BuilderSceneData, id: string): BuilderSceneData 
 }
 
 export function aimAt(scene: BuilderSceneData, id: string, targetId: string): BuilderSceneData {
-  if (id === targetId || !scene.components.some((component) => component.id === targetId)) return scene;
+  // A Monitor has no surface to reflect onto: aiming at one would send light past it to nothing.
+  if (id === targetId || !scene.components.some((component) => component.id === targetId && component.type !== "monitor")) return scene;
   return { ...scene, components: scene.components.map((component) => {
     if (component.id !== id || !canAim(component)) return component;
     // A periscope's free yaw is about its input; the aim turns only its output.

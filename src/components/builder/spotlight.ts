@@ -43,10 +43,9 @@ export type Command =
   | "keys"
   | "brief"
   | "day-night"
-  | "traced"
   | "reset-panels";
 
-export type ShowToggle = "grid" | "labels" | "posts" | "distances" | "shadows" | "light-graphics";
+export type ShowToggle = "grid" | "labels" | "posts" | "monitors" | "distances" | "shadows" | "light-graphics";
 
 /** What an entry does when it is picked. */
 export type Go =
@@ -80,7 +79,6 @@ export type SpotlightState = {
   show: Record<ShowToggle, boolean>;
   canUndo: boolean;
   canRedo: boolean;
-  traced: boolean;
 };
 
 const COMMANDS: { command: Command; title: string; where: string; words: string[]; needsTwoParts?: boolean }[] = [
@@ -105,7 +103,6 @@ const COMMANDS: { command: Command; title: string; where: string; words: string[
   { command: "keys", title: "Keyboard shortcuts", where: "Help", words: ["keys", "cheat sheet", "shortcuts", "hotkeys", "keybindings"] },
   { command: "brief", title: "AI brief", where: "Help", words: ["prompt", "assistant", "chatgpt", "claude", "llm", "markdown"] },
   { command: "day-night", title: "Day / night", where: "Theme", words: ["dark mode", "light mode", "theme", "night mode"] },
-  { command: "traced", title: "Traced or drawn beams", where: "Beams", words: ["legacy", "trace", "hand drawn", "earlier view"] },
   { command: "reset-panels", title: "Reset panels", where: "⌥0", words: ["panel layout", "move panels back", "windows"] },
 ];
 
@@ -113,6 +110,7 @@ const SHOWS: { toggle: ShowToggle; title: string; words: string[] }[] = [
   { toggle: "grid", title: "Grid holes", words: ["grid", "breadboard", "holes", "snap grid"] },
   { toggle: "labels", title: "Labels", words: ["names", "tags", "text"] },
   { toggle: "posts", title: "Posts", words: ["post", "mounts", "pedestal", "stands"] },
+  { toggle: "monitors", title: "Monitors", words: ["monitor", "screen", "card", "profiler", "readout"] },
   { toggle: "distances", title: "Distances between Components", words: ["distances", "ruler", "measure", "spacing", "dimensions"] },
   { toggle: "shadows", title: "Shadows", words: ["shadow", "lighting"] },
   { toggle: "light-graphics", title: "Light graphics", words: ["performance", "fast", "slow", "quality", "lag"] },
@@ -163,10 +161,9 @@ export function spotlightEntries(state: SpotlightState): Entry[] {
 
   for (const { command, title, where, words, needsTwoParts } of COMMANDS) {
     const off = (needsTwoParts && !twoParts) || (command === "undo" && !state.canUndo) || (command === "redo" && !state.canRedo);
-    const shown = command === "traced" ? (state.traced ? "Switch to drawn beams" : "Switch to traced beams") : title;
     out.push({
       id: `command:${command}`,
-      title: shown,
+      title,
       kind: "command",
       where: off ? (needsTwoParts ? "Needs two parts" : "Nothing to do") : where,
       words,

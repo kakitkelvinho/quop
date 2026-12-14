@@ -75,6 +75,7 @@ const BUILT: Record<ComponentType, BuilderComponent> = {
   "faraday-isolator": { id: "p", type: "faraday-isolator", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "faraday-rotator": { id: "p", type: "faraday-rotator", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "delay-line": { id: "p", type: "delay-line", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
+  monitor: { id: "p", type: "monitor", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   periscope: { id: "p", type: "periscope", position: [10, 100, 20], orientation: fromYawDeg(0), color: MOUNT, label: undefined },
   "translation-stage": { id: "p", type: "translation-stage", position: [10, 0, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
 };

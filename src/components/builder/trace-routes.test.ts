@@ -48,7 +48,7 @@ it("shows two saved beams beginning at an Objective on separate laser routes", (
   const segment = (laserId: string) => ({
     fromMm: [0, 100, 0] as [number, number, number], toMm: [200, 100, 0] as [number, number, number],
     fromId: "objective", toId: "detector", path: [laserId, ...path],
-    power: 1, pathLengthMm: 200, arm: "through" as const,
+    power: 1, pathLengthMm: 200, startPathLengthMm: 100, arm: "through" as const,
   });
   const trace: TraceResult = {
     trees: [

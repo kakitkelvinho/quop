@@ -23,7 +23,7 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 - A part the light passes through (a lens, waveplate, filter, iris, sample, objective, AOM, EOM, Faraday isolator or cavity) has its optical axis along its own x: yaw 0 for light along x, 90 for light along z. A **Faraday isolator** lets light through travelling along its +x; the trace follows its surface rule.
 - A **delay line** has a pass-through surface at its port. Place it on a straight light path; the Tabletop turns it across the line from the Component before it, keeping its rail on the side its yaw already faces: yaw 90 puts its rail toward +z, 270 toward −z, for light along x. `delayMinPathMm` plus twice `delayStageMm` is added to the traced Path length. Light that misses its 25.4 mm port is blocked.
 - A **translation stage** is a fixed visual mount on the table, separate from the delay line. Give a supported optic its id as `mountStage` to place the optic over it. Moving or turning the stage carries the optic; the stage adds no beam path length and has no travel setting. Only one optic can use each stage. Its optional `stageAxes` chooses the visible plates and thumbscrews, not motion.
-- A **periscope** is one `periscope` Component: an upright post with a 45° mirror at its height and a second `riseMm` above it (below, if negative). Place it on the light at the light's height; the Tabletop turns it in yaw to face the Component before it, and the light leaves its top mirror level, `turnDeg` from straight on, or toward its `aim`. Put it once in a Beam's path. Its rise counts in Path length. Two stacked `mirror-mount` Components aimed at each other also work. An **objective**'s tip points along +x, toward the focus. A **beam block** takes the light on its −x face, so give it the yaw of the beam's direction of travel.
+- A **periscope** is one `periscope` Component: an upright post with a 45° mirror at its height and a second `riseMm` above it (below, if negative). Place it on the light at the light's height; the Tabletop turns it in yaw to face the Component before it, and the light leaves its top mirror level, `turnDeg` from straight on, or toward its `aim`. Put it once in a Beam's path. Its rise counts in Path length. Two stacked `mirror-mount` Components aimed at each other also work. An **objective**'s tip points along +x, toward the focus. A **beam block** takes the light on its −x face, so give it the yaw of the beam's direction of travel. A **monitor** is an ideal screen with no surfaces: the light passes it unchanged, and it shows the beam's cross-section, power, path length, waist and the difference between paths that meet there. Place it on the light at the light's height; the Tabletop turns it square to the light. Never put it in a Beam's path.
 - A **mirror** or **beam cube** with an `aim` sends its reflected light toward that Component. Set `aim` to the next Component's id; the Tabletop updates orientation from incoming light and that target. Without an aim it folds light 45° to the side chosen by `fold`. Use `free: true` to keep an unaimed hand-turned orientation.
 - A **beam cube** transmits light as well as reflecting it, making two traced branches. Save a Beam for each branch when they need distinct colours, labels or visibility; give the reflected Beam the same laser source as its first stop and a `parentId` naming the trunk.
 - A **photodiode**, **camera**, **spectrometer** or **single-photon detector** should face the arriving light. Give it the appropriate orientation; a saved Beam does not turn it.
@@ -33,7 +33,7 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 A JSON object with these keys:
 
 - `schemaVersion`: always 1. Files without it are read as schema version 1.
-- `version`: always 27. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
+- `version`: always 28. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
 - `components`: the parts on the table. Required.
 - `beams`: saved Beam paths and branch appearance, in order; use `[]` if no paths need labels or colours. If two aimed Components send light to one Mirror, the first path chooses its incoming direction. Light is traced from laser sources through Component surfaces.
 - `connections`: fibres and cables between parts; `[]` when there are none.
@@ -195,6 +195,7 @@ Each type below gives its id, what it is, and the heights it can take: a height 
 - `single-photon-detector`: Single-photon detector. Height 23–300 mm, default 100.
 - `time-tagger`: Time tagger. Height fixed at 27 mm.
 - `beam-block`: Beam block. Height 21–300 mm, default 100.
+- `monitor`: Monitor. Height 5–300 mm, default 100.
 
 ### Other
 
@@ -207,7 +208,7 @@ A laser fires along +x into a mirror, which turns the beam toward −z, through 
 
 ```json
 {
-  "version": 27,
+  "version": 28,
   "components": [
     { "id": "laser", "type": "laser-source", "position": [-300, 100, 0], "orientation": [0, 0, 0, 1], "label": "780 nm" },
     { "id": "m1", "type": "mirror-mount", "position": [0, 100, 0], "orientation": [0, 0.9238795325112867, 0, 0.38268343236508984], "aim": "lens", "color": "#8b1e3f", "label": "M1" },
@@ -232,7 +233,7 @@ For an electronics chain, place a mixer and a scope as symbol blocks, then conne
 
 ```json
 {
-  "version": 27,
+  "version": 28,
   "components": [
     { "id": "mixer", "type": "block", "symbol": "mixer", "position": [0, 15, 0], "yaw": 0 },
     { "id": "scope", "type": "block", "symbol": "scope", "position": [250, 60, 0], "yaw": 0 }

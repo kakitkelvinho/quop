@@ -8,8 +8,8 @@ import { newComponent, SCENE_VERSION, type Beam, type BuilderComponent } from ".
 
 const trace: TraceResult = {
   trees: [{ laserId: "laser", segments: [
-    { fromMm: [0, 100, 0], toMm: [200, 100, 0], fromId: "laser", toId: "mirror", path: ["laser", "mirror"], power: 1, pathLengthMm: 200, arm: "through" },
-    { fromMm: [200, 100, 0], toMm: [700, 100, 0], fromId: "mirror", toId: null, path: ["laser", "mirror"], power: 1, pathLengthMm: 700, arm: "reflected" },
+    { fromMm: [0, 100, 0], toMm: [200, 100, 0], fromId: "laser", toId: "mirror", path: ["laser", "mirror"], power: 1, pathLengthMm: 200, startPathLengthMm: 0, arm: "through" },
+    { fromMm: [200, 100, 0], toMm: [700, 100, 0], fromId: "mirror", toId: null, path: ["laser", "mirror"], power: 1, pathLengthMm: 700, startPathLengthMm: 200, arm: "reflected" },
   ] }],
   checks: [], matchedDrawnBeamIds: [],
 };

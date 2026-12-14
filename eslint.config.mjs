@@ -16,7 +16,6 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Agent tooling, not site code.
     ".claude/**",
-    ".github/skills/**",
   ]),
   {
     // Reports components the React Compiler would skip. The compiler is not

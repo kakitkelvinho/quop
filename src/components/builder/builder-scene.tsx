@@ -32,13 +32,14 @@ import { DEFAULT_LIGHTING, useScenePalette, type Lighting } from "@/components/b
 import { readStoredQuality, storeQuality, type GraphicsQuality } from "@/components/builder/graphics-quality";
 import { SETUP_BRIEF_FILENAME, setupBrief } from "@/components/builder/setup-brief";
 import { BoxSelect } from "@/components/builder/box-select";
+import { DragReadoutBadge } from "@/components/builder/drag-readout-badge";
+import type { DragReadout } from "@/components/builder/drag-readout";
 import { clearSpot } from "@/components/builder/clear-spot";
 import type { ScreenBox } from "@/components/builder/use-box-select";
 import { groupSubset, leftOutNotice, visibility, type GroupShow } from "@/components/builder/groups";
 import { existingGroups, mergeSetup, type OnExisting } from "@/components/builder/merge-setup";
 import { SCENE_TEXT_MAX_BYTES, checkSceneText } from "@/components/builder/scene-text";
 import { readStoredScene, useBuilderScene } from "@/components/builder/use-builder-scene";
-import { readTracedFlag, storeTracedFlag } from "@/components/builder/traced-flag";
 import { copySelection, pasteSetup } from "@/components/builder/clipboard-setup";
 import { createMatcher, VIM_BINDINGS, type Action, type Direction } from "@/components/builder/keymap";
 import { readKeyScheme, storeKeyScheme, type KeyScheme } from "@/components/builder/keys-scheme";
@@ -74,9 +75,7 @@ import {
   appendStop,
   beamDisplayName,
   frameDisplayName,
-  moveBeamTo,
   moveFrameTo,
-  derivedAngleBeam,
   delayRailOffset,
   delaySetting,
   serializeScene,
@@ -416,16 +415,15 @@ function shareUrl(scene: BuilderSceneData): string {
 export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
   const [arrival] = useState(arrive);
-  const [traced, setTraced] = useState(readTracedFlag);
-  const api = useBuilderScene(arrival.open, traced);
+  const api = useBuilderScene(arrival.open);
   const palette = useScenePalette();
   const { scene } = api;
   const [openingScene] = useState(scene);
   const [upgradeMessage, setUpgradeMessage] = useState(() => upgradeNotice(openingScene));
-  const trace = useMemo(() => traced ? traceScene(scene) : null, [traced, scene]);
-  const upgradedDrawnCount = upgradeMessage && trace ? scene.beams.length - trace.matchedDrawnBeamIds.length : 0;
+  const trace = useMemo(() => traceScene(scene), [scene]);
+  const upgradedDrawnCount = upgradeMessage ? scene.beams.length - trace.matchedDrawnBeamIds.length : 0;
   const upgradeStatus = upgradedDrawnCount > 0 ? upgradeNoticeText(upgradedDrawnCount) : null;
-  const aimStatuses = useMemo(() => traced ? settleAims(scene).statuses : null, [traced, scene]);
+  const aimStatuses = useMemo(() => settleAims(scene).statuses, [scene]);
 
   // component ids in the order they were picked; the last is the primary
   const [selection, setSelection] = useState<string[]>([]);
@@ -457,6 +455,7 @@ export default function BuilderScene() {
   const [showDistances, setShowDistances] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [showPosts, setShowPosts] = useState(true);
+  const [showMonitors, setShowMonitors] = useState(true);
   const [lighting, setLighting] = useState<Lighting>(DEFAULT_LIGHTING);
   const [quality, setQuality] = useState<GraphicsQuality>("full");
   // whether a slow view may still step down to Light by itself: once a session,
@@ -469,17 +468,9 @@ export default function BuilderScene() {
   const [pendingPlaceId, setPendingPlaceId] = useState<string | null>(null);
   // the straight line a dragged part is locked onto, while it is
   const [snapGuide, setSnapGuide] = useState<[Vec3, Vec3] | null>(null);
+  // the badge above a finger dragging a part (#482); touch only
+  const [dragReadout, setDragReadout] = useState<DragReadout | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const toggleTraced = useCallback(() => {
-    const next = !traced;
-    const url = new URL(window.location.href);
-    if (next) url.searchParams.delete("traced");
-    else url.searchParams.set("traced", "0");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-    storeTracedFlag(next);
-    setTraced(next);
-    setEditMode(IDLE);
-  }, [traced]);
   const [trayOpen, setTrayOpen] = useState(false);
 
   const connectionDragRef = useRef<{ id: string; grab: Corner; origin: Corner; started: boolean } | null>(null);
@@ -521,8 +512,7 @@ export default function BuilderScene() {
     () => selectedComponents.map((component) => component.id),
     [selectedComponents],
   );
-  // One part gets a handle about its reference point, unless a beam sets its
-  // angle; several get one round them all. A particle in a trap turns with it.
+  // One part gets a handle about its reference point; several get one round them all. A particle in a trap turns with it.
   const rotationHandle = useMemo((): RotationHandleSpec | null => {
     if (selectedComponents.length === 1) {
       const [component] = selectedComponents;
@@ -530,7 +520,6 @@ export default function BuilderScene() {
       return {
         kind: "part",
         component,
-        locked: !traced && derivedAngleBeam(scene.beams, component) !== undefined,
         rotating: turning !== null,
       };
     }
@@ -544,7 +533,7 @@ export default function BuilderScene() {
       }),
     );
     return { kind: "group", centre, radius: reach + 14, turned: turning?.turned ?? 0, rotating: turning !== null };
-  }, [scene, selectedComponents, selectedIds, traced, turning]);
+  }, [scene, selectedComponents, selectedIds, turning]);
 
   // a lone delay line's carriage gets a handle to slide it along its rail
   const stageHandle = useMemo(() => {
@@ -641,6 +630,40 @@ export default function BuilderScene() {
     [placePart],
   );
 
+  // While a part is being placed with a mouse, a ghost of it follows the pointer over the table.
+  const [ghostSpot, setGhostSpot] = useState<[number, number] | null>(null);
+  const placing = editMode.kind === "place";
+  useEffect(() => {
+    if (!placing) return;
+    const follow = (event: PointerEvent) => {
+      const spot = event.target === canvasRef.current ? tableAtRef.current?.(event.clientX, event.clientY) : null;
+      setGhostSpot((previous) => {
+        const next: [number, number] | null = spot ? [snapToGrid(spot[0]), snapToGrid(spot[1])] : null;
+        return previous?.[0] === next?.[0] && previous?.[1] === next?.[1] ? previous : next;
+      });
+    };
+    window.addEventListener("pointermove", follow);
+    return () => {
+      window.removeEventListener("pointermove", follow);
+      setGhostSpot(null);
+    };
+  }, [placing]);
+  const placeGhost = useMemo(
+    () => (ghostSpot && placingType ? { type: placingType, symbol: placingSymbol, x: ghostSpot[0], z: ghostSpot[1] } : null),
+    [ghostSpot, placingType, placingSymbol],
+  );
+
+  /** A part dragged out of the parts panel and let go: on the table it is placed there, anywhere else it is dropped. */
+  const dropPickedPart = useCallback(
+    (clientX: number, clientY: number) => {
+      const onTable = document.elementFromPoint(clientX, clientY) === canvasRef.current;
+      const spot = onTable ? tableAtRef.current?.(clientX, clientY) : null;
+      if (spot && editMode.kind === "place") placePart(editMode.type, editMode.symbol, spot[0], spot[1]);
+      endMode();
+    },
+    [editMode, endMode, placePart],
+  );
+
   const handleSurfaceClick = useCallback(
     (x: number, z: number) => {
       if (holdingRef.current) return;
@@ -705,6 +728,10 @@ export default function BuilderScene() {
           announce("Pick another Component to aim at.");
           return;
         }
+        if (pressed.type === "monitor") {
+          announce("A Monitor reads the light without changing it; aim at the part after it.");
+          return;
+        }
         api.setAim(editMode.aimerId, id);
         endMode();
         announce(`Aimed at ${componentDisplayName(pressed)}.`);
@@ -713,6 +740,10 @@ export default function BuilderScene() {
       if (editMode.kind === "beam") {
         if (pressed.type === "translation-stage") {
           announce("A translation stage is a mount, not a beam stop.");
+          return;
+        }
+        if (pressed.type === "monitor") {
+          announce("A Monitor reads the light without changing it, so it is not a beam stop.");
           return;
         }
         setEditMode((current) => current.kind !== "beam" || current.stops.at(-1) === id
@@ -866,6 +897,12 @@ export default function BuilderScene() {
     setSelectedConnectionId(null);
   }, [editMode.kind]);
 
+  /** On a touch drag, the badge shows where the pressed part now stands, above the finger. */
+  const showReadout = useCallback((event: PointerEvent, xMm: number, zMm: number, onBeamLine: boolean) => {
+    if (event.pointerType !== "touch") return;
+    setDragReadout({ clientX: event.clientX, clientY: event.clientY, xMm, zMm, onBeamLine });
+  }, []);
+
   const handleSurfaceDrag = useCallback(
     (x: number, z: number, event: PointerEvent) => {
       const connectionDrag = connectionDragRef.current;
@@ -999,6 +1036,7 @@ export default function BuilderScene() {
         }
         const [originX, , originZ] = drag.origins[drag.id];
         api.translateComponents(drag.origins, nextX - originX, nextZ - originZ);
+        showReadout(event, nextX, nextZ, false);
         return;
       }
 
@@ -1022,6 +1060,7 @@ export default function BuilderScene() {
         drag.started = true;
         api.commitCheckpoint(sceneRef.current);
       }
+      showReadout(event, nextX, nextZ, Boolean(lock));
       if (component.type === "particle") {
         api.updateComponent(
           drag.id,
@@ -1034,7 +1073,7 @@ export default function BuilderScene() {
         api.moveComponent(drag.id, nextX, nextZ, false);
       }
     },
-    [api],
+    [api, showReadout],
   );
 
   // A second finger turns a drag into a view gesture, as on a map: the drag is
@@ -1064,6 +1103,7 @@ export default function BuilderScene() {
         setTurning(null);
         setSliding(false);
         setSnapGuide(null);
+        setDragReadout(null);
         setDragging(false);
       });
     };
@@ -1109,6 +1149,7 @@ export default function BuilderScene() {
       dragRef.current = null;
       setDragging(false);
       setSnapGuide(null);
+      setDragReadout(null);
       // a click on one of several selected parts, with no drag, picks it alone
       const travelled = Math.hypot(event.clientX - drag.pressX, event.clientY - drag.pressY);
       if (drag.tapToggle && !drag.started && event.type === "pointerup" && travelled <= CLICK_SLOP_PX) {
@@ -1116,7 +1157,7 @@ export default function BuilderScene() {
       } else if (drag.group && !drag.started && event.type === "pointerup" && travelled <= CLICK_SLOP_PX) {
         setSelection([drag.id]);
       }
-      if (traced && drag.started && event.type === "pointerup") api.finishAimDrag(drag.id);
+      if (drag.started && event.type === "pointerup") api.finishAimDrag(drag.id);
     };
     window.addEventListener("pointerup", endDrag);
     window.addEventListener("pointercancel", endDrag);
@@ -1124,7 +1165,7 @@ export default function BuilderScene() {
       window.removeEventListener("pointerup", endDrag);
       window.removeEventListener("pointercancel", endDrag);
     };
-  }, [api, traced]);
+  }, [api]);
 
   // ---- connections ---------------------------------------------------------
 
@@ -1388,23 +1429,6 @@ export default function BuilderScene() {
     [announce, api, editMode, endMode],
   );
 
-  const handleMoveBeam = useCallback(
-    (id: string, to: number): boolean => {
-      const beams = sceneRef.current.beams;
-      const beam = beams.find((entry) => entry.id === id);
-      if (!beam) return false;
-      const place = api.moveBeam(id, to);
-      if (place === null) {
-        const edit = moveBeamTo(beams, id, to);
-        announce(`Can't move ${beamDisplayName(beam)}: ${edit.ok ? "it can't go there" : edit.reason}.`);
-        return false;
-      }
-      announce(`Moved ${beamDisplayName(beam)} to ${place + 1} of ${beams.length}.`);
-      return true;
-    },
-    [announce, api],
-  );
-
   const handleSetBeamHidden = useCallback(
     (id: string, hidden: boolean) => {
       const beam = sceneRef.current.beams.find((entry) => entry.id === id);
@@ -1520,9 +1544,9 @@ export default function BuilderScene() {
       setSelectedFrameId(null);
       setSelectedConnectionId(null);
       endMode();
-      announce(traced ? notice ?? message : message);
+      announce(notice ?? message);
     },
-    [announce, api, endMode, traced],
+    [announce, api, endMode],
   );
 
   const handleApplyScene = useCallback(
@@ -1538,12 +1562,12 @@ export default function BuilderScene() {
   // the link has done its job once read: a reload keeps the table's own edits
   useEffect(() => {
     if (isShareHash(window.location.hash)) clearShareHash();
-    const message = traced ? upgradeNotice(openingScene) : null;
+    const message = upgradeNotice(openingScene);
     const opening = message ?? (arrival.failed ? SHARE_FAILED : arrival.open ? "Opened a shared setup." : null);
     if (!opening) return;
     const timer = window.setTimeout(() => announce(opening));
     return () => window.clearTimeout(timer);
-  }, [announce, arrival, openingScene, traced]);
+  }, [announce, arrival, openingScene]);
 
   // a link pasted into the address of an open Tabletop opens too
   useEffect(() => {
@@ -1630,13 +1654,9 @@ export default function BuilderScene() {
   const rotateSelected = useCallback(
     (direction: 1 | -1) => {
       if (selectedIds.length === 0) return;
-      const [only] = selectedComponents;
-      // a part whose angle a beam sets doesn't turn by hand; in a group it
-      // still swings round with the rest, and its beam re-angles it
-      if (!traced && selectedIds.length === 1 && derivedAngleBeam(sceneRef.current.beams, only)) return;
       api.rotateComponents(selectedIds, direction);
     },
-    [api, selectedComponents, selectedIds, traced],
+    [api, selectedIds],
   );
 
   const duplicateSelected = useCallback(() => {
@@ -2015,7 +2035,7 @@ export default function BuilderScene() {
 
       if (selectedIds.length === 0) return;
 
-      if (traced && (event.key === "f" || event.key === "F") && selectedIds.length === 1) {
+      if ((event.key === "f" || event.key === "F") && selectedIds.length === 1) {
         const component = selectedComponents[0];
         if (component && canAim(component)) {
           event.preventDefault();
@@ -2082,7 +2102,6 @@ export default function BuilderScene() {
     selectedIds,
     selectedComponents,
     selectAllParts,
-    traced,
     trayOpen,
     vim,
   ]);
@@ -2091,11 +2110,11 @@ export default function BuilderScene() {
     (patch: Partial<Omit<BuilderComponent, "id" | "type">>, record?: boolean) => {
       if (selectedIds.length !== 1) return;
       const component = componentById(sceneRef.current.components, selectedIds[0]);
-      api.updateComponent(selectedIds[0], traced && patch.orientation && component && canAim(component)
+      api.updateComponent(selectedIds[0], patch.orientation && component && canAim(component)
         ? { ...patch, ...(component.type === "periscope" ? { free: true as const } : { aim: undefined, free: true as const }) }
         : patch, record);
     },
-    [api, selectedIds, traced],
+    [api, selectedIds],
   );
 
   // A click on the table's beams picks the nearest; clicking the same spot
@@ -2187,6 +2206,7 @@ export default function BuilderScene() {
           showDistances={showDistances}
           showGrid={showGrid}
           showPosts={showPosts}
+          showMonitors={showMonitors}
           view={view}
           fitToken={fitToken}
           dragging={dragging}
@@ -2197,10 +2217,10 @@ export default function BuilderScene() {
           onComponentHover={handleComponentHover}
           rotationHandle={rotationHandle}
           onRotationHandlePointerDown={handleRotationHandlePointerDown}
+          placeGhost={placeGhost}
           pendingPlaceId={pendingPlaceId}
           onPlacePending={placePending}
           onCancelPending={cancelPending}
-          aimStatuses={aimStatuses}
           onFlipAim={api.flipAim}
           stageHandle={stageHandle}
           onStageHandlePointerDown={handleStageHandlePointerDown}
@@ -2220,6 +2240,8 @@ export default function BuilderScene() {
           }}
         />
       </div>
+
+      <DragReadoutBadge readout={dragReadout} />
 
       <BuilderHud
         components={scene.components}
@@ -2247,6 +2269,7 @@ export default function BuilderScene() {
         showDistances={showDistances}
         showGrid={showGrid}
         showPosts={showPosts}
+        showMonitors={showMonitors}
         lighting={lighting}
         labelScale={scene.labelScale ?? 1}
         view={view}
@@ -2266,6 +2289,7 @@ export default function BuilderScene() {
           // the panel stays open, so a run of parts goes down without reopening it
           enterMode({ kind: "place", type, symbol: symbol ?? null });
         }}
+        onDropPart={dropPickedPart}
         onCloseTray={() => setTrayOpen(false)}
         onCancelPlace={endMode}
         onDeselect={() => {
@@ -2285,8 +2309,6 @@ export default function BuilderScene() {
           setSelectedConnectionId(null);
         }}
         onRotateSelected={rotateSelected}
-        traced={traced}
-        onToggleTraced={toggleTraced}
         upgradeMessage={upgradeStatus}
         aimStatuses={aimStatuses}
         onSetAim={(id, targetId) => {
@@ -2337,7 +2359,6 @@ export default function BuilderScene() {
         onUpdateBeam={api.updateBeam}
         onCheckpoint={() => api.commitCheckpoint(sceneRef.current)}
         onDeleteBeam={handleDeleteBeam}
-        onMoveBeam={handleMoveBeam}
         onSetBeamHidden={handleSetBeamHidden}
         onStartFrame={startFrame}
         onCancelFrame={cancelFrame}
@@ -2374,6 +2395,7 @@ export default function BuilderScene() {
         onToggleDistances={() => setShowDistances((current) => !current)}
         onToggleGrid={() => setShowGrid((current) => !current)}
         onTogglePosts={() => setShowPosts((current) => !current)}
+        onToggleMonitors={() => setShowMonitors((current) => !current)}
         onLightingChange={(patch) => setLighting((current) => ({ ...current, ...patch }))}
         onLabelScaleChange={(scale) => api.setLabelScale(scale, false)}
         onViewChange={(next) => {
