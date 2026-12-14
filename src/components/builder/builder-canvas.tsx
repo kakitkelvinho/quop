@@ -64,6 +64,7 @@ import { polarizationMarkGeometry } from "@/components/builder/polarization-mark
 import { beamForTracePath } from "@/components/builder/beam-branches";
 import type { AimStatus } from "@/components/builder/aim-settling";
 import { leavesFromStub } from "@/components/builder/connection-jacks";
+import { PendingPlaceIsland } from "@/components/builder/pending-place-island";
 import {
   GroupRotationHandle,
   PartRotationHandle,
@@ -1403,6 +1404,10 @@ export type BuilderCanvasProps = {
   /** the selection's rotation handle, if it gets one */
   rotationHandle: RotationHandleSpec | null;
   onRotationHandlePointerDown: (event: ThreeEvent<PointerEvent>) => void;
+  /** the part just picked on a touch screen, which floats Place and Cancel above it (#485) */
+  pendingPlaceId: string | null;
+  onPlacePending: () => void;
+  onCancelPending: () => void;
   aimStatuses: Map<string, AimStatus> | null;
   onFlipAim: (id: string) => void;
   /** a lone selected delay line, whose carriage gets a handle to slide it, and whether it is sliding now */
@@ -1496,6 +1501,9 @@ export default function BuilderCanvas({
   onComponentHover,
   rotationHandle,
   onRotationHandlePointerDown,
+  pendingPlaceId,
+  onPlacePending,
+  onCancelPending,
   aimStatuses,
   onFlipAim,
   stageHandle,
@@ -1717,6 +1725,13 @@ export default function BuilderCanvas({
           dark={palette.mode === "dark"}
           rotating={rotationHandle.rotating}
           onPointerDown={onRotationHandlePointerDown}
+        />
+      ) : null}
+      {pendingPlaceId !== null && !dragging ? (
+        <PendingPlaceIsland
+          component={componentById(components, pendingPlaceId)}
+          onPlace={onPlacePending}
+          onCancel={onCancelPending}
         />
       ) : null}
       {aimStatuses ? components.filter((part) => part.type === "mirror-mount" || part.type === "beam-splitter").map((part) => {
