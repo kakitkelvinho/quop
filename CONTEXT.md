@@ -43,7 +43,7 @@ The default height, 100 mm, that a component gets when first placed: the height 
 _Avoid_: optical axis
 
 **Beam**:
-Light traced from a Laser source through Component surfaces in 3D. The trace follows each Component's optical rule, so a Beam can split, reflect, pass through, miss an aperture or stop. An author may save an ordered path through Components to record the intended route and give a branch its colour, label and visibility. A saved path that disagrees with the trace remains visible as a hand-drawn Beam.
+Light traced from a Laser source through Component surfaces in 3D. The trace follows each Component's optical rule, so a Beam can split, reflect, pass through, miss an aperture or stop. An author may save an ordered path through Components to record the intended route and give a branch its colour, label and visibility. A saved path that disagrees with the trace remains visible as a hand-drawn Beam. A Laser source that is switched off is not traced, and a saved path that starts at it is not drawn.
 _Avoid_: ray, trace
 
 **Aim**:

@@ -421,7 +421,7 @@ export default function BuilderScene() {
   const [openingScene] = useState(scene);
   const [upgradeMessage, setUpgradeMessage] = useState(() => upgradeNotice(openingScene));
   const trace = useMemo(() => traceScene(scene), [scene]);
-  const upgradedDrawnCount = upgradeMessage ? scene.beams.length - trace.matchedDrawnBeamIds.length : 0;
+  const upgradedDrawnCount = upgradeMessage ? scene.beams.length - trace.matchedDrawnBeamIds.length - (trace.darkBeamIds?.length ?? 0) : 0;
   const upgradeStatus = upgradedDrawnCount > 0 ? upgradeNoticeText(upgradedDrawnCount) : null;
   const aimStatuses = useMemo(() => settleAims(scene).statuses, [scene]);
 

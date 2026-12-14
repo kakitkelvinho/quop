@@ -252,6 +252,10 @@ export type BuilderComponent = {
    * starts here counts it toward its path length.
    */
   internalPathMm?: number;
+  /** laser source only: false shuts it, like a closed shutter, so it is not traced; stored only when false */
+  on?: false;
+  /** laser source only, mW, within LASER_POWER_RANGE_MW; missing means unknown */
+  powerMw?: number;
 };
 
 export type Beam = {
@@ -343,7 +347,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 28 as const;
+export const SCENE_VERSION = 29 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -469,7 +473,7 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     // the emitter's output face, where the beam leaves: 56
     // for the default head; componentReferenceX moves it with the head's length
     referenceX: laserLayout(LASER_BODY_MM).faceX,
-    fields: ["internalPathMm", "lightColor", "polarizationAngleDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm"],
+    fields: ["internalPathMm", "lightColor", "polarizationAngleDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm", "on", "powerMw"],
   },
   "mirror-mount": {
     label: "Mirror",
@@ -870,6 +874,8 @@ export const DEFAULT_BEAM_WAVELENGTH_NM = 780;
 export const BEAM_WAVELENGTH_RANGE_NM: [number, number] = [200, 5000];
 export const BEAM_M2_RANGE: [number, number] = [1, 10];
 export const BEAM_WAIST_OFFSET_RANGE_MM: [number, number] = [-5000, 5000];
+/** A laser's output, mW: from a faint diode to a 100 W fibre amplifier (#463). */
+export const LASER_POWER_RANGE_MW: [number, number] = [0.001, 100000];
 export const FOCAL_LENGTH_RANGE_MM: [number, number] = [10, 2000];
 export const CAVITY_LENGTH_RANGE_MM: [number, number] = [10, 300];
 export const DEFAULT_PARTICLE_COLOR = "#ff5a36";
@@ -1066,6 +1072,16 @@ export const COMPONENT_FIELDS = {
     default: 0,
     since: 26,
     brief: `mm from the laser's output face to its beam's waist, ${briefRange(BEAM_WAIST_OFFSET_RANGE_MM)}; default 0, the waist at the face. Positive puts the waist downstream, so the beam leaves converging; negative puts it inside the laser, so the beam leaves diverging.`,
+  },
+  on: {
+    read: { as: "own", read: (raw) => raw.on === false ? { on: false } : {} },
+    since: 29,
+    brief: "`false` switches the laser off, like a closed shutter: none of its light is traced or drawn, and Monitors read nothing from it. Leave it out for on.",
+  },
+  powerMw: {
+    read: { as: "number", range: LASER_POWER_RANGE_MW },
+    since: 29,
+    brief: `mW, the laser's output power, ${briefRange(LASER_POWER_RANGE_MW)}. Leave it out when unknown; powers along the light are then shares of this laser's output.`,
   },
   objectiveLength: {
     read: { as: "number", range: OBJECTIVE_LENGTH_RANGE_MM },
@@ -2482,6 +2498,7 @@ export function labelText(raw: unknown): string | undefined {
  * open with the defaults, a 0.5 mm waist at the output face at 780 nm.
  * Version 27 adds the one-part periscope, with its rise and turn; older files have none.
  * Version 28 adds the Monitor, which has no fields of its own; older files have none.
+ * Version 29 adds a laser's `on` and `powerMw`; older lasers open on, with no power set.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 
