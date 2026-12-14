@@ -96,6 +96,8 @@ export type BuilderHudProps = {
   connectDraft: ConnectDraft | null;
   placingType: ComponentType | null;
   placingSymbol: BlockSymbol | null;
+  /** a part dragged from the parts panel was let go at this point on screen */
+  onDropPart: (clientX: number, clientY: number) => void;
   trayOpen: boolean;
   /** a part, handle or frame is being dragged on the table */
   dragging: boolean;
@@ -2074,7 +2076,7 @@ export default function BuilderHud(props: BuilderHudProps) {
           old place in the page, so the stacking is today's. */}
       <div ref={panelLayerRef} className={`${PANEL_LAYER_CLASS}${panelsMove ? " is-on" : ""}`}>
         {panelsMove ? aboutPanels : null}
-        {trayOpen ? <PartsPanel placingType={placingType} placingSymbol={props.placingSymbol} onPick={props.onPickType} onClose={props.onCloseTray} onCancelPlace={props.onCancelPlace} /> : null}
+        {trayOpen ? <PartsPanel placingType={placingType} placingSymbol={props.placingSymbol} onPick={props.onPickType} onDrop={props.onDropPart} onClose={props.onCloseTray} onCancelPlace={props.onCancelPlace} /> : null}
 
         {inspector ? (
           <aside

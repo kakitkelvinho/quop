@@ -3372,6 +3372,44 @@ html[data-mode="dark"] .fitsColorControl__select {
   color: var(--foreground);
 }
 
+/* desktop: a gallery of two columns, each part a picture over its name */
+.builderParts--gallery .builderParts__group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+.builderParts--gallery .builderParts__groupName {
+  grid-column: 1 / -1;
+}
+
+.builderParts--gallery .builderPart {
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.4rem 0.3rem 0.45rem;
+  text-align: center;
+  user-select: none;
+  touch-action: none;
+}
+
+.builderParts--gallery .builderPart__icon {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.builderParts--gallery .builderPart__icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.builderParts--gallery .builderPart__name {
+  font-size: 0.76rem;
+  line-height: 1.2;
+}
+
 .builderPart__name {
   font-size: 0.84rem;
   font-weight: 600;
