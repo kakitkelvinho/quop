@@ -75,3 +75,7 @@ v27 adds the one-part `periscope` (ADR 0003) with `riseMm`, `turnDeg`, an `aim`
 and a label. The fixture's second laser, at z = −500, rises 100 mm through it and
 turns 90° to a photodiode; v26's two stacked Mirrors stay as they were. A file
 from versions 19 to 26 never held this kind, and drops one as those versions did.
+
+v28 adds the `monitor`, which has no fields of its own. The fixture has one on
+the first laser's level leg, one on its rising leg (facing up) and one where no
+light passes. A file from before version 28 never held this kind, and drops one.

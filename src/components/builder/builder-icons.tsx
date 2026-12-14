@@ -97,6 +97,14 @@ const ICONS = {
     </>
   ),
   // a fluted classical column: abacus and echinus, three flutes, base and plinth
+  // light through a card seen edge-on, with its Gaussian spot beside it
+  monitor: (
+    <>
+      <path d="M2 12h20" />
+      <path d="M12 4v16" />
+      <path d="M15 12c1.5 0 2-5 3.5-5s2 5 3.5 5" />
+    </>
+  ),
   posts: (
     <>
       <path d="M4 4h16" />
@@ -520,6 +528,7 @@ const PART_ICONS: Record<ComponentType, ReactNode> = {
     </>
   ),
   // a beam running into a finned stack
+  monitor: ICONS.monitor,
   "beam-block": (
     <>
       <path d="M3 12h7" />

@@ -1392,6 +1392,8 @@ export type BuilderCanvasProps = {
   showGrid: boolean;
   /** draw posts; off, the parts float at their heights over their shadows */
   showPosts: boolean;
+  /** Monitors are drawn, and so in a PNG */
+  showMonitors: boolean;
   view: CameraView;
   fitToken: number;
   dragging: boolean;
@@ -1494,6 +1496,7 @@ export default function BuilderCanvas({
   showDistances,
   showGrid,
   showPosts,
+  showMonitors,
   view,
   fitToken,
   dragging,
@@ -1616,8 +1619,8 @@ export default function BuilderCanvas({
     ? tracedDistanceLegs(routes, components)
     : [], [showDistances, trace, routes, components]);
   const shownComponents = useMemo(
-    () => components.filter((component) => shown.components.has(component.id)),
-    [components, shown],
+    () => components.filter((component) => shown.components.has(component.id) && (showMonitors || component.type !== "monitor")),
+    [components, shown, showMonitors],
   );
   const shownFrames = useMemo(() => frames.filter((frame) => isFrameDrawn(frame, shown)), [frames, shown]);
   const blueprint = palette.theme === "blueprint";

@@ -13,6 +13,10 @@ belongs to the browser, not a Setup. The Tabletop currently has Station and
 Space designs; other pages use Station styling while their themes are developed.
 _Avoid_: look, skin, appearance
 
+**Monitor**:
+An ideal, lossless screen placed square to traced light to show it at that point: the beam's cross-section, path length, power, polarization, Beam size, waist, and the difference between paths that meet there, with the overlap of their spots. It has no surfaces, so it never changes the trace, and it is never in a Beam's path or an Aim.
+_Avoid_: probe (it clashes with pump–probe), sensor, tap
+
 **Mode**:
 Day or night lighting and colours, chosen independently of Theme. It follows
 the browser's colour scheme until the viewer chooses a mode.

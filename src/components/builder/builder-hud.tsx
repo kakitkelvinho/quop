@@ -46,6 +46,10 @@ import type { GraphicsQuality } from "@/components/builder/graphics-quality";
 import { tracedBeamLengthMm, type TraceResult } from "@/components/builder/trace-scene";
 import { looseTraceChecks, traceRoutes, type LightRoute } from "@/components/builder/trace-routes";
 import { polarizationLabel, polarizationState } from "@/components/builder/polarization";
+import { readMonitor, type MonitorReading } from "@/components/builder/monitor";
+import { lengthLabel, timeLabel } from "@/components/builder/monitor-view";
+import { rotate } from "@/components/builder/quaternion";
+import { formatSignificant } from "@/components/calculators/format-quantity";
 import type { AimStatus } from "@/components/builder/aim-settling";
 import {
   COMPONENT_SPECS,
@@ -114,6 +118,7 @@ export type BuilderHudProps = {
   showDistances: boolean;
   showGrid: boolean;
   showPosts: boolean;
+  showMonitors: boolean;
   lighting: Lighting;
   /** the setup's label size, 1 being the standard */
   labelScale: number;
@@ -224,6 +229,7 @@ export type BuilderHudProps = {
   onToggleDistances: () => void;
   onToggleGrid: () => void;
   onTogglePosts: () => void;
+  onToggleMonitors: () => void;
   onLightingChange: (patch: Partial<Lighting>) => void;
   /** unrecorded: a drag is made one undo step by onCheckpoint at its start */
   onLabelScaleChange: (scale: number) => void;
@@ -470,6 +476,18 @@ function PowerMeter({ power }: { power: number }) {
   </span>;
 }
 
+/**
+ * A Monitor's row in the Light panel: power and radius with one spot; total
+ * power, how many spots, and the spread in arrival time with several.
+ */
+function monitorHeadline({ spots, pairs, totalPower }: MonitorReading): string {
+  if (spots.length === 0) return "no light here";
+  const power = `${formatSignificant(totalPower * 100, 3)}%`;
+  if (spots.length === 1) return spots[0].gaussian ? `${power} · r ${lengthLabel(spots[0].gaussian.radiusMm)}` : power;
+  const widest = pairs.reduce((most, pair) => Math.max(most, pair.deltaTimePs), 0);
+  return `${power} · ${spots.length} spots${pairs.length ? ` · Δt ${timeLabel(widest)}` : ""}`;
+}
+
 function LightList({
   components, beams, trace, selectedId, besideParts, onSelect, onPin, onUnpin, onHover,
   onSetHidden, onSelectComponent,
@@ -498,6 +516,7 @@ function LightList({
     return component ? componentDisplayName(component) : id;
   };
   const toggleReadout = (id: string) => setOpenReadout((current) => current === id ? null : id);
+  const monitors = components.filter((part) => part.type === "monitor");
   const list = (
     <div className={`builderHud__beams builderLightList${besideParts ? " is-besideParts" : ""}`} aria-label="Light" data-guide="beams">
       {unpinned.length ? <button type="button" className="builderLightList__heading" onMouseEnter={() => onHover("*")} onMouseLeave={() => onHover(null)} onFocus={() => onHover("*")} onBlur={() => onHover(null)}>unpinned · {unpinned.length}</button> : null}
@@ -575,6 +594,12 @@ function LightList({
           ))}
         </section>;
       })}
+      {monitors.length ? <section className="builderLightList__monitors" aria-label="Monitors"><h3>Monitors</h3>{monitors.map((monitor) => (
+        <button key={monitor.id} type="button" className="builderLightList__monitor" onClick={() => onSelectComponent(monitor.id)}>
+          <span className="builderLightList__monitorName">{componentDisplayName(monitor)}</span>
+          <span className="builderLightList__monitorValue">{monitorHeadline(readMonitor(trace, monitor.position, rotate(monitor.orientation, [1, 0, 0]), nameOf))}</span>
+        </button>
+      ))}</section> : null}
       {looseChecks.length ? <section className="builderLightList__loose"><h3>Other checks</h3>{looseChecks.map((check) => <button type="button" className="builderLightList__check" key={`${check.kind}-${check.componentId}`} onClick={() => onSelectComponent(check.componentId)}>{check.message}</button>)}</section> : null}
       {handDrawn.length ? <section className="builderLightList__legacy" aria-label="Legacy"><h3>Legacy</h3><div className="builderLightList__drawn" role="list">{handDrawn.map((beam) => {
         const reason = trace.matchedDrawnBeamIds.includes(beam.id)
@@ -1277,8 +1302,8 @@ function useBubbleDismiss<T extends HTMLElement = HTMLDivElement>(
 }
 
 /** Show's order, in its row and in the strip: what's on the table, a wider gap, how it's drawn. */
-const SHOW_ORDER = ["grid", "labels", "posts", "distances", "shadows", "light-graphics"];
-const SHOW_BREAK = 4;
+const SHOW_ORDER = ["grid", "labels", "posts", "monitors", "distances", "shadows", "light-graphics"];
+const SHOW_BREAK = 5;
 
 /**
  * What Show has on, at a glance: a faint row of small icons under the search
@@ -1336,6 +1361,8 @@ function ShowStatusRow({
  */
 function ShowMenu({
   posts,
+  monitors,
+  onToggleMonitors,
   grid,
   labels,
   distances,
@@ -1356,6 +1383,8 @@ function ShowMenu({
   open: boolean;
   setOpen: (open: boolean) => void;
   posts: boolean;
+  monitors: boolean;
+  onToggleMonitors: () => void;
   grid: boolean;
   labels: boolean;
   distances: boolean;
@@ -1404,6 +1433,7 @@ function ShowMenu({
       slider: { label: "Label size", range: LABEL_SCALE_RANGE, value: scale, onBegin, onChange },
     },
     posts: { id: "posts", label: "Posts", description: "Posts under the parts", icon: "posts", on: posts, onToggle: onTogglePosts },
+    monitors: { id: "monitors", label: "Monitors", description: "Monitors on the table and in a PNG", icon: "monitor", on: monitors, onToggle: onToggleMonitors },
     distances: {
       id: "distances",
       label: "Lengths",
@@ -1458,6 +1488,7 @@ function ShowMenu({
           { id: "grid", label: "Grid holes", icon: "grid", on: grid },
           { id: "labels", label: "Labels", icon: "labels", on: labels },
           { id: "posts", label: "Posts", icon: "posts", on: posts },
+          { id: "monitors", label: "Monitors", icon: "monitor", on: monitors },
           { id: "distances", label: "Distances between Components", icon: "ruler", on: distances },
           { id: "shadows", label: "Shadows", icon: "shadow", on: lighting.shadows },
           { id: "light-graphics", label: "Light graphics", icon: "gauge", on: lightGraphics },
@@ -1865,6 +1896,7 @@ export default function BuilderHud(props: BuilderHudProps) {
           grid: props.showGrid,
           labels: props.showLabels,
           posts: props.showPosts,
+          monitors: props.showMonitors,
           distances: props.showDistances,
           shadows: props.lighting.shadows,
           "light-graphics": props.quality === "light",
@@ -1888,6 +1920,7 @@ export default function BuilderHud(props: BuilderHudProps) {
           case "grid": return props.onToggleGrid();
           case "labels": return props.onToggleLabels();
           case "posts": return props.onTogglePosts();
+          case "monitors": return props.onToggleMonitors();
           case "distances": return props.onToggleDistances();
           case "shadows": return props.onLightingChange({ shadows: !props.lighting.shadows });
           case "light-graphics": return props.onToggleQuality();
@@ -2048,6 +2081,8 @@ export default function BuilderHud(props: BuilderHudProps) {
         ) : (
           <ShowMenu
             posts={props.showPosts}
+            monitors={props.showMonitors}
+            onToggleMonitors={props.onToggleMonitors}
             grid={props.showGrid}
             labels={props.showLabels}
             distances={props.showDistances}

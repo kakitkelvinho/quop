@@ -46,7 +46,7 @@ export type Command =
   | "traced"
   | "reset-panels";
 
-export type ShowToggle = "grid" | "labels" | "posts" | "distances" | "shadows" | "light-graphics";
+export type ShowToggle = "grid" | "labels" | "posts" | "monitors" | "distances" | "shadows" | "light-graphics";
 
 /** What an entry does when it is picked. */
 export type Go =
@@ -113,6 +113,7 @@ const SHOWS: { toggle: ShowToggle; title: string; words: string[] }[] = [
   { toggle: "grid", title: "Grid holes", words: ["grid", "breadboard", "holes", "snap grid"] },
   { toggle: "labels", title: "Labels", words: ["names", "tags", "text"] },
   { toggle: "posts", title: "Posts", words: ["post", "mounts", "pedestal", "stands"] },
+  { toggle: "monitors", title: "Monitors", words: ["monitor", "screen", "card", "profiler", "readout"] },
   { toggle: "distances", title: "Distances between Components", words: ["distances", "ruler", "measure", "spacing", "dimensions"] },
   { toggle: "shadows", title: "Shadows", words: ["shadow", "lighting"] },
   { toggle: "light-graphics", title: "Light graphics", words: ["performance", "fast", "slow", "quality", "lag"] },

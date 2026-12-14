@@ -78,6 +78,7 @@ export type ComponentType =
   | "faraday-rotator"
   | "delay-line"
   | "periscope"
+  | "monitor"
   | "translation-stage";
 
 export type LensShape = "plano-convex" | "biconvex";
@@ -342,7 +343,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 27 as const;
+export const SCENE_VERSION = 28 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -750,6 +751,17 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     created: { color: DEFAULT_MOUNT_COLOR },
     mounted: true,
   },
+  // An ideal screen with no surfaces: the trace passes it unchanged, and monitor.ts reads the light that crosses it.
+  monitor: {
+    label: "Monitor",
+    surfaces: noSurfaces,
+    tag: "Mon",
+    aliases: ["screen", "card", "detector card", "IR card", "power meter", "beam profiler", "waist", "beam size"],
+    top: 14,
+    minHeight: 5,
+    radius: 16,
+    fields: [],
+  },
   "translation-stage": {
     label: "Translation stage",
     surfaces: noSurfaces,
@@ -791,7 +803,7 @@ export const PART_CATEGORIES: PartCategory[] = [
   { name: "Shaping", types: ["lens", "objective", "waveplate", "polarizer", "filter", "iris"] },
   { name: "Modulation", types: ["aom", "eom", "faraday-rotator", "faraday-isolator"] },
   { name: "Target", types: ["sample", "paul-trap", "cavity", "particle"] },
-  { name: "Detection", types: ["photodiode", "camera", "spectrometer", "single-photon-detector", "time-tagger", "beam-block"] },
+  { name: "Detection", types: ["photodiode", "camera", "spectrometer", "single-photon-detector", "time-tagger", "beam-block", "monitor"] },
   { name: "Other", types: ["translation-stage", "block"] },
 ];
 
@@ -2172,7 +2184,7 @@ const KNOWN_TYPES = new Set<string>(Object.keys(COMPONENT_SPECS));
  * from before it keeps none: a version-18 `periscope` was the old part, which
  * legacy-periscope.ts has turned into a Mirror by now (ADR 0003).
  */
-const KIND_SINCE: Partial<Record<ComponentType, number>> = { periscope: 27 };
+const KIND_SINCE: Partial<Record<ComponentType, number>> = { periscope: 27, monitor: 28 };
 
 /** The setup version a kind came in; a file from before it has none. */
 export function kindSince(type: ComponentType): number {
@@ -2483,6 +2495,7 @@ export function labelText(raw: unknown): string | undefined {
  * Version 26 adds a laser's beam waist, wavelength, M² and waist position; older lasers
  * open with the defaults, a 0.5 mm waist at the output face at 780 nm.
  * Version 27 adds the one-part periscope, with its rise and turn; older files have none.
+ * Version 28 adds the Monitor, which has no fields of its own; older files have none.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 

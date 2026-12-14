@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import * as groupEdits from "@/components/builder/group-edits";
 import * as groups from "@/components/builder/groups";
 import { removeBeamBranch } from "@/components/builder/beam-branches";
+import { snapMovedMonitors } from "@/components/builder/monitor-snap";
 import { aimAt, canAim, catchAims, flipFold, insertIntoAimedPath, settleAims, turnedByHand } from "@/components/builder/aim-settling";
 import {
   BEAM_COLORS,
@@ -61,7 +62,7 @@ function settled(mutate: Mutation, traced: boolean): Mutation {
     const next = mutate(scene);
     if (next === scene) return scene;
     const placed = settleHosts(settleStageMounts(scene, next));
-    return traced ? settleAims(placed).scene : settleAngles(placed);
+    return traced ? settleAims(snapMovedMonitors(scene, placed)).scene : settleAngles(placed);
   };
 }
 

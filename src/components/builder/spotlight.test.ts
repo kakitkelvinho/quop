@@ -11,7 +11,7 @@ const state = (over: Partial<SpotlightState> = {}): SpotlightState => ({
   beams: [],
   frames: [{ id: "f1", label: "Pump arm", corners: [[0, 0], [100, 0], [100, 100], [0, 100]] } as SpotlightState["frames"][number]],
   groups: [{ id: "g1", name: "Reference arm", color: "#000", members: [] } as unknown as SpotlightState["groups"][number]],
-  show: { grid: true, labels: true, posts: true, distances: false, shadows: true, "light-graphics": false },
+  show: { grid: true, labels: true, posts: true, monitors: true, distances: false, shadows: true, "light-graphics": false },
   canUndo: true,
   canRedo: false,
   traced: true,

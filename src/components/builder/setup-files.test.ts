@@ -42,6 +42,7 @@ const FIXTURES = [
   "setup-v25.json",
   "setup-v26.json",
   "setup-v27.json",
+  "setup-v28.json",
 ];
 
 /** Older files name beam cubes these ways; they open as beam cubes. */
@@ -144,6 +145,25 @@ describe("setup-v27.json, the first version with the one-part Periscope", () => 
       assert.equal(setup.components.some(({ type }) => type === "periscope"), false, `v${version}`);
       assert.equal(setup.components.length, saved.components.length - 1, `v${version}`);
     }
+  });
+});
+
+describe("setup-v28.json, the first version with the Monitor", () => {
+  it("keeps every Monitor with its place and label", () => {
+    const monitors = open("setup-v28.json").components.filter(({ type }) => type === "monitor");
+    assert.deepEqual(monitors.map(({ id, position, label }) => [id, position, label]), [
+      ["monitor-level", [50, 100, 0], "Monitor 1"],
+      ["monitor-rising", [100, 150, 0], undefined],
+      ["monitor-dark", [400, 100, 800], undefined],
+    ]);
+  });
+
+  it("drops a `monitor` from a file before version 28, which never held one", () => {
+    const saved = readSaved("setup-v28.json");
+    const setup = parseScene({ ...saved, version: 27 });
+    assert.ok(setup);
+    assert.equal(setup.components.some(({ type }) => type === "monitor"), false);
+    assert.equal(setup.components.length, saved.components.length - 3);
   });
 });
 
