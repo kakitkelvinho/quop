@@ -74,10 +74,10 @@ function FeatureList({ features, onSelect, onClose }: { features: ChartFeature[]
       <div ref={listRef} id={id} role="listbox" aria-label="Chart feature results" className="chartFeatures__results">
         {found.map((feature, i) => (
           <div key={feature.label} id={`${id}-${i}`} role="option" aria-selected={i === active} aria-disabled={feature.disabled}>
-            <button type="button" disabled={feature.disabled} onClick={() => onSelect(feature)} onMouseMove={() => setIndex(i)}>
+            <button type="button" aria-pressed={feature.active} disabled={feature.disabled} onClick={() => onSelect(feature)} onMouseMove={() => setIndex(i)}>
               <SignIcon>{feature.icon}</SignIcon>
               <span><strong>{feature.label}</strong><small>{feature.description}</small></span>
-              {feature.active ? <span aria-label="Active">✓</span> : null}
+              {feature.active ? <span aria-hidden="true">✓</span> : null}
             </button>
           </div>
         ))}

@@ -141,3 +141,23 @@ test("axis scaling and feature search previews", async ({ page }) => {
   await features.getByRole("combobox", { name: "Search chart features" }).fill("scale");
   await expect(features).toHaveScreenshot("chart-features.png");
 });
+
+test("feature toggles keep their names and show their state as pressed", async ({ page }) => {
+  await page.goto("plotters/array-plotter/");
+  const chart = page.locator(".interactiveChart");
+  const features = page.getByRole("dialog", { name: "Chart features", exact: true });
+  const joinPoints = features.getByRole("button", { name: "Join points" });
+  const scrollZoom = features.getByRole("button", { name: "Scroll zoom" });
+
+  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await expect(joinPoints).toHaveAttribute("aria-pressed", "true");
+  await expect(scrollZoom).toHaveAttribute("aria-pressed", "false");
+  await joinPoints.click();
+
+  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await expect(joinPoints).toHaveAttribute("aria-pressed", "false");
+  await scrollZoom.click();
+
+  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await expect(scrollZoom).toHaveAttribute("aria-pressed", "true");
+});
