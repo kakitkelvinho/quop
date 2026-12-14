@@ -1866,18 +1866,25 @@ const BLOCK_PLATE_MM = 1.6;
 
 /**
  * A Monitor: a 1″ card with no post, square to the light (its face along
- * local x). Faint, so the light it reads shows through it.
+ * local x). The rim is solid so it reads edge-on from above; the face is faint
+ * so the light it reads shows through it.
  */
 function MonitorCard({ palette, axis }: ModelProps) {
   return (
-    <group position={[0, axis, 0]} rotation={[0, Math.PI / 2, 0]}>
-      <mesh>
-        <ringGeometry args={[MONITOR_CARD_RADIUS_MM - 0.8, MONITOR_CARD_RADIUS_MM, 48]} />
-        <meshBasicMaterial color={palette.accent} side={DoubleSide} />
+    <group position={[0, axis, 0]}>
+      <mesh rotation={[0, Math.PI / 2, 0]}>
+        <torusGeometry args={[MONITOR_CARD_RADIUS_MM, 1, 10, 48]} />
+        {/* transparent, so it throws no shadow: an ideal screen has no body */}
+        <meshBasicMaterial color={palette.accent} transparent opacity={0.9} />
       </mesh>
+      <mesh rotation={[0, Math.PI / 2, 0]}>
+        <circleGeometry args={[MONITOR_CARD_RADIUS_MM, 48]} />
+        <meshBasicMaterial color={palette.accent} transparent opacity={0.14} depthWrite={false} side={DoubleSide} userData={{ blueprintDetail: true }} />
+      </mesh>
+      {/* nothing to see: a block the pointer can catch when the card is edge-on */}
       <mesh>
-        <circleGeometry args={[MONITOR_CARD_RADIUS_MM - 0.8, 48]} />
-        <meshBasicMaterial color={palette.accent} transparent opacity={0.12} depthWrite={false} side={DoubleSide} userData={{ blueprintDetail: true }} />
+        <boxGeometry args={[8, 2 * MONITOR_CARD_RADIUS_MM, 2 * MONITOR_CARD_RADIUS_MM]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
       </mesh>
     </group>
   );

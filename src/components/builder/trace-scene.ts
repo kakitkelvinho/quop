@@ -1,6 +1,7 @@
 import { add, dot, length, rotate, scale, type Vec3 } from "./quaternion.ts";
 import { OPTIC_DIAMETER_MM } from "./model-dimensions.ts";
 import { fractionThroughCircle, gaussianFromLaser, propagate, radiusAfterMm, radiusMm, type GaussianBeam } from "./gaussian-beam.ts";
+import { legThrough } from "./monitor.ts";
 import { applyRule, intersect, placeSurface, type Surface, type TracedBeam } from "./surface.ts";
 import { sourceField, type Field } from "./polarization.ts";
 import {
@@ -261,7 +262,11 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
     });
   }
 
+  const result = { trees, checks: [], matchedDrawnBeamIds, losses };
   for (const component of scene.components) {
+    if (component.type === "monitor" && !legThrough(result, component.position)) {
+      addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: no light here` });
+    }
     if ((component.type === "mirror-mount" || component.type === "beam-splitter" || component.type === "periscope") && !reached.has(component.id)) {
       addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: waiting for light` });
     }

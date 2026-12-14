@@ -38,10 +38,14 @@ export type MonitorSpot = {
   offsetMm: [x: number, y: number];
   power: number;
   field?: Field;
+  /** which way the light travels through the card */
+  direction: Vec3;
   pathLengthMm: number;
   timePs: number;
   /** set when the trace carries a Gaussian beam on this leg */
   gaussian?: GaussianReading;
+  /** how far this leg runs behind the card (negative) and ahead of it, along the light: where its q holds */
+  legMm: [behind: number, ahead: number];
   /** "via Delay line", "pass 2": set when more than one spot of its laser lands on the card */
   name?: string;
   /** path difference from the shortest spot of the same laser; set when that laser has more than one spot */
@@ -207,9 +211,11 @@ export function readMonitor(
         offsetMm,
         power: segment.power,
         field: segment.field,
+        direction: segmentDirection(segment)!,
         pathLengthMm,
         timePs: pathLengthMm / SPEED_OF_LIGHT_MM_PER_PS,
         gaussian: segment.gaussian && readGaussian(propagate(segment.gaussian, distanceMm)),
+        legMm: [-distanceMm, segmentLengthMm(segment) - distanceMm],
       });
     }
   }
@@ -258,4 +264,47 @@ export function cardIntensity(spots: MonitorSpot[], xMm: number, yMm: number): n
 export function cardViewHalfMm(spots: MonitorSpot[]): number {
   const reach = Math.max(0, ...spots.map((spot) => Math.max(Math.abs(spot.offsetMm[0]), Math.abs(spot.offsetMm[1])) + 2 * (spot.gaussian?.radiusMm ?? 0)));
   return Math.min(MONITOR_CARD_RADIUS_MM, Math.max(0.05, reach * 1.15));
+}
+
+/** The brightest place on the card, mm: the centre of the spot where the summed intensity is highest. */
+export function brightestMm(spots: MonitorSpot[]): [number, number] {
+  let best: [number, number] = [0, 0];
+  let peak = -Infinity;
+  for (const spot of spots) {
+    const value = cardIntensity(spots, ...spot.offsetMm);
+    if (value > peak) [peak, best] = [value, spot.offsetMm];
+  }
+  return best;
+}
+
+export type ProfilePoint = { mm: number; intensity: number };
+
+/** The summed intensity along a line across the card through `through`, horizontal ("x") or vertical ("y"). */
+export function cardProfile(spots: MonitorSpot[], axis: "x" | "y", through: [number, number], halfMm: number, samples = 161): ProfilePoint[] {
+  return Array.from({ length: samples }, (_, index) => {
+    const mm = -halfMm + (2 * halfMm * index) / (samples - 1);
+    const intensity = axis === "x" ? cardIntensity(spots, mm, through[1]) : cardIntensity(spots, through[0], mm);
+    return { mm, intensity };
+  });
+}
+
+/**
+ * Half the width of a profile where it falls to 1/e² of its peak, mm,
+ * interpolated between samples: the 1/e² radius a profiler would report.
+ * Undefined when the profile never falls that far on either side.
+ */
+export function oneOverESquaredRadiusMm(profile: ProfilePoint[]): number | undefined {
+  let top = 0;
+  profile.forEach((point, index) => { if (point.intensity > profile[top].intensity) top = index; });
+  const level = profile[top].intensity * Math.exp(-2);
+  if (!(level > 0)) return undefined;
+  const crossing = (step: 1 | -1): number | undefined => {
+    for (let index = top; index + step >= 0 && index + step < profile.length; index += step) {
+      const [a, b] = [profile[index], profile[index + step]];
+      if (b.intensity <= level) return a.mm + ((a.intensity - level) / (a.intensity - b.intensity)) * (b.mm - a.mm);
+    }
+    return undefined;
+  };
+  const [left, right] = [crossing(-1), crossing(1)];
+  return left === undefined || right === undefined ? undefined : (right - left) / 2;
 }

@@ -459,6 +459,7 @@ export default function BuilderScene() {
   const [showDistances, setShowDistances] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [showPosts, setShowPosts] = useState(true);
+  const [showMonitors, setShowMonitors] = useState(true);
   const [lighting, setLighting] = useState<Lighting>(DEFAULT_LIGHTING);
   const [quality, setQuality] = useState<GraphicsQuality>("full");
   // whether a slow view may still step down to Light by itself: once a session,
@@ -709,6 +710,10 @@ export default function BuilderScene() {
           announce("Pick another Component to aim at.");
           return;
         }
+        if (pressed.type === "monitor") {
+          announce("A Monitor reads the light without changing it; aim at the part after it.");
+          return;
+        }
         api.setAim(editMode.aimerId, id);
         endMode();
         announce(`Aimed at ${componentDisplayName(pressed)}.`);
@@ -717,6 +722,10 @@ export default function BuilderScene() {
       if (editMode.kind === "beam") {
         if (pressed.type === "translation-stage") {
           announce("A translation stage is a mount, not a beam stop.");
+          return;
+        }
+        if (pressed.type === "monitor") {
+          announce("A Monitor reads the light without changing it, so it is not a beam stop.");
           return;
         }
         setEditMode((current) => current.kind !== "beam" || current.stops.at(-1) === id
@@ -2201,6 +2210,7 @@ export default function BuilderScene() {
           showDistances={showDistances}
           showGrid={showGrid}
           showPosts={showPosts}
+          showMonitors={showMonitors}
           view={view}
           fitToken={fitToken}
           dragging={dragging}
@@ -2263,6 +2273,7 @@ export default function BuilderScene() {
         showDistances={showDistances}
         showGrid={showGrid}
         showPosts={showPosts}
+        showMonitors={showMonitors}
         lighting={lighting}
         labelScale={scene.labelScale ?? 1}
         view={view}
@@ -2390,6 +2401,7 @@ export default function BuilderScene() {
         onToggleDistances={() => setShowDistances((current) => !current)}
         onToggleGrid={() => setShowGrid((current) => !current)}
         onTogglePosts={() => setShowPosts((current) => !current)}
+        onToggleMonitors={() => setShowMonitors((current) => !current)}
         onLightingChange={(patch) => setLighting((current) => ({ ...current, ...patch }))}
         onLabelScaleChange={(scale) => api.setLabelScale(scale, false)}
         onViewChange={(next) => {

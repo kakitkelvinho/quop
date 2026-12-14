@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import fc from "fast-check";
 
-import { settleAims } from "./aim-settling.ts";
+import { aimAt, settleAims } from "./aim-settling.ts";
 import { gaussianFromLaser, propagate } from "./gaussian-beam.ts";
 import {
   MONITOR_CARD_RADIUS_MM, SPEED_OF_LIGHT_MM_PER_PS, cardAxes, cardIntensity, cardViewHalfMm, legThrough, readGaussian,
-  readMonitor, snapOntoLight, spotOverlap,
+  brightestMm, cardProfile, oneOverESquaredRadiusMm, readMonitor, snapOntoLight, spotOverlap,
 } from "./monitor.ts";
-import { dot, fromYawDeg, length, type Vec3 } from "./quaternion.ts";
+import { snapMovedMonitors } from "./monitor-snap.ts";
+import { dot, fromYawDeg, length, rotate, type Vec3 } from "./quaternion.ts";
 import { traceScene, type TraceResult, type TraceSegment } from "./trace-scene.ts";
 import { SCENE_VERSION, parseScene, type BuilderComponent, type BuilderSceneData, type ComponentType } from "./types.ts";
 
@@ -255,5 +256,73 @@ describe("a Monitor in a traced Setup", () => {
     assert.deepEqual(reading.spots.map((spot) => spot.name).sort(), ["via M1", "via M2"]);
     near(reading.pairs[0].deltaPathMm, 0, 1e-6);
     near(reading.pairs[0].overlap, 1, 1e-6);
+  });
+});
+
+describe("a settled Monitor", () => {
+  it("turns square to the light it sits on, level or rising", () => {
+    const parts = [
+      part("laser", "laser-source", [0, 100, 0]),
+      part("lower", "mirror-mount", [100, 100, 0], { aim: "upper" }),
+      part("upper", "mirror-mount", [100, 200, 0], { aim: "pd" }),
+      part("pd", "photodiode", [200, 200, 0]),
+      part("level", "monitor", [50, 100, 0], { orientation: fromYawDeg(70) }),
+      part("rising", "monitor", [100, 150, 0]),
+      part("dark", "monitor", [400, 100, 800], { orientation: fromYawDeg(30) }),
+    ];
+    const settled = settleAims(scene(parts)).scene;
+    const facing = (id: string) => rotate(settled.components.find((component) => component.id === id)!.orientation, [1, 0, 0]);
+    near(dot(facing("level"), [1, 0, 0]), 1);
+    near(dot(facing("rising"), [0, 1, 0]), 1);
+    assert.deepEqual(settled.components.find((component) => component.id === "dark")!.orientation, fromYawDeg(30));
+  });
+});
+
+describe("snapping Monitors as they move", () => {
+  const laser = part("laser", "laser-source", [0, 100, 0]);
+  const base = scene([laser, part("pd", "photodiode", [400, 100, 0])]);
+
+  it("puts a newly placed Monitor on the light near it, at the light's height", () => {
+    const next = { ...base, components: [...base.components, part("m", "monitor", [200, 60, 3])] };
+    const snapped = snapMovedMonitors(base, next).components.find((component) => component.id === "m")!;
+    assert.deepEqual(snapped.position, [200, 100, 0]);
+  });
+
+  it("leaves a Monitor that did not move, even when the light has gone", () => {
+    const withMonitor = { ...base, components: [...base.components, part("m", "monitor", [200, 100, 3])] };
+    const laserMoved = { ...withMonitor, components: withMonitor.components.map((component) => component.id === "laser" ? { ...component, position: [0, 100, 50] as Vec3 } : component) };
+    assert.equal(snapMovedMonitors(withMonitor, laserMoved), laserMoved);
+  });
+
+  it("leaves a Monitor dropped away from the light where it was dropped", () => {
+    const next = { ...base, components: [...base.components, part("m", "monitor", [200, 100, 30])] };
+    assert.equal(snapMovedMonitors(base, next), next);
+  });
+});
+
+describe("the card's line profiles", () => {
+  it("measure a lone spot's 1/e² radius in x and y", () => {
+    const { spots } = readMonitor(traceOf({ laserId: "laser", segments: [leg(0, 500, { z: -1 })] }), [200, 100, 0], [1, 0, 0]);
+    const centre = brightestMm(spots);
+    const w = spots[0].gaussian!.radiusMm;
+    for (const axis of ["x", "y"] as const) near(oneOverESquaredRadiusMm(cardProfile(spots, axis, centre, 4 * w, 801))!, w, 1e-3);
+  });
+
+  it("reports no radius for a profile that never falls to 1/e²", () => {
+    assert.equal(oneOverESquaredRadiusMm([{ mm: 0, intensity: 1 }, { mm: 1, intensity: 0.9 }]), undefined);
+  });
+});
+
+describe("a Monitor with no light", () => {
+  it("is listed in Traced Beam checks", () => {
+    const { checks } = traceScene(scene([part("laser", "laser-source", [0, 100, 0]), part("dark", "monitor", [200, 100, 50], { label: "M1" })]));
+    assert.deepEqual(checks.filter((check) => check.componentId === "dark").map((check) => check.message), ["M1: no light here"]);
+  });
+});
+
+describe("a Monitor is never an aim target", () => {
+  it("aimAt leaves a Mirror unaimed when asked to aim at a Monitor", () => {
+    const before = scene([part("laser", "laser-source", [0, 100, 0]), part("m", "mirror-mount", [200, 100, 0]), part("mon", "monitor", [200, 100, 100])]);
+    assert.equal(aimAt(before, "m", "mon"), before);
   });
 });

@@ -8,9 +8,11 @@ import { measureBeam } from "@/components/builder/beam-measurement";
 import { joinsOnToggle, membership } from "@/components/builder/groups";
 import { useScenePalette } from "@/components/builder/scene-theme";
 import { useRowDrag } from "@/components/builder/use-row-drag";
-import { fromYawPitchRollDeg, toYawPitchRollDeg } from "@/components/builder/quaternion";
+import { fromYawPitchRollDeg, rotate, toYawPitchRollDeg } from "@/components/builder/quaternion";
 import { gaussianFromLaser } from "@/components/builder/gaussian-beam";
 import { canAim, type AimStatus } from "@/components/builder/aim-settling";
+import { readMonitor } from "@/components/builder/monitor";
+import { MonitorView } from "@/components/builder/monitor-view";
 import { polarizationLabel } from "@/components/builder/polarization";
 import { segmentRadiusMm, type TraceResult } from "@/components/builder/trace-scene";
 import { isPendingDraft, useNumberDraft } from "@/components/use-number-draft";
@@ -904,7 +906,16 @@ export function ComponentInspector({
           />
         </span>
       </label>
-      <InspectorSection title="Placement">
+      {component.type === "monitor" && trace ? (
+        <InspectorSection title="Light here">
+          <MonitorView
+            reading={readMonitor(trace, component.position, rotate(component.orientation, [1, 0, 0]), (id) => componentDisplayName(componentById(components, id) ?? component))}
+            laserName={(id) => componentDisplayName(componentById(components, id) ?? component)}
+            laserColor={(id) => { const laser = componentById(components, id); return laser ? laserLightColor(laser) : palette.accent; }}
+          />
+        </InspectorSection>
+      ) : null}
+      <InspectorSection title="Placement" collapsed={component.type === "monitor"}>
         <div className="builderFieldRow">
           <NumberField label="X" unit="mm" step={5} value={x} disabled={Boolean(host)} onChange={(next) => moveTo(next, z)} />
           <NumberField label="Z" unit="mm" step={5} value={z} disabled={Boolean(host)} onChange={(next) => moveTo(x, next)} />
@@ -913,14 +924,14 @@ export function ComponentInspector({
           {component.type === "translation-stage" ? null : (
             <HeightField key={component.id} component={component} onChange={(height) => onUpdate({ position: [x, height, z] })} />
           )}
-          <YawRow
+          {component.type === "monitor" ? null : <YawRow
             label="Rotation"
             yaw={yawOf(component)}
             angleBeam={angleBeam}
             keys
             onChange={(yaw) => onUpdate({ orientation: withYaw(component, yaw).orientation })}
             onRotate={onRotate}
-          />
+          />}
         </div>
       </InspectorSection>
       {component.type === "periscope" ? (
@@ -939,7 +950,7 @@ export function ComponentInspector({
               >
                 <option value="">{component.type === "periscope" ? "No target (use Turn)" : "No target (45° fold)"}</option>
                 {components
-                  .filter((part) => part.id !== component.id)
+                  .filter((part) => part.id !== component.id && part.type !== "monitor")
                   .map((part) => (
                     <option key={part.id} value={part.id}>
                       {componentDisplayName(part)}
@@ -1437,7 +1448,7 @@ export function ComponentInspector({
           {component.type === "delay-line" ? <LightFields component={component} onUpdate={onUpdate} /> : null}
         </InspectorSection>
       ) : null}
-      {component.type === "periscope" ? null : <InspectorSection title="3D orientation" collapsed>
+      {component.type === "periscope" || component.type === "monitor" ? null : <InspectorSection title="3D orientation" collapsed>
         <PitchRollRows
           component={component}
           locked={Boolean(angleBeam)}
@@ -1445,7 +1456,7 @@ export function ComponentInspector({
           onChange={(orientation) => onUpdate({ orientation })}
         />
       </InspectorSection>}
-      {liveLight.length > 0 ? (
+      {liveLight.length > 0 && component.type !== "monitor" ? (
         <InspectorSection title="Live light" collapsed>
           <div className="builderField" aria-label="Live light">
             {liveLight.map(({ laserId, segment }, index) => (
