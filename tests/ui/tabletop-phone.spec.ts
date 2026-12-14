@@ -248,6 +248,117 @@ test.describe("a 375 px phone", () => {
   });
 });
 
+// ---- selecting several parts by touch (#486) ----
+
+const L1_PART: SceneComponent = { id: "l1", type: "lens", label: "L1", position: [0, 100, 0], orientation: [0, 0, 0, 1] };
+
+/** Hold a finger on bare table, then drag it to `to`: a box. Returns where the finger lifted. */
+async function holdBox(page: Page, cdp: CDPSession, from: Finger, to: Finger) {
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, from), "the box starts on bare table").toBe("CANVAS");
+  await touch(cdp, "touchStart", [from]);
+  await page.waitForTimeout(500);
+  for (let step = 1; step <= 10; step++) {
+    await touch(cdp, "touchMove", [{ x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 }]);
+  }
+  await touch(cdp, "touchEnd", []);
+}
+
+async function tapAt(cdp: CDPSession, point: Finger) {
+  await touch(cdp, "touchStart", [point]);
+  await touch(cdp, "touchEnd", []);
+}
+
+async function openTwoParts(page: Page, context: import("@playwright/test").BrowserContext) {
+  await openSceneOnPhone(page, [LASER, L1_PART]);
+  const cdp = await context.newCDPSession(page);
+  const laser = await footOf(page, "Laser");
+  const lens = await footOf(page, "L1");
+  // a box that takes both parts, and one that takes the lens alone, over bare table
+  const both = { from: { x: Math.min(laser.x, lens.x) - 70, y: Math.min(laser.y, lens.y) - 70 }, to: { x: Math.max(laser.x, lens.x) + 50, y: Math.max(laser.y, lens.y) + 50 } };
+  const lensOnly = { from: { x: lens.x - 30, y: lens.y - 40 }, to: { x: lens.x + 30, y: lens.y + 30 } };
+  return { cdp, laser, lens, both, lensOnly, inspector: page.getByRole("complementary", { name: "Inspector" }) };
+}
+
+test("holding the table, then dragging a box, replaces the selection", async ({ page, context }) => {
+  const { cdp, laser, both, lensOnly, inspector } = await openTwoParts(page, context);
+  const before = await savedPositions(page);
+  await tapAt(cdp, laser);
+  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+
+  await holdBox(page, cdp, both.from, both.to);
+  await expect(inspector.getByRole("heading", { name: "2 parts selected", exact: true })).toBeVisible();
+  expect(await savedPositions(page)).toEqual(before);
+
+  // a box round the lens alone replaces the two, it doesn't add to them
+  await holdBox(page, cdp, lensOnly.from, lensOnly.to);
+  await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("heading", { name: "2 parts selected" })).toHaveCount(0);
+  expect(await savedPositions(page)).toEqual(before);
+});
+
+test("moving at once is a pan: no hold, no box", async ({ page, context }) => {
+  const { cdp, both } = await openTwoParts(page, context);
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, both.from)).toBe("CANVAS");
+  await touch(cdp, "touchStart", [both.from]);
+  for (let step = 1; step <= 10; step++) {
+    await touch(cdp, "touchMove", [{ x: both.from.x + ((both.to.x - both.from.x) * step) / 10, y: both.from.y + ((both.to.y - both.from.y) * step) / 10 }]);
+    await expect(page.locator(".builderBoxSelect")).toHaveCount(0);
+  }
+  await touch(cdp, "touchEnd", []);
+  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeHidden();
+  await expect(page.locator(".builderBoxSelect")).toHaveCount(0);
+});
+
+test("a hold shows its ring, and letting go without moving changes nothing", async ({ page, context }) => {
+  const { cdp, laser, both, inspector } = await openTwoParts(page, context);
+  await tapAt(cdp, laser);
+  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await touch(cdp, "touchStart", [both.from]);
+  await expect(page.locator(".builderHoldRing")).toBeVisible();
+  await touch(cdp, "touchEnd", []);
+  await expect(page.locator(".builderHoldRing")).toHaveCount(0);
+  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+});
+
+test("Select mode: taps add and take out parts, the table does nothing, Done ends it", async ({ page, context }) => {
+  const { cdp, laser, lens, inspector } = await openTwoParts(page, context);
+  await tapAt(cdp, laser);
+  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await inspector.getByRole("button", { name: "Select more parts" }).tap();
+  await expect(page.getByText("Hold, drag").first()).toBeVisible();
+
+  await tapAt(cdp, lens);
+  await expect(inspector.getByRole("heading", { name: "2 parts selected", exact: true })).toBeVisible();
+  await tapAt(cdp, lens);
+  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+
+  // bare table does nothing: no deselect
+  await tapAt(cdp, { x: lens.x, y: lens.y - 150 });
+  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+
+  const done = inspector.getByRole("button", { name: "Done selecting" });
+  await expect(done).toHaveAttribute("aria-pressed", "true");
+  await done.tap();
+  await expect(page.getByText("Hold, drag")).toHaveCount(0);
+  await expect(inspector.getByRole("button", { name: "Select more parts" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("in Select mode a held box adds to the selection", async ({ page, context }) => {
+  const { cdp, laser, lensOnly, inspector } = await openTwoParts(page, context);
+  await tapAt(cdp, laser);
+  await inspector.getByRole("button", { name: "Select more parts" }).tap();
+  await holdBox(page, cdp, lensOnly.from, lensOnly.to);
+  await expect(inspector.getByRole("heading", { name: "2 parts selected", exact: true })).toBeVisible();
+});
+
+test("in group mode a tap picks a part, as a click does", async ({ page, context }) => {
+  const { cdp, laser, lens, inspector } = await openTwoParts(page, context);
+  await page.getByRole("button", { name: "Group parts" }).tap();
+  await tapAt(cdp, laser);
+  await tapAt(cdp, lens);
+  await expect(inspector.getByRole("heading", { name: "2 parts selected", exact: true })).toBeVisible();
+});
+
 async function openEmptyTable(page: Page) {
   await page.addInitScript((key) => {
     localStorage.setItem(key, JSON.stringify({ version: 23, components: [], beams: [], connections: [], frames: [], groups: [] }));

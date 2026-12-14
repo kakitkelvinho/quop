@@ -2885,6 +2885,33 @@ html[data-mode="dark"] .fitsColorControl__select {
   pointer-events: none;
 }
 
+/* where a touch hold has taken: the box starts here once the finger moves */
+.builderHoldRing {
+  position: absolute;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--focus-ring);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  pointer-events: none;
+  animation: builderHoldRingIn 120ms ease-out;
+}
+
+@keyframes builderHoldRingIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .builderHoldRing {
+    animation: none;
+  }
+}
+
 /* --- islands ------------------------------------------------------------- */
 
 .builderIsland {

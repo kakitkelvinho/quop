@@ -728,27 +728,39 @@ function YawRow({
 }
 
 /**
- * The turning buttons the folded phone inspector keeps in its head, since a phone has no R
- * and F keys and the same controls are further down, hidden while it is folded. They are in
- * the markup at every size; CSS shows them only while the sheet is folded.
+ * The buttons the folded phone inspector keeps in its head: turning, since a phone has no R
+ * and F keys and the same controls are further down, hidden while it is folded, and Select, which
+ * starts and ends picking more parts by tap (#486). They are in the markup at every size; CSS
+ * shows them only while the sheet is folded.
  */
 function HeadTurn({
   locked = false,
   flipLabel,
   onRotate,
   onFlip,
+  selectMore,
+  onToggleSelectMore,
 }: {
   locked?: boolean;
   /** the Reflection section's Flip button, which the head repeats; absent where that button is */
   flipLabel?: string;
   onRotate: (direction: 1 | -1) => void;
   onFlip?: () => void;
+  /** Select mode is on: the button reads Done */
+  selectMore: boolean;
+  onToggleSelectMore: () => void;
 }) {
   return (
     <span className="builderInspector__headTurn">
       <IconButton icon="rotateLeft" label="Rotate −15° (Shift R)" disabled={locked} onClick={() => onRotate(-1)} />
       <IconButton icon="rotateRight" label="Rotate +15° (R)" disabled={locked} onClick={() => onRotate(1)} />
       {flipLabel && onFlip ? <IconButton icon="flip" label={flipLabel} onClick={onFlip} /> : null}
+      <IconButton
+        icon={selectMore ? "check" : "select"}
+        label={selectMore ? "Done selecting" : "Select more parts"}
+        active={selectMore}
+        onClick={onToggleSelectMore}
+      />
     </span>
   );
 }
@@ -818,6 +830,8 @@ export function ComponentInspector({
   onRotate,
   onDuplicate,
   onDelete,
+  selectMore,
+  onToggleSelectMore,
   groupsField,
 }: {
   /** the part's Groups checkboxes, last in the inspector */
@@ -842,6 +856,9 @@ export function ComponentInspector({
   onRotate: (direction: 1 | -1) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** touch Select mode (#486): on, and its toggle, from the folded head's Select / Done button */
+  selectMore: boolean;
+  onToggleSelectMore: () => void;
 }) {
   const spec = COMPONENT_SPECS[component.type];
   const palette = useScenePalette();
@@ -870,6 +887,8 @@ export function ComponentInspector({
           flipLabel={traced && canAim(component) ? (component.type === "periscope" ? "Step turn (F)" : "Flip (F)") : undefined}
           onRotate={onRotate}
           onFlip={onFlipAim}
+          selectMore={selectMore}
+          onToggleSelectMore={onToggleSelectMore}
         />
         <IconButton icon="duplicate" label="Duplicate (D)" onClick={onDuplicate} />
         <IconButton icon="trash" label="Delete (Delete)" onClick={onDelete} />
@@ -1469,6 +1488,8 @@ export function GroupInspector({
   onRotate,
   onDuplicate,
   onDelete,
+  selectMore,
+  onToggleSelectMore,
   onSetHeight,
   onSetMountColor,
   onSetStageMount,
@@ -1485,6 +1506,8 @@ export function GroupInspector({
   onRotate: (direction: 1 | -1) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  selectMore: boolean;
+  onToggleSelectMore: () => void;
   onSetHeight: (height: number) => void;
   onSetMountColor: (color: string) => void;
   onSetStageMount: (opticId: string, stageId: string | undefined) => void;
@@ -1517,7 +1540,7 @@ export function GroupInspector({
     <div className="builderInspector">
       <div className="builderInspector__head">
         <h2>{selected.length} parts selected</h2>
-        <HeadTurn onRotate={onRotate} />
+        <HeadTurn onRotate={onRotate} selectMore={selectMore} onToggleSelectMore={onToggleSelectMore} />
         <IconButton icon="duplicate" label="Duplicate (D)" onClick={onDuplicate} />
         <IconButton icon="trash" label="Delete (Delete)" onClick={onDelete} />
       </div>
