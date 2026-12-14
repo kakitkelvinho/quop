@@ -9,6 +9,7 @@ import { add, dot, fromYawDeg, length, scale, toYawPitchRollDeg, type Vec3 } fro
 import { traceScene, type TraceSegment } from "./trace-scene.ts";
 import {
   PERISCOPE_MIN_RISE_MM,
+  SCENE_VERSION,
   periscopeHeightGapMm,
   periscopeRiseMm,
   periscopeTopMirror,
@@ -20,7 +21,7 @@ import {
 // top one `riseMm` above the lower and turned `turnDeg` from straight on.
 
 const scene = (components: BuilderComponent[]): BuilderSceneData => ({
-  version: 27, components, beams: [], connections: [], frames: [], groups: [],
+  version: SCENE_VERSION, components, beams: [], connections: [], frames: [], groups: [],
 });
 
 const laser = (position: Vec3 = [0, 100, 0], yaw = 0): BuilderComponent => ({

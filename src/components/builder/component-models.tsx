@@ -32,6 +32,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import type { ScenePalette } from "@/components/builder/scene-theme";
 import { BlockSymbolFaces } from "@/components/builder/block-symbol";
 import { LABEL_FOOT_NAME } from "@/components/builder/label-foot";
+import { MONITOR_CARD_RADIUS_MM } from "@/components/builder/monitor";
 import { periscopeSurfaces } from "@/components/builder/component-surfaces";
 import { TabletopLabel } from "@/components/builder/tabletop-labels";
 import { HalEye, TraceRing } from "@/components/builder/theme-space-parts";
@@ -1863,6 +1864,25 @@ const BLOCK_FINS_Y = 26;
 const BLOCK_FINS_Z = 50;
 const BLOCK_PLATE_MM = 1.6;
 
+/**
+ * A Monitor: a 1″ card with no post, square to the light (its face along
+ * local x). Faint, so the light it reads shows through it.
+ */
+function MonitorCard({ palette, axis }: ModelProps) {
+  return (
+    <group position={[0, axis, 0]} rotation={[0, Math.PI / 2, 0]}>
+      <mesh>
+        <ringGeometry args={[MONITOR_CARD_RADIUS_MM - 0.8, MONITOR_CARD_RADIUS_MM, 48]} />
+        <meshBasicMaterial color={palette.accent} side={DoubleSide} />
+      </mesh>
+      <mesh>
+        <circleGeometry args={[MONITOR_CARD_RADIUS_MM - 0.8, 48]} />
+        <meshBasicMaterial color={palette.accent} transparent opacity={0.12} depthWrite={false} side={DoubleSide} userData={{ blueprintDetail: true }} />
+      </mesh>
+    </group>
+  );
+}
+
 function BeamBlock({ palette, axis }: ModelProps) {
   const plateY = BLOCK_FINS_Y / 2 + BLOCK_PLATE_MM / 2;
   const black = palette.mode === "dark" ? "#15181d" : "#1b1f26";
@@ -2555,6 +2575,7 @@ const COMPONENT_MODELS: Record<
   ),
   photodiode: (_, { modelProps, stubTaken }) => <Photodiode {...modelProps} stub={!stubTaken} />,
   "beam-block": (_, { modelProps }) => <BeamBlock {...modelProps} />,
+  monitor: (_, { modelProps }) => <MonitorCard {...modelProps} />,
   objective: (component, { modelProps }) => (
     <Objective
       {...modelProps}
