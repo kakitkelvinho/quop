@@ -75,8 +75,7 @@ for (const plotterPath of [
     await page.mouse.up();
     await expect(chart.locator(".interactiveChart__selection")).toHaveCount(0);
     await expect(chart.getByRole("textbox", { name: "x-axis label text", exact: true })).toHaveCount(0);
-    await chart.getByRole("button", { name: "Features", exact: true }).click();
-    await chart.getByRole("button", { name: "Reset zoom", exact: false }).click();
+    await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
 
     const xLabel = await chart.getByRole("button", { name: "Edit x-axis label", exact: true }).boundingBox();
     if (!xLabel) throw new Error("Axis label has no bounds");

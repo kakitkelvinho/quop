@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { SignIcon } from "@/components/sign-icon";
 
 /** A lower-case i in a circle: what the viewer's gestures do. */
-function InfoIcon() {
+export function InfoIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="10" />
@@ -92,16 +92,14 @@ export function ToolGesture({ children }: { children: ReactNode }) {
 export type ChartHint = { gesture?: ReactNode; text: ReactNode };
 
 /**
- * The last tool on a viewer's toolbar: an i that opens a bubble saying what
- * the pointer does on the plot, a line per gesture, led by the gesture's
- * picture where it has one. The bubble opens above the toolbar, anchored to
- * its right edge, and closes on Esc, a click outside or the i. The toolbar
- * (`.interactiveChart__footer`) is its positioning box.
+ * What the pointer does on the plot, a line per gesture, led by the gesture's
+ * picture where it has one. The Features menu's "Gestures" entry opens it.
+ * The bubble opens above the toolbar, anchored to its right edge, and closes
+ * on Esc or a click outside. The toolbar (`.interactiveChart__footer`) is its
+ * positioning box.
  */
-export function ChartInfo({ title, hints }: { title?: string; hints: ChartHint[] }) {
-  const [open, setOpen] = useState(false);
+export function ChartInfo({ title, hints, open, onClose }: { title?: string; hints: ChartHint[]; open: boolean; onClose: () => void }) {
   const rootRef = useRef<HTMLSpanElement>(null);
-  const bubbleId = useId();
 
   useEffect(() => {
     if (!open) {
@@ -110,13 +108,13 @@ export function ChartInfo({ title, hints }: { title?: string; hints: ChartHint[]
 
     function handlePointerDown(event: PointerEvent) {
       if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+        onClose();
       }
     }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setOpen(false);
+        onClose();
       }
     }
 
@@ -127,25 +125,12 @@ export function ChartInfo({ title, hints }: { title?: string; hints: ChartHint[]
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open]);
+  }, [open, onClose]);
 
   return (
     <span className="chartInfo" ref={rootRef}>
-      <button
-        aria-controls={bubbleId}
-        aria-expanded={open}
-        aria-label={open ? "Hide how to use the plot" : "How to use the plot"}
-        className={`interactiveChart__iconButton ${open ? "is-open" : ""}`}
-        onClick={() => setOpen((current) => !current)}
-        title="How to use the plot"
-        type="button"
-      >
-        <SignIcon>
-          <InfoIcon />
-        </SignIcon>
-      </button>
       {open ? (
-        <div className="chartInfo__bubble" id={bubbleId} role="note">
+        <div className="chartInfo__bubble" role="note" aria-label="Gestures">
           {title ? <p className="chartInfo__title">{title}</p> : null}
           <ul className="chartInfo__list">
             {hints.map((hint, index) => (
