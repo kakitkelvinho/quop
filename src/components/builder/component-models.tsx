@@ -34,6 +34,8 @@ import { BlockSymbolFaces } from "@/components/builder/block-symbol";
 import { LABEL_FOOT_NAME } from "@/components/builder/label-foot";
 import { MONITOR_CARD_RADIUS_MM } from "@/components/builder/monitor";
 import { periscopeSurfaces } from "@/components/builder/component-surfaces";
+import { componentStandMatrix } from "@/components/builder/component-stand";
+import { fromYawDeg } from "@/components/builder/quaternion";
 import { TabletopLabel } from "@/components/builder/tabletop-labels";
 import { HalEye, TraceRing } from "@/components/builder/theme-space-parts";
 import {
@@ -157,6 +159,12 @@ function Support({ palette }: { palette: ScenePalette }) {
     : <Enamel color={palette.post} />;
 }
 const MountedOnStage = createContext<number | null>(null);
+const StandTransform = createContext<ReturnType<typeof componentStandMatrix> | null>(null);
+
+function Stand({ children }: { children: ReactNode }) {
+  const matrix = useContext(StandTransform);
+  return <group name="component-stand" matrix={matrix ?? undefined} matrixAutoUpdate={false}>{children}</group>;
+}
 
 /** Glow and the parts inside a host must not catch the pointer. */
 const NO_RAYCAST = () => null;
@@ -592,13 +600,13 @@ function LaserSource({ palette, axis, light, length, on }: ModelProps & { light:
     <group>
       {/* head sits on two thin plates across its width, like mounting
           brackets; raising the laser lengthens them */}
-      {posts
+      <Stand>{posts
         ? [-footX, footX].map((x) => (
             <Bevelled args={[LASER_FOOT_MM, feet, 40]} radiusMm={1.5} key={x} position={[x, feet / 2, 0]}>
               <Support palette={palette} />
             </Bevelled>
           ))
-        : null}
+        : null}</Stand>
       <RoundedBox
         args={[length, 40, 40]}
         radius={3}
@@ -651,7 +659,7 @@ function SpaceLaser({ palette, axis, light, length }: Pick<ModelProps, "palette"
   const bezelLength = laserLayout(length).faceX - front;
   return (
     <group>
-      {posts ? <LaserPlinth palette={palette} axis={axis} length={length} /> : null}
+      <Stand>{posts ? <LaserPlinth palette={palette} axis={axis} length={length} /> : null}</Stand>
       <group position={[0, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
         <mesh>
           <cylinderGeometry args={[SPACE_LASER_RADIUS_MM, SPACE_LASER_RADIUS_MM, head, 48]} />
@@ -834,7 +842,7 @@ function MirrorMount({ palette, color, axis, post = true }: ModelProps & { post?
   return (
     <group>
       {/* flush with the underside of the frame, not sunk into it */}
-      {post ? <Pillar palette={palette} top={axis - LIOP_FRAME_HALF - LIOP_FRAME_BEVEL} /> : null}
+      <Stand>{post ? <Pillar palette={palette} top={axis - LIOP_FRAME_HALF - LIOP_FRAME_BEVEL} /> : null}</Stand>
       {/* front plate, x = +4 .. -3 */}
       <mesh
         geometry={LIOP_FRONT_GEOMETRY}
@@ -933,9 +941,9 @@ function Periscope({ palette, color, axis, riseMm, turnDeg }: ModelProps & { ris
   const armLength = PERISCOPE_POST_OFFSET_MM - PERISCOPE_CELL_REACH_MM;
   return (
     <group>
-      <group position={[0, 0, -PERISCOPE_POST_OFFSET_MM]}>
+      <Stand><group position={[0, 0, -PERISCOPE_POST_OFFSET_MM]}>
         <Pillar palette={palette} top={clampHeight(higher) + PERISCOPE_CLAMP_MM / 2} />
-      </group>
+      </group></Stand>
       {mirrors.map(({ height, normal, turn, ring }) => (
         <group key={height}>
           <mesh position={[0, clampHeight(height), -PERISCOPE_POST_OFFSET_MM]}>
@@ -982,7 +990,7 @@ function FaradayIsolator({ palette, axis }: ModelProps) {
   const body = palette.theme === "space" ? palette.body : palette.anodise;
   return (
     <group>
-      <Pillar palette={palette} top={axis - height / 2 - 4} />
+      <Stand><Pillar palette={palette} top={axis - height / 2 - 4} /></Stand>
       <RoundedBox args={[length - 6, 4, width - 4]} radius={1.5} smoothness={2} position={[0, axis - height / 2 - 2, 0]}>
         <Anodised color={palette.anodise} />
       </RoundedBox>
@@ -1029,7 +1037,7 @@ function FaradayIsolator({ palette, axis }: ModelProps) {
 function FaradayRotator({ palette, axis }: ModelProps) {
   return (
     <group>
-      <Pillar palette={palette} top={axis - 16} />
+      <Stand><Pillar palette={palette} top={axis - 16} /></Stand>
       <mesh position={[0, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[13, 13, 28, 32]} />
         <meshStandardMaterial color={palette.anodise} roughness={0.43} metalness={0.45} />
@@ -1139,34 +1147,36 @@ function DelayLine({
             </group>
           ))
         : null}
-      {posts.map((x) => (
+      <Stand>{posts.map((x) => (
         <group key={x} position={[x, 0, 0]}>
           <Pillar palette={palette} top={railY - 5} />
         </group>
-      ))}
+      ))}</Stand>
       {/* the rail runs on past the port, under the fold mirrors' plate, so the plate stands on it */}
-      <RoundedBox
+      <Stand><RoundedBox
         args={[rail + DELAY_PORT_PLATE_MM, 10, 34]}
         radius={2}
         smoothness={2}
         position={[DELAY_PORT_PLATE_MM / 2, railY, 0]}
       >
         <Anodised color={palette.anodise} />
-      </RoundedBox>
+      </RoundedBox></Stand>
       {/* the guide on top of the rail */}
-      <Bevelled args={[rail - 8, 2, 12]} radiusMm={1.5} position={[0, railY + 6, 0]}>
+      <Stand><Bevelled args={[rail - 8, 2, 12]} radiusMm={1.5} position={[0, railY + 6, 0]}>
         <Hardware palette={palette} />
-      </Bevelled>
+      </Bevelled></Stand>
       {/* the fold mirrors on the beam line */}
       <group position={[front, 0, 0]}>
         <FoldPair palette={palette} axis={axis} bottom={railY - 5} facing={-1} />
       </group>
-      {/* the carriage, and the V of mirrors on it facing the port */}
+      {/* the V of mirrors on the carriage faces the port */}
       <group position={[carriageX, 0, 0]}>
+        <FoldPair palette={palette} axis={axis} bottom={railY + 15} facing={1} />
+      </group>
+      <Stand><group position={[carriageX, 0, 0]}>
         <RoundedBox args={[26, 8, 46]} radius={1} smoothness={2} position={[-5, railY + 11, 0]}>
           <Enamel color={palette.body} />
         </RoundedBox>
-        <FoldPair palette={palette} axis={axis} bottom={railY + 15} facing={1} />
         {/* a knurled thumbscrew on each side; dragging either slides the carriage */}
         {[-1, 1].map((side) => (
           <group
@@ -1184,12 +1194,12 @@ function DelayLine({
             </mesh>
           </group>
         ))}
-      </group>
+      </group></Stand>
       {/* the drive knob at the far end */}
-      <mesh position={[-front - DELAY_DRIVE_MM / 2, railY, 0]} rotation={[0, 0, Math.PI / 2]}>
+      <Stand><mesh position={[-front - DELAY_DRIVE_MM / 2, railY, 0]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[9, 9, DELAY_DRIVE_MM, 28]} />
         <meshStandardMaterial color={palette.anodise} roughness={0.55} metalness={0.3} flatShading />
-      </mesh>
+      </mesh></Stand>
     </group>
   );
 }
@@ -1201,7 +1211,7 @@ function BeamSplitter({ palette, color, axis }: ModelProps) {
   const cube = BEAM_CUBE_EDGE_MM;
   return (
     <group>
-      <Pillar palette={palette} top={axis - cube / 2 - 6} />
+      <Stand><Pillar palette={palette} top={axis - cube / 2 - 6} /></Stand>
       {/* cube platform: a plain anodised plate, the way a PBS actually sits */}
       <RoundedBox
         args={[44, 8, 44]}
@@ -1288,7 +1298,7 @@ function Lens({
   return (
     <group>
       {/* the collar ends at the glass's lowest point: higher, it would hide the rim circle */}
-      <SlimRod palette={palette} top={axis - OPTIC_D / 2 - 1} />
+      <Stand><SlimRod palette={palette} top={axis - OPTIC_D / 2 - 1} /></Stand>
       <mesh position={[0, axis, 0]} rotation={[0, 0, -Math.PI / 2]}>
         <latheGeometry args={[profile, 48]} />
         <Glass tint={GLASS_BLUE} />
@@ -1314,12 +1324,12 @@ function Waveplate({ palette, color, axis }: ModelProps) {
   const posts = useContext(PostsVisible);
   return (
     <group>
-      <Pillar palette={palette} top={axis - 30} />
-      {posts ? (
+      <Stand><Pillar palette={palette} top={axis - 30} /></Stand>
+      <Stand>{posts ? (
         <Bevelled args={[12, 8, 20]} radiusMm={1.5} position={[0, axis - 26, 0]}>
           <Anodised color={mount} />
         </Bevelled>
-      ) : null}
+      ) : null}</Stand>
       <mesh
         geometry={ROTATION_BODY_GEOMETRY}
         position={[5, axis, 0]}
@@ -1377,7 +1387,7 @@ function Filter({ palette, color, axis }: ModelProps) {
   const mount = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   return (
     <group>
-      <Pillar palette={palette} top={axis - 19} />
+      <Stand><Pillar palette={palette} top={axis - 19} /></Stand>
       <mesh
         geometry={FILTER_PLATE_GEOMETRY}
         position={[3, axis, 0]}
@@ -1403,7 +1413,7 @@ function Iris({ palette, color, axis }: ModelProps) {
   const posts = useContext(PostsVisible);
   return (
     <group>
-      <Pillar palette={palette} top={axis - 21} />
+      <Stand><Pillar palette={palette} top={axis - 21} /></Stand>
       <mesh position={[0, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
         <torusGeometry args={[15, 5, 12, 36]} />
         <Anodised color={mount} />
@@ -1434,11 +1444,11 @@ function Iris({ palette, color, axis }: ModelProps) {
         <Stainless palette={palette} />
       </mesh>
       {/* the post adapter under the ring */}
-      {posts ? (
+      <Stand>{posts ? (
         <Bevelled args={[14, 8, 14]} radiusMm={1.5} position={[0, axis - 19, 0]}>
           <Anodised color={mount} />
         </Bevelled>
-      ) : null}
+      ) : null}</Stand>
     </group>
   );
 }
@@ -1605,12 +1615,12 @@ function Sample({
   const mounted = mountedHeight !== null;
   return (
     <group>
-      {mountedHeight !== null ? <StagePost palette={palette} from={mountedHeight} top={axis - 14} /> : null}
+      <Stand>{mountedHeight !== null ? <StagePost palette={palette} from={mountedHeight} top={axis - 14} /> : null}</Stand>
       {/* the sample's own choice, drawn whatever the Posts toggle says */}
-      <PostsVisible.Provider value>
+      <Stand><PostsVisible.Provider value>
         {!mounted && stage === "below" ? <SampleStageBelow palette={palette} axis={axis} color={stageColor} /> : null}
         {!mounted && stage === "side" ? <SampleStageSide palette={palette} axis={axis} left={left} color={stageColor} /> : null}
-      </PostsVisible.Provider>
+      </PostsVisible.Provider></Stand>
       <mesh position={[0, axis, 0]}>
         <boxGeometry args={[3, OPTIC_D, OPTIC_D]} />
         <meshPhysicalMaterial
@@ -1638,7 +1648,7 @@ function FiberCollimator({ palette, color, axis, stub }: ModelProps & { stub: bo
   const jacket = useMemo(() => stubCurve(collimatorStubPoints(axis)), [axis]);
   return (
     <group>
-      <Pillar palette={palette} top={axis - 16 + 2} />
+      <Stand><Pillar palette={palette} top={axis - 16 + 2} /></Stand>
       <mesh
         geometry={COLLIMATOR_PLATE_GEOMETRY}
         position={[4, axis, 0]}
@@ -1899,7 +1909,7 @@ function BeamBlock({ palette, axis }: ModelProps) {
   const black = palette.mode === "dark" ? "#15181d" : "#1b1f26";
   return (
     <group>
-      <Pillar palette={palette} top={axis - plateY - BLOCK_PLATE_MM / 2} />
+      <Stand><Pillar palette={palette} top={axis - plateY - BLOCK_PLATE_MM / 2} /></Stand>
       {[-1, 1].map((side) => (
         <RoundedBox
           key={side}
@@ -1975,7 +1985,7 @@ function Objective({
     <group>
       {/* an XY stage, and its post up to the plate the thread screws into,
           stand under that plate, not under the barrel */}
-      <group position={[OBJECTIVE_PLATE_X, 0, 0]}>
+      <Stand><group position={[OBJECTIVE_PLATE_X, 0, 0]}>
         <StageBase
           palette={palette}
           axes={2}
@@ -1983,7 +1993,7 @@ function Objective({
           top={axis - 18}
           fallback={<Pillar palette={palette} top={axis - 18} />}
         />
-      </group>
+      </group></Stand>
       <mesh
         geometry={OBJECTIVE_PLATE_GEOMETRY}
         position={[-23, axis, 0]}
@@ -2034,7 +2044,7 @@ function GenericBlock({ palette, color, axis, size, symbol, yaw }: ModelProps & 
   const ink = palette.theme === "blueprint" ? palette.accent : palette.anodise;
   if (symbol) return (
     <group>
-      <Pillar palette={palette} top={axis - dy / 2} />
+      <Stand><Pillar palette={palette} top={axis - dy / 2} /></Stand>
       <RoundedBox args={[dx, dy, dz]} radius={Math.min(3, Math.min(dx, dy, dz) / 4)} smoothness={3} position={[0, axis, 0]}>
         <Enamel color={color ?? palette.body} />
         <Edges color={ink} threshold={18} />
@@ -2044,7 +2054,7 @@ function GenericBlock({ palette, color, axis, size, symbol, yaw }: ModelProps & 
   );
   return (
     <group>
-      <Pillar palette={palette} top={axis - dy / 2} />
+      <Stand><Pillar palette={palette} top={axis - dy / 2} /></Stand>
       <RoundedBox
         args={[dx, dy, dz]}
         radius={Math.min(3, Math.min(dx, dy, dz) / 4)}
@@ -2106,7 +2116,7 @@ function Photodiode({ palette, color, axis, stub }: ModelProps & { stub: boolean
   const fiber = useMemo(() => stubCurve(photodiodeStubPoints(axis)), [axis]);
   return (
     <group>
-      <Pillar palette={palette} top={axis - PD_RADIUS} />
+      <Stand><Pillar palette={palette} top={axis - PD_RADIUS} /></Stand>
       <group position={[0, axis, 0]}>
         {/* the face plate, extruded from x = 0 toward the beam */}
         <mesh geometry={PD_FACE_GEOMETRY} rotation={[0, -Math.PI / 2, 0]}>
@@ -2162,7 +2172,7 @@ function Aom({ palette, axis }: ModelProps) {
   const side = width / 2;
   return (
     <group>
-      <Pillar palette={palette} top={axis - height / 2 - 4} />
+      <Stand><Pillar palette={palette} top={axis - height / 2 - 4} /></Stand>
       <RoundedBox
         args={[length + 10, 4, width + 12]}
         radius={1.5}
@@ -2213,7 +2223,7 @@ function Eom({ palette, axis }: ModelProps) {
   const top = axis + EOM_SIDE / 2;
   return (
     <group>
-      <Pillar palette={palette} top={axis - EOM_SIDE / 2 - 5} />
+      <Stand><Pillar palette={palette} top={axis - EOM_SIDE / 2 - 5} /></Stand>
       <RoundedBox
         args={[EOM_LENGTH + 10, 4, EOM_SIDE + 14]}
         radius={1.5}
@@ -2252,7 +2262,7 @@ function CameraBody({ palette, color, axis }: ModelProps) {
   return (
     <group>
       {/* flush with the body's underside, not sunk into it */}
-      <Pillar palette={palette} top={axis - CAMERA_HALF_MM} />
+      <Stand><Pillar palette={palette} top={axis - CAMERA_HALF_MM} /></Stand>
       <RoundedBox
         args={[CAMERA_DEPTH_MM, 2 * CAMERA_HALF_MM, 2 * CAMERA_HALF_MM]}
         radius={3}
@@ -2325,7 +2335,7 @@ function SinglePhotonDetector({ palette, color, axis }: ModelProps) {
   const tipEnd = barrelEnd - FC_TIP_LENGTH_MM;
   return (
     <group>
-      <Pillar palette={palette} top={axis - SPCM_HALF_MM} />
+      <Stand><Pillar palette={palette} top={axis - SPCM_HALF_MM} /></Stand>
       <RoundedBox
         args={[SPCM_DEPTH_MM, 2 * SPCM_HALF_MM, SPCM_WIDTH_MM]}
         radius={3}
@@ -2613,7 +2623,7 @@ const COMPONENT_MODELS: Record<
     <Periscope {...modelProps} riseMm={periscopeRiseMm(component)} turnDeg={periscopeTurnDeg(component)} />
   ),
   "translation-stage": (component, { modelProps: { palette } }) => (
-    <TranslationStage palette={palette} axes={stageAxes(component)} color={component.stageColor ?? palette.stage} standalone />
+    <Stand><TranslationStage palette={palette} axes={stageAxes(component)} color={component.stageColor ?? palette.stage} standalone /></Stand>
   ),
   camera: (_, { modelProps }) => <CameraBody {...modelProps} />,
   spectrometer: (_, { modelProps }) => <Spectrometer {...modelProps} />,
@@ -2640,6 +2650,12 @@ export const ComponentMesh = memo(function ComponentMesh({
   const radius = componentRadius(component);
   const [x, axis, z] = component.position;
   const mountedHeight = mountedStage?.type === "translation-stage" ? standaloneStageHeight(mountedStage) : null;
+  const referenceXMm = componentReferenceX(component);
+  const standTransform = useMemo(
+    () => componentStandMatrix(component.orientation, axis, referenceXMm),
+    [component.orientation, axis, referenceXMm],
+  );
+  const headTransform = useMemo(() => standTransform.clone().invert(), [standTransform]);
   const modelProps = useMemo<ModelProps>(
     () => ({ palette, color: component.color, axis }),
     [palette, component.color, axis],
@@ -2708,20 +2724,23 @@ export const ComponentMesh = memo(function ComponentMesh({
   return (
     <SpaceRendering.Provider value={palette.theme === "space"}>
     <PostsVisible.Provider value={showPosts}>
+    <StandTransform.Provider value={standTransform}>
     <group
       ref={group}
-      // the group stands on the table; the model reaches up to its height
+      // The table frame keeps labels and selection rings level.
       position={[x, axis, z]}
-      quaternion={component.orientation}
+      quaternion={fromYawDeg(yawOf(component))}
       onPointerDown={handlePointerDown}
       onPointerOver={handlePointerOver}
       onPointerOut={handlePointerOut}
     >
-      {/* Turn around the optical centre, including when pitched. */}
+      {/* Model coordinates put the optical centre at (referenceXMm, axis, 0). */}
       <group position={[0, -axis, 0]}>
-      <group position={[-componentReferenceX(component), 0, 0]}>
+      <group position={[-referenceXMm, 0, 0]}>
         <MountedOnStage.Provider value={mountedHeight}>
+          <group name="component-head" matrix={headTransform} matrixAutoUpdate={false}>
           {COMPONENT_MODELS[component.type](component, { modelProps, stubTaken })}
+          </group>
         </MountedOnStage.Provider>
 
         {hovered && !selected ? (
@@ -2746,7 +2765,7 @@ export const ComponentMesh = memo(function ComponentMesh({
           <TabletopLabel
             id={component.id}
             style={palette.theme}
-            geometryToken={signature}
+            geometryToken={JSON.stringify([signature, component.orientation])}
             selected={selected}
             hovered={hovered}
             faded={faded}
@@ -2757,6 +2776,7 @@ export const ComponentMesh = memo(function ComponentMesh({
       </group>
       </group>
     </group>
+    </StandTransform.Provider>
     </PostsVisible.Provider>
     </SpaceRendering.Provider>
   );
