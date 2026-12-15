@@ -5,6 +5,9 @@ import { type Group, Mesh, MeshPhysicalMaterial, type Material } from "three";
 import { type ReactNode, memo, useMemo, useRef, useLayoutEffect, useCallback } from "react";
 import { type ThreeEvent, useThree } from "@react-three/fiber";
 import type { ScenePalette } from "@/components/builder/scene-theme";
+import { fromYawDeg } from "@/components/builder/quaternion";
+import { mirrorSupport } from "@/components/builder/mirror-support";
+import { componentStandMatrix } from "@/components/builder/component-stand";
 import { TabletopLabel } from "@/components/builder/tabletop-labels";
 import { TraceRing } from "@/components/builder/theme-space-parts";
 import {
@@ -12,7 +15,7 @@ import {
   DEFAULT_SAMPLE_COLOR, DEFAULT_PARTICLE_COLOR, blockSize, yawOf, delayRailMm, delayArmMm, periscopeRiseMm,
   periscopeTurnDeg, stageAxes, componentTop, componentRadius, componentReferenceX, componentDisplayName,
 } from "@/components/builder/types";
-import { type ModelProps, MountedOnStage, PostsVisible, SpaceRendering } from "@/components/builder/model-kit";
+import { Stand, StandTransform, type ModelProps, MountedOnStage, PostsVisible, SpaceRendering } from "@/components/builder/model-kit";
 import { LaserSource } from "@/components/builder/model-lasers";
 import { Aom, Eom, FiberCollimator, Filter, Iris, Lens, Objective, Waveplate } from "@/components/builder/model-optics";
 import {
@@ -102,8 +105,8 @@ export type ComponentMeshProps = {
 
 /**
  * What decides which meshes a part's model mounts: everything about it but
- * where it stands on the table and which way it faces, which a drag changes
- * on every step without adding or removing a mesh.
+ * where it stands on the table. Most rotations reuse the meshes; a Mirror's
+ * tilt changes its support bracket, so its orientation belongs in the signature.
  */
 function modelSignature(
   component: BuilderComponent,
@@ -111,7 +114,7 @@ function modelSignature(
   stubTaken: boolean,
   mountedHeight: number | null,
 ): string {
-  const placed = { ...component, position: component.position[1], orientation: component.symbol ? component.orientation : undefined };
+  const placed = { ...component, position: component.position[1], orientation: component.symbol || component.type === "mirror-mount" ? component.orientation : undefined };
   return JSON.stringify([placed, showPosts, stubTaken, mountedHeight]);
 }
 
@@ -134,7 +137,7 @@ const COMPONENT_MODELS: Record<
   "fiber-collimator": (_, { modelProps, stubTaken }) => (
     <FiberCollimator {...modelProps} stub={!stubTaken} />
   ),
-  "mirror-mount": (_, { modelProps }) => <MirrorMount {...modelProps} />,
+  "mirror-mount": (component, { modelProps }) => <MirrorMount {...modelProps} orientation={component.orientation} />,
   "beam-splitter": (_, { modelProps }) => <BeamSplitter {...modelProps} />,
   lens: (component, { modelProps }) => (
     <Lens
@@ -202,7 +205,7 @@ const COMPONENT_MODELS: Record<
     <Periscope {...modelProps} riseMm={periscopeRiseMm(component)} turnDeg={periscopeTurnDeg(component)} />
   ),
   "translation-stage": (component, { modelProps: { palette } }) => (
-    <TranslationStage palette={palette} axes={stageAxes(component)} color={component.stageColor ?? palette.stage} standalone />
+    <Stand><TranslationStage palette={palette} axes={stageAxes(component)} color={component.stageColor ?? palette.stage} standalone /></Stand>
   ),
   camera: (_, { modelProps }) => <CameraBody {...modelProps} />,
   spectrometer: (_, { modelProps }) => <Spectrometer {...modelProps} />,
@@ -229,6 +232,13 @@ export const ComponentMesh = memo(function ComponentMesh({
   const radius = componentRadius(component);
   const [x, axis, z] = component.position;
   const mountedHeight = mountedStage?.type === "translation-stage" ? standaloneStageHeight(mountedStage) : null;
+  const referenceXMm = componentReferenceX(component);
+  const standTransform = useMemo(
+    () => componentStandMatrix(component.orientation, axis, referenceXMm),
+    [component.orientation, axis, referenceXMm],
+  );
+  const headTransform = useMemo(() => standTransform.clone().invert(), [standTransform]);
+  const mirrorFoot = component.type === "mirror-mount" ? mirrorSupport(component.orientation, axis).topMm : undefined;
   const modelProps = useMemo<ModelProps>(
     () => ({ palette, color: component.color, axis }),
     [palette, component.color, axis],
@@ -297,22 +307,26 @@ export const ComponentMesh = memo(function ComponentMesh({
   return (
     <SpaceRendering.Provider value={palette.theme === "space"}>
     <PostsVisible.Provider value={showPosts}>
+    <StandTransform.Provider value={standTransform}>
     <group
       ref={group}
-      // the group stands on the table; the model reaches up to its height
+      // The table frame keeps labels and selection rings level.
       position={[x, axis, z]}
-      quaternion={component.orientation}
+      quaternion={fromYawDeg(yawOf(component))}
       onPointerDown={handlePointerDown}
       onPointerOver={handlePointerOver}
       onPointerOut={handlePointerOut}
     >
-      {/* Turn around the optical centre, including when pitched. */}
+      {/* Model coordinates put the optical centre at (referenceXMm, axis, 0). */}
       <group position={[0, -axis, 0]}>
-      <group position={[-componentReferenceX(component), 0, 0]}>
+      <group position={[-referenceXMm, 0, 0]}>
         <MountedOnStage.Provider value={mountedHeight}>
+          <group name="component-head" matrix={headTransform} matrixAutoUpdate={false}>
           {COMPONENT_MODELS[component.type](component, { modelProps, stubTaken })}
+          </group>
         </MountedOnStage.Provider>
 
+        <group position={mirrorFoot ? [mirrorFoot[0], 0, mirrorFoot[2]] : [0, 0, 0]}>
         {hovered && !selected ? (
           palette.trace ? (
             <TraceRing radiusMm={radius} coreMm={0.6} color={palette.trace} opacity={0.45} bloom={false} liftMm={0.4} />
@@ -327,6 +341,7 @@ export const ComponentMesh = memo(function ComponentMesh({
             <SelectionRing radius={radius} color={palette.accent} />
           )
         ) : null}
+        </group>
         {beamOrder ? (
           <BeamOrderBadge order={beamOrder} height={axis + top} />
         ) : null}
@@ -335,7 +350,7 @@ export const ComponentMesh = memo(function ComponentMesh({
           <TabletopLabel
             id={component.id}
             style={palette.theme}
-            geometryToken={signature}
+            geometryToken={JSON.stringify([signature, component.orientation])}
             selected={selected}
             hovered={hovered}
             faded={faded}
@@ -346,6 +361,7 @@ export const ComponentMesh = memo(function ComponentMesh({
       </group>
       </group>
     </group>
+    </StandTransform.Provider>
     </PostsVisible.Provider>
     </SpaceRendering.Provider>
   );

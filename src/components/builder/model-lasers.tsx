@@ -6,7 +6,7 @@ import { useContext } from "react";
 import { LABEL_FOOT_NAME } from "@/components/builder/label-foot";
 import { HalEye } from "@/components/builder/theme-space-parts";
 import { laserLayout, exposedBarrel, LASER_ARROW } from "@/components/builder/model-dimensions";
-import {
+import { Stand,
   Bevelled, EMITTER_RED, Enamel, ENAMEL_ROUGHNESS, type ModelProps, PostsVisible, RoundedBox, Stainless,
   Support,
 } from "@/components/builder/model-kit";
@@ -30,13 +30,13 @@ export function LaserSource({ palette, axis, light, length, on }: ModelProps & {
     <group>
       {/* head sits on two thin plates across its width, like mounting
           brackets; raising the laser lengthens them */}
-      {posts
+      <Stand>{posts
         ? [-footX, footX].map((x) => (
             <Bevelled args={[LASER_FOOT_MM, feet, 40]} radiusMm={1.5} key={x} position={[x, feet / 2, 0]}>
               <Support palette={palette} />
             </Bevelled>
           ))
-        : null}
+        : null}</Stand>
       <RoundedBox
         args={[length, 40, 40]}
         radius={3}
@@ -89,7 +89,7 @@ function SpaceLaser({ palette, axis, light, length }: Pick<ModelProps, "palette"
   const bezelLength = laserLayout(length).faceX - front;
   return (
     <group>
-      {posts ? <LaserPlinth palette={palette} axis={axis} length={length} /> : null}
+      <Stand>{posts ? <LaserPlinth palette={palette} axis={axis} length={length} /> : null}</Stand>
       <group position={[0, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
         <mesh>
           <cylinderGeometry args={[SPACE_LASER_RADIUS_MM, SPACE_LASER_RADIUS_MM, head, 48]} />

@@ -1,0 +1,90 @@
+{
+  "version": 29,
+  "components": [
+    {
+      "id": "laser",
+      "type": "laser-source",
+      "position": [
+        -220,
+        100,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "label": "780 nm",
+      "lightColor": "#ff9d5c"
+    },
+    {
+      "id": "lower",
+      "type": "mirror-mount",
+      "position": [
+        0,
+        100,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0.9238795325112867,
+        0.3826834323650899
+      ],
+      "color": "#8b1e3f",
+      "label": "Lower Mirror",
+      "aim": "upper"
+    },
+    {
+      "id": "upper",
+      "type": "mirror-mount",
+      "position": [
+        0,
+        250,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        -0.3826834323650898,
+        0.9238795325112867
+      ],
+      "color": "#8b1e3f",
+      "label": "Upper Mirror",
+      "aim": "dump"
+    },
+    {
+      "id": "dump",
+      "type": "beam-block",
+      "position": [
+        230,
+        250,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "label": "Beam block"
+    }
+  ],
+  "beams": [
+    {
+      "id": "periscope-path",
+      "path": [
+        "laser",
+        "lower",
+        "upper",
+        "dump"
+      ],
+      "color": "#ea580c",
+      "label": "Periscope path"
+    }
+  ],
+  "connections": [],
+  "frames": [],
+  "groups": []
+}

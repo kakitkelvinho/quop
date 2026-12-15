@@ -11,7 +11,7 @@ import {
 import {
   collimatorStubPoints, AOM_CRYSTAL, AOM_SMA_RISE_MM, EOM_SIDE, EOM_LENGTH, EOM_SMA_RISE_MM,
 } from "@/components/builder/model-dimensions";
-import {
+import { Stand,
   ACOUSTIC_TEAL, annulus, Anodised, Bevelled, boredPlate, componentBodyColor, CRYSTAL_AMBER, CRYSTAL_CLEAR,
   Enamel, FIBER_JACKET, FILTER_TEAL, Glass, GLASS_BLUE, GOLD, Hardware, type ModelProps, NO_RAYCAST, OPTIC_D,
   Pillar, PLATE_AMBER, PostsVisible, RoundedBox, SlimRod, SmaConnector, Stainless, stubCurve,
@@ -77,7 +77,7 @@ export function Lens({
   return (
     <group>
       {/* the collar ends at the glass's lowest point: higher, it would hide the rim circle */}
-      <SlimRod palette={palette} top={axis - OPTIC_D / 2 - 1} />
+      <Stand><SlimRod palette={palette} top={axis - OPTIC_D / 2 - 1} /></Stand>
       <mesh position={[0, axis, 0]} rotation={[0, 0, -Math.PI / 2]}>
         <latheGeometry args={[profile, 48]} />
         <Glass tint={GLASS_BLUE} />
@@ -103,12 +103,12 @@ export function Waveplate({ palette, color, axis }: ModelProps) {
   const posts = useContext(PostsVisible);
   return (
     <group>
-      <Pillar palette={palette} top={axis - 30} />
-      {posts ? (
+      <Stand><Pillar palette={palette} top={axis - 30} /></Stand>
+      <Stand>{posts ? (
         <Bevelled args={[12, 8, 20]} radiusMm={1.5} position={[0, axis - 26, 0]}>
           <Anodised color={mount} />
         </Bevelled>
-      ) : null}
+      ) : null}</Stand>
       <mesh
         geometry={ROTATION_BODY_GEOMETRY}
         position={[5, axis, 0]}
@@ -166,7 +166,7 @@ export function Filter({ palette, color, axis }: ModelProps) {
   const mount = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   return (
     <group>
-      <Pillar palette={palette} top={axis - 19} />
+      <Stand><Pillar palette={palette} top={axis - 19} /></Stand>
       <mesh
         geometry={FILTER_PLATE_GEOMETRY}
         position={[3, axis, 0]}
@@ -192,7 +192,7 @@ export function Iris({ palette, color, axis }: ModelProps) {
   const posts = useContext(PostsVisible);
   return (
     <group>
-      <Pillar palette={palette} top={axis - 21} />
+      <Stand><Pillar palette={palette} top={axis - 21} /></Stand>
       <mesh position={[0, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
         <torusGeometry args={[15, 5, 12, 36]} />
         <Anodised color={mount} />
@@ -223,11 +223,11 @@ export function Iris({ palette, color, axis }: ModelProps) {
         <Stainless palette={palette} />
       </mesh>
       {/* the post adapter under the ring */}
-      {posts ? (
+      <Stand>{posts ? (
         <Bevelled args={[14, 8, 14]} radiusMm={1.5} position={[0, axis - 19, 0]}>
           <Anodised color={mount} />
         </Bevelled>
-      ) : null}
+      ) : null}</Stand>
     </group>
   );
 }
@@ -242,7 +242,7 @@ export function FiberCollimator({ palette, color, axis, stub }: ModelProps & { s
   const jacket = useMemo(() => stubCurve(collimatorStubPoints(axis)), [axis]);
   return (
     <group>
-      <Pillar palette={palette} top={axis - 16 + 2} />
+      <Stand><Pillar palette={palette} top={axis - 16 + 2} /></Stand>
       <mesh
         geometry={COLLIMATOR_PLATE_GEOMETRY}
         position={[4, axis, 0]}
@@ -307,7 +307,7 @@ export function Objective({
     <group>
       {/* an XY stage, and its post up to the plate the thread screws into,
           stand under that plate, not under the barrel */}
-      <group position={[OBJECTIVE_PLATE_X, 0, 0]}>
+      <Stand><group position={[OBJECTIVE_PLATE_X, 0, 0]}>
         <StageBase
           palette={palette}
           axes={2}
@@ -315,7 +315,7 @@ export function Objective({
           top={axis - 18}
           fallback={<Pillar palette={palette} top={axis - 18} />}
         />
-      </group>
+      </group></Stand>
       <mesh
         geometry={OBJECTIVE_PLATE_GEOMETRY}
         position={[-23, axis, 0]}
@@ -368,7 +368,7 @@ export function Aom({ palette, axis }: ModelProps) {
   const side = width / 2;
   return (
     <group>
-      <Pillar palette={palette} top={axis - height / 2 - 4} />
+      <Stand><Pillar palette={palette} top={axis - height / 2 - 4} /></Stand>
       <RoundedBox
         args={[length + 10, 4, width + 12]}
         radius={1.5}
@@ -419,7 +419,7 @@ export function Eom({ palette, axis }: ModelProps) {
   const top = axis + EOM_SIDE / 2;
   return (
     <group>
-      <Pillar palette={palette} top={axis - EOM_SIDE / 2 - 5} />
+      <Stand><Pillar palette={palette} top={axis - EOM_SIDE / 2 - 5} /></Stand>
       <RoundedBox
         args={[EOM_LENGTH + 10, 4, EOM_SIDE + 14]}
         radius={1.5}

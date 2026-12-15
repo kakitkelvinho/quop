@@ -6,7 +6,7 @@ import { Vector2 } from "three";
 import { useContext, useMemo } from "react";
 import type { ScenePalette } from "@/components/builder/scene-theme";
 import { clamp, type BuilderComponent, fieldValue, CAVITY_LENGTH_RANGE_MM } from "@/components/builder/types";
-import {
+import { Stand,
   type ModelProps, MountedOnStage, NO_RAYCAST, OPTIC_D, PostsVisible, RoundedBox, SAMPLE_COPPER, Stainless,
   Support,
 } from "@/components/builder/model-kit";
@@ -176,12 +176,12 @@ export function Sample({
   const mounted = mountedHeight !== null;
   return (
     <group>
-      {mountedHeight !== null ? <StagePost palette={palette} from={mountedHeight} top={axis - 14} /> : null}
+      <Stand>{mountedHeight !== null ? <StagePost palette={palette} from={mountedHeight} top={axis - 14} /> : null}</Stand>
       {/* the sample's own choice, drawn whatever the Posts toggle says */}
-      <PostsVisible.Provider value>
+      <Stand><PostsVisible.Provider value>
         {!mounted && stage === "below" ? <SampleStageBelow palette={palette} axis={axis} color={stageColor} /> : null}
         {!mounted && stage === "side" ? <SampleStageSide palette={palette} axis={axis} left={left} color={stageColor} /> : null}
-      </PostsVisible.Provider>
+      </PostsVisible.Provider></Stand>
       <mesh position={[0, axis, 0]}>
         <boxGeometry args={[3, OPTIC_D, OPTIC_D]} />
         <meshPhysicalMaterial
