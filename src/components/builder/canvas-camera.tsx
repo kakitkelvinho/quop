@@ -61,9 +61,13 @@ const FIT_STATUS_BAR_PX = 40;
 /** the name tags stand above the parts in screen pixels, not millimetres */
 const FIT_LABEL_PX = 28;
 
-/** The least and most labels are scaled by the zoom: zoomed out they keep their set size, so they stay readable; zoomed in they grow up to 9×. */
+/**
+ * The least and most labels are scaled by the zoom: zoomed out they keep their set size, so they stay readable;
+ * zoomed in they grow up to 2.5×. Past that a close-up has no room left for its names, which then cover the parts
+ * they name.
+ */
 const LABEL_ZOOM_MIN = 1;
-const LABEL_ZOOM_MAX = 9;
+const LABEL_ZOOM_MAX = 2.5;
 
 /**
  * Labels grow with the zoom, as a label stuck on the table would: at the

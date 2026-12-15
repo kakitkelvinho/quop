@@ -1602,6 +1602,14 @@ export default function BuilderScene() {
     announce("Branch reset to the laser's light. ⌘Z undoes.");
   }, [api, announce]);
 
+  const handleToggleLaser = useCallback((laserId: string) => {
+    const laser = componentById(sceneRef.current.components, laserId);
+    if (!laser) return;
+    const off = laser.on !== false;
+    api.updateComponent(laserId, { on: off ? false : undefined });
+    announce(`${componentDisplayName(laser)} switched ${off ? "off" : "on"}. ⌘Z undoes.`);
+  }, [api, announce]);
+
   const handleUnpinRoute = useCallback((id: string) => {
     api.deleteBeam(id);
     setSelectedBeamId((current) => current === id ? null : current);
@@ -1669,6 +1677,7 @@ export default function BuilderScene() {
           onFlipAim={api.flipAim}
           stageHandle={stageHandle}
           onStageHandlePointerDown={handleStageHandlePointerDown}
+          onToggleLaser={handleToggleLaser}
           onConnectionPointerDown={handleConnectionPointerDown}
           onFramePointerDown={handleFramePointerDown}
           onCanvasReady={handleCanvasReady}

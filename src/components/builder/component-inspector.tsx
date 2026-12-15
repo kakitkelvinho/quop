@@ -216,13 +216,16 @@ export function ComponentInspector({
       ) : null}
       {component.type === "laser-source" ? (
         <InspectorSection title="Beam">
-          <div className="builderChoice" role="group" aria-label="Laser">
-            <button type="button" className="builderButton" aria-pressed={component.on !== false} onClick={() => onUpdate({ on: undefined })}>
-              On
-            </button>
-            <button type="button" className="builderButton" aria-pressed={component.on === false} onClick={() => onUpdate({ on: false })}>
-              Off
-            </button>
+          <div className="builderField">
+            <span className="builderField__label" id={`laser-on-${component.id}`}>Laser</span>
+            <div className="builderChoice" role="group" aria-labelledby={`laser-on-${component.id}`}>
+              <button type="button" className="builderButton" aria-pressed={component.on !== false} onClick={() => onUpdate({ on: undefined })}>
+                On
+              </button>
+              <button type="button" className="builderButton" aria-pressed={component.on === false} onClick={() => onUpdate({ on: false })}>
+                Off
+              </button>
+            </div>
           </div>
           <NumberField
             label="Power"

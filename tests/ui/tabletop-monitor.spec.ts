@@ -111,4 +111,17 @@ test("a laser switched off leaves its Monitor dark, and stays off after a reload
   await expect(row).toContainText("no light here");
   await page.reload();
   await expect(page.getByRole("region", { name: "Monitors" }).getByRole("button", { name: /^Monitor 1\b/ })).toContainText("no light here");
+  // the rocker on the laser's housing switches it back on, without selecting it first
+  await page.getByRole("button", { name: "Camera", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+  const anchor = (name: string) => page.locator(".builderLabel").filter({ hasText: new RegExp(`^${name}$`) })
+    .evaluate((element) => { const rect = element.closest(".builderCallout")!.getBoundingClientRect(); return { x: rect.left, y: rect.top }; });
+  // top view is orthographic, so screen x is linear in table x: two parts on the axis fix the map
+  const [monitor, pd] = [await anchor("Monitor 1"), await anchor("PD")];
+  const pxPerMm = (pd.x - monitor.x) / (250 - 20);
+  const switchXMm = -300 - 96 / 2 + 22;
+  const target = { x: monitor.x + (switchXMm - 20) * pxPerMm, y: monitor.y };
+  await page.mouse.click(target.x, target.y);
+  await expect(page.getByRole("region", { name: "Monitors" }).getByRole("button", { name: /^Monitor 1\b/ })).toContainText("100% · r");
+  await expect(page.getByRole("heading", { name: "Laser source", exact: true })).toBeHidden();
 });
