@@ -65,3 +65,38 @@ test("under ?beams=2 a lit laser draws its light, and a clicked branch saves its
   await expect(page.getByRole("heading", { name: "Branch" })).toBeVisible();
   await expect.poll(async () => (await saved()).beams?.length).toBe(0);
 });
+
+test("under ?beams=2 the Light panel lists lasers with switches, Monitors in mW, finds a hidden branch, and lists no routes", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("quop.builder.scene.v1")) return;
+    localStorage.setItem("quop.builder.scene.v1", JSON.stringify({
+      version: 30,
+      components: [
+        { id: "laser", type: "laser-source", label: "Laser", position: [-150, 100, 0], orientation: [0, 0, 0, 1], beamWavelengthNm: 780, powerMw: 20 },
+        { id: "stop", type: "beam-block", position: [150, 100, 0], orientation: [0, 0, 0, 1] },
+        { id: "mon", type: "monitor", label: "Monitor 1", position: [0, 100, 0], orientation: [0, 0, 0, 1] },
+      ],
+      beams: [{ id: "b1", path: ["laser", "stop"], color: "#ff8a3d", hidden: true }],
+      connections: [], frames: [], groups: [],
+    }));
+  });
+  await page.goto("builder/tabletop/?beams=2");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  const light = page.getByRole("region", { name: "Light" });
+  await expect(light.getByRole("heading", { name: "Lasers" })).toBeVisible();
+  await expect(light).toContainText("780 nm · 20 mW");
+  await expect(light.getByRole("button", { name: /^Pin route/ })).toHaveCount(0);
+  // with the laser's Power set, a Monitor reads the light in mW
+  await expect(light.getByRole("button", { name: /^Monitor 1/ })).toContainText("20.0 mW");
+
+  await light.getByRole("button", { name: "1 hidden" }).click();
+  await expect(page.getByRole("heading", { name: "Branch" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show this branch" })).toBeVisible();
+
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}"));
+  const power = light.getByRole("switch", { name: "Laser on" });
+  await expect(power).toBeChecked();
+  await power.click();
+  await expect(power).not.toBeChecked();
+  await expect.poll(async () => (await saved()).components?.find((part: { id: string }) => part.id === "laser")?.on).toBe(false);
+});

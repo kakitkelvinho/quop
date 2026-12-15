@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from "react";
+import { formatFitsValue } from "@/components/plotters/plotter-status";
 import dynamic from "next/dynamic";
 
 import {
@@ -128,20 +129,6 @@ function renderViewport(
     canvas.width,
     canvas.height,
   );
-}
-
-function formatPixelValue(value: number) {
-  if (!Number.isFinite(value)) {
-    return "NaN";
-  }
-
-  const absolute = Math.abs(value);
-
-  if (absolute >= 10000 || (absolute > 0 && absolute < 0.001)) {
-    return value.toExponential(3);
-  }
-
-  return value.toFixed(4);
 }
 
 function getPointerDetails(
@@ -768,7 +755,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
     if (colorbarTopLabelRef.current) {
       const topRect = getRelativeRect(colorbarTopLabelRef.current, figureRect, scaleFactor);
       context.fillText(
-        formatPixelValue(summary.max),
+        formatFitsValue(summary.max),
         topRect.x + topRect.width / 2,
         topRect.y + topRect.height / 2,
         Math.max(topRect.width - 8 * scaleFactor, 0),
@@ -778,7 +765,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
     if (colorbarBottomLabelRef.current) {
       const bottomRect = getRelativeRect(colorbarBottomLabelRef.current, figureRect, scaleFactor);
       context.fillText(
-        formatPixelValue(summary.min),
+        formatFitsValue(summary.min),
         bottomRect.x + bottomRect.width / 2,
         bottomRect.y + bottomRect.height / 2,
         Math.max(bottomRect.width - 8 * scaleFactor, 0),
@@ -952,7 +939,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
                   <div className="fitsReadout">
                     <span>x {hoverSample.x}</span>
                     <span>y {hoverSample.y}</span>
-                    <span>value {formatPixelValue(hoverSample.value)}</span>
+                    <span>value {formatFitsValue(hoverSample.value)}</span>
                   </div>
                 </>
               ) : null}
@@ -985,7 +972,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
           </div>
           <div className="fitsColorbar" role="group" aria-label="Colorbar intensity scale">
             <span className="fitsColorbar__label" ref={colorbarTopLabelRef}>
-              {formatPixelValue(summary.max)}
+              {formatFitsValue(summary.max)}
             </span>
             <div
               aria-hidden="true"
@@ -994,8 +981,25 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
               style={{ "--colorbar-stops": buildColorBarStops(colorMap) } as CSSProperties}
             />
             <span className="fitsColorbar__label" ref={colorbarBottomLabelRef}>
-              {formatPixelValue(summary.min)}
+              {formatFitsValue(summary.min)}
             </span>
+            <label className="fitsColorControl">
+              <select
+                aria-label="Colormap"
+                className="fitsColorControl__select"
+                onChange={(event) => {
+                  setColorMap(event.target.value as ColorMapName);
+                  setHoverSample(null);
+                }}
+                value={colorMap}
+              >
+                {COLOR_MAP_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
         {(xAxisLabel || addingText === "x") && !isSurface ? (
@@ -1010,18 +1014,22 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
       </div>
 
       <div className="interactiveChart__footer">
+        <div className="interactiveChart__footerStart">
+          <QuickChartButtons zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={() => { setViewport(baseViewport); setDragSelection(null); }} zoomDisabled={isSurface} />
+        </div>
         <ChartFeatures features={features} />
-        <QuickChartButtons zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={() => { setViewport(baseViewport); setDragSelection(null); }} zoomDisabled={isSurface} />
-        <button
-          type="button"
-          className={`interactiveChart__featuresButton interactiveChart__saveButton${saveControlsOpen ? " is-open" : ""}`}
-          aria-label="Save figure"
-          title="Save as PNG, SVG or PDF"
-          aria-expanded={saveControlsOpen}
-          onClick={() => setSaveControlsOpen((current) => !current)}
-        >
-          <SignIcon><SaveIcon /></SignIcon>
-        </button>
+        <div className="interactiveChart__footerEnd">
+          <button
+            type="button"
+            className={`interactiveChart__iconButton${saveControlsOpen ? " is-open" : ""}`}
+            aria-label="Save figure"
+            title="Save as PNG, SVG or PDF"
+            aria-expanded={saveControlsOpen}
+            onClick={() => setSaveControlsOpen((current) => !current)}
+          >
+            <SignIcon><SaveIcon /></SignIcon>
+          </button>
+        </div>
       </div>
 
       {isSurface ? (
@@ -1251,34 +1259,13 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
                 series={sliceChartSeries}
                 title={sliceSeries.selectionLabel}
                 xLabel={sliceSeries.axisLabel}
-                yLabel="Intensity"
               />
             </div>
           </section>
         </>
       ) : null}
 
-      <label className="fitsColorControl">
-        <span>Colormap</span>
-        <select
-          className="fitsColorControl__select"
-          onChange={(event) => {
-            setColorMap(event.target.value as ColorMapName);
-            setHoverSample(null);
-          }}
-          value={colorMap}
-        >
-          {COLOR_MAP_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="fitsImageCaption">
-        {summary.width} × {summary.height} px
-        {isSurface && surfaceStep > 1 ? ` · mesh 1/${surfaceStep}` : null}
-      </p>
+      {isSurface && surfaceStep > 1 ? <p className="fitsImageCaption">mesh 1/{surfaceStep}</p> : null}
     </div>
   );
 }

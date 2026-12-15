@@ -13,7 +13,7 @@ import { TabletopLabels } from "@/components/builder/tabletop-labels";
 import { ComponentMesh } from "@/components/builder/component-models";
 import type { TraceResult } from "@/components/builder/trace-scene";
 import {
-  traceRoutes, branchLegs, selectedBranch, type LightRoute, tracedDistanceLegs, branchSelectionId,
+  traceRoutes, branchLegs, type LightRoute, tracedDistanceLegs, branchSelectionId,
 } from "@/components/builder/trace-routes";
 import { beamLevel, tubeRings } from "@/components/builder/beam-drawing";
 import { leavesFromStub } from "@/components/builder/connection-jacks";
@@ -139,10 +139,6 @@ export type BuilderCanvasProps = {
   beamsV2: boolean;
   /** the target look prototype (`?look=target`): glowing light, no floor arrows or polarization marks */
   targetLook?: boolean;
-  /** direction arrows on all light; off, only on the selected Beam or branch */
-  showDirections: boolean;
-  /** polarization marks on all light; off, only on the selected Beam or branch */
-  showPolarization: boolean;
   /** routes to sketch faintly, as a hovered laser's or Light panel row's; those already drawn as light are skipped */
   sketchRoutes: LightRoute[];
   /** how many times its real radius v2 draws traced light */
@@ -253,8 +249,6 @@ export default function BuilderCanvas({
   showMonitors,
   beamsV2,
   targetLook = false,
-  showDirections,
-  showPolarization,
   sketchRoutes,
   beamSize,
   view,
@@ -364,11 +358,12 @@ export default function BuilderCanvas({
   const laserPowerMw = useMemo(() => new Map(components
     .filter((part) => part.type === "laser-source" && part.powerMw !== undefined)
     .map((laser) => [laser.id, laser.powerMw as number])), [components]);
-  const selectedSegments = useMemo(() => new Set(selectedBranch(routes, selectedBeamId)?.segments), [routes, selectedBeamId]);
   // a dark Beam (its laser is off) is drawn neither as light nor by hand
   const matchedDrawnBeamIds = useMemo(() => new Set([...routes.flatMap((route) => route.beam ? [route.beam.id] : []), ...trace.darkBeamIds ?? []]), [routes, trace]);
   // one list for every drawn Beam, so light running back along another Beam's line steps aside from its arrow too
   const floorArrows = useMemo(() => {
+    // the target look shows no direction on the table; a Monitor says which way light crosses it
+    if (targetLook) return placeFloorArrows([]);
     const legs: (FloorLeg & { key: string; fade: number; color?: string })[] = [];
     const add = (key: string, points: Vec3[], fade: number, color?: string) => {
       for (let index = 1; index < points.length; index += 1) {
@@ -377,12 +372,11 @@ export default function BuilderCanvas({
     };
     for (const beam of beams) {
       if (beam.arrows === false || matchedDrawnBeamIds.has(beam.id) || !isBeamDrawn(beam, shown)) continue;
-      if (!showDirections && beam.id !== selectedBeamId) continue;
       add(`beam:${beam.id}`, measureBeam(components, beam).points, isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1, beam.color);
     }
     if (v2Drawing) {
       for (const { key, segment, route } of v2Legs) {
-        if (route.beam?.arrows === false || (!showDirections && !selectedSegments.has(segment))) continue;
+        if (route.beam?.arrows === false) continue;
         const fade = route.beam && isBeamFaded(route.beam, shown) ? FADED_BEAM_FACTOR : 1;
         add(`route:${key}`, [segment.fromMm, segment.toMm], fade, routeColor(route));
       }
@@ -391,14 +385,13 @@ export default function BuilderCanvas({
         const beam = route.beam;
         const reveal = !beam && (hoveredRouteId === route.id || hoveredRouteId === "*");
         if (beam ? beam.arrows === false || !isBeamDrawn(beam, shown) : !reveal) continue;
-        if (!showDirections && !reveal && beam?.id !== selectedBeamId) continue;
         const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
         route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], fade, routeColor(route)));
       }
     }
     if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), 1);
     return placeFloorArrows(legs);
-  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, v2Drawing, v2Legs, routeColor, showDirections, selectedBeamId, selectedSegments]);
+  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, v2Drawing, v2Legs, routeColor, targetLook]);
   // a sketched route already drawn as light needs no sketch: a lit laser's shown branches
   const sketchLegs = useMemo(() => {
     const lit = new Set(routes.map((route) => route.id));
@@ -590,7 +583,7 @@ export default function BuilderCanvas({
       })}
 
       {v2Drawing ? null : <TraceGuides trace={trace} beams={beams} components={components} blueprintInk={blueprintInk} />}
-      <PolarizationMarks trace={trace} beams={beams} components={components} isDrawn={isTracedBeamDrawn} only={showPolarization ? null : selectedSegments} marker={targetLook ? palette.marker : undefined} blueprintInk={blueprintInk} />
+      {targetLook ? null : <PolarizationMarks trace={trace} beams={beams} components={components} isDrawn={isTracedBeamDrawn} blueprintInk={blueprintInk} />}
       {v2Drawing ? sketchLegs.map(({ key, segment, route }) => <BeamPath
         key={`sketch-${key}`}
         points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]}

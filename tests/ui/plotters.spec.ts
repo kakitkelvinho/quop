@@ -8,11 +8,11 @@ import { expect, test } from "./checks";
 // Addresses have no leading slash so they stay under the base path.
 
 const plotters = [
-  { path: "plotters/csv-plotter/", status: ["Plotting 1024 rows from power15.csv."] },
-  { path: "plotters/generic-csv-plotter/", status: ["240 rows."] },
-  { path: "plotters/array-plotter/", status: ["7 points."] },
-  { path: "plotters/fits-plotter/", status: ["Range 3.270e+2 to 4.530e+2"] },
-  { path: "plotters/csv-fits-viewer/", status: ["1024 rows.", "Range 3.270e+2 to 4.530e+2"] },
+  { path: "plotters/csv-plotter/", status: ["1024 rows"] },
+  { path: "plotters/generic-csv-plotter/", status: ["240 rows"] },
+  { path: "plotters/array-plotter/", status: ["7 points"] },
+  { path: "plotters/fits-plotter/", status: ["Range 327 to 453"] },
+  { path: "plotters/csv-fits-viewer/", status: ["1024 rows", "Range 327 to 453"] },
 ];
 
 for (const plotter of plotters) {
@@ -36,14 +36,14 @@ for (const plotter of plotters) {
 
 test("the Time CSV Plotter plots an uploaded file", async ({ page }) => {
   await page.goto("plotters/csv-plotter/");
-  await expect(page.locator(".resultCard")).toContainText("power15.csv");
+  await expect(page.locator(".resultCard")).toContainText("1024 rows");
 
   await page
     .getByLabel("Choose a CSV, TSV or TXT file")
     .setInputFiles(path.join(__dirname, "fixtures", "five-rows.csv"));
 
   await expect(page.locator(".resultCard")).toHaveText(
-    "Plotting 5 rows from five-rows.csv. X-axis: time. Channels: ch1, ch2.",
+    "5 rows",
   );
   await expect(page.locator("canvas").first()).toBeVisible();
 });
@@ -93,7 +93,7 @@ for (const plotterPath of [
       }
       await expect(chart).toHaveClass(new RegExp(`interactiveChart--${style}`));
       for (const axis of ["x", "y"]) {
-        const target = chart.getByRole("button", { name: `Edit ${axis}-axis label`, exact: true });
+        const target = chart.getByRole("button", { name: axis === "y" ? /^(Edit|Add) y-axis label$/ : "Edit x-axis label", exact: true });
         const input = chart.getByRole("textbox", { name: `${axis}-axis label text`, exact: true });
         await target.click();
         await expect(input).toBeFocused();
@@ -113,7 +113,7 @@ for (const plotterPath of [
     await chart.getByRole("button", { name: "Edit x-axis label", exact: true }).click();
     await expect(chart.getByRole("textbox", { name: "x-axis label text", exact: true })).toBeFocused();
     await chart.getByRole("textbox", { name: "x-axis label text", exact: true }).press("Enter");
-    const yTarget = chart.getByRole("button", { name: "Edit y-axis label", exact: true });
+    const yTarget = chart.getByRole("button", { name: /^(Edit|Add) y-axis label$/, exact: true });
     await yTarget.focus();
     await page.keyboard.press("Enter");
     await expect(chart.getByRole("textbox", { name: "y-axis label text", exact: true })).toBeFocused();
@@ -138,7 +138,7 @@ test("typing in the CSV Plotter's contents keeps the column filter", async ({ pa
   await page
     .getByLabel("Choose a CSV, TSV or TXT file")
     .setInputFiles(path.join(__dirname, "fixtures", "many-columns.csv"));
-  await expect(page.locator(".resultCard")).toHaveText("5 rows.");
+  await expect(page.locator(".resultCard")).toHaveText("5 rows");
 
   const filter = page.getByLabel("Filter columns");
   await filter.fill("signal_1");
@@ -309,4 +309,58 @@ test("the generic CSV plotter's chart searches its features with ⌘K and restyl
   }, [(enlarged?.x ?? 0) + (enlarged?.width ?? 0), (enlarged?.y ?? 0)])).toBe("CANVAS");
   await chart.getByRole("button", { name: "Reset figure size" }).click();
   expect(Math.round((await stageBox())?.width ?? 0)).toBe(Math.round(before.width));
+});
+
+for (const plotterPath of ["plotters/fits-plotter/", "plotters/csv-fits-viewer/"]) {
+  test(`${plotterPath} keeps the colormap beside the scale in both views`, async ({ page }) => {
+    await page.goto(plotterPath);
+    const viewer = page.locator(".fitsImageFrame");
+    const scale = viewer.getByRole("group", { name: "Colorbar intensity scale" });
+    await expect(scale.locator(".fitsColorbar__label")).toHaveText(["453", "327"]);
+    await expect(page.locator(".resultCard", { hasText: "Range" })).toHaveText("Range 327 to 453");
+    await expect(viewer.getByText("51 × 51 px", { exact: true })).toHaveCount(0);
+    const select = scale.getByRole("combobox", { name: "Colormap", exact: true });
+    const bar = scale.locator(".fitsColorbar__scale");
+    const before = await bar.getAttribute("style");
+    await select.selectOption("viridis");
+    await expect(select).toHaveValue("viridis");
+    await expect(bar).not.toHaveAttribute("style", before!);
+    await viewer.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("combobox", { name: "Search chart features" }).fill("Surface view");
+    await page.keyboard.press("Enter");
+    await expect(viewer.locator(".fitsSurfaceHost")).toBeVisible();
+    const imageStops = await bar.getAttribute("style");
+    await select.selectOption("plasma");
+    await expect(select).toHaveValue("plasma");
+    await expect(bar).not.toHaveAttribute("style", imageStops!);
+    await page.setViewportSize({ width: 600, height: 900 });
+    await expect(select).toBeVisible();
+    const bounds = await select.boundingBox();
+    expect(bounds!.width).toBeLessThan(150);
+  });
+}
+
+test("CSV Plotter derives a single series y-label and keeps an edited label", async ({ page }) => {
+  await page.goto("plotters/generic-csv-plotter/");
+  const chart = page.locator(".interactiveChart");
+  await expect(chart.getByRole("button", { name: "Add y-axis label", exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "signal_b", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "signal_c", exact: true }).uncheck();
+  await expect(chart.locator(".interactiveChart__legendEntry")).toHaveCount(0);
+  const target = chart.getByRole("button", { name: "Edit y-axis label", exact: true });
+  await target.click();
+  const input = chart.getByRole("textbox", { name: "y-axis label text", exact: true });
+  await expect(input).toHaveValue("signal_a");
+  await input.press("Escape");
+  await page.getByRole("checkbox", { name: "signal_b", exact: true }).check();
+  await expect(chart.getByRole("button", { name: "Add y-axis label", exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "signal_b", exact: true }).uncheck();
+  await target.click();
+  await input.fill("Power (W)");
+  await input.press("Enter");
+  await page.getByRole("checkbox", { name: "signal_a", exact: true }).uncheck();
+  await expect(page.locator(".resultCard")).toHaveText("Pick a y column.");
+  await page.getByRole("checkbox", { name: "signal_b", exact: true }).check();
+  await target.click();
+  await expect(input).toHaveValue("Power (W)");
 });

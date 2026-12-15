@@ -168,6 +168,29 @@ describe("several spots on one card", () => {
     assert.deepEqual(reading.spots.map((spot) => [spot.name, spot.pathLengthMm]), [["pass 1", 100], ["pass 2", 1200]]);
   });
 
+  it("says which pass comes toward the viewer and which goes away", () => {
+    const trace = traceOf({
+      laserId: "laser",
+      segments: [
+        leg(0, 500, { path: ["laser"] }),
+        { ...leg(0, 500, { path: ["laser", "mirror"], startPathLengthMm: 800 }), fromMm: [500, 100, 0], toMm: [0, 100, 0], direction: [-1, 0, 0] },
+      ],
+    });
+    assert.deepEqual(readMonitor(trace, [100, 100, 0], [1, 0, 0]).spots.map((spot) => spot.towardViewer), [true, false]);
+    assert.deepEqual(readMonitor(trace, [100, 100, 0], [-1, 0, 0]).spots.map((spot) => spot.towardViewer), [false, true]);
+  });
+
+  it("draws the field on the card in its axes: vertical light stands up, circular light is round", () => {
+    const vertical = readMonitor(traceOf({ laserId: "laser", segments: [leg(0, 500, { field: [{ re: 0, im: 0 }, { re: 1, im: 0 }, { re: 0, im: 0 }] })] }), [100, 100, 0], [1, 0, 0]);
+    const linear = vertical.spots[0].polarizationOnCard!;
+    near(Math.abs(linear.major[0]), 0);
+    near(Math.abs(linear.major[1]), 1);
+    assert.deepEqual(linear.minor.map(Math.abs), [0, 0]);
+    const h = Math.SQRT1_2;
+    const circular = readMonitor(traceOf({ laserId: "laser", segments: [leg(0, 500, { field: [{ re: 0, im: 0 }, { re: h, im: 0 }, { re: 0, im: h }] })] }), [100, 100, 0], [1, 0, 0]).spots[0].polarizationOnCard!;
+    near(Math.hypot(...circular.major), Math.hypot(...circular.minor), 1e-6);
+  });
+
   it("never compares light from different lasers", () => {
     const trace = traceOf(
       { laserId: "a", segments: [leg(0, 500)] },

@@ -54,6 +54,7 @@ import {
   applySeriesStyles,
   figureData,
   figureOptions,
+  figurePresentation,
   type Bounds,
   type FigureState,
   type FigureTarget,
@@ -344,7 +345,7 @@ export type InteractiveScatterChartProps = {
   series: Series[];
   /** the axis labels it starts with; the toolbar can change them */
   xLabel: string;
-  yLabel: string;
+  yLabel?: string;
   /** omitted: no legend */
   legend?: LegendMarker;
   /** the title it starts with; omitted, none */
@@ -360,15 +361,16 @@ export type InteractiveScatterChartProps = {
 function InteractiveScatterChartInner({
   series,
   xLabel: initialXAxisLabel,
-  yLabel: initialYAxisLabel,
+  yLabel: yLabelOverride,
+  onYLabelChange: setYAxisLabel,
   legend,
   title: initialChartTitle = "",
   xFormat,
   pointSize: initialPointSize = 3,
   animate = true,
-}: InteractiveScatterChartProps) {
+}: InteractiveScatterChartProps & { onYLabelChange: (value: string | undefined) => void }) {
   const chartRef = useRef<ChartJS<"scatter"> | null>(null);
-  const [inlineEditing, setInlineEditing] = useState<{ kind: "x" | "y" | "title"; original: string; bounds: NonNullable<ReturnType<typeof axisLabelBounds>> } | null>(null);
+  const [inlineEditing, setInlineEditing] = useState<{ kind: "x" | "y" | "title"; original: string; yLabelOverride?: string; bounds: NonNullable<ReturnType<typeof axisLabelBounds>> } | null>(null);
   const [titleArea, setTitleArea] = useState<ReturnType<typeof chartTitleBounds>>(null);
   const tickTargetsRef = useRef<Partial<Record<"x" | "y", HTMLButtonElement | null>>>({});
   const panStartRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -469,13 +471,14 @@ function InteractiveScatterChartInner({
   function editAxisLabel(axis: "x" | "y") {
     // a blank label has no drawn bounds yet; once typing draws it, its own bounds take over
     const bounds = axisLabelAreas[axis] ?? BLANK_LABEL_BOUNDS[axis];
-    setInlineEditing({ kind: axis, original: axis === "x" ? xAxisLabel : yAxisLabel, bounds });
+    setInlineEditing({ kind: axis, original: axis === "x" ? xAxisLabel : yAxisLabel, yLabelOverride, bounds });
   }
   function editTitle() {
     setInlineEditing({ kind: "title", original: chartTitle, bounds: titleArea ?? { left: "25%", top: "4px", width: "50%", height: "28px" } });
   }
   const [xAxisLabel, setXAxisLabel] = useState(initialXAxisLabel);
-  const [yAxisLabel, setYAxisLabel] = useState(initialYAxisLabel);
+  const presentation = figurePresentation(styledSeries, yLabelOverride, legend);
+  const yAxisLabel = presentation.yLabel;
   const [axisLabelFontSize, setAxisLabelFontSize] = useState(14);
   // which series' legend entry is open for editing, and where each entry is on the plot
   const [editingSeries, setEditingSeries] = useState<number | null>(null);
@@ -957,7 +960,7 @@ function InteractiveScatterChartInner({
     xLabel: xAxisLabel,
     yLabel: yAxisLabel,
     axisLabelFontSize,
-    legend: legend ?? null,
+    legend: presentation.legend,
     legendFontSize,
     ...(gridlines === null ? {} : { gridlines }),
     xTicks: { multiplier: xTickMultiplier, decimalPlaces: xTickDecimalPlaces, fontSize: xTickFontSize },
@@ -983,7 +986,7 @@ function InteractiveScatterChartInner({
     { label: "Title", description: "Edit chart title in place", icon: <TitleIcon />, run: editTitle },
     { label: "Title font size", description: "Adjust the title's font size", icon: <TitleIcon />, active: titleControlsOpen, run: () => setTitleControlsOpen((current) => !current) },
     { label: "Axis labels", description: "Edit x and y labels and their font size", icon: <AxisLabelsIcon />, active: axisControlsOpen, run: () => setAxisControlsOpen((current) => !current) },
-    { label: "Legend", description: "Rename a series, pick its colour, show its dots or line", icon: <LegendIcon />, disabled: !legend, run: () => setEditingSeries(0) },
+    { label: "Legend", description: "Rename a series, pick its colour, show its dots or line", icon: <LegendIcon />, disabled: !presentation.legend, run: () => setEditingSeries(0) },
     { label: "Font", description: "Choose the chart font family", icon: <FontIcon />, active: fontControlsOpen, run: () => setFontControlsOpen((current) => !current) },
     { label: "Figure size", description: "Drag the corner, or use the arrow keys on it", icon: <ScrollIcon />, run: () => resizeHandleRef.current?.focus() },
     { label: "Reset figure size", description: "Back to the size the page gives it", icon: <FitFigureIcon />, disabled: !figureSize, run: () => setFigureSize(null) },
@@ -1065,7 +1068,7 @@ function InteractiveScatterChartInner({
             onChange={(value) => { if (inlineEditing.kind === "title") setChartTitle(value); else if (inlineEditing.kind === "x") setXAxisLabel(value); else setYAxisLabel(value); }}
             onFontSize={inlineEditing.kind === "title" ? setChartTitleFontSize : setAxisLabelFontSize}
             onFinish={() => setInlineEditing(null)}
-            onCancel={() => { if (inlineEditing.kind === "title") setChartTitle(inlineEditing.original); else if (inlineEditing.kind === "x") setXAxisLabel(inlineEditing.original); else setYAxisLabel(inlineEditing.original); setInlineEditing(null); }}
+            onCancel={() => { if (inlineEditing.kind === "title") setChartTitle(inlineEditing.original); else if (inlineEditing.kind === "x") setXAxisLabel(inlineEditing.original); else setYAxisLabel(inlineEditing.yLabelOverride); setInlineEditing(null); }}
           />
         ) : null}
         {legendBoxes.map((box, index) => styledSeries[index] ? (
@@ -1185,39 +1188,43 @@ function InteractiveScatterChartInner({
       </div>
 
       <div className="interactiveChart__footer">
-        <ChartFeatures features={features} />
-        <button
-          type="button"
-          className={`interactiveChart__featuresButton${pointSizeControlsOpen ? " is-open" : ""}`}
-          aria-label="Points"
-          title="Dots and line"
-          aria-expanded={pointSizeControlsOpen}
-          onClick={() => setPointSizeControlsOpen((current) => !current)}
-        >
-          <SignIcon><JoinDotsIcon /></SignIcon>
-        </button>
-        <QuickChartButtons zoomOut={() => zoomBoth(1.25)} zoomIn={() => zoomBoth(0.8)} resetZoom={resetZoom} />
-        {figureSize ? (
+        <div className="interactiveChart__footerStart">
+          <QuickChartButtons zoomOut={() => zoomBoth(1.25)} zoomIn={() => zoomBoth(0.8)} resetZoom={resetZoom} />
           <button
             type="button"
-            className="interactiveChart__featuresButton"
-            aria-label="Reset figure size"
-            title="Back to the page's size"
-            onClick={() => setFigureSize(null)}
+            className={`interactiveChart__iconButton${pointSizeControlsOpen ? " is-open" : ""}`}
+            aria-label="Points"
+            title="Dots and line"
+            aria-expanded={pointSizeControlsOpen}
+            onClick={() => setPointSizeControlsOpen((current) => !current)}
           >
-            <SignIcon><FitFigureIcon /></SignIcon>
+            <SignIcon><JoinDotsIcon /></SignIcon>
           </button>
-        ) : null}
-        <button
-          type="button"
-          className={`interactiveChart__featuresButton interactiveChart__saveButton${saveControlsOpen ? " is-open" : ""}`}
-          aria-label="Save figure"
-          title="Save as PNG, SVG or PDF"
-          aria-expanded={saveControlsOpen}
-          onClick={() => setSaveControlsOpen((current) => !current)}
-        >
-          <SignIcon><SaveIcon /></SignIcon>
-        </button>
+        </div>
+        <ChartFeatures features={features} />
+        <div className="interactiveChart__footerEnd">
+          {figureSize ? (
+            <button
+              type="button"
+              className="interactiveChart__iconButton"
+              aria-label="Reset figure size"
+              title="Back to the page's size"
+              onClick={() => setFigureSize(null)}
+            >
+              <SignIcon><FitFigureIcon /></SignIcon>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={`interactiveChart__iconButton${saveControlsOpen ? " is-open" : ""}`}
+            aria-label="Save figure"
+            title="Save as PNG, SVG or PDF"
+            aria-expanded={saveControlsOpen}
+            onClick={() => setSaveControlsOpen((current) => !current)}
+          >
+            <SignIcon><SaveIcon /></SignIcon>
+          </button>
+        </div>
       </div>
 
       {pointSizeControlsOpen ? (
@@ -1462,6 +1469,8 @@ function InteractiveScatterChartInner({
 
 export default function InteractiveScatterChart(props: InteractiveScatterChartProps) {
   const chartKey = useMemo(() => buildDataSignature(props.series), [props.series]);
+  // Data changes reset zoom and series controls, while an authored label survives.
+  const [yLabel, setYLabel] = useState(props.yLabel);
 
-  return <InteractiveScatterChartInner key={chartKey} {...props} />;
+  return <InteractiveScatterChartInner key={chartKey} {...props} yLabel={yLabel} onYLabelChange={setYLabel} />;
 }

@@ -35,9 +35,6 @@ export default function FitsPlotter() {
         </>
       }
     >
-      <div>
-        <h2>{summary?.kind === "series" ? "Trace" : "Image"}</h2>
-      </div>
       <FitsView source={source} surfaceClassName="visualizerChartSurface" emptyText="No file." />
     </PlotterShell>
   );
