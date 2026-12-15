@@ -1185,39 +1185,43 @@ function InteractiveScatterChartInner({
       </div>
 
       <div className="interactiveChart__footer">
-        <ChartFeatures features={features} />
-        <button
-          type="button"
-          className={`interactiveChart__featuresButton${pointSizeControlsOpen ? " is-open" : ""}`}
-          aria-label="Points"
-          title="Dots and line"
-          aria-expanded={pointSizeControlsOpen}
-          onClick={() => setPointSizeControlsOpen((current) => !current)}
-        >
-          <SignIcon><JoinDotsIcon /></SignIcon>
-        </button>
-        <QuickChartButtons zoomOut={() => zoomBoth(1.25)} zoomIn={() => zoomBoth(0.8)} resetZoom={resetZoom} />
-        {figureSize ? (
+        <div className="interactiveChart__footerStart">
+          <QuickChartButtons zoomOut={() => zoomBoth(1.25)} zoomIn={() => zoomBoth(0.8)} resetZoom={resetZoom} />
           <button
             type="button"
-            className="interactiveChart__featuresButton"
-            aria-label="Reset figure size"
-            title="Back to the page's size"
-            onClick={() => setFigureSize(null)}
+            className={`interactiveChart__iconButton${pointSizeControlsOpen ? " is-open" : ""}`}
+            aria-label="Points"
+            title="Dots and line"
+            aria-expanded={pointSizeControlsOpen}
+            onClick={() => setPointSizeControlsOpen((current) => !current)}
           >
-            <SignIcon><FitFigureIcon /></SignIcon>
+            <SignIcon><JoinDotsIcon /></SignIcon>
           </button>
-        ) : null}
-        <button
-          type="button"
-          className={`interactiveChart__featuresButton interactiveChart__saveButton${saveControlsOpen ? " is-open" : ""}`}
-          aria-label="Save figure"
-          title="Save as PNG, SVG or PDF"
-          aria-expanded={saveControlsOpen}
-          onClick={() => setSaveControlsOpen((current) => !current)}
-        >
-          <SignIcon><SaveIcon /></SignIcon>
-        </button>
+        </div>
+        <ChartFeatures features={features} />
+        <div className="interactiveChart__footerEnd">
+          {figureSize ? (
+            <button
+              type="button"
+              className="interactiveChart__iconButton"
+              aria-label="Reset figure size"
+              title="Back to the page's size"
+              onClick={() => setFigureSize(null)}
+            >
+              <SignIcon><FitFigureIcon /></SignIcon>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={`interactiveChart__iconButton${saveControlsOpen ? " is-open" : ""}`}
+            aria-label="Save figure"
+            title="Save as PNG, SVG or PDF"
+            aria-expanded={saveControlsOpen}
+            onClick={() => setSaveControlsOpen((current) => !current)}
+          >
+            <SignIcon><SaveIcon /></SignIcon>
+          </button>
+        </div>
       </div>
 
       {pointSizeControlsOpen ? (

@@ -248,6 +248,12 @@ test.describe("on a phone", () => {
     if (!features || !join) throw new Error("Footer buttons have no bounds");
     expect(Math.abs(features.y + features.height / 2 - (join.y + join.height / 2))).toBeLessThan(4);
     expect(join.height).toBeGreaterThanOrEqual(44);
+    // the tools, Search and Save all fit across the card
+    expect(await footer.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    const save = await footer.getByRole("button", { name: "Save figure", exact: true }).boundingBox();
+    const footerBox = await footer.boundingBox();
+    if (!save || !footerBox) throw new Error("Footer has no bounds");
+    expect(save.x + save.width).toBeGreaterThan(footerBox.x + footerBox.width - 8);
   });
 });
 
