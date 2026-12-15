@@ -33,7 +33,7 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 A JSON object with these keys:
 
 - `schemaVersion`: always 1. Files without it are read as schema version 1.
-- `version`: always 28. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
+- `version`: always 29. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
 - `components`: the parts on the table. Required.
 - `beams`: saved Beam paths and branch appearance, in order; use `[]` if no paths need labels or colours. If two aimed Components send light to one Mirror, the first path chooses its incoming direction. Light is traced from laser sources through Component surfaces.
 - `connections`: fibres and cables between parts; `[]` when there are none.
@@ -73,6 +73,8 @@ Some types read fields of their own; leave them out to take the default:
 - `beamWavelengthNm` (`laser-source` only): nm, the laser's wavelength in vacuum, 200–5000; default 780. It sets how fast the beam spreads. It does not change the beam's drawn colour.
 - `beamM2` (`laser-source` only): the laser's beam quality M², 1–10; default 1, a perfect Gaussian.
 - `beamWaistOffsetMm` (`laser-source` only): mm from the laser's output face to its beam's waist, -5000–5000; default 0, the waist at the face. Positive puts the waist downstream, so the beam leaves converging; negative puts it inside the laser, so the beam leaves diverging.
+- `on` (`laser-source` only): `false` switches the laser off, like a closed shutter: none of its light is traced or drawn, and Monitors read nothing from it. Leave it out for on.
+- `powerMw` (`laser-source` only): mW, the laser's output power, 0.001–100000. Leave it out when unknown; powers along the light are then shares of this laser's output.
 - `objectiveLength` (`objective` only): mm from the back of its thread to its nose, 30–130; default 54. Only the barrel stretches.
 - `opacity` (`sample` only): 0.1–1; default 0.8.
 - `host` (`particle` only): the id of the `paul-trap` or `cavity` it sits in. It is then drawn at its host's centre, whatever its own position says, and moves with it.
@@ -154,7 +156,7 @@ Each type below gives its id, what it is, and the heights it can take: a height 
 
 ### Source
 
-- `laser-source`: Laser source. Height 20–300 mm, default 100. Its own fields: `polarizationAngleDeg`, `laserLength`, `beamWaistMm`, `beamWavelengthNm`, `beamM2`, `beamWaistOffsetMm`, `lightColor`, `internalPathMm`.
+- `laser-source`: Laser source. Height 20–300 mm, default 100. Its own fields: `polarizationAngleDeg`, `laserLength`, `beamWaistMm`, `beamWavelengthNm`, `beamM2`, `beamWaistOffsetMm`, `on`, `powerMw`, `lightColor`, `internalPathMm`.
 - `fiber-collimator`: Fibre collimator. Height 20–300 mm, default 100. Its own fields: `mountStage`.
 
 ### Steering
@@ -208,7 +210,7 @@ A laser fires along +x into a mirror, which turns the beam toward −z, through 
 
 ```json
 {
-  "version": 28,
+  "version": 29,
   "components": [
     { "id": "laser", "type": "laser-source", "position": [-300, 100, 0], "orientation": [0, 0, 0, 1], "label": "780 nm" },
     { "id": "m1", "type": "mirror-mount", "position": [0, 100, 0], "orientation": [0, 0.9238795325112867, 0, 0.38268343236508984], "aim": "lens", "color": "#8b1e3f", "label": "M1" },
@@ -233,7 +235,7 @@ For an electronics chain, place a mixer and a scope as symbol blocks, then conne
 
 ```json
 {
-  "version": 28,
+  "version": 29,
   "components": [
     { "id": "mixer", "type": "block", "symbol": "mixer", "position": [0, 15, 0], "yaw": 0 },
     { "id": "scope", "type": "block", "symbol": "scope", "position": [250, 60, 0], "yaw": 0 }

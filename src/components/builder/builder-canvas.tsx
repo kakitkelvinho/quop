@@ -1587,7 +1587,8 @@ export default function BuilderCanvas({
   const shown = useMemo(() => visibility({ components, frames, groups }), [components, frames, groups]);
   const isTracedBeamDrawn = useCallback((beam: Beam) => isBeamDrawn(beam, shown), [shown]);
   const routes = useMemo(() => traceRoutes(trace, beams), [trace, beams]);
-  const matchedDrawnBeamIds = useMemo(() => new Set(routes.flatMap((route) => route.beam ? [route.beam.id] : [])), [routes]);
+  // a dark Beam (its laser is off) is drawn neither as light nor by hand
+  const matchedDrawnBeamIds = useMemo(() => new Set([...routes.flatMap((route) => route.beam ? [route.beam.id] : []), ...trace.darkBeamIds ?? []]), [routes, trace]);
   // one list for every drawn Beam, so light running back along another Beam's line steps aside from its arrow too
   const floorArrows = useMemo(() => {
     const legs: (FloorLeg & { key: string; fade: number; color?: string })[] = [];

@@ -43,6 +43,7 @@ const FIXTURES = [
   "setup-v26.json",
   "setup-v27.json",
   "setup-v28.json",
+  "setup-v29.json",
 ];
 
 /** Older files name beam cubes these ways; they open as beam cubes. */
@@ -164,6 +165,30 @@ describe("setup-v28.json, the first version with the Monitor", () => {
     assert.ok(setup);
     assert.equal(setup.components.some(({ type }) => type === "monitor"), false);
     assert.equal(setup.components.length, saved.components.length - 3);
+  });
+});
+
+describe("setup-v29.json, the first version with a laser's on/off and power", () => {
+  it("keeps one laser's power and the other laser off", () => {
+    const lasers = open("setup-v29.json").components.filter(({ type }) => type === "laser-source");
+    assert.deepEqual(lasers.map(({ id, on, powerMw }) => [id, on, powerMw]), [
+      ["laser", undefined, 35],
+      ["laser-high", false, undefined],
+    ]);
+  });
+
+  it("opens every laser on, with no power, from a file before version 29", () => {
+    const setup = parseScene({ ...readSaved("setup-v29.json"), version: 28 });
+    assert.ok(setup);
+    const lasers = setup.components.filter(({ type }) => type === "laser-source");
+    assert.deepEqual(lasers.map(({ on, powerMw }) => [on, powerMw]), [[undefined, undefined], [undefined, undefined]]);
+  });
+
+  it("saves an off laser as `on: false`, and an on laser with no `on`", () => {
+    const saved = JSON.parse(serializeScene(open("setup-v29.json"))) as { components: Record<string, unknown>[] };
+    const [on, off] = saved.components.filter(({ type }) => type === "laser-source");
+    assert.equal("on" in on, false);
+    assert.equal(off.on, false);
   });
 });
 

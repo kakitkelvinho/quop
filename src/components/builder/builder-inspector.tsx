@@ -43,6 +43,7 @@ import {
   BEAM_WAIST_RANGE_MM,
   BEAM_WAVELENGTH_RANGE_NM,
   INTERNAL_PATH_RANGE_MM,
+  LASER_POWER_RANGE_MW,
   PERISCOPE_RISE_RANGE_MM,
   PERISCOPE_TURN_RANGE_DEG,
   periscopeHeightGapMm,
@@ -962,6 +963,25 @@ export function ComponentInspector({
       ) : null}
       {component.type === "laser-source" ? (
         <InspectorSection title="Beam">
+          <div className="builderChoice" role="group" aria-label="Laser">
+            <button type="button" className="builderButton" aria-pressed={component.on !== false} onClick={() => onUpdate({ on: undefined })}>
+              On
+            </button>
+            <button type="button" className="builderButton" aria-pressed={component.on === false} onClick={() => onUpdate({ on: false })}>
+              Off
+            </button>
+          </div>
+          <NumberField
+            label="Power"
+            unit="mW"
+            step={1}
+            min={LASER_POWER_RANGE_MW[0]}
+            max={LASER_POWER_RANGE_MW[1]}
+            placeholder="unknown"
+            value={component.powerMw}
+            onChange={(next) => onUpdate({ powerMw: clamp(next, LASER_POWER_RANGE_MW) })}
+            onClear={() => onUpdate({ powerMw: undefined })}
+          />
           <SliderField
             label="Linear polarization"
             value={fieldValue(component, "polarizationAngleDeg")}
