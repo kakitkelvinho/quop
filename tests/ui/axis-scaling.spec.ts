@@ -11,6 +11,26 @@ test("tick scaling, panning and searchable features work together", async ({ pag
   await xTicks.click();
   const xEditor = chart.getByRole("dialog", { name: "x-axis scale", exact: true });
   await expect(xEditor.getByLabel("x-axis scale exponent")).toBeFocused();
+
+  // it opens clear of the grip that sizes the tick text, and can be dragged by its heading
+  const grip = chart.getByRole("button", { name: "Resize x tick text" });
+  await expect(grip).toBeVisible();
+  const gripBox = await grip.boundingBox();
+  const before = await xEditor.boundingBox();
+  if (!gripBox || !before) throw new Error("No grip or editor");
+  expect(before.y + before.height).toBeLessThanOrEqual(gripBox.y);
+  const heading = xEditor.getByText("x-axis scale", { exact: true });
+  const handle = await heading.boundingBox();
+  if (!handle) throw new Error("No heading");
+  await page.mouse.move(handle.x + 10, handle.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(handle.x - 50, handle.y - 25, { steps: 4 });
+  await page.mouse.up();
+  const after = await xEditor.boundingBox();
+  if (!after) throw new Error("Editor gone");
+  expect(Math.round(before.x - after.x)).toBe(60);
+  expect(Math.round(before.y - after.y)).toBe(30);
+  await expect(xEditor).toBeVisible();
   await xEditor.getByRole("button", { name: "Use exponent 3", exact: true }).click();
   await expect(xEditor.getByLabel("x-axis scale preview")).toHaveText("2500 → 2.5 ×103");
   await page.keyboard.press("Escape");
@@ -38,7 +58,7 @@ test("tick scaling, panning and searchable features work together", async ({ pag
   await page.mouse.up();
   await expect(chart.getByRole("dialog", { name: "x-axis scale", exact: true })).not.toBeVisible();
 
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
   const features = page.getByRole("dialog", { name: "Chart features", exact: true });
   const search = features.getByRole("combobox", { name: "Search chart features" });
   await expect(search).toBeFocused();
@@ -47,7 +67,7 @@ test("tick scaling, panning and searchable features work together", async ({ pag
   await search.fill("svg");
   await search.press("Enter");
   await expect(features).not.toBeVisible();
-  await expect(chart.getByRole("button", { name: "Features", exact: true })).toBeFocused();
+  await expect(chart.getByRole("button", { name: "Search", exact: true })).toBeFocused();
   const save = chart.getByRole("group", { name: "Save", exact: true });
   await save.getByRole("radio", { name: "SVG", exact: true }).check();
   await expect(save.getByRole("checkbox", { name: "High quality" })).toHaveCount(0);
@@ -60,7 +80,7 @@ test("tick scaling, panning and searchable features work together", async ({ pag
   expect(svg).toContain("×10");
   expect(svg).toContain("−6");
 
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
   await search.fill("Chart.js style");
   await search.press("Enter");
   await expect(chart).toHaveClass(/interactiveChart--chartjs/);
@@ -78,7 +98,7 @@ test("clock axes keep time-of-day ticks", async ({ page }) => {
   await page.getByLabel("Choose a CSV, TSV or TXT file").setInputFiles({ name: "clock.csv", mimeType: "text/csv", buffer: Buffer.from("clock,signal\n11:00:00,1\n11:00:10,2\n11:00:20,3\n") });
   const chart = page.locator(".interactiveChart");
   await expect(chart.getByRole("button", { name: "Edit x-axis scale", exact: true })).toHaveCount(0);
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: "x-axis scale" })).toBeDisabled();
 });
 
@@ -140,7 +160,7 @@ test("axis scaling and feature search previews", async ({ page }) => {
   await chart.getByRole("dialog", { name: "y-axis scale" }).getByRole("button", { name: "Use exponent -6", exact: true }).click();
   await expect(chart).toHaveScreenshot("axis-scaling-y.png", { maxDiffPixelRatio: 0.01 });
   await page.keyboard.press("Escape");
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
   const features = page.getByRole("dialog", { name: "Chart features" });
   await features.getByRole("combobox", { name: "Search chart features" }).fill("scale");
   await expect(features).toHaveScreenshot("chart-features.png");
@@ -150,19 +170,20 @@ test("feature toggles keep their names and show their state as pressed", async (
   await page.goto("plotters/array-plotter/");
   const chart = page.locator(".interactiveChart");
   const features = page.getByRole("dialog", { name: "Chart features", exact: true });
-  const joinPoints = features.getByRole("button", { name: "Join points" });
+  // Points and lines is pressed while its panel is open
+  const pointsAndLines = features.getByRole("button", { name: "Points and lines" });
   const scrollZoom = features.getByRole("button", { name: "Scroll zoom" });
 
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
-  await expect(joinPoints).toHaveAttribute("aria-pressed", "true");
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(pointsAndLines).toHaveAttribute("aria-pressed", "false");
   await expect(scrollZoom).toHaveAttribute("aria-pressed", "false");
-  await joinPoints.click();
+  await pointsAndLines.click();
 
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
-  await expect(joinPoints).toHaveAttribute("aria-pressed", "false");
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(pointsAndLines).toHaveAttribute("aria-pressed", "true");
   await scrollZoom.click();
 
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
   await expect(scrollZoom).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -182,35 +203,7 @@ test("a blank axis label comes back through Add y label", async ({ page }) => {
   await expect(chart.getByRole("button", { name: "Add y-axis label", exact: true })).toHaveCount(0);
 });
 
-test("one Text panel sets the chart's font sizes", async ({ page }) => {
-  await page.goto("plotters/array-plotter/");
-  const chart = page.locator(".interactiveChart");
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
-  await page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: "Text" }).click();
-  const text = chart.getByRole("group", { name: "Text", exact: true });
-  await expect(text.getByLabel("Title font size")).toBeVisible();
-  await expect(text.getByLabel("Axis label font size")).toBeVisible();
-  await expect(text.getByLabel("Legend font size")).toBeVisible();
-  await expect(text.getByRole("combobox")).toBeVisible();
-  const xTicks = chart.getByRole("button", { name: "Edit x-axis scale", exact: true });
-  const before = await xTicks.boundingBox();
-  await text.getByLabel("X tick font size").fill("24");
-  await expect.poll(async () => (await xTicks.boundingBox())?.height).toBeGreaterThan(before?.height ?? 0);
-});
-
-test("gesture hints open from the Features menu", async ({ page }) => {
-  await page.goto("plotters/array-plotter/");
-  const chart = page.locator(".interactiveChart");
-  await expect(chart.getByRole("button", { name: "How to use the plot" })).toHaveCount(0);
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
-  await page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: "Gestures" }).click();
-  const hints = chart.getByRole("note", { name: "Gestures" });
-  await expect(hints).toContainText("Shift + drag");
-  await page.keyboard.press("Escape");
-  await expect(hints).toHaveCount(0);
-});
-
-test("quick buttons zoom the line chart and join its points", async ({ page }) => {
+test("quick buttons zoom the line chart", async ({ page }) => {
   await page.goto("plotters/array-plotter/");
   const chart = page.locator(".interactiveChart");
   const quick = chart.getByRole("group", { name: "Quick chart tools" });
@@ -228,20 +221,12 @@ test("quick buttons zoom the line chart and join its points", async ({ page }) =
   expect(await settled()).not.toBe(zoomedIn);
   await quick.getByRole("button", { name: "Reset zoom", exact: true }).click();
   expect(await settled()).toBe(full);
-
-  const join = quick.getByRole("button", { name: "Join points", exact: true });
-  await expect(join).toHaveAttribute("aria-pressed", "true");
-  await join.click();
-  await expect(join).toHaveAttribute("aria-pressed", "false");
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: "Join points" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("quick buttons zoom the FITS image", async ({ page }) => {
   await page.goto("plotters/fits-plotter/");
   const frame = page.locator(".fitsImageFrame");
   const quick = frame.getByRole("group", { name: "Quick chart tools" });
-  await expect(quick.getByRole("button", { name: "Join points" })).toHaveCount(0);
   const ticks = frame.locator(".fitsImageTick--x");
   await expect(ticks.first()).toBeVisible();
   await page.waitForTimeout(500);
@@ -258,8 +243,8 @@ test.describe("on a phone", () => {
   test("the chart footer fits one line", async ({ page }) => {
     await page.goto("plotters/array-plotter/");
     const footer = page.locator(".interactiveChart__footer");
-    const features = await footer.getByRole("button", { name: "Features", exact: true }).boundingBox();
-    const join = await footer.getByRole("button", { name: "Join points", exact: true }).boundingBox();
+    const features = await footer.getByRole("button", { name: "Search", exact: true }).boundingBox();
+    const join = await footer.getByRole("button", { name: "Points", exact: true }).boundingBox();
     if (!features || !join) throw new Error("Footer buttons have no bounds");
     expect(Math.abs(features.y + features.height / 2 - (join.y + join.height / 2))).toBeLessThan(4);
     expect(join.height).toBeGreaterThanOrEqual(44);
