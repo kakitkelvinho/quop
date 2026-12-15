@@ -10,6 +10,7 @@
 // a new saved field won't typecheck there until the brief has a line for it.
 // A component's optional fields have theirs in COMPONENT_FIELDS.
 
+import { BEAM_SIZE_RANGE, DEFAULT_BEAM_SIZE } from "./beam-drawing.ts";
 import type { GaussianLaser } from "./gaussian-beam.ts";
 import { CURRENT_SCHEMA_VERSION, migrateSceneSchema } from "./scene-schema.ts";
 
@@ -347,7 +348,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 29 as const;
+export const SCENE_VERSION = 30 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -366,6 +367,11 @@ export type BuilderSceneData = {
    * stored only when it isn't 1, missing in setups from before version 11
    */
   labelScale?: number;
+  /**
+   * how many times its real radius traced light is drawn (#463), within BEAM_SIZE_RANGE;
+   * stored only when it isn't DEFAULT_BEAM_SIZE, missing in setups from before version 30
+   */
+  beamSize?: number;
 };
 
 export type BuilderSceneFile = BuilderSceneData & { schemaVersion: number };
@@ -2499,6 +2505,7 @@ export function labelText(raw: unknown): string | undefined {
  * Version 27 adds the one-part periscope, with its rise and turn; older files have none.
  * Version 28 adds the Monitor, which has no fields of its own; older files have none.
  * Version 29 adds a laser's `on` and `powerMw`; older lasers open on, with no power set.
+ * Version 30 adds the Setup's `beamSize`; older files draw traced light at the default, ×4.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 
@@ -2551,6 +2558,7 @@ export function parseScene(value: unknown): BuilderSceneData | null {
     : [];
 
   const labelScale = parseLabelScale(raw.labelScale);
+  const beamSize = version >= 30 ? parseBeamSize(raw.beamSize) : undefined;
 
   const scene = settleStageMounts(null, settleHosts({
       version: SCENE_VERSION,
@@ -2560,6 +2568,7 @@ export function parseScene(value: unknown): BuilderSceneData | null {
       frames,
       groups,
       ...(labelScale !== undefined ? { labelScale } : {}),
+      ...(beamSize !== undefined ? { beamSize } : {}),
     }));
   if (version >= 19) return scene;
   if (version === 18) {
@@ -2628,6 +2637,14 @@ export function parseLabelScale(raw: unknown): number | undefined {
   if (value === undefined) return undefined;
   const held = clamp(value, LABEL_SCALE_RANGE);
   return held === 1 ? undefined : held;
+}
+
+/** A Beam size held to BEAM_SIZE_RANGE; undefined for a missing one or the default. */
+export function parseBeamSize(raw: unknown): number | undefined {
+  const value = finiteNumber(raw);
+  if (value === undefined) return undefined;
+  const held = clamp(value, BEAM_SIZE_RANGE);
+  return held === DEFAULT_BEAM_SIZE ? undefined : held;
 }
 
 /**
