@@ -59,7 +59,7 @@ for (const theme of ["station", "blueprint"]) {
 
     test("where two arms meet, reads both with Δ and overlap", async ({ page }) => {
       const view = await openMonitor(page, MACH_ZEHNDER, theme);
-      await expect(view.locator("summary")).toHaveText([/^via M1 · 25\.0%/, /^via M2 · 25\.0%/]);
+      await expect(view.locator("summary")).toHaveText([/^⊙ via M1 · 25\.0%/, /^⊙ via M2 · 25\.0%/]);
       await expect(view.getByText("via M1 ↔ via M2: Δ path 0 mm · Δ t 0 ps · overlap 100%")).toBeVisible();
     });
   });

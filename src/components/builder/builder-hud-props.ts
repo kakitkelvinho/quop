@@ -53,10 +53,6 @@ export type BuilderHudProps = {
   showGrid: boolean;
   showPosts: boolean;
   showMonitors: boolean;
-  /** direction arrows on all light, not only the selected Beam or branch */
-  showDirections: boolean;
-  /** polarization marks on all light, not only the selected Beam or branch */
-  showPolarization: boolean;
   lighting: Lighting;
   /** the setup's label size, 1 being the standard */
   labelScale: number;
@@ -103,6 +99,9 @@ export type BuilderHudProps = {
   onPinRoute: (route: LightRoute) => void;
   onUnpinRoute: (id: string) => void;
   onHoverRoute: (id: string | null) => void;
+  /** a laser's row in the v2 Light panel is under the pointer or focused */
+  onHoverLaser: (id: string | null) => void;
+  onToggleLaser: (id: string) => void;
   onToggleAddStops: () => void;
   onUpdateBeam: (id: string, patch: Partial<Omit<Beam, "id">>, record?: boolean) => void;
   /** snapshot the scene before a run of unrecorded edits (a slider drag) */
@@ -164,8 +163,6 @@ export type BuilderHudProps = {
   onToggleGrid: () => void;
   onTogglePosts: () => void;
   onToggleMonitors: () => void;
-  onToggleDirections: () => void;
-  onTogglePolarization: () => void;
   onLightingChange: (patch: Partial<Lighting>) => void;
   /** unrecorded: a drag is made one undo step by onCheckpoint at its start */
   onLabelScaleChange: (scale: number) => void;
