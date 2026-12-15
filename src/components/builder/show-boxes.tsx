@@ -11,6 +11,8 @@ export type BoxSlider = {
   value: number;
   onBegin?: () => void;
   onChange: (value: number) => void;
+  /** the readout; missing means a percentage */
+  display?: (value: number) => string;
 };
 
 export type ShowBox = {
@@ -41,7 +43,7 @@ function BoxSliderPop({ slider, id }: { slider: BoxSlider; id: string }) {
   const end = () => {
     editing.current = false;
   };
-  const { label, range, step = 0.05, value, onBegin, onChange } = slider;
+  const { label, range, step = 0.05, value, onBegin, onChange, display = percent } = slider;
   return (
     <div className="builderIsland showBoxes__pop" id={id}>
       <input
@@ -66,7 +68,7 @@ function BoxSliderPop({ slider, id }: { slider: BoxSlider; id: string }) {
           if (SLIDER_KEYS.has(event.key)) event.stopPropagation();
         }}
       />
-      <span className="builderReadout">{percent(value)}</span>
+      <span className="builderReadout">{display(value)}</span>
     </div>
   );
 }

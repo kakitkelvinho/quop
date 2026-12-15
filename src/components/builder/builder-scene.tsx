@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_BEAM_SIZE } from "@/components/builder/beam-drawing";
 import type { ThreeEvent } from "@react-three/fiber";
 import { isTypingTarget } from "@/components/builder/typing-target";
 import { connectionRouteOffset } from "@/components/builder/connection-geometry";
@@ -416,6 +417,8 @@ export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
   const [arrival] = useState(arrive);
   const api = useBuilderScene(arrival.open);
+  // Beam drawing v2 (#463) is built behind `?beams=2` until it becomes the default
+  const [beamsV2] = useState(() => new URLSearchParams(window.location.search).get("beams") === "2");
   const palette = useScenePalette();
   const { scene } = api;
   const [openingScene] = useState(scene);
@@ -2207,6 +2210,8 @@ export default function BuilderScene() {
           showGrid={showGrid}
           showPosts={showPosts}
           showMonitors={showMonitors}
+          beamsV2={beamsV2}
+          beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
           view={view}
           fitToken={fitToken}
           dragging={dragging}
@@ -2398,6 +2403,9 @@ export default function BuilderScene() {
         onToggleMonitors={() => setShowMonitors((current) => !current)}
         onLightingChange={(patch) => setLighting((current) => ({ ...current, ...patch }))}
         onLabelScaleChange={(scale) => api.setLabelScale(scale, false)}
+        beamsV2={beamsV2}
+        beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
+        onBeamSizeChange={(size) => api.setBeamSize(size, false)}
         onViewChange={(next) => {
           // pressing the view you are already on still snaps back from an orbit
           setView(next);

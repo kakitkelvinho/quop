@@ -45,6 +45,7 @@ import {
 } from "./types.ts";
 import { fromYawDeg } from "./quaternion.ts";
 import { CURRENT_SCHEMA_VERSION } from "./scene-schema.ts";
+import { BEAM_SIZE_RANGE, DEFAULT_BEAM_SIZE } from "./beam-drawing.ts";
 
 /** One line per field. */
 type FieldDocs<T> = { [K in keyof T]-?: { text: string } };
@@ -66,6 +67,9 @@ const FILE_FIELDS: FieldDocs<BuilderSceneFile> = {
   },
   labelScale: {
     text: `how large the labels on parts, connections and frames are drawn, ${range(LABEL_SCALE_RANGE)} times their standard size; leave it out for the standard size, 1.`,
+  },
+  beamSize: {
+    text: `how many times its real 1/e² radius traced light is drawn, ${range(BEAM_SIZE_RANGE)}; leave it out for the default, ${DEFAULT_BEAM_SIZE}. It changes only the drawing: read real sizes on a Monitor.`,
   },
 };
 

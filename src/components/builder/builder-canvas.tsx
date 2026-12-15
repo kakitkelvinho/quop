@@ -44,6 +44,8 @@ import {
   SRGBColorSpace,
   ShaderMaterial,
   TOUCH,
+  DoubleSide,
+  LatheGeometry,
   Vector2,
   Vector3,
 } from "three";
@@ -60,6 +62,7 @@ import { ComponentMesh } from "@/components/builder/component-models";
 import type { TraceResult } from "@/components/builder/trace-scene";
 import { traceRoutes, tracedDistanceLegs } from "@/components/builder/trace-routes";
 import { traceGuideGeometry } from "@/components/builder/trace-guide";
+import { HALO_MARGIN_MM, SELECTED_HALO_MARGIN_MM, powerOpacity, powerShares, tubeRings, type TubeRing } from "@/components/builder/beam-drawing";
 import { polarizationMarkGeometry } from "@/components/builder/polarization-marks";
 import { beamForTracePath } from "@/components/builder/beam-branches";
 import { leavesFromStub } from "@/components/builder/connection-jacks";
@@ -1198,6 +1201,76 @@ const BeamPath = memo(function BeamPath({
 }, sameBeamPath);
 
 /**
+ * One leg of traced light under Beam drawing v2 (#463): a tube whose radius
+ * follows the beam's along the leg (a hyperboloid through a focus), in a
+ * halo reaching a fixed margin past it, at the opacity its power earns.
+ */
+const TracedTube = memo(function TracedTube({
+  fromMm,
+  toMm,
+  rings,
+  color,
+  opacity,
+  selected,
+  core: coreWanted,
+  ghost,
+  labelsAvoid,
+}: {
+  fromMm: Vec3;
+  toMm: Vec3;
+  rings: TubeRing[];
+  color: string;
+  opacity: number;
+  selected: boolean;
+  core: boolean;
+  ghost: boolean;
+  labelsAvoid: boolean;
+}) {
+  const points = useMemo(() => [new Vector3(...fromMm), new Vector3(...toMm)], [fromMm, toMm]);
+  useLabelObstaclePath(labelsAvoid && !ghost ? points : null);
+  const core = coreWanted && !ghost;
+  const alpha = ghost ? GHOST_OPACITY : opacity;
+  const haloAlpha = selected && !ghost ? Math.max(alpha, SELECTED_HALO_FLOOR) : alpha;
+  const margin = selected ? SELECTED_HALO_MARGIN_MM : HALO_MARGIN_MM;
+  const halo = core ? (selected ? HALO.underCoreSelected : HALO.underCore) : selected ? HALO.aloneSelected : HALO.alone;
+  const { position, quaternion, length } = useMemo(() => {
+    const direction = new Vector3().subVectors(points[1], points[0]);
+    const length = direction.length();
+    const mid = new Vector3().addVectors(points[0], points[1]).multiplyScalar(0.5);
+    return { position: mid, quaternion: new Quaternion().setFromUnitVectors(UP, direction.normalize()), length };
+  }, [points]);
+  // a lathe turns its profile about +y, which the quaternion lays along the leg
+  const geometries = useMemo(() => {
+    const profile = (extra: number) => rings.map((ring) => new Vector2(ring.radiusMm + extra, ring.alongMm - length / 2));
+    return { core: new LatheGeometry(profile(0), 20), halo: new LatheGeometry(profile(margin), 20) };
+  }, [rings, length, margin]);
+  useEffect(() => () => { geometries.core.dispose(); geometries.halo.dispose(); }, [geometries]);
+  if (length < 1e-6) return null;
+  return (
+    <group position={position} quaternion={quaternion}>
+      <mesh geometry={geometries.halo}>
+        <HaloMaterial color={color} opacity={halo.opacity * haloAlpha} />
+      </mesh>
+      {core ? (
+        <mesh geometry={geometries.core}>
+          <meshStandardMaterial
+            key={alpha < 1 ? "faded" : "solid"}
+            color={color}
+            emissive={color}
+            emissiveIntensity={0.18}
+            roughness={0.15}
+            metalness={0}
+            transparent={alpha < 1}
+            opacity={alpha}
+            side={DoubleSide}
+          />
+        </mesh>
+      ) : null}
+    </group>
+  );
+});
+
+/**
  * The points are rebuilt on every render, so they are compared by value: a
  * beam a drag doesn't touch keeps its legs and skips the render.
  */
@@ -1393,6 +1466,10 @@ export type BuilderCanvasProps = {
   showPosts: boolean;
   /** Monitors are drawn, and so in a PNG */
   showMonitors: boolean;
+  /** Beam drawing v2 (#463, `?beams=2`): traced light sized by its beam and faded by its power */
+  beamsV2: boolean;
+  /** how many times its real radius v2 draws traced light */
+  beamSize: number;
   view: CameraView;
   fitToken: number;
   dragging: boolean;
@@ -1495,6 +1572,8 @@ export default function BuilderCanvas({
   showGrid,
   showPosts,
   showMonitors,
+  beamsV2,
+  beamSize,
   view,
   fitToken,
   dragging,
@@ -1587,6 +1666,9 @@ export default function BuilderCanvas({
   const shown = useMemo(() => visibility({ components, frames, groups }), [components, frames, groups]);
   const isTracedBeamDrawn = useCallback((beam: Beam) => isBeamDrawn(beam, shown), [shown]);
   const routes = useMemo(() => traceRoutes(trace, beams), [trace, beams]);
+  const shareOf = useMemo(() => powerShares(components
+    .filter((part) => part.type === "laser-source" && part.on !== false)
+    .map((laser) => ({ id: laser.id, powerMw: laser.powerMw }))), [components]);
   // a dark Beam (its laser is off) is drawn neither as light nor by hand
   const matchedDrawnBeamIds = useMemo(() => new Set([...routes.flatMap((route) => route.beam ? [route.beam.id] : []), ...trace.darkBeamIds ?? []]), [routes, trace]);
   // one list for every drawn Beam, so light running back along another Beam's line steps aside from its arrow too
@@ -1802,6 +1884,19 @@ export default function BuilderCanvas({
         if ((beam && !isBeamDrawn(beam, shown) && !ghost) || (!beam && !reveal)) return [];
         const laser = components.find((part) => part.id === route.laserId);
         const color = beam?.color ?? (laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0]);
+        const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
+        if (beamsV2 && !blueprintInk) return route.segments.map((segment, index) => <TracedTube
+          key={`${route.id}-${index}`}
+          fromMm={segment.fromMm}
+          toMm={segment.toMm}
+          rings={tubeRings(segment.gaussian, Math.hypot(...segment.toMm.map((value, axis) => value - segment.fromMm[axis])), beamSize)}
+          color={color}
+          opacity={powerOpacity(shareOf(route.laserId, segment.power)) * fade}
+          selected={beam?.id === selectedBeamId || reveal}
+          core={beam ? beam.arrows !== false : false}
+          ghost={ghost}
+          labelsAvoid={!reveal}
+        />);
         return route.segments.map((segment, index) => <BeamPath
           key={`${route.id}-${index}`}
           points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]}

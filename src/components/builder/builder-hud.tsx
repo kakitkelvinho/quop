@@ -39,6 +39,7 @@ import {
   GroupsMenu,
 } from "@/components/builder/builder-inspector";
 import { StatusPicker, ThemeMenu } from "@/components/builder/status-pickers";
+import { BEAM_SIZE_RANGE, DEFAULT_BEAM_SIZE } from "@/components/builder/beam-drawing";
 import { BRIGHTNESS_RANGE, type Lighting } from "@/components/builder/scene-theme";
 import type { GraphicsQuality } from "@/components/builder/graphics-quality";
 import { tracedBeamLengthMm, type TraceResult } from "@/components/builder/trace-scene";
@@ -226,6 +227,11 @@ export type BuilderHudProps = {
   onLightingChange: (patch: Partial<Lighting>) => void;
   /** unrecorded: a drag is made one undo step by onCheckpoint at its start */
   onLabelScaleChange: (scale: number) => void;
+  /** Beam drawing v2 (#463, `?beams=2`) is on: Show offers Beam size, and the bar names one off the default */
+  beamsV2: boolean;
+  beamSize: number;
+  /** unrecorded, like onLabelScaleChange */
+  onBeamSizeChange: (size: number) => void;
   onViewChange: (view: CameraView) => void;
   onFit: () => void;
   keyScheme: KeyScheme;
@@ -1235,6 +1241,7 @@ function ShowMenu({
   onLightingChange,
   lightGraphics,
   onToggleQuality,
+  beamSize,
   open,
   setOpen,
 }: {
@@ -1257,6 +1264,8 @@ function ShowMenu({
   onLightingChange: (patch: Partial<Lighting>) => void;
   lightGraphics: boolean;
   onToggleQuality: () => void;
+  /** Beam drawing v2's Beam size, shown only while v2 is on */
+  beamSize?: { value: number; onChange: (size: number) => void };
 }) {
   const stripRef = useRef<HTMLButtonElement>(null);
   // the strip is hidden while the row is open, so focus can only go back to it once it shows again
@@ -1329,10 +1338,28 @@ function ShowMenu({
       onChange: (brightness) => onLightingChange({ brightness }),
     },
   };
+  // the slider runs on ln(size), so each step is the same ratio, ×1 to ×20
+  const beamSizeBox: ShowBox | null = beamSize ? {
+    id: "beam-size",
+    label: "Beam size",
+    description: "How many times its real size traced light is drawn",
+    icon: "beams",
+    slider: {
+      label: "Beam size",
+      range: [Math.log(BEAM_SIZE_RANGE[0]), Math.log(BEAM_SIZE_RANGE[1])],
+      // 100 steps from end to end, so both ends are on the grid
+      step: (Math.log(BEAM_SIZE_RANGE[1]) - Math.log(BEAM_SIZE_RANGE[0])) / 100,
+      value: Math.log(beamSize.value),
+      onBegin,
+      onChange: (logSize) => beamSize.onChange(Math.round(Math.exp(logSize) * 10) / 10),
+      display: (logSize) => `×${formatSignificant(Math.exp(logSize), 2)}`,
+    },
+  } : null;
   const items = [
     ...SHOW_ORDER.slice(0, SHOW_BREAK).map((id) => toggles[id]),
     lightingBox,
     ...SHOW_ORDER.slice(SHOW_BREAK).map((id) => toggles[id]),
+    ...beamSizeBox ? [beamSizeBox] : [],
   ];
 
   return (
@@ -1951,6 +1978,7 @@ export default function BuilderHud(props: BuilderHudProps) {
             onLightingChange={props.onLightingChange}
             lightGraphics={props.quality === "light"}
             onToggleQuality={props.onToggleQuality}
+            beamSize={props.beamsV2 ? { value: props.beamSize, onChange: props.onBeamSizeChange } : undefined}
             open={showOpen}
             setOpen={setShowOpen}
           />
@@ -2121,6 +2149,7 @@ export default function BuilderHud(props: BuilderHudProps) {
             </div> : null}
           </div>
         )}
+        {props.beamsV2 && props.beamSize !== DEFAULT_BEAM_SIZE ? <span className="builderStatusBar__beamSize" title="Traced light is drawn this many times its real size">beams ×{props.beamSize}</span> : null}
         {props.upgradeMessage ? <span className="builderStatusBar__upgrade" aria-label={props.upgradeMessage} title={props.upgradeMessage}>
           <strong>Upgraded</strong><span className="builderStatusBar__upgradeDetail"> · {props.upgradeMessage.replace(/^This file was upgraded\.\s*/, "")}</span>
         </span> : null}
