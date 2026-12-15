@@ -59,7 +59,7 @@ for (const plotterPath of [
     test.setTimeout(60_000);
     await page.goto(plotterPath);
     if (plotterPath === "plotters/fits-plotter/") {
-      await page.getByRole("button", { name: "Features", exact: true }).click();
+      await page.getByRole("button", { name: "Search", exact: true }).click();
       await page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: "Slice tools" }).click();
     }
     const chart = page.locator(".interactiveChart").first();
@@ -75,6 +75,7 @@ for (const plotterPath of [
     await page.mouse.up();
     await expect(chart.locator(".interactiveChart__selection")).toHaveCount(0);
     await expect(chart.getByRole("textbox", { name: "x-axis label text", exact: true })).toHaveCount(0);
+    // the zoom just made is undone from the toolbar
     await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
 
     const xLabel = await chart.getByRole("button", { name: "Edit x-axis label", exact: true }).boundingBox();
@@ -87,7 +88,7 @@ for (const plotterPath of [
 
     for (const style of ["matplotlib", "chartjs"]) {
       if (style === "chartjs") {
-        await chart.getByRole("button", { name: "Features", exact: true }).click();
+        await chart.getByRole("button", { name: "Search", exact: true }).click();
         await chart.getByRole("button", { name: "Switch all charts to the Chart.js style" }).click();
       }
       await expect(chart).toHaveClass(new RegExp(`interactiveChart--${style}`));
@@ -179,4 +180,133 @@ test("a file held over a file picker keeps it outlined over the picker's own par
   await expect(drop).toHaveClass(/is-over/);
   await drag("dragleave", "body");
   await expect(drop).not.toHaveClass(/is-over/);
+});
+
+test("the generic CSV plotter's chart searches its features with ⌘K and restyles its series", async ({ page }) => {
+  await page.goto("plotters/generic-csv-plotter/");
+  const chart = page.locator(".interactiveChart").first();
+  await expect(chart.locator("canvas")).toBeVisible();
+  await expect(page.getByRole("button", { name: "How to use the plot" })).toHaveCount(0);
+
+  // Ctrl K opens the search, a word narrows it, Enter runs the match
+  await chart.hover();
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("combobox", { name: "Search chart features" });
+  await expect(search).toBeFocused();
+  await search.fill("points");
+  await page.keyboard.press("Enter");
+  await expect(search).toHaveCount(0);
+
+  // dots and line are one control; a line-only plot disables the dot size
+  await chart.getByRole("button", { name: "Line only", exact: true }).click();
+  await expect(chart.getByRole("slider", { name: "Point size" })).toBeDisabled();
+
+  // a click on a legend entry hides its series, as in Chart.js, and another brings it back
+  const entry = chart.getByRole("button", { name: "Hide signal_a" });
+  await entry.click();
+  await expect(chart.getByRole("button", { name: "Show signal_a" })).toHaveAttribute("aria-pressed", "false");
+  await chart.getByRole("button", { name: "Show signal_a" }).click();
+  await expect(chart.getByRole("button", { name: "Hide signal_a" })).toHaveAttribute("aria-pressed", "true");
+
+  // the pencil that shows on pointing at an entry opens its own editor, which can hide the series too
+  const pencil = chart.getByRole("button", { name: "Edit signal_a in the legend" });
+  await page.mouse.move(0, 0);
+  await expect(pencil).toHaveCSS("opacity", "0");
+  await chart.getByRole("button", { name: "Hide signal_a" }).hover();
+  await expect(pencil).toHaveCSS("opacity", "1");
+  await pencil.click();
+  // its name follows the label, so it is found by what it is
+  const editor = chart.locator(".interactiveChart__legendEditor");
+  await expect(editor).toBeVisible();
+  await editor.getByLabel("Legend label").fill("Beam A");
+  await editor.getByLabel("Series colour").fill("#d62728");
+  await editor.getByRole("button", { name: "Show dots" }).click();
+  await editor.getByRole("button", { name: "Hide series" }).click();
+  await expect(editor.getByRole("button", { name: "Show series" })).toHaveAttribute("aria-pressed", "true");
+  await editor.getByRole("button", { name: "Show series" }).click();
+  await page.keyboard.press("Escape");
+  await expect(chart.getByRole("button", { name: "Hide Beam A" })).toBeVisible();
+
+  // gridlines are an option in the features search
+  await chart.getByRole("button", { name: /^Search/ }).click();
+  await page.getByRole("combobox", { name: "Search chart features" }).fill("gridlines");
+  await page.keyboard.press("Enter");
+  await chart.getByRole("button", { name: /^Search/ }).click();
+  await page.getByRole("combobox", { name: "Search chart features" }).fill("gridlines");
+  await expect(page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: /Gridlines/ })).toHaveAttribute("aria-pressed", "true");
+  // Enter on it again turns them back off
+  await page.keyboard.press("Enter");
+
+  // a box dragged across the plot zooms both ways
+  const canvas = await chart.locator("canvas").boundingBox();
+  if (!canvas) throw new Error("Chart canvas has no bounds");
+  await page.mouse.move(canvas.x + canvas.width * 0.3, canvas.y + canvas.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width * 0.5, canvas.y + canvas.height * 0.6, { steps: 5 });
+  await expect(chart.locator(".interactiveChart__selection")).toBeVisible();
+  await page.mouse.up();
+
+  // Shift locks a drag to x: the band drawn spans the plot's full height, however far the pointer went in y
+  await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
+  await page.keyboard.down("Shift");
+  await page.mouse.move(canvas.x + canvas.width * 0.3, canvas.y + canvas.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width * 0.5, canvas.y + canvas.height * 0.5, { steps: 5 });
+  const band = await chart.locator(".interactiveChart__selection").boundingBox();
+  expect(band?.height ?? 0).toBeGreaterThan(canvas.height * 0.6);
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
+
+  // a title's text is resized by the grip in its corner, without ending the edit
+  await chart.getByRole("button", { name: "Edit chart title" }).click();
+  const title = chart.getByRole("textbox", { name: "Chart title text" });
+  const small = (await title.boundingBox())?.height ?? 0;
+  const grip = await chart.getByRole("button", { name: "Resize chart title text" }).boundingBox();
+  if (!grip) throw new Error("Title grip has no bounds");
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 60, grip.y + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect(title).toBeFocused();
+  expect((await title.boundingBox())?.height ?? 0).toBeGreaterThan(small);
+  // a click elsewhere ends the edit and takes the grip with it
+  await page.mouse.click(canvas.x + canvas.width * 0.5, canvas.y + canvas.height * 0.5);
+  await expect(title).toHaveCount(0);
+  await expect(chart.getByRole("button", { name: "Resize chart title text" })).toHaveCount(0);
+
+  // the same grip sizes an axis's numbers while they are open for scaling
+  await chart.getByRole("button", { name: "Edit x-axis scale", exact: true }).click();
+  const ticksBefore = await chart.locator(".interactiveChart__tickBox").boundingBox();
+  const tickGrip = await chart.getByRole("button", { name: "Resize x tick text" }).boundingBox();
+  if (!ticksBefore || !tickGrip) throw new Error("Tick frame or grip has no bounds");
+  await page.mouse.move(tickGrip.x + tickGrip.width / 2, tickGrip.y + tickGrip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(tickGrip.x + 40, tickGrip.y + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect(chart.getByRole("dialog", { name: "x-axis scale" })).toBeVisible();
+  expect((await chart.locator(".interactiveChart__tickBox").boundingBox())?.height ?? 0).toBeGreaterThan(ticksBefore.height);
+  await page.keyboard.press("Escape");
+
+  // dragging the corner resizes the figure with no ceiling, and the toolbar resets it
+  const stageBox = () => chart.locator(".interactiveChart__stage").boundingBox();
+  const before = await stageBox();
+  const handle = await chart.getByRole("button", { name: "Resize the figure" }).boundingBox();
+  if (!before || !handle) throw new Error("Stage or handle has no bounds");
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 700, handle.y + 200, { steps: 5 });
+  await page.mouse.up();
+  const enlarged = await stageBox();
+  expect(enlarged?.width ?? 0).toBeGreaterThan(before.width + 300);
+  // shown in full over the page's margin: what is drawn at the figure's far
+  // edge is the figure, not the card's clip
+  await page.evaluate((x) => window.scrollTo(x - window.innerWidth / 2, window.scrollY), (enlarged?.x ?? 0) + (enlarged?.width ?? 0));
+  // the scroll and the figure's redraw settle a moment after the drag
+  await expect.poll(() => page.evaluate(([right, top]) => {
+    const element = document.elementFromPoint(right - 30 - window.scrollX, top + 100 - window.scrollY);
+    return element?.tagName;
+  }, [(enlarged?.x ?? 0) + (enlarged?.width ?? 0), (enlarged?.y ?? 0)])).toBe("CANVAS");
+  await chart.getByRole("button", { name: "Reset figure size" }).click();
+  expect(Math.round((await stageBox())?.width ?? 0)).toBe(Math.round(before.width));
 });

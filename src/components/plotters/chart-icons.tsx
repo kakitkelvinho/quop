@@ -173,6 +173,55 @@ export function PointSizeIcon() {
   );
 }
 
+export function AxisLabelsIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <text
+        x="5"
+        y="16.2"
+        fill="currentColor"
+        fontFamily="Cambria Math, STIX Two Math, Times New Roman, serif"
+        fontSize="12.5"
+        fontStyle="italic"
+        fontWeight="700"
+      >
+        xy
+      </text>
+    </svg>
+  );
+}
+
+export function LegendIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <circle cx="6.5" cy="7" r="1.5" fill="currentColor" />
+      <path
+        d="M10 7h8"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.8"
+      />
+      <circle cx="6.5" cy="12" r="1.5" fill="currentColor" />
+      <path
+        d="M10 12h8"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.8"
+      />
+      <circle cx="6.5" cy="17" r="1.5" fill="currentColor" />
+      <path
+        d="M10 17h8"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.8"
+      />
+    </svg>
+  );
+}
+
 export function StyleIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -214,6 +263,21 @@ export function FontIcon() {
       >
         A
       </text>
+    </svg>
+  );
+}
+
+export function TitleIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path
+        d="M5.5 5.5h13v13h-13z"
+        fill="none"
+        stroke="currentColor"
+        strokeLinejoin="round"
+        strokeWidth="1.8"
+      />
+      <rect x="8" y="7.4" width="8" height="3.3" rx="0.8" fill="currentColor" />
     </svg>
   );
 }
@@ -301,6 +365,77 @@ export function SaveIcon() {
         strokeLinejoin="round"
         strokeWidth="1.8"
       />
+    </svg>
+  );
+}
+
+/** Three dots on a line: each point marked, and joined. */
+export function DotsAndLineIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M4 16 10 8l5 6 5-8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" />
+      <circle cx="4" cy="16" r="2" fill="currentColor" />
+      <circle cx="10" cy="8" r="2" fill="currentColor" />
+      <circle cx="15" cy="14" r="2" fill="currentColor" />
+      <circle cx="20" cy="6" r="2" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Dots alone, not joined. */
+export function DotsOnlyIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <circle cx="4.5" cy="16" r="2" fill="currentColor" />
+      <circle cx="10" cy="8" r="2" fill="currentColor" />
+      <circle cx="15" cy="14" r="2" fill="currentColor" />
+      <circle cx="19.5" cy="6" r="2" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** A line alone, no dots. */
+export function LineOnlyIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M3 16 10 8l5 6 6-8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+    </svg>
+  );
+}
+
+/** A frame with arrows pointing in at its corners: back to the page's size. */
+export function FitFigureIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <rect x="4" y="4" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8 8l4 4M16 16l-4-4M10 14H8v2M14 10h2V8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+export function HideSeriesIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M3.5 12s3.2-5.5 8.5-5.5S20.5 12 20.5 12s-3.2 5.5-8.5 5.5S3.5 12 3.5 12z" fill="none" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" />
+      <circle cx="12" cy="12" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M5 19 19 5" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function GridIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M5.5 5.5h13v13h-13zM5.5 12h13M12 5.5v13" fill="none" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function PencilIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M5 19l1-4L16.5 4.5a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L9 18z" fill="none" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" />
+      <path d="M14.5 6.5l3 3" fill="none" stroke="currentColor" strokeWidth="1.8" />
     </svg>
   );
 }

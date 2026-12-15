@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -41,15 +40,16 @@ import {
 } from "@/components/plotters/pixel-aspect";
 import { chooseSurfaceStep } from "@/components/plotters/surface-geometry";
 import {
+  AxisLabelsIcon,
   ResetZoomIcon,
   SaveIcon,
-  FontIcon,
+  TitleIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from "@/components/plotters/chart-icons";
-import { ChartInfo, InfoIcon, ToolGesture } from "@/components/plotters/chart-info";
 import { titleFromFileName } from "@/components/plotters/figure-spec";
 import { ChartFeatures, QuickChartButtons, type ChartFeature } from "./chart-features";
+import { SignIcon } from "@/components/sign-icon";
 import { EditableFigureText } from "./inline-chart-text";
 import { useNumberDraft } from "@/components/use-number-draft";
 
@@ -428,15 +428,14 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
   const [sliceAxis, setSliceAxis] = useState<SliceAxis>("horizontal");
   const [selectedRow, setSelectedRow] = useState(() => Math.floor(summary.height / 2));
   const [selectedColumn, setSelectedColumn] = useState(() => Math.floor(summary.width / 2));
-  const [textControlsOpen, setTextControlsOpen] = useState(false);
+  const [titleControlsOpen, setTitleControlsOpen] = useState(false);
   // blank text an "Add …" button is filling in, drawn so it can be edited
   const [addingText, setAddingText] = useState<"title" | "x" | "y" | null>(null);
-  const [gesturesOpen, setGesturesOpen] = useState(false);
-  const closeGestures = useCallback(() => setGesturesOpen(false), []);
   const [chartTitle, setChartTitle] = useState(() =>
     titleFromFileName(summary.sourceLabel),
   );
   const [chartTitleFontSize, setChartTitleFontSize] = useState(18);
+  const [axisControlsOpen, setAxisControlsOpen] = useState(false);
   const [xAxisLabel, setXAxisLabel] = useState(summary.xLabel);
   const [yAxisLabel, setYAxisLabel] = useState(summary.yLabel);
   const [axisLabelFontSize, setAxisLabelFontSize] = useState(14);
@@ -846,17 +845,17 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
     [sliceSeries],
   );
 
-  const resetZoom = () => { setViewport(baseViewport); setDragSelection(null); };
   const features: ChartFeature[] = [
     { label: isSurface ? "Show the Image view" : "Show the Surface view", description: "Draw the frame as an image or a 3D surface", icon: <SurfaceIcon />, disabled: !canShowSurface, run: () => { setViewMode(isSurface ? "image" : "surface"); setHoverSample(null); setDragSelection(null); } },
-    { label: "Reset zoom", description: "Restore the full frame", icon: <ResetZoomIcon />, disabled: isSurface, run: resetZoom },
+    { label: "Reset zoom", description: "Restore the full frame", icon: <ResetZoomIcon />, disabled: isSurface, run: () => { setViewport(baseViewport); setDragSelection(null); } },
     { label: "Zoom in", description: "Narrow the image viewport", icon: <ZoomInIcon />, disabled: isSurface, run: () => zoomStep(0.8) },
     { label: "Zoom out", description: "Widen the image viewport", icon: <ZoomOutIcon />, disabled: isSurface, run: () => zoomStep(1.25) },
-    { label: "Text", description: "Title and axis label font sizes", icon: <FontIcon />, active: textControlsOpen, run: () => setTextControlsOpen((current) => !current) },
+    { label: "Title", description: "Edit chart title and font size", icon: <TitleIcon />, active: titleControlsOpen, run: () => setTitleControlsOpen((current) => !current) },
+    { label: "Axis labels", description: "Edit x and y labels and font size", icon: <AxisLabelsIcon />, active: axisControlsOpen, run: () => setAxisControlsOpen((current) => !current) },
     { label: "Pixel aspect", description: "Adjust how tall pixels are drawn", icon: <AspectIcon />, active: aspectControlsOpen, run: () => setAspectControlsOpen((current) => !current) },
     { label: "Slice tools", description: "Plot one row or column as a profile", icon: <SliceIcon />, active: sliceControlsOpen, run: () => setSliceControlsOpen((current) => !current) },
-    { label: "Save…", description: "Download the current image or surface as PNG", icon: <SaveIcon />, active: saveControlsOpen, run: () => setSaveControlsOpen((current) => !current) },
-    { label: "Gestures", description: "How to zoom, read pixels and slice on the image", icon: <InfoIcon />, run: () => setGesturesOpen(true) },
+    { label: "Save options", description: "High quality and white background for PNG export", icon: <SaveIcon />, active: saveControlsOpen, run: () => setSaveControlsOpen((current) => !current) },
+    { label: "Save PNG", description: "Download the current image or surface", icon: <SaveIcon />, run: handleSave },
   ];
 
   return (
@@ -1012,39 +1011,17 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
 
       <div className="interactiveChart__footer">
         <ChartFeatures features={features} />
-        <QuickChartButtons zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={resetZoom} zoomDisabled={isSurface} />
-        <ChartInfo
-          open={gesturesOpen}
-          onClose={closeGestures}
-          hints={
-            isSurface
-              ? [
-                  { text: <><strong>Drag</strong> to turn the surface.</> },
-                  { text: <><strong>Right-drag</strong> to move it.</> },
-                  { text: <><strong>Scroll</strong> to zoom.</> },
-                ]
-              : [
-                  { text: <><strong>Point</strong> at the image to read a pixel&rsquo;s value.</> },
-                  { text: <><strong>Drag</strong> a box to zoom in on it.</> },
-                  {
-                    text: (
-                      <>
-                        <strong>Click</strong> a pixel to pick the{" "}
-                        {sliceAxis === "horizontal" ? "row" : "column"} the slice shows.
-                      </>
-                    ),
-                  },
-                  {
-                    gesture: (
-                      <ToolGesture>
-                        <ResetZoomIcon />
-                      </ToolGesture>
-                    ),
-                    text: <><strong>Reset zoom</strong> to go back.</>,
-                  },
-                ]
-          }
-        />
+        <QuickChartButtons zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={() => { setViewport(baseViewport); setDragSelection(null); }} zoomDisabled={isSurface} />
+        <button
+          type="button"
+          className={`interactiveChart__featuresButton interactiveChart__saveButton${saveControlsOpen ? " is-open" : ""}`}
+          aria-label="Save figure"
+          title="Save as PNG, SVG or PDF"
+          aria-expanded={saveControlsOpen}
+          onClick={() => setSaveControlsOpen((current) => !current)}
+        >
+          <SignIcon><SaveIcon /></SignIcon>
+        </button>
       </div>
 
       {isSurface ? (
@@ -1095,8 +1072,18 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
         />
       ) : null}
 
-      {textControlsOpen ? (
-        <div className="interactiveChart__editorBar" role="group" aria-label="Text">
+      {titleControlsOpen ? (
+        <div className="interactiveChart__editorBar">
+          <label className="interactiveChart__fieldRow">
+            <span>Title</span>
+            <input
+              className="interactiveChart__textInput"
+              onChange={(event) => setChartTitle(event.target.value)}
+              placeholder="Image title"
+              type="text"
+              value={chartTitle}
+            />
+          </label>
           <label className="interactiveChart__sliderLabel">
             <span>Title font size</span>
             <strong>{chartTitleFontSize.toFixed(0)}</strong>
@@ -1111,6 +1098,29 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
             type="range"
             value={chartTitleFontSize}
           />
+        </div>
+      ) : null}
+
+      {axisControlsOpen ? (
+        <div className="interactiveChart__editorBar">
+          <label className="interactiveChart__fieldRow">
+            <span>x:</span>
+            <input
+              className="interactiveChart__textInput"
+              onChange={(event) => setXAxisLabel(event.target.value)}
+              type="text"
+              value={xAxisLabel}
+            />
+          </label>
+          <label className="interactiveChart__fieldRow">
+            <span>y:</span>
+            <input
+              className="interactiveChart__textInput"
+              onChange={(event) => setYAxisLabel(event.target.value)}
+              type="text"
+              value={yAxisLabel}
+            />
+          </label>
           <label className="interactiveChart__sliderLabel">
             <span>Axis font size</span>
             <strong>{axisLabelFontSize.toFixed(0)}</strong>
