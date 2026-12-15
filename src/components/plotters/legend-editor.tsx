@@ -58,7 +58,7 @@ export function LegendEditor({
     function handlePointerDown(event: globalThis.PointerEvent) {
       const target = event.target as Element;
       // another legend entry's own button moves the editor, not closes it
-      if (!rootRef.current?.contains(target) && !target.closest(".interactiveChart__legendTarget")) onClose();
+      if (!rootRef.current?.contains(target) && !target.closest(".interactiveChart__legendEntry")) onClose();
     }
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);

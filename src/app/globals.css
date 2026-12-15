@@ -1372,6 +1372,9 @@ html[data-mode="dark"] .beamProfile {
   padding-top: 0;
 }
 
+/* Save sits at the footer's far end, leaving the tools together at the start */
+.interactiveChart__saveButton { margin-left: auto; }
+
 /* the corner of the figure's frame: drag it to resize, double-click to reset */
 .interactiveChart__resize {
   position: absolute;
@@ -7597,10 +7600,17 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
-/* a legend entry is a button laid over where Chart.js drew it */
-.interactiveChart__legendTarget {
+/* a legend entry is a button laid over where Chart.js drew it, with a pencil
+   that shows while it is pointed at or focused; it is page furniture, so an
+   exported figure never has it */
+.interactiveChart__legendEntry {
   position: absolute;
   z-index: 2;
+}
+
+.interactiveChart__legendTarget {
+  position: absolute;
+  inset: 0;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius);
@@ -7608,9 +7618,40 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   cursor: pointer;
 }
 
-.interactiveChart__legendTarget:hover,
+.interactiveChart__legendEntry:hover .interactiveChart__legendTarget,
 .interactiveChart__legendTarget:focus-visible {
   border-color: var(--muted);
+}
+
+.interactiveChart__legendPencil {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--interactive-chart-stage-bg, var(--background));
+  color: var(--muted);
+  opacity: 0;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.interactiveChart__legendPencil .signIcon { width: 100%; height: 100%; }
+
+.interactiveChart__legendEntry:hover .interactiveChart__legendPencil,
+.interactiveChart__legendPencil:focus-visible,
+.interactiveChart__legendPencil[aria-expanded="true"] { opacity: 1; }
+
+.interactiveChart__legendPencil:hover { color: var(--foreground); }
+
+/* a touch screen has no hover, so the pencil is always there */
+@media (pointer: coarse) {
+  .interactiveChart__legendPencil { opacity: 1; width: 1.75rem; height: 1.75rem; }
 }
 
 .interactiveChart__legendEditor {

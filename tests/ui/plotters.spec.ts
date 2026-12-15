@@ -208,8 +208,13 @@ test("the generic CSV plotter's chart searches its features with ⌘K and restyl
   await chart.getByRole("button", { name: "Show signal_a" }).click();
   await expect(chart.getByRole("button", { name: "Hide signal_a" })).toHaveAttribute("aria-pressed", "true");
 
-  // a double-click opens the entry's own editor, which can hide the series too
-  await chart.getByRole("button", { name: "Hide signal_a" }).dblclick();
+  // the pencil that shows on pointing at an entry opens its own editor, which can hide the series too
+  const pencil = chart.getByRole("button", { name: "Edit signal_a in the legend" });
+  await page.mouse.move(0, 0);
+  await expect(pencil).toHaveCSS("opacity", "0");
+  await chart.getByRole("button", { name: "Hide signal_a" }).hover();
+  await expect(pencil).toHaveCSS("opacity", "1");
+  await pencil.click();
   // its name follows the label, so it is found by what it is
   const editor = chart.locator(".interactiveChart__legendEditor");
   await expect(editor).toBeVisible();

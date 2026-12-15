@@ -49,6 +49,7 @@ import {
 } from "@/components/plotters/chart-icons";
 import { titleFromFileName } from "@/components/plotters/figure-spec";
 import { ChartFeatures, QuickChartButtons, type ChartFeature } from "./chart-features";
+import { SignIcon } from "@/components/sign-icon";
 import { EditableFigureText } from "./inline-chart-text";
 import { useNumberDraft } from "@/components/use-number-draft";
 
@@ -1011,6 +1012,16 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
       <div className="interactiveChart__footer">
         <ChartFeatures features={features} />
         <QuickChartButtons zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={() => { setViewport(baseViewport); setDragSelection(null); }} zoomDisabled={isSurface} />
+        <button
+          type="button"
+          className={`interactiveChart__featuresButton interactiveChart__saveButton${saveControlsOpen ? " is-open" : ""}`}
+          aria-label="Save figure"
+          title="Save as PNG, SVG or PDF"
+          aria-expanded={saveControlsOpen}
+          onClick={() => setSaveControlsOpen((current) => !current)}
+        >
+          <SignIcon><SaveIcon /></SignIcon>
+        </button>
       </div>
 
       {isSurface ? (

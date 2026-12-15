@@ -430,3 +430,12 @@ export function GridIcon() {
     </svg>
   );
 }
+
+export function PencilIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M5 19l1-4L16.5 4.5a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L9 18z" fill="none" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" />
+      <path d="M14.5 6.5l3 3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}

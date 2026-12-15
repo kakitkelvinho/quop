@@ -28,6 +28,7 @@ import {
   DotsOnlyIcon,
   FitFigureIcon,
   GridIcon,
+  PencilIcon,
   FontIcon,
   JoinDotsIcon,
   LegendIcon,
@@ -1068,19 +1069,31 @@ function InteractiveScatterChartInner({
           />
         ) : null}
         {legendBoxes.map((box, index) => styledSeries[index] ? (
-          <button
+          // laid over where Chart.js drew the entry; none of it is in an exported figure
+          <div
             key={`legend-${index}`}
-            type="button"
-            className="interactiveChart__legendTarget"
-            aria-label={`${styledSeries[index].hidden ? "Show" : "Hide"} ${styledSeries[index].label}`}
-            aria-pressed={!styledSeries[index].hidden}
-            title="Click to hide or show this series · double-click to rename or recolour it"
+            className="interactiveChart__legendEntry"
             style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
             onPointerDown={(event) => event.stopPropagation()}
-            // a click is Chart.js's own: hide or show. Editing takes a double-click, or the Legend entry in Search.
-            onClick={() => setSeriesStyle(index, { hidden: !styledSeries[index].hidden })}
-            onDoubleClick={() => setEditingSeries(index)}
-          />
+          >
+            <button
+              type="button"
+              className="interactiveChart__legendTarget"
+              aria-label={`${styledSeries[index].hidden ? "Show" : "Hide"} ${styledSeries[index].label}`}
+              aria-pressed={!styledSeries[index].hidden}
+              title="Click to hide or show this series"
+              onClick={() => setSeriesStyle(index, { hidden: !styledSeries[index].hidden })}
+            />
+            <button
+              type="button"
+              className="interactiveChart__legendPencil"
+              aria-label={`Edit ${styledSeries[index].label} in the legend`}
+              title="Rename, recolour or restyle this series"
+              onClick={() => setEditingSeries(index)}
+            >
+              <SignIcon><PencilIcon /></SignIcon>
+            </button>
+          </div>
         ) : null)}
         {editingSeries !== null && legendBoxes[editingSeries] && series[editingSeries] ? (
           (() => {
@@ -1195,6 +1208,16 @@ function InteractiveScatterChartInner({
             <SignIcon><FitFigureIcon /></SignIcon>
           </button>
         ) : null}
+        <button
+          type="button"
+          className={`interactiveChart__featuresButton interactiveChart__saveButton${saveControlsOpen ? " is-open" : ""}`}
+          aria-label="Save figure"
+          title="Save as PNG, SVG or PDF"
+          aria-expanded={saveControlsOpen}
+          onClick={() => setSaveControlsOpen((current) => !current)}
+        >
+          <SignIcon><SaveIcon /></SignIcon>
+        </button>
       </div>
 
       {pointSizeControlsOpen ? (
