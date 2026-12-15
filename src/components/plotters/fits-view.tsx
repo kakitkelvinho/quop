@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 
+import { formatFitsValue } from "@/components/plotters/plotter-status";
 import { titleFromFileName } from "@/components/plotters/figure-spec";
 import type { FitsSummary } from "@/components/plotters/fits-file";
 import FitsHeaderDisplay from "@/components/plotters/fits-header-display";
@@ -23,7 +24,7 @@ export function fitsStatus({ summary, isLoading, error }: FitsSource) {
     : error
       ? error
       : summary
-        ? `Range ${summary.min.toExponential(3)} to ${summary.max.toExponential(3)}`
+        ? `Range ${formatFitsValue(summary.min)} to ${formatFitsValue(summary.max)}`
         : "No file.";
 }
 
@@ -72,7 +73,6 @@ export function FitsView({
           <InteractiveScatterChart
             series={series}
             xLabel={summary.xLabel}
-            yLabel={summary.yLabel}
             title={titleFromFileName(summary.sourceLabel)}
             pointSize={1.75}
           />

@@ -6,6 +6,7 @@ import {
   applySeriesStyles,
   figureData,
   figureOptions,
+  figurePresentation,
   formatClockTick,
   formatTickValue,
   titleFromFileName,
@@ -365,4 +366,22 @@ test("gridlines follow the style unless asked: Chart.js draws them, matplotlib d
   assert.equal(grid({ ...base, gridlines: true }), true);
   assert.equal(grid({ ...base, style: "chartjs" }), true);
   assert.equal(grid({ ...base, style: "chartjs", gridlines: false }), false);
+});
+
+test("figure labels follow the series until the user supplies a label", () => {
+  assert.deepEqual(figurePresentation([series[0]], undefined, "points"), { yLabel: "a", legend: null });
+  assert.deepEqual(figurePresentation(series, undefined, "points"), { yLabel: "", legend: "points" });
+  assert.equal(figurePresentation([], undefined, "points").yLabel, "");
+  for (const selection of [[series[0]], series]) {
+    for (const typed of [undefined, "Power (W)", ""]) {
+      const presentation = figurePresentation(selection, typed, "points");
+      const expected = typed ?? (selection.length === 1 ? "a" : "");
+      assert.equal(presentation.yLabel, expected);
+      for (const target of [{ kind: "screen", theme: "light" }, { kind: "screen", theme: "dark" }, { kind: "export", scale: 2 }] as const) {
+        const options = figureOptions({ ...state, ...presentation }, target);
+        assert.equal(options.plugins?.matplotlibFrame?.labels?.y, expected);
+        assert.equal(options.plugins?.legend?.display, selection.length > 1);
+      }
+    }
+  }
 });

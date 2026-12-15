@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { tableStatus } from "@/components/plotters/plotter-status";
 import { readCsvTable } from "@/components/plotters/csv-parsing";
 import { timeSeries } from "@/components/plotters/csv-series";
 import { createDemoTimeSeriesCsv, DEMO_TIME_SERIES_LABEL } from "@/components/plotters/demo-csv";
@@ -21,11 +22,7 @@ export default function CsvPlotter() {
     ? source.error
     : parsed.error
       ? parsed.error
-      : `Plotting ${parsed.rowCount} rows from ${source.label}. X-axis: ${parsed.xLabel}. Channels: ${parsed.channelLabels.join(", ")}.${
-          parsed.skippedRowCount > 0
-            ? ` (${parsed.skippedRowCount} row${parsed.skippedRowCount === 1 ? "" : "s"} skipped.)`
-            : ""
-        }`;
+      : tableStatus(parsed.rowCount, parsed.skippedRowCount);
 
   return (
     <PlotterShell
@@ -66,12 +63,10 @@ export default function CsvPlotter() {
         </>
       }
     >
-      <h2>Plot</h2>
       <div className="visualizerChartSurface">
         <InteractiveScatterChart
           series={parsed.series}
           xLabel={parsed.xLabel}
-          yLabel="channels"
           legend="points"
           title={titleFromFileName(source.label)}
           pointSize={1.5}

@@ -2129,7 +2129,8 @@ main:focus {
 .fitsColorControl {
   display: grid;
   gap: 0.35rem;
-  width: min(18rem, 100%);
+  width: fit-content;
+  max-width: 100%;
   font-weight: 700;
 }
 
@@ -7901,4 +7902,23 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
 /* on a phone the footer's three groups need the room the shortcut hint takes, and a touch screen has no key to press */
 @media (max-width: 520px) {
   .interactiveChart__featuresKey { display: none; }
+}
+
+.fitsColorbar .fitsColorControl {
+  align-self: end;
+  font-size: 0.72rem;
+}
+
+.fitsColorbar .fitsColorControl__select {
+  width: auto;
+  max-width: 8rem;
+  padding: 0.3rem;
+}
+
+@media (max-width: 720px) {
+  .fitsColorbar .fitsColorControl {
+    grid-column: 1 / -1;
+    justify-self: center;
+    order: 3;
+  }
 }
