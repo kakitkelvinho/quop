@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { tableStatus } from "@/components/plotters/plotter-status";
 import { hasSeconds } from "@/components/plotters/clock-axis";
 import { readCsvTable, type CsvLayout } from "@/components/plotters/csv-parsing";
 import { resolveX, xLabel as axisLabel, xySeries } from "@/components/plotters/csv-series";
@@ -99,7 +100,7 @@ export default function GenericCsvPlotter() {
       ? parsed.error
       : resolvedYColumnIndexes.length === 0
         ? "Pick a y column."
-        : `${parsed.rowCount} rows.${parsed.skippedRowCount > 0 ? ` ${parsed.skippedRowCount} skipped.` : ""}`;
+        : tableStatus(parsed.rowCount, parsed.skippedRowCount);
 
   return (
     <PlotterShell
@@ -184,20 +185,16 @@ export default function GenericCsvPlotter() {
         </>
       }
     >
-      <h2>Plot</h2>
       <div className="visualizerChartSurface">
-        {canRenderChart ? (
-          <InteractiveScatterChart
-            series={chartSeries}
-            xLabel={xLabel}
-            yLabel="selected columns"
-            legend="points"
-            title={titleFromFileName(source.label)}
-            xFormat={xFormat}
-            pointSize={1.5}
-            animate={!isLargePlot}
-          />
-        ) : null}
+        <InteractiveScatterChart
+          series={chartSeries}
+          xLabel={xLabel}
+          legend="points"
+          title={titleFromFileName(source.label)}
+          xFormat={xFormat}
+          pointSize={1.5}
+          animate={!isLargePlot}
+        />
         {!canRenderChart ? (
           <div className="visualizerEmptyState visualizerOverlayState">
             {parsed.error

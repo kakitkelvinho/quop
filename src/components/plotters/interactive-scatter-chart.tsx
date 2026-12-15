@@ -54,6 +54,7 @@ import {
   applySeriesStyles,
   figureData,
   figureOptions,
+  figurePresentation,
   type Bounds,
   type FigureState,
   type FigureTarget,
@@ -344,7 +345,7 @@ export type InteractiveScatterChartProps = {
   series: Series[];
   /** the axis labels it starts with; the toolbar can change them */
   xLabel: string;
-  yLabel: string;
+  yLabel?: string;
   /** omitted: no legend */
   legend?: LegendMarker;
   /** the title it starts with; omitted, none */
@@ -360,13 +361,14 @@ export type InteractiveScatterChartProps = {
 function InteractiveScatterChartInner({
   series,
   xLabel: initialXAxisLabel,
-  yLabel: initialYAxisLabel,
+  yLabel: yLabelOverride,
+  onYLabelChange: setYAxisLabel,
   legend,
   title: initialChartTitle = "",
   xFormat,
   pointSize: initialPointSize = 3,
   animate = true,
-}: InteractiveScatterChartProps) {
+}: InteractiveScatterChartProps & { onYLabelChange: (value: string) => void }) {
   const chartRef = useRef<ChartJS<"scatter"> | null>(null);
   const [inlineEditing, setInlineEditing] = useState<{ kind: "x" | "y" | "title"; original: string; bounds: NonNullable<ReturnType<typeof axisLabelBounds>> } | null>(null);
   const [titleArea, setTitleArea] = useState<ReturnType<typeof chartTitleBounds>>(null);
@@ -475,7 +477,8 @@ function InteractiveScatterChartInner({
     setInlineEditing({ kind: "title", original: chartTitle, bounds: titleArea ?? { left: "25%", top: "4px", width: "50%", height: "28px" } });
   }
   const [xAxisLabel, setXAxisLabel] = useState(initialXAxisLabel);
-  const [yAxisLabel, setYAxisLabel] = useState(initialYAxisLabel);
+  const presentation = figurePresentation(styledSeries, yLabelOverride, legend);
+  const yAxisLabel = presentation.yLabel;
   const [axisLabelFontSize, setAxisLabelFontSize] = useState(14);
   // which series' legend entry is open for editing, and where each entry is on the plot
   const [editingSeries, setEditingSeries] = useState<number | null>(null);
@@ -957,7 +960,7 @@ function InteractiveScatterChartInner({
     xLabel: xAxisLabel,
     yLabel: yAxisLabel,
     axisLabelFontSize,
-    legend: legend ?? null,
+    legend: presentation.legend,
     legendFontSize,
     ...(gridlines === null ? {} : { gridlines }),
     xTicks: { multiplier: xTickMultiplier, decimalPlaces: xTickDecimalPlaces, fontSize: xTickFontSize },
@@ -983,7 +986,7 @@ function InteractiveScatterChartInner({
     { label: "Title", description: "Edit chart title in place", icon: <TitleIcon />, run: editTitle },
     { label: "Title font size", description: "Adjust the title's font size", icon: <TitleIcon />, active: titleControlsOpen, run: () => setTitleControlsOpen((current) => !current) },
     { label: "Axis labels", description: "Edit x and y labels and their font size", icon: <AxisLabelsIcon />, active: axisControlsOpen, run: () => setAxisControlsOpen((current) => !current) },
-    { label: "Legend", description: "Rename a series, pick its colour, show its dots or line", icon: <LegendIcon />, disabled: !legend, run: () => setEditingSeries(0) },
+    { label: "Legend", description: "Rename a series, pick its colour, show its dots or line", icon: <LegendIcon />, disabled: !presentation.legend, run: () => setEditingSeries(0) },
     { label: "Font", description: "Choose the chart font family", icon: <FontIcon />, active: fontControlsOpen, run: () => setFontControlsOpen((current) => !current) },
     { label: "Figure size", description: "Drag the corner, or use the arrow keys on it", icon: <ScrollIcon />, run: () => resizeHandleRef.current?.focus() },
     { label: "Reset figure size", description: "Back to the size the page gives it", icon: <FitFigureIcon />, disabled: !figureSize, run: () => setFigureSize(null) },
@@ -1466,6 +1469,8 @@ function InteractiveScatterChartInner({
 
 export default function InteractiveScatterChart(props: InteractiveScatterChartProps) {
   const chartKey = useMemo(() => buildDataSignature(props.series), [props.series]);
+  // Data changes reset zoom and series controls, while an authored label survives.
+  const [yLabel, setYLabel] = useState(props.yLabel);
 
-  return <InteractiveScatterChartInner key={chartKey} {...props} />;
+  return <InteractiveScatterChartInner key={chartKey} {...props} yLabel={yLabel} onYLabelChange={setYLabel} />;
 }

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { tableStatus } from "@/components/plotters/plotter-status";
 import { arraySeries } from "@/components/plotters/array-input";
 import { readCsvTable } from "@/components/plotters/csv-parsing";
 import { firstTwoColumns } from "@/components/plotters/csv-series";
@@ -49,14 +50,9 @@ export default function ArrayPlotter() {
     [usingCsvMode, csvDatasets, series.points],
   );
 
-  const fileCount = csv.files.length;
   const statusMessage = usingCsvMode
-    ? `${fileCount} file${fileCount === 1 ? "" : "s"}.${
-        csvResult.skippedRowCount > 0 ? ` ${csvResult.skippedRowCount} skipped.` : ""
-      }`
-    : series.error
-      ? series.error
-      : `${series.points.length} points.`;
+    ? tableStatus(csvDatasets.reduce((sum, dataset) => sum + dataset.points.length, 0), csvResult.skippedRowCount)
+    : series.error ?? tableStatus(series.points.length, 0, "points");
 
   const activeError = usingCsvMode ? csvError : series.error;
 
@@ -112,9 +108,8 @@ export default function ArrayPlotter() {
         </>
       }
     >
-      <h2>Plot</h2>
       <div className="visualizerChartSurface">
-        <InteractiveScatterChart series={chartSeries} xLabel="x" yLabel="y" legend="boxes" />
+        <InteractiveScatterChart series={chartSeries} xLabel="x" legend="boxes" />
         {activeError ? (
           <div className="visualizerEmptyState visualizerOverlayState">
             Invalid data.
