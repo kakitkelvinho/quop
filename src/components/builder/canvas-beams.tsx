@@ -9,7 +9,8 @@ import { AdditiveBlending, Color, Vector3, NormalBlending, ShaderMaterial, Quate
 import { beamPoints } from "@/components/builder/beam-measurement";
 import { beamsHit } from "@/components/builder/beam-pick";
 import { useLabelObstaclePath } from "@/components/builder/tabletop-labels";
-import type { TraceResult } from "@/components/builder/trace-scene";
+import type { TraceResult, TraceSegment } from "@/components/builder/trace-scene";
+import { markerInk } from "@/components/builder/floor-arrows";
 import { traceGuideGeometry } from "@/components/builder/trace-guide";
 import { type TubeRing, SELECTED_HALO_MARGIN_MM, HALO_MARGIN_MM } from "@/components/builder/beam-drawing";
 import { polarizationMarkGeometry } from "@/components/builder/polarization-marks";
@@ -41,22 +42,34 @@ export function TraceGuides({ trace, beams, components, blueprintInk }: { trace:
  * The polarization marks on the guides, in the laser's colour. A hidden
  * Beam's segments carry none.
  */
-export function PolarizationMarks({ trace, beams, components, isDrawn, blueprintInk }: { trace: TraceResult; beams: Beam[]; components: BuilderComponent[]; isDrawn: (beam: Beam) => boolean; blueprintInk?: string }) {
+export function PolarizationMarks({ trace, beams, components, isDrawn, only, marker, blueprintInk }: {
+  trace: TraceResult;
+  beams: Beam[];
+  components: BuilderComponent[];
+  isDrawn: (beam: Beam) => boolean;
+  /** when given, marks go on these segments only */
+  only: ReadonlySet<TraceSegment> | null;
+  /** the arrows' ink: a mark on glowing light in the light's own colour is lost in its halo */
+  marker?: string;
+  blueprintInk?: string;
+}) {
   const marks = useMemo(() => {
     const data = polarizationMarkGeometry(trace, (segment) => {
+      if (only && !only.has(segment)) return true;
       const beam = beamForTracePath(beams, segment.path, segment.toId === null);
       return Boolean(beam && !isDrawn(beam));
     });
-    const laserColors = new Map(components.filter((component) => component.type === "laser-source").map((component) => [component.id, new Color(laserLightColor(component))]));
+    const ink = (light: string) => new Color(marker ? markerInk(light, marker) : light);
+    const laserColors = new Map(components.filter((component) => component.type === "laser-source").map((component) => [component.id, ink(laserLightColor(component))]));
     const points: [number, number, number][] = [];
     const colors: [number, number, number][] = [];
     for (let at = 0; at < data.laserIds.length; at++) {
-      const color = laserColors.get(data.laserIds[at]) ?? new Color(LASER_LIGHT_COLORS[0]);
+      const color = laserColors.get(data.laserIds[at]) ?? ink(LASER_LIGHT_COLORS[0]);
       points.push([data.positions[at * 3], data.positions[at * 3 + 1], data.positions[at * 3 + 2]]);
       colors.push([color.r, color.g, color.b]);
     }
     return { points, colors };
-  }, [trace, beams, components, isDrawn]);
+  }, [trace, beams, components, isDrawn, only, marker]);
   if (marks.points.length === 0) return null;
   if (blueprintInk) return <Line segments points={marks.points} color={blueprintInk} lineWidth={1.2} depthTest depthWrite={false} />;
   return <Line segments points={marks.points} vertexColors={marks.colors} lineWidth={1.8} depthTest depthWrite={false} />;
@@ -130,17 +143,28 @@ function HaloMaterial({ color, opacity, additive = false }: { color: string; opa
  * beam's centre reads on a card, and at night pushed well past 1 so the
  * bloom pass catches only the light, never a lit part.
  */
-const GLOW_CORE = { light: { toWhite: 0.15, gain: 1 }, dark: { toWhite: 0.45, gain: 7 } } as const;
+const GLOW_CORE = { light: { toWhite: 0, gain: 1 }, dark: { toWhite: 0.45, gain: 10 } } as const;
+/**
+ * By day light is drawn deeper than its colour, as a pale tint on a pale
+ * sweep reads as salmon rather than as a laser
+ */
+const DAYLIGHT_DEEPEN = { saturation: 0.15, lightness: -0.1 } as const;
+
+function lightTint(color: string, mode: "light" | "dark"): Color {
+  const tint = new Color(color);
+  return mode === "light" ? tint.offsetHSL(0, DAYLIGHT_DEEPEN.saturation, DAYLIGHT_DEEPEN.lightness) : tint;
+}
 /** above the brightest specular glint on a lit part, below the light's core */
-export const GLOW_BLOOM_THRESHOLD = 4;
+export const GLOW_BLOOM_THRESHOLD = 7;
 const GLOW_MARGIN_MM = { shown: 4, selected: 6 } as const;
 const GLOW_HALO_OPACITY = { light: 0.55, dark: 0.7 } as const;
 
-function GlowCoreMaterial({ color, mode, opacity }: { color: string; mode: "light" | "dark"; opacity: number }) {
+/** `strength` 0 keeps the core out of the night bloom (a Class 2 beam); 1 is the full glow; above 1, Class 4 */
+function GlowCoreMaterial({ color, mode, opacity, strength }: { color: string; mode: "light" | "dark"; opacity: number; strength: number }) {
   const hot = useMemo(() => {
     const { toWhite, gain } = GLOW_CORE[mode];
-    return new Color(color).lerp(new Color("#ffffff"), toWhite).multiplyScalar(gain);
-  }, [color, mode]);
+    return lightTint(color, mode).lerp(new Color("#ffffff"), toWhite * Math.min(1, strength)).multiplyScalar(1 + (gain - 1) * strength);
+  }, [color, mode, strength]);
   return <meshBasicMaterial color={hot} toneMapped={false} transparent={opacity < 1} opacity={opacity} />;
 }
 
@@ -153,6 +177,8 @@ const HALO = {
 
 /** × a Beam's opacity, and its floor arrow's, while it runs through faded parts */
 export const FADED_BEAM_FACTOR = 0.25;
+/** a sketch shows where light would run, faint and without a core so it never passes for light */
+export const SKETCH_OPACITY = 0.3;
 
 /** A selected hidden beam's glow, × the halo's own opacity: enough to see where it runs, far short of a shown beam. */
 const GHOST_OPACITY = 0.5;
@@ -304,6 +330,8 @@ export const TracedTube = memo(function TracedTube({
   rings,
   color,
   opacity,
+  haloStrength = 1,
+  glowStrength = 1,
   selected,
   core: coreWanted,
   ghost,
@@ -315,6 +343,10 @@ export const TracedTube = memo(function TracedTube({
   rings: TubeRing[];
   color: string;
   opacity: number;
+  /** from the leg's power (`beamLevel`): 0 draws no halo, above 1 a wider one */
+  haloStrength?: number;
+  /** from the leg's power (`beamLevel`): how far its core reaches into the night bloom */
+  glowStrength?: number;
   selected: boolean;
   core: boolean;
   ghost: boolean;
@@ -327,7 +359,11 @@ export const TracedTube = memo(function TracedTube({
   const core = coreWanted && !ghost;
   const alpha = ghost ? GHOST_OPACITY : opacity;
   const haloAlpha = selected && !ghost ? Math.max(alpha, SELECTED_HALO_FLOOR) : alpha;
-  const margin = glow ? (selected ? GLOW_MARGIN_MM.selected : GLOW_MARGIN_MM.shown) : selected ? SELECTED_HALO_MARGIN_MM : HALO_MARGIN_MM;
+  // a selected leg always shows a halo, or a faint Class 2 line could not be seen picked
+  const haloShown = selected && !ghost ? Math.max(haloStrength, SELECTED_HALO_FLOOR) : haloStrength;
+  const baseMargin = glow ? (selected ? GLOW_MARGIN_MM.selected : GLOW_MARGIN_MM.shown) : selected ? SELECTED_HALO_MARGIN_MM : HALO_MARGIN_MM;
+  const margin = baseMargin * Math.max(1, haloShown);
+  const tint = useMemo(() => `#${lightTint(color, glow ?? "dark").getHexString()}`, [color, glow]);
   const halo = core ? (selected ? HALO.underCoreSelected : HALO.underCore) : selected ? HALO.aloneSelected : HALO.alone;
   const { position, quaternion, length } = useMemo(() => {
     const direction = new Vector3().subVectors(points[1], points[0]);
@@ -344,12 +380,14 @@ export const TracedTube = memo(function TracedTube({
   if (length < 1e-6) return null;
   return (
     <group position={position} quaternion={quaternion}>
-      <mesh geometry={geometries.halo}>
-        <HaloMaterial color={color} opacity={(glow ? GLOW_HALO_OPACITY[glow] : halo.opacity) * haloAlpha} additive={glow === "dark"} />
-      </mesh>
+      {haloShown > 0 ? (
+        <mesh geometry={geometries.halo}>
+          <HaloMaterial color={glow ? tint : color} opacity={(glow ? GLOW_HALO_OPACITY[glow] : halo.opacity) * haloAlpha * Math.min(1, haloShown)} additive={glow === "dark"} />
+        </mesh>
+      ) : null}
       {core && glow ? (
         <mesh geometry={geometries.core}>
-          <GlowCoreMaterial color={color} mode={glow} opacity={alpha} />
+          <GlowCoreMaterial color={color} mode={glow} opacity={alpha} strength={glowStrength} />
         </mesh>
       ) : core ? (
         <mesh geometry={geometries.core}>

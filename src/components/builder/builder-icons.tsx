@@ -96,7 +96,6 @@ const ICONS = {
       <path d="M12 6.5V12l3.5 2" />
     </>
   ),
-  // a fluted classical column: abacus and echinus, three flutes, base and plinth
   // light through a card seen edge-on, with its Gaussian spot beside it
   monitor: (
     <>
@@ -105,12 +104,27 @@ const ICONS = {
       <path d="M15 12c1.5 0 2-5 3.5-5s2 5 3.5 5" />
     </>
   ),
+  // a fluted classical column: abacus and echinus, three flutes, base and plinth
   posts: (
     <>
       <path d="M4 4h16" />
       <path d="M6 4.5c0 1.4.9 2 2 2h8c1.1 0 2-.6 2-2" />
       <path d="M7.5 6.5v11M12 6.5v11M16.5 6.5v11" />
       <path d="M6.5 17.5h11M4.5 20.5h15" />
+    </>
+  ),
+  // a chevron on a line of light, as on the table
+  direction: (
+    <>
+      <path d="M3 12h18" />
+      <path d="m9 7 5 5-5 5" />
+    </>
+  ),
+  // the field's double arrow across a line of light seen side on
+  polarization: (
+    <>
+      <path d="M3 12h18" opacity="0.45" />
+      <path d="M12 4v16M9 7l3-3 3 3M9 17l3 3 3-3" />
     </>
   ),
   theme: (
@@ -527,8 +541,8 @@ const PART_ICONS: Record<ComponentType, ReactNode> = {
       <circle cx="17.5" cy="12.5" r="1.1" />
     </>
   ),
-  // a beam running into a finned stack
   monitor: ICONS.monitor,
+  // a beam running into a finned stack
   "beam-block": (
     <>
       <path d="M3 12h7" />

@@ -1,8 +1,9 @@
 /**
  * Beam drawing v2 (#463): traced light drawn so that it carries physics. A
  * leg's tube follows the beam's 1/e² radius along it, scaled by the Setup's
- * Beam size and held between a hairline and a hand's width, and its opacity
- * falls with the logarithm of its power, so weak light stays visible.
+ * Beam size and held between a hairline and a hand's width. Its brightness
+ * follows its power in mW on the laser safety classes when its laser's power
+ * is known, or else its share of its laser's output.
  * Pure: no React, no three.js.
  */
 
@@ -36,19 +37,58 @@ export function powerOpacity(share: number): number {
   return clamp(1 + 0.25 * Math.log10(share), [POWER_OPACITY_FLOOR, 1]);
 }
 
-export type LitLaser = { id: string; powerMw?: number };
+/**
+ * Visible continuous-wave laser classes (IEC 60825-1), mW: Class 2 below 1,
+ * 3R to 5, 3B to 500, Class 4 above. The drawing's brightness is anchored to
+ * them, so how bright light looks says roughly how dangerous it is.
+ */
+export const LASER_CLASS_LIMITS_MW = { class2: 1, class3R: 5, class3B: 500 } as const;
+export type LaserClass = "2" | "3R" | "3B" | "4";
+
+export function laserClass(powerMw: number): LaserClass {
+  if (powerMw < LASER_CLASS_LIMITS_MW.class2) return "2";
+  if (powerMw < LASER_CLASS_LIMITS_MW.class3R) return "3R";
+  if (powerMw < LASER_CLASS_LIMITS_MW.class3B) return "3B";
+  return "4";
+}
 
 /**
- * A leg's power as a share of the brightest light on the table. When every
- * lit laser has a power, light is compared across lasers in mW; otherwise
- * each laser's light is its share of that laser's own output.
+ * How a leg is drawn: its opacity, its halo (0 none, 1 the full glow, above
+ * 1 wider) and its glow (how far its core is pushed into the night bloom).
  */
-export function powerShares(lasers: LitLaser[]): (laserId: string, power: number) => number {
-  const powers = lasers.map((laser) => laser.powerMw);
-  if (lasers.length === 0 || powers.some((power) => power === undefined)) return (_laserId, power) => power;
-  const brightest = Math.max(...(powers as number[]));
-  const byId = new Map(lasers.map((laser) => [laser.id, (laser.powerMw as number) / brightest]));
-  return (laserId, power) => power * (byId.get(laserId) ?? 1);
+export type BeamLevel = { opacity: number; halo: number; glow: number };
+
+/**
+ * Knots on log10(mW), joined by straight lines: a Class 2 beam is a faint
+ * line with no halo; the halo grows through 3R; 3B is the full glow; Class 4
+ * blazes wider than that.
+ */
+const LEVEL_KNOTS: [number, BeamLevel][] = [
+  [-2, { opacity: POWER_OPACITY_FLOOR, halo: 0, glow: 0 }],
+  [0, { opacity: 0.6, halo: 0, glow: 0 }],
+  [Math.log10(LASER_CLASS_LIMITS_MW.class3R), { opacity: 1, halo: 0.6, glow: 0.4 }],
+  [Math.log10(LASER_CLASS_LIMITS_MW.class3B), { opacity: 1, halo: 1, glow: 1 }],
+  [Math.log10(5000), { opacity: 1, halo: 1.5, glow: 1.6 }],
+];
+
+/**
+ * A leg's drawing level from its power in mW, when its laser's power is known,
+ * or else from its share of its laser's output, drawn as a full-strength beam
+ * faded by `powerOpacity`.
+ */
+export function beamLevel(powerMw: number | undefined, share: number): BeamLevel {
+  if (powerMw === undefined) return { opacity: powerOpacity(share), halo: 1, glow: 1 };
+  const u = powerMw > 0 ? Math.log10(powerMw) : -Infinity;
+  const first = LEVEL_KNOTS[0];
+  const last = LEVEL_KNOTS[LEVEL_KNOTS.length - 1];
+  if (u <= first[0]) return first[1];
+  if (u >= last[0]) return last[1];
+  const index = LEVEL_KNOTS.findIndex(([knot]) => knot > u);
+  const [u0, a] = LEVEL_KNOTS[index - 1];
+  const [u1, b] = LEVEL_KNOTS[index];
+  const t = (u - u0) / (u1 - u0);
+  const mix = (key: keyof BeamLevel) => a[key] + (b[key] - a[key]) * t;
+  return { opacity: mix("opacity"), halo: mix("halo"), glow: mix("glow") };
 }
 
 export type TubeRing = { alongMm: number; radiusMm: number };

@@ -10,7 +10,9 @@ import {
   POWER_OPACITY_FLOOR,
   drawnRadiusMm,
   powerOpacity,
-  powerShares,
+  beamLevel,
+  laserClass,
+  LASER_CLASS_LIMITS_MW,
   tubeRings,
 } from "./beam-drawing.ts";
 
@@ -41,20 +43,34 @@ describe("drawnRadiusMm", () => {
   });
 });
 
-describe("powerShares", () => {
-  it("keeps each laser's own share while any lit laser has no power", () => {
-    const share = powerShares([{ id: "a", powerMw: 10 }, { id: "b" }]);
-    assert.equal(share("a", 0.5), 0.5);
-    assert.equal(share("b", 0.5), 0.5);
+describe("beamLevel", () => {
+  it("draws Class 2 light as a faint line, 3B as the full glow and Class 4 wider still", () => {
+    const class2 = beamLevel(0.5, 1);
+    assert.equal(class2.halo, 0);
+    assert.equal(class2.glow, 0);
+    assert.ok(class2.opacity < 0.6);
+    assert.deepEqual(beamLevel(LASER_CLASS_LIMITS_MW.class3B, 1), { opacity: 1, halo: 1, glow: 1 });
+    const class4 = beamLevel(5000, 1);
+    assert.ok(class4.halo > 1 && class4.glow > 1);
+    assert.deepEqual(beamLevel(1e6, 1), class4);
+    assert.equal(beamLevel(0, 1).opacity, POWER_OPACITY_FLOOR);
   });
 
-  it("compares lasers in mW once every lit laser has a power", () => {
-    const share = powerShares([{ id: "a", powerMw: 100 }, { id: "b", powerMw: 1 }]);
-    assert.equal(share("a", 0.5), 0.5);
-    assert.equal(share("b", 1), 0.01);
+  it("names the class at its limits", () => {
+    assert.deepEqual([0.99, 1, 4.9, 5, 499, 500].map(laserClass), ["2", "3R", "3R", "3B", "3B", "4"]);
+  });
+
+  it("falls back to the share of the laser's output when its power is unknown", () => {
+    assert.deepEqual(beamLevel(undefined, 0.01), { opacity: powerOpacity(0.01), halo: 1, glow: 1 });
+  });
+
+  it("never draws more power as less", () => {
+    fc.assert(fc.property(fc.double({ min: 0, max: 1e5, noNaN: true }), fc.double({ min: 0, max: 1e5, noNaN: true }), (a, b) => {
+      const [low, high] = [beamLevel(Math.min(a, b), 1), beamLevel(Math.max(a, b), 1)];
+      return low.opacity <= high.opacity + 1e-12 && low.halo <= high.halo + 1e-12 && low.glow <= high.glow + 1e-12;
+    }));
   });
 });
-
 describe("tubeRings", () => {
   const laser = { waistRadiusMm: 0.5, wavelengthNm: 780, m2: 1, waistOffsetMm: 0 };
 
