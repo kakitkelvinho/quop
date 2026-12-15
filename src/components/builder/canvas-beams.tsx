@@ -145,11 +145,22 @@ function lightTint(color: string, mode: "light" | "dark"): Color {
 export const GLOW_BLOOM_THRESHOLD = 7;
 const GLOW_MARGIN_MM = { shown: 4, selected: 6 } as const;
 const GLOW_HALO_OPACITY = { light: 0.55, dark: 0.7 } as const;
+/**
+ * By day there is no bloom to say how strong light is, so the core says it:
+ * weak light pales toward white and Class 4 deepens, and a Class 4 halo grows
+ * wider and denser than the halo's plain scaling gives.
+ */
+const DAYLIGHT_POWER = { pale: 0.5, deepenSaturation: 0.2, deepenLightness: -0.16, haloWidthPower: 1.6, haloOpacityMax: 1.35 } as const;
 
 /** `strength` 0 keeps the core out of the night bloom (a Class 2 beam); 1 is the full glow; above 1, Class 4 */
 function GlowCoreMaterial({ color, mode, opacity, strength }: { color: string; mode: "light" | "dark"; opacity: number; strength: number }) {
   const hot = useMemo(() => {
     const { toWhite, gain } = GLOW_CORE[mode];
+    if (mode === "light") {
+      const tint = lightTint(color, mode);
+      if (strength > 1) return tint.offsetHSL(0, DAYLIGHT_POWER.deepenSaturation * (strength - 1), DAYLIGHT_POWER.deepenLightness * (strength - 1));
+      return tint.lerp(new Color("#ffffff"), DAYLIGHT_POWER.pale * (1 - strength));
+    }
     return lightTint(color, mode).lerp(new Color("#ffffff"), toWhite * Math.min(1, strength)).multiplyScalar(1 + (gain - 1) * strength);
   }, [color, mode, strength]);
   return <meshBasicMaterial color={hot} toneMapped={false} transparent={opacity < 1} opacity={opacity} />;
@@ -349,7 +360,8 @@ export const TracedTube = memo(function TracedTube({
   // a selected leg always shows a halo, or a faint Class 2 line could not be seen picked
   const haloShown = selected && !ghost ? Math.max(haloStrength, SELECTED_HALO_FLOOR) : haloStrength;
   const baseMargin = glow ? (selected ? GLOW_MARGIN_MM.selected : GLOW_MARGIN_MM.shown) : selected ? SELECTED_HALO_MARGIN_MM : HALO_MARGIN_MM;
-  const margin = baseMargin * Math.max(1, haloShown);
+  const daylight = glow === "light";
+  const margin = baseMargin * Math.max(1, haloShown) ** (daylight ? DAYLIGHT_POWER.haloWidthPower : 1);
   const tint = useMemo(() => `#${lightTint(color, glow ?? "dark").getHexString()}`, [color, glow]);
   const halo = core ? (selected ? HALO.underCoreSelected : HALO.underCore) : selected ? HALO.aloneSelected : HALO.alone;
   const { position, quaternion, length } = useMemo(() => {
@@ -369,7 +381,7 @@ export const TracedTube = memo(function TracedTube({
     <group position={position} quaternion={quaternion}>
       {haloShown > 0 ? (
         <mesh geometry={geometries.halo}>
-          <HaloMaterial color={glow ? tint : color} opacity={(glow ? GLOW_HALO_OPACITY[glow] : halo.opacity) * haloAlpha * Math.min(1, haloShown)} additive={glow === "dark"} />
+          <HaloMaterial color={glow ? tint : color} opacity={Math.min(1, (glow ? GLOW_HALO_OPACITY[glow] : halo.opacity) * haloAlpha * Math.min(daylight ? DAYLIGHT_POWER.haloOpacityMax : 1, haloShown))} additive={glow === "dark"} />
         </mesh>
       ) : null}
       {core && glow ? (
