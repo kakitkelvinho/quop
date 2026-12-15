@@ -146,7 +146,9 @@ function RoundedBox({ radius = 0.05, args, ...props }: ComponentProps<typeof Dre
 
 function componentBodyColor(palette: ScenePalette, color: string | undefined, defaultColor: string): string {
   // Defaults may already be saved in a Setup; resolve them only for rendering (ADR 0001).
-  return palette.theme === "space" && (!color || color.toLowerCase() === defaultColor.toLowerCase())
+  const isDefault = !color || color.toLowerCase() === defaultColor.toLowerCase();
+  if (isDefault && palette.mount) return palette.mount;
+  return palette.theme === "space" && isDefault
     ? palette.body
     : color ?? defaultColor;
 }

@@ -43,6 +43,8 @@ import {
   Raycaster,
   SRGBColorSpace,
   ShaderMaterial,
+  AdditiveBlending,
+  NormalBlending,
   TOUCH,
   DoubleSide,
   LatheGeometry,
@@ -1023,7 +1025,7 @@ const HALO_FRAGMENT = /* glsl */ `
 `;
 
 /** One per halo mesh; every copy shares the same compiled shader program. */
-function HaloMaterial({ color, opacity }: { color: string; opacity: number }) {
+function HaloMaterial({ color, opacity, additive = false }: { color: string; opacity: number; additive?: boolean }) {
   const material = useMemo(
     () =>
       new ShaderMaterial({
@@ -1032,8 +1034,9 @@ function HaloMaterial({ color, opacity }: { color: string; opacity: number }) {
         fragmentShader: HALO_FRAGMENT,
         transparent: true,
         depthWrite: false,
+        blending: additive ? AdditiveBlending : NormalBlending,
       }),
-    [],
+    [additive],
   );
   const tint = useMemo(() => new Color(color), [color]);
   useEffect(() => () => material.dispose(), [material]);
@@ -1045,6 +1048,25 @@ function HaloMaterial({ color, opacity }: { color: string; opacity: number }) {
       uniforms-opacity-value={opacity}
     />
   );
+}
+
+/**
+ * The target look's light: the core is unlit and lifted toward white, as a
+ * beam's centre reads on a card, and at night pushed well past 1 so the
+ * bloom pass catches only the light, never a lit part.
+ */
+const GLOW_CORE = { light: { toWhite: 0.15, gain: 1 }, dark: { toWhite: 0.45, gain: 7 } } as const;
+/** above the brightest specular glint on a lit part, below the light's core */
+const GLOW_BLOOM_THRESHOLD = 4;
+const GLOW_MARGIN_MM = { shown: 4, selected: 6 } as const;
+const GLOW_HALO_OPACITY = { light: 0.55, dark: 0.7 } as const;
+
+function GlowCoreMaterial({ color, mode, opacity }: { color: string; mode: "light" | "dark"; opacity: number }) {
+  const hot = useMemo(() => {
+    const { toWhite, gain } = GLOW_CORE[mode];
+    return new Color(color).lerp(new Color("#ffffff"), toWhite).multiplyScalar(gain);
+  }, [color, mode]);
+  return <meshBasicMaterial color={hot} toneMapped={false} transparent={opacity < 1} opacity={opacity} />;
 }
 
 /**
@@ -1215,6 +1237,7 @@ const TracedTube = memo(function TracedTube({
   core: coreWanted,
   ghost,
   labelsAvoid,
+  glow,
 }: {
   fromMm: Vec3;
   toMm: Vec3;
@@ -1225,13 +1248,15 @@ const TracedTube = memo(function TracedTube({
   core: boolean;
   ghost: boolean;
   labelsAvoid: boolean;
+  /** the target look: an unlit hot core in a wide soft glow, added to the night backdrop */
+  glow?: "light" | "dark";
 }) {
   const points = useMemo(() => [new Vector3(...fromMm), new Vector3(...toMm)], [fromMm, toMm]);
   useLabelObstaclePath(labelsAvoid && !ghost ? points : null);
   const core = coreWanted && !ghost;
   const alpha = ghost ? GHOST_OPACITY : opacity;
   const haloAlpha = selected && !ghost ? Math.max(alpha, SELECTED_HALO_FLOOR) : alpha;
-  const margin = selected ? SELECTED_HALO_MARGIN_MM : HALO_MARGIN_MM;
+  const margin = glow ? (selected ? GLOW_MARGIN_MM.selected : GLOW_MARGIN_MM.shown) : selected ? SELECTED_HALO_MARGIN_MM : HALO_MARGIN_MM;
   const halo = core ? (selected ? HALO.underCoreSelected : HALO.underCore) : selected ? HALO.aloneSelected : HALO.alone;
   const { position, quaternion, length } = useMemo(() => {
     const direction = new Vector3().subVectors(points[1], points[0]);
@@ -1249,9 +1274,13 @@ const TracedTube = memo(function TracedTube({
   return (
     <group position={position} quaternion={quaternion}>
       <mesh geometry={geometries.halo}>
-        <HaloMaterial color={color} opacity={halo.opacity * haloAlpha} />
+        <HaloMaterial color={color} opacity={(glow ? GLOW_HALO_OPACITY[glow] : halo.opacity) * haloAlpha} additive={glow === "dark"} />
       </mesh>
-      {core ? (
+      {core && glow ? (
+        <mesh geometry={geometries.core}>
+          <GlowCoreMaterial color={color} mode={glow} opacity={alpha} />
+        </mesh>
+      ) : core ? (
         <mesh geometry={geometries.core}>
           <meshStandardMaterial
             key={alpha < 1 ? "faded" : "solid"}
@@ -1468,6 +1497,8 @@ export type BuilderCanvasProps = {
   showMonitors: boolean;
   /** Beam drawing v2 (#463, `?beams=2`): traced light sized by its beam and faded by its power */
   beamsV2: boolean;
+  /** the target look prototype (`?look=target`): glowing light, no floor arrows or polarization marks */
+  targetLook?: boolean;
   /** how many times its real radius v2 draws traced light */
   beamSize: number;
   view: CameraView;
@@ -1573,6 +1604,7 @@ export default function BuilderCanvas({
   showPosts,
   showMonitors,
   beamsV2,
+  targetLook = false,
   beamSize,
   view,
   fitToken,
@@ -1684,6 +1716,8 @@ export default function BuilderCanvas({
   const matchedDrawnBeamIds = useMemo(() => new Set([...routes.flatMap((route) => route.beam ? [route.beam.id] : []), ...trace.darkBeamIds ?? []]), [routes, trace]);
   // one list for every drawn Beam, so light running back along another Beam's line steps aside from its arrow too
   const floorArrows = useMemo(() => {
+    // the target look shows direction along the light itself, not on the table
+    if (targetLook) return placeFloorArrows([]);
     const legs: (FloorLeg & { key: string; fade: number; color?: string })[] = [];
     const add = (key: string, points: Vec3[], fade: number, color?: string) => {
       for (let index = 1; index < points.length; index += 1) {
@@ -1711,7 +1745,7 @@ export default function BuilderCanvas({
     }
     if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), 1);
     return placeFloorArrows(legs);
-  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, v2Drawing, v2Legs, routeColor]);
+  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, v2Drawing, v2Legs, routeColor, targetLook]);
   const traceDistances = useMemo(() => showDistances
     ? tracedDistanceLegs(routes, components)
     : [], [showDistances, routes, components]);
@@ -1723,7 +1757,9 @@ export default function BuilderCanvas({
   const blueprint = palette.theme === "blueprint";
   const blueprintInk = blueprint ? BLUEPRINT_STYLES[palette.mode].ink : undefined;
   const settings = blueprint ? QUALITY_SETTINGS.light : QUALITY_SETTINGS[quality];
-  const composerPasses = blueprint && palette.mode === "dark" ? "bloom" : settings.effects ? "occlusion" : "none";
+  const composerPasses = blueprint && palette.mode === "dark"
+    ? "bloom"
+    : targetLook && palette.mode === "dark" ? "glow" : settings.effects ? "occlusion" : "none";
   const aoRef = useRef<AoPass>(null);
   const aoPass = useCallback(() => aoRef.current, []);
   return (
@@ -1893,7 +1929,7 @@ export default function BuilderCanvas({
       })}
 
       {v2Drawing ? null : <TraceGuides trace={trace} beams={beams} components={components} blueprintInk={blueprintInk} />}
-      <PolarizationMarks trace={trace} beams={beams} components={components} isDrawn={isTracedBeamDrawn} blueprintInk={blueprintInk} />
+      {targetLook ? null : <PolarizationMarks trace={trace} beams={beams} components={components} isDrawn={isTracedBeamDrawn} blueprintInk={blueprintInk} />}
       {v2Drawing ? v2Legs.map(({ key, segment, route }) => {
         const beam = route.beam;
         const ghost = Boolean(beam?.hidden && beam.id === ghostBeamId);
@@ -1911,6 +1947,7 @@ export default function BuilderCanvas({
               core={beam ? beam.arrows !== false : true}
               ghost={ghost}
               labelsAvoid
+              glow={targetLook ? palette.mode : undefined}
             />
             {beamsInteractive ? (
               <BeamHit beamId={selectionId} points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]} width={BEAM_WIDTH_MM} onClick={onBeamClick} />
@@ -2033,6 +2070,12 @@ export default function BuilderCanvas({
           // Blueprint's night: neon lines on black glow like a vector display.
           // Only the ink is bright enough to bloom; the black paper never does.
           <Bloom mipmapBlur luminanceThreshold={0.25} luminanceSmoothing={0.2} intensity={1.4} radius={0.55} />
+        ) : composerPasses === "glow" ? (
+          <>
+            {settings.effects ? <N8AO ref={aoRef} aoRadius={30} distanceFalloff={1} intensity={palette.occlusion} color="#000000" halfRes /> : <></>}
+            <Bloom mipmapBlur luminanceThreshold={GLOW_BLOOM_THRESHOLD} luminanceSmoothing={0.1} intensity={0.9} radius={0.6} />
+            <Vignette offset={0.35} darkness={palette.vignette} />
+          </>
         ) : composerPasses === "occlusion" ? (
           <>
             <N8AO

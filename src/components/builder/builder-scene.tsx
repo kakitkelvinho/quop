@@ -29,7 +29,7 @@ import {
   type DrawingPreview,
   type DrawingStep,
 } from "@/components/builder/frame-drawing";
-import { DEFAULT_LIGHTING, useScenePalette, type Lighting } from "@/components/builder/scene-theme";
+import { DEFAULT_LIGHTING, useScenePalette, withTargetLook, type Lighting } from "@/components/builder/scene-theme";
 import { readStoredQuality, storeQuality, type GraphicsQuality } from "@/components/builder/graphics-quality";
 import { SETUP_BRIEF_FILENAME, setupBrief } from "@/components/builder/setup-brief";
 import { BoxSelect } from "@/components/builder/box-select";
@@ -421,8 +421,11 @@ export default function BuilderScene() {
   const [arrival] = useState(arrive);
   const api = useBuilderScene(arrival.open);
   // Beam drawing v2 (#463) is built behind `?beams=2` until it becomes the default
-  const [beamsV2] = useState(() => new URLSearchParams(window.location.search).get("beams") === "2");
-  const palette = useScenePalette();
+  // ?look=target previews where #463 is heading (glowing light, quiet labels, muted mounts); it implies ?beams=2
+  const [targetLook] = useState(() => new URLSearchParams(window.location.search).get("look") === "target");
+  const [beamsV2] = useState(() => targetLook || new URLSearchParams(window.location.search).get("beams") === "2");
+  const themePalette = useScenePalette();
+  const palette = useMemo(() => targetLook ? withTargetLook(themePalette) : themePalette, [targetLook, themePalette]);
   const { scene } = api;
   const [openingScene] = useState(scene);
   const [upgradeMessage, setUpgradeMessage] = useState(() => upgradeNotice(openingScene));
@@ -2200,7 +2203,7 @@ export default function BuilderScene() {
     <div className="builderWorkspace">
       <div
         ref={hostRef}
-        className={`builderCanvasHost${editMode.kind !== "idle" && editMode.kind !== "group-pick" ? " is-picking" : ""}`}
+        className={`builderCanvasHost${targetLook ? " is-targetLook" : ""}${editMode.kind !== "idle" && editMode.kind !== "group-pick" ? " is-picking" : ""}`}
         style={{ "--label-scale": scene.labelScale ?? 1 } as CSSProperties}
       >
         <BuilderCanvas
@@ -2237,6 +2240,7 @@ export default function BuilderScene() {
           showPosts={showPosts}
           showMonitors={showMonitors}
           beamsV2={beamsV2}
+          targetLook={targetLook}
           beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
           view={view}
           fitToken={fitToken}
