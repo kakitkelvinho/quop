@@ -417,6 +417,8 @@ export default function BuilderHud(props: BuilderHudProps) {
           labels: props.showLabels,
           posts: props.showPosts,
           monitors: props.showMonitors,
+          directions: props.showDirections,
+          polarization: props.showPolarization,
           distances: props.showDistances,
           shadows: props.lighting.shadows,
           "light-graphics": props.quality === "light",
@@ -440,6 +442,8 @@ export default function BuilderHud(props: BuilderHudProps) {
           case "labels": return props.onToggleLabels();
           case "posts": return props.onTogglePosts();
           case "monitors": return props.onToggleMonitors();
+          case "directions": return props.onToggleDirections();
+          case "polarization": return props.onTogglePolarization();
           case "distances": return props.onToggleDistances();
           case "shadows": return props.onLightingChange({ shadows: !props.lighting.shadows });
           case "light-graphics": return props.onToggleQuality();
@@ -601,6 +605,10 @@ export default function BuilderHud(props: BuilderHudProps) {
             posts={props.showPosts}
             monitors={props.showMonitors}
             onToggleMonitors={props.onToggleMonitors}
+            directions={props.showDirections}
+            onToggleDirections={props.onToggleDirections}
+            polarization={props.showPolarization}
+            onTogglePolarization={props.onTogglePolarization}
             grid={props.showGrid}
             labels={props.showLabels}
             distances={props.showDistances}

@@ -106,6 +106,9 @@ export default function BuilderScene() {
   const [showGrid, setShowGrid] = useState(false);
   const [showPosts, setShowPosts] = useState(true);
   const [showMonitors, setShowMonitors] = useState(true);
+  // the target look keeps direction arrows and polarization marks to the selected light unless Show asks for them everywhere
+  const [showDirections, setShowDirections] = useState(!targetLook);
+  const [showPolarization, setShowPolarization] = useState(!targetLook);
   const [lighting, setLighting] = useState<Lighting>(DEFAULT_LIGHTING);
   const [quality, setQuality] = useState<GraphicsQuality>("full");
   // whether a slow view may still step down to Light by itself: once a session,
@@ -192,6 +195,19 @@ export default function BuilderScene() {
   }, [selectedComponents, sliding]);
 
   const shownBeams = useMemo(() => effectiveBeams(scene.beams), [scene.beams]);
+  // under v2 a hovered laser sketches all its paths, as they would run were it on; the Light panel's hovered route sketches too
+  const sketchRoutes = useMemo(() => {
+    if (!beamsV2) return [];
+    const laser = hoveredId ? componentById(scene.components, hoveredId) : null;
+    if (laser?.type === "laser-source") {
+      const lit = laser.on === false
+        ? traceScene({ ...scene, components: scene.components.map((part) => part.id === laser.id ? { ...part, on: undefined } : part) })
+        : trace;
+      return traceRoutes(lit, shownBeams).filter((route) => route.laserId === laser.id);
+    }
+    if (!hoveredRouteId) return [];
+    return traceRoutes(trace, shownBeams).filter((route) => hoveredRouteId === "*" ? !route.beam : route.id === hoveredRouteId);
+  }, [beamsV2, hoveredId, hoveredRouteId, scene, trace, shownBeams]);
   const selectedBeam = useMemo(
     () => shownBeams.find((beam) => beam.id === selectedBeamId) ?? null,
     [shownBeams, selectedBeamId],
@@ -1602,6 +1618,14 @@ export default function BuilderScene() {
     announce("Branch reset to the laser's light. ⌘Z undoes.");
   }, [api, announce]);
 
+  const handleToggleLaser = useCallback((laserId: string) => {
+    const laser = componentById(sceneRef.current.components, laserId);
+    if (!laser) return;
+    const off = laser.on !== false;
+    api.updateComponent(laserId, { on: off ? false : undefined });
+    announce(`${componentDisplayName(laser)} switched ${off ? "off" : "on"}. ⌘Z undoes.`);
+  }, [api, announce]);
+
   const handleUnpinRoute = useCallback((id: string) => {
     api.deleteBeam(id);
     setSelectedBeamId((current) => current === id ? null : current);
@@ -1649,6 +1673,9 @@ export default function BuilderScene() {
           showGrid={showGrid}
           showPosts={showPosts}
           showMonitors={showMonitors}
+          showDirections={showDirections}
+          showPolarization={showPolarization}
+          sketchRoutes={sketchRoutes}
           beamsV2={beamsV2}
           targetLook={targetLook}
           beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
@@ -1669,6 +1696,7 @@ export default function BuilderScene() {
           onFlipAim={api.flipAim}
           stageHandle={stageHandle}
           onStageHandlePointerDown={handleStageHandlePointerDown}
+          onToggleLaser={handleToggleLaser}
           onConnectionPointerDown={handleConnectionPointerDown}
           onFramePointerDown={handleFramePointerDown}
           onCanvasReady={handleCanvasReady}
@@ -1718,6 +1746,8 @@ export default function BuilderScene() {
         showGrid={showGrid}
         showPosts={showPosts}
         showMonitors={showMonitors}
+        showDirections={showDirections}
+        showPolarization={showPolarization}
         lighting={lighting}
         labelScale={scene.labelScale ?? 1}
         view={view}
@@ -1844,6 +1874,8 @@ export default function BuilderScene() {
         onToggleGrid={() => setShowGrid((current) => !current)}
         onTogglePosts={() => setShowPosts((current) => !current)}
         onToggleMonitors={() => setShowMonitors((current) => !current)}
+        onToggleDirections={() => setShowDirections((current) => !current)}
+        onTogglePolarization={() => setShowPolarization((current) => !current)}
         onLightingChange={(patch) => setLighting((current) => ({ ...current, ...patch }))}
         onLabelScaleChange={(scale) => api.setLabelScale(scale, false)}
         beamsV2={beamsV2}
