@@ -31,6 +31,7 @@ import { isTypingTarget } from "@/components/builder/typing-target";
 import {
   BeamDraftInspector,
   BeamInspector,
+  BranchInspector,
   ComponentInspector,
   ConnectionDraftInspector,
   ConnectionInspector,
@@ -56,6 +57,8 @@ import {
   LABEL_MAX_LENGTH,
   LABEL_SCALE_RANGE,
   laserLightColor,
+  componentById,
+  LASER_LIGHT_COLORS,
   lengthToPicoseconds,
   beamDisplayName,
   componentDisplayName,
@@ -92,6 +95,10 @@ export type BuilderHudProps = {
   /** the selected parts, in the order they were picked */
   selected: BuilderComponent[];
   selectedBeam: Beam | null;
+  /** set only under Beam drawing v2, where a click on light selects its branch */
+  selectedBranch: LightRoute | null;
+  onBranchOverride: (route: LightRoute, patch: Partial<Omit<Beam, "id">>, record?: boolean) => void;
+  onBranchReset: (route: LightRoute) => void;
   selectedConnection: Connection | null;
   selectedFrame: Frame | null;
   /** set while the Connect tool is on */
@@ -1628,6 +1635,19 @@ export default function BuilderHud(props: BuilderHudProps) {
         }
       />
     );
+  } else if (props.selectedBranch) {
+    const branch = props.selectedBranch;
+    const laser = componentById(components, branch.laserId);
+    inspector = (
+      <BranchInspector
+        route={branch}
+        components={components}
+        laserColor={laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0]}
+        onOverride={(patch, record) => props.onBranchOverride(branch, patch, record)}
+        onCheckpoint={props.onCheckpoint}
+        onReset={() => props.onBranchReset(branch)}
+      />
+    );
   } else if (selectedBeam) {
     const pinned = traceRoutes(props.trace, beams).some((route) => route.beam?.id === selectedBeam.id);
     inspector = (
@@ -1681,7 +1701,7 @@ export default function BuilderHud(props: BuilderHudProps) {
       ? "connect-draft"
       : selected.length > 1
         ? "group"
-        : (selected[0]?.id ?? selectedBeam?.id ?? props.selectedFrame?.id ?? props.selectedConnection?.id);
+        : (selected[0]?.id ?? (props.selectedBranch ? `branch:${props.selectedBranch.id}` : undefined) ?? selectedBeam?.id ?? props.selectedFrame?.id ?? props.selectedConnection?.id);
   // the inspector's close button cancels a draft, or else deselects
   const cancelDraft = beamMode
     ? { label: "Cancel beam", run: props.onCancelBeam }

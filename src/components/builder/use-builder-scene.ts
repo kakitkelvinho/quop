@@ -346,7 +346,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
   // ---- beam edits ----------------------------------------------------------
 
   const addBeam = useCallback(
-    (path: string[], color?: string, label?: string, inheritColor = false, fromTrace = false) => {
+    (path: string[], color?: string, label?: string, inheritColor = false, fromTrace = false, overrides: Partial<Omit<Beam, "id" | "path">> = {}) => {
       if (path.length < 2) return;
       const id = createBeamId();
       commit((current) => {
@@ -366,6 +366,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
               ...(inheritColor ? { inheritColor: true } : {}),
               ...(!fromTrace ? { inheritLabel: true, inheritHidden: true } : {}),
             } : {}),
+            ...overrides,
           },
         ] };
         if (fromTrace) return added;

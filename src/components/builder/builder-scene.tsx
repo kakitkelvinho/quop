@@ -46,7 +46,7 @@ import { createMatcher, VIM_BINDINGS, type Action, type Direction } from "@/comp
 import { readKeyScheme, storeKeyScheme, type KeyScheme } from "@/components/builder/keys-scheme";
 import { traceScene } from "@/components/builder/trace-scene";
 import { effectiveBeams } from "@/components/builder/beam-branches";
-import type { LightRoute } from "@/components/builder/trace-routes";
+import { branchSelectionId, selectedBranch, traceRoutes, type LightRoute } from "@/components/builder/trace-routes";
 import { canAim, settleAims } from "@/components/builder/aim-settling";
 import { upgradeNotice, upgradeNoticeText } from "@/components/builder/setup-upgrade";
 import { hasWork, hashToScene, isShareHash, sceneToHash } from "@/components/builder/share-link";
@@ -83,6 +83,9 @@ import {
   beamLineSnap,
   snapToGrid,
   translateCorners,
+  laserLightColor,
+  LASER_LIGHT_COLORS,
+  type Beam,
   type BuilderComponent,
   type BuilderSceneData,
   type ComponentType,
@@ -548,6 +551,11 @@ export default function BuilderScene() {
   const selectedBeam = useMemo(
     () => shownBeams.find((beam) => beam.id === selectedBeamId) ?? null,
     [shownBeams, selectedBeamId],
+  );
+  // under Beam drawing v2 a click on light selects its branch, saved or not
+  const branch = useMemo(
+    () => beamsV2 ? selectedBranch(traceRoutes(trace, shownBeams), selectedBeamId) : null,
+    [beamsV2, trace, shownBeams, selectedBeamId],
   );
   // a selected hidden beam shows on screen as a ghost, so it can be edited; a PNG leaves it out
   const [exporting, setExporting] = useState(false);
@@ -2163,6 +2171,24 @@ export default function BuilderScene() {
     }
   }, [api, announce]);
 
+  // under Beam drawing v2 a branch's first override saves it as a Beam, in one undo step
+  const handleBranchOverride = useCallback((route: LightRoute, patch: Partial<Omit<Beam, "id">>, record = true) => {
+    if (route.beam) {
+      api.updateBeam(route.beam.id, patch, record);
+      return;
+    }
+    const laser = componentById(sceneRef.current.components, route.laserId);
+    const id = api.addBeam(route.path, laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0], undefined, false, true, patch);
+    if (id) setSelectedBeamId(id);
+  }, [api]);
+
+  const handleBranchReset = useCallback((route: LightRoute) => {
+    if (!route.beam) return;
+    api.deleteBeam(route.beam.id);
+    setSelectedBeamId(branchSelectionId({ ...route, beam: null }));
+    announce("Branch reset to the laser's light. ⌘Z undoes.");
+  }, [api, announce]);
+
   const handleUnpinRoute = useCallback((id: string) => {
     api.deleteBeam(id);
     setSelectedBeamId((current) => current === id ? null : current);
@@ -2256,6 +2282,9 @@ export default function BuilderScene() {
         frames={scene.frames}
         selected={selectedComponents}
         selectedBeam={selectedBeam}
+        selectedBranch={branch}
+        onBranchOverride={handleBranchOverride}
+        onBranchReset={handleBranchReset}
         selectedFrame={selectedFrame}
         focusFrameLabel={selectedFrame !== null && selectedFrame.id === labelFocusId}
         onFrameLabelFocused={() => setLabelFocusId(null)}
@@ -2359,7 +2388,7 @@ export default function BuilderScene() {
         onHoverRoute={setHoveredRouteId}
         onToggleAddStops={() => {
           if (editMode.kind === "add-stops") endMode();
-          else if (selectedBeamId) enterMode({ kind: "add-stops", beamId: selectedBeamId });
+          else if (selectedBeam) enterMode({ kind: "add-stops", beamId: selectedBeam.id });
         }}
         onUpdateBeam={api.updateBeam}
         onCheckpoint={() => api.commitCheckpoint(sceneRef.current)}
