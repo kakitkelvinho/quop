@@ -19,7 +19,48 @@ import { clockTicks, formatClock, formatClockPoint } from "./clock-axis.ts";
 import type { DataPoint } from "./csv-parsing.ts";
 import { DARK_SKIN, LIGHT_SKIN, plainLabel, type SkinColors } from "./matplotlib-skin.ts";
 
-export type Series = { label: string; points: DataPoint[] };
+export type Series = {
+  label: string;
+  points: DataPoint[];
+  /** a colour picked for this series; absent, the style's cycle colours it */
+  color?: string;
+  /** this series' own dots and line; absent, the chart's setting for all */
+  showPoints?: boolean;
+  showLine?: boolean;
+  /** drawn no more, but its legend entry stays to click it back */
+  hidden?: boolean;
+};
+
+/** What the user changed about one series: its legend label, colour, dots and line, and whether it shows. */
+export type SeriesStyle = { label?: string; color?: string; showPoints?: boolean; showLine?: boolean; hidden?: boolean };
+
+/**
+ * The series with the user's label and colour changes laid over them, keyed
+ * by series index. A blank label is no change: a legend entry must not
+ * disappear. Returns the same array when nothing was changed, so the chart's
+ * data is not rebuilt for nothing.
+ */
+export function applySeriesStyles(series: Series[], styles: Record<number, SeriesStyle>): Series[] {
+  if (Object.keys(styles).length === 0) {
+    return series;
+  }
+
+  return series.map((entry, index) => {
+    const style = styles[index];
+    const label = style?.label?.trim() ? style.label : entry.label;
+    const merged = {
+      label,
+      color: style?.color ?? entry.color,
+      showPoints: style?.showPoints ?? entry.showPoints,
+      showLine: style?.showLine ?? entry.showLine,
+      hidden: style?.hidden ?? entry.hidden,
+    };
+    const same = (Object.keys(merged) as (keyof typeof merged)[]).every((key) => merged[key] === entry[key]);
+
+    // keys left unset stay absent, not undefined
+    return same ? entry : { ...entry, ...Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined)) };
+  });
+}
 
 export type Bounds = {
   xMin: number;
@@ -54,6 +95,8 @@ export type FigureState = {
   style: ChartStyle;
   fontFamily: string;
   pointSize: number;
+  /** false: the dots are not drawn, only the lines (with `joinedPoints`) */
+  showPoints: boolean;
   joinedPoints: boolean;
   title: string;
   titleFontSize: number;
@@ -63,6 +106,8 @@ export type FigureState = {
   /** null: no legend */
   legend: LegendMarker | null;
   legendFontSize: number;
+  /** absent: the style's own (Chart.js draws a grid, matplotlib none) */
+  gridlines?: boolean;
   xTicks: AxisTicks;
   yTicks: AxisTicks;
   xFormat?: XFormat;
@@ -176,6 +221,8 @@ function targetColors(state: FigureState, target: FigureTarget) {
   return {
     dark,
     classic,
+    /** matplotlib's grid.color, #b0b0b0, on paper; paler on the dark figure */
+    matplotlibGrid: dark ? "rgba(207, 207, 207, 0.28)" : "#b0b0b0",
     /** the matplotlibFrame plugin's colours: the spines, or the Chart.js grid's */
     frame: isMatplotlib ? skin : { text: classic.text, frame: classic.grid },
     text: isMatplotlib ? skin.text : classic.text,
@@ -185,25 +232,27 @@ function targetColors(state: FigureState, target: FigureTarget) {
 /** The series, coloured by the style's cycle; an export's points are copies. */
 export function figureData(
   series: Series[],
-  state: Pick<FigureState, "style" | "pointSize" | "joinedPoints">,
+  state: Pick<FigureState, "style" | "pointSize" | "joinedPoints" | "showPoints">,
   target: { kind: "screen" } | { kind: "export"; scale: number },
 ): ChartData<"scatter"> {
   const palette = CHART_STYLE_PALETTES[state.style];
   const scale = target.kind === "export" ? target.scale : 1;
 
   return {
-    datasets: series.map(({ label, points }, index) => ({
+    datasets: series.map(({ label, points, color, showPoints, showLine, hidden }, index) => ({
       label,
+      // a hidden series keeps its legend entry, struck through, to click back on
+      hidden: hidden ?? false,
       // a second chart, the export, must not share the screen's arrays
       data: target.kind === "export" ? points.map((point) => ({ ...point })) : points,
-      borderColor: palette[index % palette.length],
-      backgroundColor: palette[index % palette.length],
+      borderColor: color ?? palette[index % palette.length],
+      backgroundColor: color ?? palette[index % palette.length],
       // matplotlib's lines.linewidth
       borderWidth: (state.style === "matplotlib" ? 1.5 : 2) * scale,
       pointHoverRadius: hoverRadius(state.pointSize) * scale,
-      pointRadius: state.pointSize * scale,
-      radius: state.pointSize * scale,
-      showLine: state.joinedPoints,
+      pointRadius: (showPoints ?? state.showPoints) ? state.pointSize * scale : 0,
+      radius: (showPoints ?? state.showPoints) ? state.pointSize * scale : 0,
+      showLine: showLine ?? state.joinedPoints,
     })),
   };
 }
@@ -228,11 +277,16 @@ function axisOptions(
   const clock = axis === "x" && state.xFormat?.kind === "clock";
   const viewport = state.viewport;
   const matplotlib = state.style === "matplotlib";
+  const gridOn = state.gridlines ?? !matplotlib;
 
   return {
     min: axis === "x" ? viewport.xMin : viewport.yMin,
     max: axis === "x" ? viewport.xMax : viewport.yMax,
-    grid: matplotlib ? { display: false } : { color: colors.classic.grid },
+    grid: !gridOn
+      ? { display: false }
+      : matplotlib
+        ? { display: true, color: colors.matplotlibGrid, lineWidth: 0.8 * scale }
+        : { color: colors.classic.grid },
     border: matplotlib ? { display: false } : {},
     // a clock axis ticks on whole minutes, hours, ...
     ...(clock

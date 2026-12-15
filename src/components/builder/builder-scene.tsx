@@ -2,427 +2,71 @@
 
 import { DEFAULT_BEAM_SIZE } from "@/components/builder/beam-drawing";
 import type { ThreeEvent } from "@react-three/fiber";
-import { isTypingTarget } from "@/components/builder/typing-target";
 import { connectionRouteOffset } from "@/components/builder/connection-geometry";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useState, useMemo, useCallback, useRef, useEffect, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
-
-import BuilderCanvas, {
-  CLICK_SLOP_PX,
-  type CameraView,
-  type CanvasApi,
-  tablePoint,
-} from "@/components/builder/builder-canvas";
-import BuilderHud, { type ConnectDraft } from "@/components/builder/builder-hud";
+import BuilderCanvas, { type CanvasApi } from "@/components/builder/builder-canvas";
+import { type CameraView, tablePoint } from "@/components/builder/canvas-camera";
+import { CLICK_SLOP_PX } from "@/components/builder/canvas-table";
+import BuilderHud from "@/components/builder/builder-hud";
 import {
-  clickDrawing,
-  dragRectangle,
-  finishDrawing,
-  previewDrawing,
-  type DrawingPreview,
-  type DrawingStep,
+  type DrawingStep, finishDrawing, clickDrawing, dragRectangle, type DrawingPreview, previewDrawing,
 } from "@/components/builder/frame-drawing";
-import { DEFAULT_LIGHTING, useScenePalette, type Lighting } from "@/components/builder/scene-theme";
-import { readStoredQuality, storeQuality, type GraphicsQuality } from "@/components/builder/graphics-quality";
-import { SETUP_BRIEF_FILENAME, setupBrief } from "@/components/builder/setup-brief";
+import { useScenePalette, withTargetLook, type Lighting, DEFAULT_LIGHTING } from "@/components/builder/scene-theme";
+import { type GraphicsQuality, readStoredQuality, storeQuality } from "@/components/builder/graphics-quality";
+import { setupBrief, SETUP_BRIEF_FILENAME } from "@/components/builder/setup-brief";
 import { BoxSelect } from "@/components/builder/box-select";
 import { DragReadoutBadge } from "@/components/builder/drag-readout-badge";
 import type { DragReadout } from "@/components/builder/drag-readout";
 import { clearSpot } from "@/components/builder/clear-spot";
 import type { ScreenBox } from "@/components/builder/use-box-select";
-import { groupSubset, leftOutNotice, visibility, type GroupShow } from "@/components/builder/groups";
-import { existingGroups, mergeSetup, type OnExisting } from "@/components/builder/merge-setup";
+import { visibility, groupSubset, leftOutNotice, type GroupShow } from "@/components/builder/groups";
+import { type OnExisting, mergeSetup, existingGroups } from "@/components/builder/merge-setup";
 import { SCENE_TEXT_MAX_BYTES, checkSceneText } from "@/components/builder/scene-text";
-import { readStoredScene, useBuilderScene } from "@/components/builder/use-builder-scene";
+import { useBuilderScene } from "@/components/builder/use-builder-scene";
 import { copySelection, pasteSetup } from "@/components/builder/clipboard-setup";
-import { createMatcher, VIM_BINDINGS, type Action, type Direction } from "@/components/builder/keymap";
-import { readKeyScheme, storeKeyScheme, type KeyScheme } from "@/components/builder/keys-scheme";
+import { createMatcher, VIM_BINDINGS, type Direction, type Action } from "@/components/builder/keymap";
+import { type KeyScheme, readKeyScheme, storeKeyScheme } from "@/components/builder/keys-scheme";
 import { traceScene } from "@/components/builder/trace-scene";
 import { effectiveBeams } from "@/components/builder/beam-branches";
-import { branchSelectionId, selectedBranch, traceRoutes, type LightRoute } from "@/components/builder/trace-routes";
-import { canAim, settleAims } from "@/components/builder/aim-settling";
+import { selectedBranch, traceRoutes, type LightRoute, branchSelectionId } from "@/components/builder/trace-routes";
+import { settleAims, canAim } from "@/components/builder/aim-settling";
 import { upgradeNotice, upgradeNoticeText } from "@/components/builder/setup-upgrade";
-import { hasWork, hashToScene, isShareHash, sceneToHash } from "@/components/builder/share-link";
 import { resetPanels } from "@/components/builder/panel-store";
 import { finishGroupMode } from "@/components/builder/group-mode";
-import { posesOf, turnCentre, type Pose } from "@/components/builder/group-edits";
+import { turnCentre, posesOf } from "@/components/builder/group-edits";
 import type { RotationHandleSpec } from "@/components/builder/rotation-handle";
 import { dragGrip, type FrameGrip } from "@/components/builder/frame-reshape";
 import { useFrameDrawing } from "@/components/builder/use-frame-drawing";
-import { getMode, setMode } from "@/components/mode-toggle";
+import { setMode, getMode } from "@/components/mode-toggle";
 import { type BeamPick, pickBeam } from "@/components/builder/beam-pick";
 import {
-  BEAM_COLORS,
-  CONNECTION_KINDS,
-  FINE_GRID_MM,
-  FINE_ROTATION_STEP_DEG,
-  ROTATION_STEP_DEG,
-  componentRadius,
-  handleSweep,
-  FRAME_COLORS,
-  GRID_SIZE_MM,
-  bodyCentre,
-  clampToTable,
-  componentById,
-  componentDisplayName,
-  findHost,
-  appendStop,
-  beamDisplayName,
-  frameDisplayName,
-  moveFrameTo,
-  delayRailOffset,
-  delaySetting,
-  serializeScene,
-  beamLineSnap,
-  snapToGrid,
-  translateCorners,
-  laserLightColor,
-  LASER_LIGHT_COLORS,
-  type Beam,
-  type BuilderComponent,
-  type BuilderSceneData,
-  type ComponentType,
-  type BlockSymbol,
-  type Corner,
-  type Vec3,
+  BEAM_COLORS, type Vec3, type Corner, componentById, type BuilderComponent, bodyCentre, componentRadius,
+  type ComponentType, type BlockSymbol, findHost, snapToGrid, GRID_SIZE_MM, componentDisplayName,
+  CONNECTION_KINDS, appendStop, delaySetting, delayRailOffset, clampToTable, FINE_ROTATION_STEP_DEG,
+  ROTATION_STEP_DEG, handleSweep, FINE_GRID_MM, beamLineSnap, frameDisplayName, moveFrameTo, beamDisplayName,
+  type BuilderSceneData, translateCorners, type Beam, laserLightColor, LASER_LIGHT_COLORS, FRAME_COLORS,
 } from "@/components/builder/types";
-
-/** A turn by the rotation handle in flight. */
-type TurnState = {
-  /** each part the turn carries, as it stood at the press */
-  origins: Record<string, Pose>;
-  /** the point it turns about, [x, z] mm: one part's reference point, or a group's centre */
-  centre: [number, number];
-  /** the pointer's angle about the centre at the press, degrees */
-  startAngle: number;
-  /** how far it has turned, snapped */
-  turned: number;
-  started: boolean;
-};
-
-/** A delay line's stage being slid by its handle. */
-type SlideState = {
-  id: string;
-  /** how far the stage had travelled at the press, mm */
-  startStage: number;
-  /** how far down the rail the press was, mm (see delayRailOffset) */
-  grab: number;
-  started: boolean;
-};
-
-/** The angle of (x, z) about `centre`, degrees, counter-clockwise from above as yaw is. */
-function angleAbout([centreX, centreZ]: [number, number], x: number, z: number): number {
-  return (Math.atan2(-(z - centreZ), x - centreX) * 180) / Math.PI;
-}
-
-type DragState = {
-  id: string;
-  offsetX: number;
-  offsetZ: number;
-  started: boolean;
-  /** where the press landed, client px */
-  pressX: number;
-  pressY: number;
-  /** the selection it drags along, when the part was pressed as one of several */
-  group: string[] | null;
-  /** the group's positions at its first move; every step is measured from these */
-  origins: Record<string, Vec3> | null;
-  /** pressed on a selected part while picking by touch: a tap with no drag takes it out of the selection */
-  tapToggle: boolean;
-};
-
-type FrameDragState = {
-  id: string;
-  /** from the grab point to the frame's first corner, mm */
-  offsetX: number;
-  offsetZ: number;
-  started: boolean;
-};
-
-/** A side or corner of the selected frame being dragged to reshape it. */
-type FrameReshapeState = {
-  id: string;
-  grip: FrameGrip;
-  /** the outline at the press; every step is measured from it */
-  corners: Corner[];
-  /** from the grab point to the grip's corner, mm */
-  offsetX: number;
-  offsetZ: number;
-  /** where the grip's corner last got to: a drag stops at the last valid outline */
-  reached: Corner;
-  started: boolean;
-};
-
-/** A frame being drawn, from "Add a frame" until it is finished or cancelled. */
-type FrameDrawing = {
-  /** placed so far, in click order */
-  corners: Corner[];
-  /** the pointer over the table, the grid it snaps to, and whether it is on the first corner on screen */
-  pointer: { point: Corner; step: number; onFirst: boolean } | null;
-  /** dragged out from a press before the first corner */
-  rectangle: { corners: Corner[]; reason: string | null } | null;
-  /** the last click was refused, so the double-click it starts doesn't finish */
-  refused: boolean;
-};
-
-const NEW_DRAWING: FrameDrawing = { corners: [], pointer: null, rectangle: null, refused: false };
-
-type EditMode =
-  | { kind: "idle" }
-  | { kind: "place"; type: ComponentType; symbol: BlockSymbol | null }
-  | { kind: "beam"; stops: string[]; color: string; colorSet?: true }
-  | { kind: "connection"; draft: ConnectDraft }
-  | { kind: "frame"; drawing: FrameDrawing }
-  | { kind: "add-stops"; beamId: string }
-  | { kind: "aim-pick"; aimerId: string }
-  | { kind: "group-pick" }
-  // touch: taps add parts to the selection, a held box adds too (#486)
-  | { kind: "select-more" };
-
-const IDLE: EditMode = { kind: "idle" };
-
-/** How near the first corner, client px, a click closes the outline. */
-const FIRST_CORNER_PX = 10;
-
-function clampXZ(x: number, y: number, z: number): [number, number, number] {
-  const [clampedX, clampedZ] = clampToTable(x, z);
-  return [clampedX, y, clampedZ];
-}
-
-function positionsOf(components: BuilderComponent[], ids: string[]): Record<string, Vec3> {
-  const wanted = new Set(ids);
-  return Object.fromEntries(
-    components
-      .filter((component) => wanted.has(component.id))
-      .map((component) => [component.id, component.position]),
-  );
-}
-
-/** quop-setup-YYYYMMDD (ISO 8601 basic) on the local date, so files sort by day. */
-function setupFileName(extension: "json" | "png"): string {
-  const now = new Date();
-  const day = [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, "0"),
-    String(now.getDate()).padStart(2, "0"),
-  ].join("");
-  return `quop-setup-${day}.${extension}`;
-}
-
-/**
- * A Component name the page wrapped or cut short, line by line as shown, or null for a single whole line.
- * A canvas cannot wrap text, so each line is found from where the browser put its characters.
- */
-function wrappedLines(label: HTMLElement): { text: string; left: number; middle: number }[] | null {
-  const box = label.querySelector(":scope > span");
-  if (!box) return null;
-  const clip = box.getBoundingClientRect();
-  const lines: { text: string; left: number; top: number; bottom: number }[] = [];
-  let cut = false;
-  const range = document.createRange();
-  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const content = node.textContent ?? "";
-    for (let index = 0; index < content.length; index += 1) {
-      range.setStart(node, index);
-      range.setEnd(node, index + 1);
-      const rect = range.getBoundingClientRect();
-      if (!rect.height) continue;
-      if (rect.top >= clip.bottom - 1) { cut = true; continue; }
-      const line = lines.at(-1);
-      if (line && rect.top < line.bottom - 1) line.text += content[index];
-      else lines.push({ text: content[index], left: rect.left, top: rect.top, bottom: rect.bottom });
-    }
-  }
-  if (lines.length < 2 && !cut) return null;
-  const last = lines.at(-1);
-  if (cut && last) {
-    const context = document.createElement("canvas").getContext("2d");
-    const style = getComputedStyle(label);
-    if (context) {
-      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      context.letterSpacing = style.letterSpacing;
-      while (last.text && context.measureText(`${last.text.trimEnd()}…`).width > clip.right - last.left) last.text = last.text.slice(0, -1);
-    }
-    last.text = `${last.text.trimEnd()}…`;
-  }
-  return lines.map((line) => ({ text: line.text.trimEnd(), left: line.left, middle: (line.top + line.bottom) / 2 }));
-}
-
-/**
- * The view as a PNG data URL, part labels included. The labels are HTML laid
- * over the canvas (drei's Html), so the canvas's own pixels leave them out;
- * each one is drawn back on where it sits on screen, in its own colours.
- */
-function exportViewPng(canvas: HTMLCanvasElement): string {
-  const out = document.createElement("canvas");
-  out.width = canvas.width;
-  out.height = canvas.height;
-  const context = out.getContext("2d");
-  if (!context) return canvas.toDataURL("image/png");
-
-  context.drawImage(canvas, 0, 0);
-
-  const box = canvas.getBoundingClientRect();
-  const scale = box.width > 0 ? canvas.width / box.width : 1;
-  const labels = canvas.parentElement?.parentElement?.querySelectorAll<HTMLElement>(".builderLabel") ?? [];
-
-  for (const label of labels) {
-    const rect = label.getBoundingClientRect();
-    const text = label.textContent ?? "";
-    const offCanvas =
-      rect.right < box.left || rect.left > box.right || rect.bottom < box.top || rect.top > box.bottom;
-    if (!text || rect.width === 0 || offCanvas) continue;
-
-    const style = getComputedStyle(label);
-    if (style.visibility === "hidden") continue;
-    const x = (rect.left - box.left) * scale;
-    const y = (rect.top - box.top) * scale;
-    const width = rect.width * scale;
-    const height = rect.height * scale;
-
-    const bubble = label.parentElement?.querySelector<SVGSVGElement>(".builderCallout__shape");
-    if (bubble) {
-      const shapeStyle = getComputedStyle(bubble);
-      const origin = bubble.getBoundingClientRect();
-      context.save();
-      context.translate((origin.left - box.left) * scale, (origin.top - box.top) * scale);
-      context.scale(scale, scale);
-      context.globalAlpha = Number(shapeStyle.opacity);
-      for (const outline of bubble.querySelectorAll("path")) {
-        const d = outline.getAttribute("d");
-        if (!d) continue;
-        const outlineStyle = getComputedStyle(outline);
-        const path = new Path2D(d);
-        if (outlineStyle.fill.startsWith("url(")) {
-          const bounds = outline.getBBox();
-          const gradient = context.createLinearGradient(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
-          gradient.addColorStop(0, shapeStyle.getPropertyValue("--callout-start").trim());
-          gradient.addColorStop(0.55, shapeStyle.getPropertyValue("--callout-mid").trim());
-          gradient.addColorStop(1, shapeStyle.getPropertyValue("--callout-end").trim());
-          context.fillStyle = gradient;
-          context.fill(path);
-        } else if (outlineStyle.fill !== "none") {
-          context.fillStyle = outlineStyle.fill;
-          context.fill(path);
-        }
-        if (outlineStyle.stroke !== "none") {
-          context.strokeStyle = outlineStyle.stroke;
-          context.lineWidth = parseFloat(outlineStyle.strokeWidth);
-          context.lineJoin = "round";
-          context.lineCap = "round";
-          context.stroke(path);
-        }
-      }
-      context.restore();
-    } else {
-      context.beginPath();
-      context.roundRect(x, y, width, height, (parseFloat(style.borderTopLeftRadius) || 0) * scale);
-      context.fillStyle = style.backgroundColor;
-      context.fill();
-      context.lineWidth = (parseFloat(style.borderTopWidth) || 0) * scale;
-      if (context.lineWidth > 0) {
-        context.strokeStyle = style.borderTopColor;
-        context.stroke();
-      }
-    }
-
-    const words = label.querySelector<HTMLElement>(":scope > span");
-    const backing = words ? getComputedStyle(words).backgroundColor : "";
-    if (words && backing && backing !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(backing)) {
-      const wordsRect = words.getBoundingClientRect();
-      context.fillStyle = backing;
-      context.fillRect((wordsRect.left - box.left) * scale, (wordsRect.top - box.top) * scale, wordsRect.width * scale, wordsRect.height * scale);
-    }
-
-    context.fillStyle = style.color;
-    context.letterSpacing = `${(parseFloat(style.letterSpacing) || 0) * scale}px`;
-    context.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    const lines = wrappedLines(label);
-    if (lines) {
-      context.textAlign = "left";
-      for (const line of lines) {
-        context.fillText(line.text, (line.left - box.left) * scale, (line.middle - box.top) * scale);
-      }
-      continue;
-    }
-    const paddingLeft = parseFloat(style.paddingLeft) * scale;
-    const paddingRight = parseFloat(style.paddingRight) * scale;
-    context.fillText(text, x + (width + paddingLeft - paddingRight) / 2, y + height / 2);
-  }
-
-  return out.toDataURL("image/png");
-}
-
-/** Download a setup as a `.json` file. */
-function downloadSetup(scene: BuilderSceneData, fileName: string) {
-  const blob = new Blob([serializeScene(scene)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-/** A group's name as a file name: the characters a file system refuses become dashes. */
-function groupFileName(name: string): string {
-  return name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").trim() || "group";
-}
-
-function groupName(scene: BuilderSceneData, id: string): string {
-  return scene.groups.find((group) => group.id === id)?.name ?? "the group";
-}
-
-const SHARE_FAILED = "Couldn't open shared setup.";
-
-/** What a share link in the address brought when the page opened. */
-type Arrival = {
-  /** a setup the table opens with, as nothing on it would be lost */
-  open: BuilderSceneData | null;
-  /** a setup to ask about first, as the table holds work of its own */
-  ask: BuilderSceneData | null;
-  /** a share link that couldn't be read */
-  failed: boolean;
-};
-
-function arrive(): Arrival {
-  const hash = window.location.hash;
-  if (!isShareHash(hash)) return { open: null, ask: null, failed: false };
-  const shared = hashToScene(hash);
-  if (!shared) return { open: null, ask: null, failed: true };
-  const stored = readStoredScene();
-  return stored && hasWork(stored) ? { open: null, ask: shared, failed: false } : { open: shared, ask: null, failed: false };
-}
-
-/** Drop a share link from the address, so a reload keeps the table's own edits. */
-function clearShareHash() {
-  const { pathname, search } = window.location;
-  window.history.replaceState(null, "", pathname + search);
-}
-
-/** The address of this page with `scene` in its hash. */
-function shareUrl(scene: BuilderSceneData): string {
-  const { origin, pathname, search } = window.location;
-  return origin + pathname + search + sceneToHash(scene);
-}
+import { arrive, useShareLinks } from "@/components/builder/use-share-links";
+import { useSceneKeys } from "@/components/builder/use-scene-keys";
+import {
+  angleAbout, clampXZ, type DragState, type EditMode, FIRST_CORNER_PX, type FrameDragState,
+  type FrameReshapeState, IDLE, NEW_DRAWING, positionsOf, type SlideState, type TurnState,
+} from "@/components/builder/scene-edit-state";
+import {
+  downloadSetup, exportViewPng, groupFileName, groupName, setupFileName,
+} from "@/components/builder/setup-export";
 
 export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
   const [arrival] = useState(arrive);
   const api = useBuilderScene(arrival.open);
   // Beam drawing v2 (#463) is built behind `?beams=2` until it becomes the default
-  const [beamsV2] = useState(() => new URLSearchParams(window.location.search).get("beams") === "2");
-  const palette = useScenePalette();
+  // ?look=target previews where #463 is heading (glowing light, quiet labels, muted mounts); it implies ?beams=2
+  const [targetLook] = useState(() => new URLSearchParams(window.location.search).get("look") === "target");
+  const [beamsV2] = useState(() => targetLook || new URLSearchParams(window.location.search).get("beams") === "2");
+  const themePalette = useScenePalette();
+  const palette = useMemo(() => targetLook ? withTargetLook(themePalette) : themePalette, [targetLook, themePalette]);
   const { scene } = api;
   const [openingScene] = useState(scene);
   const [upgradeMessage, setUpgradeMessage] = useState(() => upgradeNotice(openingScene));
@@ -1565,57 +1209,13 @@ export default function BuilderScene() {
     [applyScene],
   );
 
-  // ---- share links -----------------------------------------------------------
-
-  /** a shared setup waiting on whether to replace the work on the table */
-  const [pendingShare, setPendingShare] = useState<BuilderSceneData | null>(arrival.ask);
-
-  // the link has done its job once read: a reload keeps the table's own edits
-  useEffect(() => {
-    if (isShareHash(window.location.hash)) clearShareHash();
-    const message = upgradeNotice(openingScene);
-    const opening = message ?? (arrival.failed ? SHARE_FAILED : arrival.open ? "Opened a shared setup." : null);
-    if (!opening) return;
-    const timer = window.setTimeout(() => announce(opening));
-    return () => window.clearTimeout(timer);
-  }, [announce, arrival, openingScene]);
-
-  // a link pasted into the address of an open Tabletop opens too
-  useEffect(() => {
-    const onHashChange = () => {
-      const hash = window.location.hash;
-      if (!isShareHash(hash)) return;
-      clearShareHash();
-      const shared = hashToScene(hash);
-      if (!shared) announce(SHARE_FAILED);
-      else if (hasWork(sceneRef.current)) setPendingShare(shared);
-      else applyScene(shared, "Opened a shared setup. ⌘Z undoes.");
-    };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, [announce, applyScene]);
-
-  const handleShareChoice = useCallback(
-    (open: boolean) => {
-      const shared = pendingShare;
-      setPendingShare(null);
-      if (!shared) return;
-      if (open) applyScene(shared, "Opened the shared setup. ⌘Z undoes.");
-      else announce("Kept your setup.");
-    },
-    [announce, applyScene, pendingShare],
-  );
-
-  const getShareUrl = useCallback(() => shareUrl(sceneRef.current), []);
-
-  const handleCopyLink = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(getShareUrl());
-      announce("Link copied.");
-    } catch {
-      announce("Copy blocked. Use Download .json.");
-    }
-  }, [announce, getShareUrl]);
+  const { pendingShare, handleShareChoice, getShareUrl, handleCopyLink } = useShareLinks({
+    arrival,
+    openingScene,
+    sceneRef,
+    announce,
+    applyScene,
+  });
 
   const handleExportPng = useCallback(async () => {
     const canvas = canvasRef.current;
@@ -1897,225 +1497,38 @@ export default function BuilderScene() {
     [announce, api, copySelected, deletePicked, editMode.kind, nudgePicked, pasteText, selectAllParts],
   );
 
-  // ⌘C, ⌘X and ⌘V arrive as the browser's own events, so the Edit menu works too
-  // and no clipboard permission is asked
-  useEffect(() => {
-    const own = (event: ClipboardEvent) =>
-      !isTypingTarget(event.target) && !window.getSelection()?.toString();
-    const onCopy = (event: ClipboardEvent) => {
-      if (!own(event)) return;
-      const text = copySelected();
-      if (text === null) return;
-      event.clipboardData?.setData("text/plain", text);
-      event.preventDefault();
-    };
-    const onCut = (event: ClipboardEvent) => {
-      if (!own(event)) return;
-      const text = copySelected();
-      if (text === null) return;
-      event.clipboardData?.setData("text/plain", text);
-      event.preventDefault();
-      deletePicked();
-    };
-    const onPaste = (event: ClipboardEvent) => {
-      if (isTypingTarget(event.target)) return;
-      const text = event.clipboardData?.getData("text/plain");
-      if (!text) return;
-      event.preventDefault();
-      pasteText(text);
-    };
-    document.addEventListener("copy", onCopy);
-    document.addEventListener("cut", onCut);
-    document.addEventListener("paste", onPaste);
-    return () => {
-      document.removeEventListener("copy", onCopy);
-      document.removeEventListener("cut", onCut);
-      document.removeEventListener("paste", onPaste);
-    };
-  }, [copySelected, deletePicked, pasteText]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target)) return;
-
-      const meta = event.metaKey || event.ctrlKey;
-      if (meta && event.key.toLowerCase() === "z") {
-        event.preventDefault();
-        if (event.shiftKey) api.redo();
-        else api.undo();
-        return;
-      }
-
-      if (meta && event.key.toLowerCase() === "g" && !event.shiftKey && !event.altKey) {
-        // the browser's find-next would otherwise take it
-        event.preventDefault();
-        if (editMode.kind === "idle" || editMode.kind === "group-pick" || editMode.kind === "add-stops") groupSelected();
-        return;
-      }
-
-      if (meta && event.key.toLowerCase() === "a" && editMode.kind !== "beam" && editMode.kind !== "frame") {
-        event.preventDefault();
-        selectAllParts();
-        return;
-      }
-
-      // ⌥0: by the key's place, since Option turns the 0 into º on a Mac
-      if (event.altKey && !meta && !event.shiftKey && event.code === "Digit0") {
-        event.preventDefault();
-        resetAllPanels();
-        return;
-      }
-
-      if (event.key === "Escape") {
-        vimKeys.current.reset();
-        // stop placing first, so Esc mid-run keeps the panel for the next part
-        if (editMode.kind === "place") endMode();
-        else if (trayOpen) setTrayOpen(false);
-        else if (editMode.kind !== "idle") endMode();
-        else {
-          setSelection([]);
-          setSelectedBeamId(null);
-          setSelectedFrameId(null);
-          setSelectedConnectionId(null);
-        }
-        return;
-      }
-
-      if (editMode.kind === "group-pick" && event.key === "Enter") {
-        event.preventDefault();
-        finishGrouping();
-        return;
-      }
-
-      if (editMode.kind === "beam" && event.key === "Enter") {
-        event.preventDefault();
-        finishBeam();
-        return;
-      }
-
-      if (editMode.kind === "frame") {
-        const drawing = editMode.drawing;
-        if (event.key === "Enter") {
-          event.preventDefault();
-          applyDrawing(finishDrawing(drawing.corners));
-        } else if (event.key === "Backspace" || event.key === "Delete") {
-          event.preventDefault();
-          setEditMode({ ...editMode, drawing: { ...drawing, corners: drawing.corners.slice(0, -1), refused: false } });
-        }
-        return;
-      }
-
-      if (editMode.kind === "add-stops" && event.key === "Enter") {
-        event.preventDefault();
-        endMode();
-        return;
-      }
-
-      if (selectedConnection && (event.key === "Delete" || event.key === "Backspace")) {
-        event.preventDefault();
-        api.deleteConnection(selectedConnection.id);
-        setSelectedConnectionId(null);
-        return;
-      }
-
-      if (vim) {
-        const match = vimKeys.current.press(event);
-        if (match.kind !== "none") {
-          event.preventDefault();
-          if (match.kind === "action") runKeyAction(match.action, match.count);
-          return;
-        }
-      }
-      if (selectedFrame && selectedIds.length === 0) {
-        const nudge = event.shiftKey ? FINE_GRID_MM : GRID_SIZE_MM;
-        const by: Record<string, [number, number]> = {
-          ArrowLeft: [-nudge, 0],
-          ArrowRight: [nudge, 0],
-          ArrowUp: [0, -nudge],
-          ArrowDown: [0, nudge],
-        };
-        if (by[event.key]) {
-          event.preventDefault();
-          api.updateFrame(selectedFrame.id, { corners: translateCorners(selectedFrame.corners, ...by[event.key]) });
-        } else if (event.key === "Delete" || event.key === "Backspace") {
-          event.preventDefault();
-          handleDeleteFrame(selectedFrame.id);
-        }
-        return;
-      }
-
-      if (selectedIds.length === 0) return;
-
-      if ((event.key === "f" || event.key === "F") && selectedIds.length === 1) {
-        const component = selectedComponents[0];
-        if (component && canAim(component)) {
-          event.preventDefault();
-          api.flipAim(component.id);
-          return;
-        }
-      }
-
-      const step = event.shiftKey ? FINE_GRID_MM : GRID_SIZE_MM;
-      switch (event.key) {
-        case "ArrowLeft":
-          event.preventDefault();
-          api.nudgeComponents(selectedIds, -step, 0);
-          break;
-        case "ArrowRight":
-          event.preventDefault();
-          api.nudgeComponents(selectedIds, step, 0);
-          break;
-        case "ArrowUp":
-          event.preventDefault();
-          api.nudgeComponents(selectedIds, 0, -step);
-          break;
-        case "ArrowDown":
-          event.preventDefault();
-          api.nudgeComponents(selectedIds, 0, step);
-          break;
-        case "Delete":
-        case "Backspace":
-          event.preventDefault();
-          deleteSelected();
-          break;
-        case "r":
-        case "R":
-          rotateSelected(event.shiftKey ? -1 : 1);
-          break;
-        case "d":
-        case "D":
-          if (meta) return;
-          duplicateSelected();
-          break;
-        default:
-          break;
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
+  useSceneKeys({
     api,
-    applyDrawing,
-    deleteSelected,
-    duplicateSelected,
     editMode,
+    setEditMode,
     endMode,
-    finishBeam,
-    finishGrouping,
+    selectedIds,
+    selectedComponents,
+    selectedFrame,
+    selectedConnection,
+    setSelection,
+    setSelectedBeamId,
+    setSelectedFrameId,
+    setSelectedConnectionId,
+    trayOpen,
+    setTrayOpen,
+    vim,
+    vimKeys,
+    runKeyAction,
+    copySelected,
+    deletePicked,
+    pasteText,
+    selectAllParts,
     groupSelected,
+    finishGrouping,
+    finishBeam,
+    applyDrawing,
     handleDeleteFrame,
     resetAllPanels,
     rotateSelected,
-    runKeyAction,
-    selectedConnection,
-    selectedFrame,
-    selectedIds,
-    selectedComponents,
-    selectAllParts,
-    trayOpen,
-    vim,
-  ]);
+    duplicateSelected,
+    deleteSelected,
+  });
 
   const updateSelected = useCallback(
     (patch: Partial<Omit<BuilderComponent, "id" | "type">>, record?: boolean) => {
@@ -2200,7 +1613,7 @@ export default function BuilderScene() {
     <div className="builderWorkspace">
       <div
         ref={hostRef}
-        className={`builderCanvasHost${editMode.kind !== "idle" && editMode.kind !== "group-pick" ? " is-picking" : ""}`}
+        className={`builderCanvasHost${targetLook ? " is-targetLook" : ""}${editMode.kind !== "idle" && editMode.kind !== "group-pick" ? " is-picking" : ""}`}
         style={{ "--label-scale": scene.labelScale ?? 1 } as CSSProperties}
       >
         <BuilderCanvas
@@ -2237,6 +1650,7 @@ export default function BuilderScene() {
           showPosts={showPosts}
           showMonitors={showMonitors}
           beamsV2={beamsV2}
+          targetLook={targetLook}
           beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
           view={view}
           fitToken={fitToken}

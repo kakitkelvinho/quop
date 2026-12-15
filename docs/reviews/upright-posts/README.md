@@ -11,11 +11,17 @@ on the same side of the Beam as the post. Level Mirrors keep their existing
 pedestal. A mounted Mirror's adapter connects its side post to the stage.
 The selection ring follows the Mirror's pedestal.
 
+The shared Stand and frame context live in `model-kit.tsx`; the mirror bracket
+lives in `model-steering.tsx`. The laser, optics, samples and detector models
+keep their support wrappers in their family modules. `component-models.tsx`
+handles dispatch, the optical-centre transform, labels and selection. Main's
+target-look mount-colour helper is preserved.
+
 The stacked-mirror fixture takes a Beam from 100 mm to 250 mm. The original
 main screenshots are from 4889785. The reviewed screenshots are from c34f1f2:
 they demonstrate the earlier PR's centred-post collision and floating mount.
 The revised screenshots were captured on main 3fefccd with the same fixture
-and camera. The branch also includes main 4ecfa7e.
+and camera. The implementation follows the model-family split on main 5bd2d07.
 
 | Theme / mode | Original main | Reviewed PR | Revised |
 | --- | --- | --- | --- |
@@ -60,7 +66,7 @@ maximum v2 drawn Beam radius and halo. They also pin the swivel to the rotated
 mount's back frame, cover rolled/pitched orientations and preserve level
 Mirror geometry. Browser tests check both stacked Mirrors and the dedicated
 Periscope in Space and Blueprint, by day and night, including pedestal picking
-and label/Inspector selection.
+and label/Inspector selection, plus a target-look selection smoke check.
 
 ### Clearance from above
 

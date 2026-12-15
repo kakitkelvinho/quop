@@ -15,12 +15,17 @@ export function AxisScaleEditor({ axis, exponent, automatic, sample, onChange, o
   const inputRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(String(exponent));
   const preview = scalePreview(sample, exponent);
+  // where the user has dragged it to, from where it opens
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ x: number; y: number; from: { x: number; y: number } } | null>(null);
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
   }, []);
   useEffect(() => {
     function dismiss(event: PointerEvent) {
+      // the tick text's grip belongs to this edit: pressing it keeps the editor open
+      if (event.target instanceof Element && event.target.closest("[data-font-grip]")) return;
       if (event.target instanceof Node && !editorRef.current?.contains(event.target)) onClose();
     }
     document.addEventListener("pointerdown", dismiss, true);
@@ -38,6 +43,7 @@ export function AxisScaleEditor({ axis, exponent, automatic, sample, onChange, o
       role="dialog"
       aria-label={`${axis}-axis scale`}
       className={`interactiveChart__scaleEditor interactiveChart__scaleEditor--${axis}`}
+      style={{ translate: `${offset.x}px ${offset.y}px` }}
       onPointerDown={(event) => event.stopPropagation()}
       onPointerMove={(event) => event.stopPropagation()}
       onPointerUp={(event) => event.stopPropagation()}
@@ -46,7 +52,23 @@ export function AxisScaleEditor({ axis, exponent, automatic, sample, onChange, o
         if (event.key === "Escape") { event.stopPropagation(); onClose(); }
       }}
     >
-      <div className="interactiveChart__scaleHeading">
+      <div
+        className="interactiveChart__scaleHeading"
+        title="Drag to move"
+        onPointerDown={(event) => {
+          if (event.target instanceof Element && event.target.closest("button")) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          dragRef.current = { x: event.clientX, y: event.clientY, from: offset };
+        }}
+        onPointerMove={(event) => {
+          const start = dragRef.current;
+          if (start) setOffset({ x: start.from.x + event.clientX - start.x, y: start.from.y + event.clientY - start.y });
+        }}
+        onPointerUp={(event) => {
+          dragRef.current = null;
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        }}
+      >
         <strong>{axis}-axis scale</strong>
         <button type="button" aria-label="Close axis scale editor" onClick={onClose}>×</button>
       </div>

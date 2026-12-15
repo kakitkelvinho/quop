@@ -80,3 +80,28 @@ for (const theme of ["Space", "Blueprint"] as const) {
     await expect(page.locator(".builderCallout.is-selected .builderLabel")).toHaveText("Periscope");
   });
 }
+
+test("target look keeps the transferred mirror supports and quiet labels", async ({ page }) => {
+  const setup = JSON.parse(readFileSync("tests/ui/fixtures/pitched-periscope.json", "utf8"));
+  await page.addInitScript((setup) => {
+    localStorage.setItem("site-theme", "station");
+    localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));
+  }, setup);
+  await page.goto("builder/tabletop/?look=target");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await page.getByRole("button", { name: "Minimise Light" }).click();
+  await expect(page.locator(".builderCanvasHost")).toHaveClass(/is-targetLook/);
+  await expect(page.locator(".builderLabel")).toHaveCount(4);
+  const readFeet = () => page.locator(".builderCallout").filter({ hasText: /^(Upper|Lower) Mirror$/ }).evaluateAll((labels) => labels.map((label) => {
+    const rect = label.getBoundingClientRect();
+    return { x: rect.left, y: rect.top };
+  }));
+  await expect.poll(async () => {
+    const feet = await readFeet();
+    return feet.length === 2 ? Math.hypot(feet[0].x - feet[1].x, feet[0].y - feet[1].y) : 0;
+  }).toBeGreaterThan(20);
+  const feet = await readFeet();
+  await page.mouse.click(feet[0].x, feet[0].y);
+  await expect(page.getByRole("heading", { name: "Mirror", exact: true })).toBeVisible();
+  await expect(page.locator(".builderCallout.is-selected .builderLabel")).toHaveCount(1);
+});

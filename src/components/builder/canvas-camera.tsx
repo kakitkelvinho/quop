@@ -1,0 +1,394 @@
+"use client";
+
+// The camera: fitting the layout, label zoom, orbiting about a pivot, and the table plane under the pointer.
+
+import { useThree, useFrame } from "@react-three/fiber";
+import { useRef, type RefObject, useLayoutEffect, useEffect } from "react";
+import {
+  Vector3, Box3, OrthographicCamera, Matrix4, type Object3D, Plane, type Ray, Raycaster, Vector2, Quaternion,
+} from "three";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { type ScreenPoint, type Twist, startTwist, touchAngleRad, stepTwist } from "@/components/builder/twist-gesture";
+import {
+  type BuilderComponent, type Frame, BEAM_HEIGHT_MM, bodyCentre, componentRadius, COMPONENT_SPECS, type Vec3,
+} from "@/components/builder/types";
+
+export type CameraView = "iso" | "top";
+
+type ControlsLike = { target: Vector3; update: () => void };
+
+/**
+ * The box the components fill: their footprints on the table, from the table
+ * up to the top of the tallest part, and the corners of any shown frames
+ * passed in. An empty table frames the 800 × 600 mm breadboard the builder
+ * used to be bounded by, so a fresh scene looks the same as it always has.
+ */
+export function layoutBox(components: BuilderComponent[], frames: Frame[] = []): Box3 {
+  const shown = frames.filter((frame) => !frame.hidden);
+  if (components.length === 0 && shown.length === 0) {
+    return new Box3(
+      new Vector3(-420, 0, -320),
+      new Vector3(420, BEAM_HEIGHT_MM + 30, 320),
+    );
+  }
+  const box = new Box3();
+  for (const component of components) {
+    const [x, y, z] = bodyCentre(component);
+    const radius = componentRadius(component);
+    box.expandByPoint(new Vector3(x - radius, 0, z - radius));
+    box.expandByPoint(
+      new Vector3(x + radius, y + COMPONENT_SPECS[component.type].top, z + radius),
+    );
+  }
+  for (const frame of shown) {
+    for (const [x, z] of frame.corners) box.expandByPoint(new Vector3(x, 0, z));
+  }
+  return box;
+}
+
+/**
+ * Frames the layout. Rather than guessing a zoom constant, the rig projects
+ * the layout's box into camera space, solves for the zoom that fits it and
+ * centres it on screen — so the components fill the canvas at any viewport
+ * size, in both the isometric and the top-down view, however tall they
+ * stand. It fits on mount, on Fit, on a change of view or panel size, and
+ * when a scene is loaded; never as components move.
+ */
+/** Screen margins the fit keeps clear for the floating HUD (see builder-hud.tsx). */
+const FIT_INSET_X_PX = 24;
+const FIT_INSET_Y_PX = 64;
+const FIT_STATUS_BAR_PX = 40;
+/** the name tags stand above the parts in screen pixels, not millimetres */
+const FIT_LABEL_PX = 28;
+
+/** The least and most labels are scaled by the zoom: zoomed out they keep their set size, so they stay readable; zoomed in they grow up to 9×. */
+const LABEL_ZOOM_MIN = 1;
+const LABEL_ZOOM_MAX = 9;
+
+/**
+ * Labels grow with the zoom, as a label stuck on the table would: at the
+ * fitted view they are their set size, twice the zoom twice the size, up to
+ * LABEL_ZOOM_MAX; zoomed out past the fit they keep their set size. It sets --zoom-scale on the
+ * element drei's Html labels sit in (Html's own target: `events.connected`,
+ * else the canvas's parent), which the CSS multiplies in.
+ */
+export function LabelZoom() {
+  const gl = useThree((state) => state.gl);
+  // where drei's Html puts the labels: the canvas's outer container, not its parent
+  const connected = useThree((state) => state.events.connected) as HTMLElement | undefined;
+  const last = useRef(0);
+  useFrame(({ camera }) => {
+    const host = connected ?? gl.domElement.parentElement;
+    const fit = camera.userData.fitZoom;
+    if (!host || !(camera instanceof OrthographicCamera) || typeof fit !== "number") return;
+    const scale = Math.min(LABEL_ZOOM_MAX, Math.max(LABEL_ZOOM_MIN, camera.zoom / fit));
+    if (Math.abs(scale - last.current) < 0.005) return;
+    last.current = scale;
+    host.style.setProperty("--zoom-scale", scale.toFixed(3));
+  });
+  return null;
+}
+
+export function CameraRig({
+  view,
+  fitToken,
+  components,
+  frames,
+  pivotRef,
+}: {
+  view: CameraView;
+  fitToken: number;
+  components: BuilderComponent[];
+  frames: Frame[];
+  pivotRef: RefObject<Vector3 | null>;
+}) {
+  // `get()` reaches the live camera imperatively; the size selector is here so
+  // the fit re-runs when the panel is resized.
+  const get = useThree((state) => state.get);
+  const size = useThree((state) => state.size);
+  // read at fit time, not a dependency: a drag must not reframe the view
+  const latest = useRef({ components, frames });
+  useLayoutEffect(() => {
+    latest.current = { components, frames };
+  }, [components, frames]);
+
+  useEffect(() => {
+    const store = get();
+    const cam = store.camera as OrthographicCamera;
+    const controls = store.controls as ControlsLike | null;
+    const distance = 1400;
+    const box = layoutBox(latest.current.components, latest.current.frames);
+    const centre = box.getCenter(new Vector3()).setY(0);
+
+    if (view === "top") {
+      cam.position.set(centre.x, distance, centre.z + 0.001);
+    } else {
+      cam.position.set(centre.x + distance, distance * 0.82, centre.z + distance);
+    }
+    cam.up.set(0, 1, 0);
+    cam.lookAt(centre);
+    cam.updateMatrixWorld();
+
+    const inverse = new Matrix4().copy(cam.matrixWorld).invert();
+    const margin = 20;
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    for (const x of [box.min.x - margin, box.max.x + margin]) {
+      for (const z of [box.min.z - margin, box.max.z + margin]) {
+        for (const y of [box.min.y, box.max.y]) {
+          const point = new Vector3(x, y, z).applyMatrix4(inverse);
+          minX = Math.min(minX, point.x);
+          maxX = Math.max(maxX, point.x);
+          minY = Math.min(minY, point.y);
+          maxY = Math.max(maxY, point.y);
+        }
+      }
+    }
+
+    const spanX = Math.max(maxX - minX, 1);
+    const spanY = Math.max(maxY - minY, 1);
+    // The HUD islands float over the canvas edges; fit into what they leave.
+    const usableWidth = Math.max(size.width - 2 * FIT_INSET_X_PX, 1);
+    const usableHeight = Math.max(size.height - 2 * FIT_INSET_Y_PX - FIT_LABEL_PX - FIT_STATUS_BAR_PX, 1);
+    cam.zoom = Math.min(usableWidth / spanX, usableHeight / spanY) * 0.96;
+    cam.userData.fitZoom = cam.zoom;
+    cam.updateProjectionMatrix();
+
+    // Slide the view so the box sits mid-screen (a little low, leaving the
+    // tags room above), then back along the line of sight so the orbit
+    // target stays on the table.
+    const right = new Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    const up = new Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    const forward = cam.getWorldDirection(new Vector3());
+    const target = centre
+      .clone()
+      .addScaledVector(right, (minX + maxX) / 2)
+      .addScaledVector(up, (minY + maxY) / 2 + (FIT_LABEL_PX - FIT_STATUS_BAR_PX) / 2 / cam.zoom);
+    target.addScaledVector(forward, -target.y / forward.y);
+    cam.position.add(target).sub(centre);
+    cam.lookAt(target);
+    cam.updateMatrixWorld();
+
+    // a snap-back is not an orbit: let go of the last drag's pivot first
+    pivotRef.current = null;
+    if (controls) {
+      controls.target.copy(target);
+      controls.update();
+    }
+  }, [get, pivotRef, size.width, size.height, view, fitToken]);
+
+  return null;
+}
+
+/**
+ * Which presses the controls turn into an orbit (see OrbitControls'
+ * `onMouseDown`): middle or right, or Shift / Ctrl / ⌘ with the left button,
+ * which is otherwise a pan. A modifier on middle or right pans instead. While
+ * selecting, a Ctrl / ⌘ left press never gets here: box select takes it first
+ * (use-box-select.ts), so Shift is the left-button orbit. Placing a part or
+ * drawing a beam, it still orbits.
+ */
+function isOrbitPress(event: PointerEvent): boolean {
+  if (event.pointerType === "touch") return false;
+  const modified = event.shiftKey || event.ctrlKey || event.metaKey;
+  if (event.button === 1 || event.button === 2) return !modified;
+  return event.button === 0 && modified;
+}
+
+function isShown(object: Object3D | null): boolean {
+  for (let node = object; node; node = node.parent) {
+    if (!node.visible) return false;
+  }
+  return true;
+}
+
+const TABLE_PLANE = new Plane(new Vector3(0, 1, 0), 0);
+
+/**
+ * Where a pointer ray meets the table top (y = 0), mm, as [x, z]; null when
+ * it never does. A drag follows this plane, so its grab offset is measured
+ * here too, not at the point the press hit, which on a part sits up at its
+ * height and, seen at a slant, lies over a different spot on the table.
+ */
+export function tablePoint(ray: Ray): [number, number] | null {
+  const hit = ray.intersectPlane(TABLE_PLANE, new Vector3());
+  return hit ? [hit.x, hit.z] : null;
+}
+
+/**
+ * CAD-style orbit: a drag turns the view about the point under the cursor
+ * when it starts (a part, or else the table), not about the controls' target
+ * in the middle of the screen. OrbitControls can only turn about its target,
+ * and moving the target to the pivot would jump the view, so instead each
+ * step's rotation is re-centred: after the controls turn the camera about the
+ * target, camera and target shift together by `(q − I)(target − pivot)`,
+ * which is the same turn taken about the pivot. The pivot holds for the whole
+ * drag and its damped tail; a pan or a zoom has no rotation, so no shift.
+ */
+export function OrbitPivot({
+  pivotRef,
+  selected,
+}: {
+  pivotRef: RefObject<Vector3 | null>;
+  selected: Vec3 | null;
+}) {
+  const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
+  const get = useThree((state) => state.get);
+  // read at press time, not a dependency: re-binding mid-drag would drop it
+  const latestSelected = useRef(selected);
+  useLayoutEffect(() => {
+    latestSelected.current = selected;
+  }, [selected]);
+
+  useEffect(() => {
+    const element = controls?.domElement;
+    if (!controls || !element) return;
+    const raycaster = new Raycaster();
+    const pointer = new Vector2();
+    const lastQuaternion = get().camera.quaternion.clone();
+    const step = new Quaternion();
+    const shift = new Vector3();
+
+    const pickPivot = (event: PointerEvent): Vector3 => {
+      const { camera, scene } = get();
+      const rect = element.getBoundingClientRect();
+      pointer.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster
+        .intersectObjects(scene.children, true)
+        .find((entry) => isShown(entry.object));
+      if (hit) return hit.point.clone();
+      const onTable = raycaster.ray.intersectPlane(TABLE_PLANE, new Vector3());
+      if (onTable) return onTable;
+      const part = latestSelected.current;
+      return part ? new Vector3(...part) : controls.target.clone();
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (isOrbitPress(event)) pivotRef.current = pickPivot(event);
+    };
+
+    const onChange = () => {
+      const camera = get().camera;
+      const centre = pivotRef.current;
+      step.copy(lastQuaternion).invert().premultiply(camera.quaternion);
+      if (centre && 1 - Math.abs(step.w) > 1e-10) {
+        shift
+          .copy(controls.target)
+          .sub(centre)
+          .applyQuaternion(step)
+          .add(centre)
+          .sub(controls.target);
+        controls.target.add(shift);
+        camera.position.add(shift);
+        camera.updateMatrixWorld();
+      }
+      lastQuaternion.copy(camera.quaternion);
+    };
+
+    // capture, so the pivot is set before the controls see the press
+    element.addEventListener("pointerdown", onPointerDown, true);
+    controls.addEventListener("change", onChange);
+    return () => {
+      element.removeEventListener("pointerdown", onPointerDown, true);
+      controls.removeEventListener("change", onChange);
+    };
+  }, [controls, get, pivotRef]);
+
+  return null;
+}
+
+/**
+ * Two fingers twisting turn the view about the table point between them, as
+ * on a map. OrbitControls' touch modes can't twist, so this listens beside
+ * them: its pinch and two-finger pan keep working, as a twist moves neither
+ * the fingers' midpoint nor their spread. The turn is about the vertical
+ * only, so the tilt (and the floor limit on it) is untouched.
+ */
+export function TwistOrbit({ pivotRef }: { pivotRef: RefObject<Vector3 | null> }) {
+  const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
+  const get = useThree((state) => state.get);
+
+  useEffect(() => {
+    const element = controls?.domElement;
+    if (!controls || !element) return;
+    const touches = new Map<number, ScreenPoint>();
+    const raycaster = new Raycaster();
+    const pointer = new Vector2();
+    const up = new Vector3(0, 1, 0);
+    let twist: Twist | null = null;
+    let pivot: Vector3 | null = null;
+
+    const pair = (): [ScreenPoint, ScreenPoint] | null => {
+      if (touches.size !== 2) return null;
+      const [a, b] = touches.values();
+      return [a, b];
+    };
+
+    const tablePointBetween = (a: ScreenPoint, b: ScreenPoint): Vector3 => {
+      const rect = element.getBoundingClientRect();
+      pointer.set(
+        (((a.x + b.x) / 2 - rect.left) / rect.width) * 2 - 1,
+        -(((a.y + b.y) / 2 - rect.top) / rect.height) * 2 + 1,
+      );
+      raycaster.setFromCamera(pointer, get().camera);
+      return raycaster.ray.intersectPlane(TABLE_PLANE, new Vector3()) ?? controls.target.clone();
+    };
+
+    const restart = () => {
+      const fingers = pair();
+      twist = fingers ? startTwist(touchAngleRad(...fingers)) : null;
+      pivot = fingers ? tablePointBetween(...fingers) : null;
+    };
+
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return;
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      restart();
+    };
+
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType !== "touch" || !touches.has(event.pointerId)) return;
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const fingers = pair();
+      if (!twist || !pivot || !fingers || !controls.enabled) return;
+      const next = stepTwist(twist, touchAngleRad(...fingers));
+      twist = next.twist;
+      if (next.turnRad === 0) return;
+      // fingers twisting clockwise on screen carry the table clockwise under
+      // them, which from above the table is the camera turning about +y
+      const camera = get().camera;
+      camera.position.sub(pivot).applyAxisAngle(up, next.turnRad).add(pivot);
+      controls.target.sub(pivot).applyAxisAngle(up, next.turnRad).add(pivot);
+      // this turn is already about its own pivot: OrbitPivot mustn't move it again
+      pivotRef.current = null;
+      controls.update();
+    };
+
+    const onUp = (event: PointerEvent) => {
+      if (!touches.delete(event.pointerId)) return;
+      restart();
+    };
+
+    // capture, so a finger is counted even when a part's handler stops the event
+    element.addEventListener("pointerdown", onDown, true);
+    element.addEventListener("pointermove", onMove, true);
+    element.addEventListener("pointerup", onUp, true);
+    element.addEventListener("pointercancel", onUp, true);
+    return () => {
+      element.removeEventListener("pointerdown", onDown, true);
+      element.removeEventListener("pointermove", onMove, true);
+      element.removeEventListener("pointerup", onUp, true);
+      element.removeEventListener("pointercancel", onUp, true);
+    };
+  }, [controls, get, pivotRef]);
+
+  return null;
+}
