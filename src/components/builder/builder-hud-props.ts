@@ -53,6 +53,10 @@ export type BuilderHudProps = {
   showGrid: boolean;
   showPosts: boolean;
   showMonitors: boolean;
+  /** direction arrows on all light, not only the selected Beam or branch */
+  showDirections: boolean;
+  /** polarization marks on all light, not only the selected Beam or branch */
+  showPolarization: boolean;
   lighting: Lighting;
   /** the setup's label size, 1 being the standard */
   labelScale: number;
@@ -160,6 +164,8 @@ export type BuilderHudProps = {
   onToggleGrid: () => void;
   onTogglePosts: () => void;
   onToggleMonitors: () => void;
+  onToggleDirections: () => void;
+  onTogglePolarization: () => void;
   onLightingChange: (patch: Partial<Lighting>) => void;
   /** unrecorded: a drag is made one undo step by onCheckpoint at its start */
   onLabelScaleChange: (scale: number) => void;

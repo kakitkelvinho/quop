@@ -9,7 +9,8 @@ import { AdditiveBlending, Color, Vector3, NormalBlending, ShaderMaterial, Quate
 import { beamPoints } from "@/components/builder/beam-measurement";
 import { beamsHit } from "@/components/builder/beam-pick";
 import { useLabelObstaclePath } from "@/components/builder/tabletop-labels";
-import type { TraceResult } from "@/components/builder/trace-scene";
+import type { TraceResult, TraceSegment } from "@/components/builder/trace-scene";
+import { markerInk } from "@/components/builder/floor-arrows";
 import { traceGuideGeometry } from "@/components/builder/trace-guide";
 import { type TubeRing, SELECTED_HALO_MARGIN_MM, HALO_MARGIN_MM } from "@/components/builder/beam-drawing";
 import { polarizationMarkGeometry } from "@/components/builder/polarization-marks";
@@ -41,22 +42,34 @@ export function TraceGuides({ trace, beams, components, blueprintInk }: { trace:
  * The polarization marks on the guides, in the laser's colour. A hidden
  * Beam's segments carry none.
  */
-export function PolarizationMarks({ trace, beams, components, isDrawn, blueprintInk }: { trace: TraceResult; beams: Beam[]; components: BuilderComponent[]; isDrawn: (beam: Beam) => boolean; blueprintInk?: string }) {
+export function PolarizationMarks({ trace, beams, components, isDrawn, only, marker, blueprintInk }: {
+  trace: TraceResult;
+  beams: Beam[];
+  components: BuilderComponent[];
+  isDrawn: (beam: Beam) => boolean;
+  /** when given, marks go on these segments only */
+  only: ReadonlySet<TraceSegment> | null;
+  /** the arrows' ink: a mark on glowing light in the light's own colour is lost in its halo */
+  marker?: string;
+  blueprintInk?: string;
+}) {
   const marks = useMemo(() => {
     const data = polarizationMarkGeometry(trace, (segment) => {
+      if (only && !only.has(segment)) return true;
       const beam = beamForTracePath(beams, segment.path, segment.toId === null);
       return Boolean(beam && !isDrawn(beam));
     });
-    const laserColors = new Map(components.filter((component) => component.type === "laser-source").map((component) => [component.id, new Color(laserLightColor(component))]));
+    const ink = (light: string) => new Color(marker ? markerInk(light, marker) : light);
+    const laserColors = new Map(components.filter((component) => component.type === "laser-source").map((component) => [component.id, ink(laserLightColor(component))]));
     const points: [number, number, number][] = [];
     const colors: [number, number, number][] = [];
     for (let at = 0; at < data.laserIds.length; at++) {
-      const color = laserColors.get(data.laserIds[at]) ?? new Color(LASER_LIGHT_COLORS[0]);
+      const color = laserColors.get(data.laserIds[at]) ?? ink(LASER_LIGHT_COLORS[0]);
       points.push([data.positions[at * 3], data.positions[at * 3 + 1], data.positions[at * 3 + 2]]);
       colors.push([color.r, color.g, color.b]);
     }
     return { points, colors };
-  }, [trace, beams, components, isDrawn]);
+  }, [trace, beams, components, isDrawn, only, marker]);
   if (marks.points.length === 0) return null;
   if (blueprintInk) return <Line segments points={marks.points} color={blueprintInk} lineWidth={1.2} depthTest depthWrite={false} />;
   return <Line segments points={marks.points} vertexColors={marks.colors} lineWidth={1.8} depthTest depthWrite={false} />;
@@ -164,6 +177,8 @@ const HALO = {
 
 /** × a Beam's opacity, and its floor arrow's, while it runs through faded parts */
 export const FADED_BEAM_FACTOR = 0.25;
+/** a sketch shows where light would run, faint and without a core so it never passes for light */
+export const SKETCH_OPACITY = 0.3;
 
 /** A selected hidden beam's glow, × the halo's own opacity: enough to see where it runs, far short of a shown beam. */
 const GHOST_OPACITY = 0.5;

@@ -12,8 +12,8 @@ import { formatSignificant } from "@/components/calculators/format-quantity";
 import { LABEL_SCALE_RANGE } from "@/components/builder/types";
 
 /** Show's order, in its row and in the strip: what's on the table, a wider gap, how it's drawn. */
-const SHOW_ORDER = ["grid", "labels", "posts", "monitors", "distances", "shadows", "light-graphics"];
-const SHOW_BREAK = 5;
+const SHOW_ORDER = ["grid", "labels", "posts", "monitors", "directions", "polarization", "distances", "shadows", "light-graphics"];
+const SHOW_BREAK = 7;
 
 /**
  * What Show has on, at a glance: a faint row of small icons under the search
@@ -62,7 +62,8 @@ function ShowStatusRow({
 /**
  * Show: the status strip, and the row of boxes that fans out under the search
  * field from it, one for each thing drawn on the table besides the setup and
- * for how it is drawn: grid, labels, posts, beam lengths, then lighting,
+ * for how it is drawn: grid, labels, posts, monitors, light directions,
+ * polarization marks, beam lengths, then lighting,
  * shadows and simple graphics. While labels are on, their size slider shows
  * under Labels; it is saved with the setup, and a drag previews as it moves
  * and is one undo step (its first change takes the snapshot). Lighting pops
@@ -73,6 +74,10 @@ export function ShowMenu({
   posts,
   monitors,
   onToggleMonitors,
+  directions,
+  onToggleDirections,
+  polarization,
+  onTogglePolarization,
   grid,
   labels,
   distances,
@@ -96,6 +101,10 @@ export function ShowMenu({
   posts: boolean;
   monitors: boolean;
   onToggleMonitors: () => void;
+  directions: boolean;
+  onToggleDirections: () => void;
+  polarization: boolean;
+  onTogglePolarization: () => void;
   grid: boolean;
   labels: boolean;
   distances: boolean;
@@ -147,6 +156,22 @@ export function ShowMenu({
     },
     posts: { id: "posts", label: "Posts", description: "Posts under the parts", icon: "posts", on: posts, onToggle: onTogglePosts },
     monitors: { id: "monitors", label: "Monitors", description: "Monitors on the table and in a PNG", icon: "monitor", on: monitors, onToggle: onToggleMonitors },
+    directions: {
+      id: "directions",
+      label: "Directions",
+      description: "Arrows on all light; off, only on the selected light",
+      icon: "direction",
+      on: directions,
+      onToggle: onToggleDirections,
+    },
+    polarization: {
+      id: "polarization",
+      label: "Polarization",
+      description: "Polarization marks on all light; off, only on the selected light",
+      icon: "polarization",
+      on: polarization,
+      onToggle: onTogglePolarization,
+    },
     distances: {
       id: "distances",
       label: "Lengths",
@@ -220,6 +245,8 @@ export function ShowMenu({
           { id: "labels", label: "Labels", icon: "labels", on: labels },
           { id: "posts", label: "Posts", icon: "posts", on: posts },
           { id: "monitors", label: "Monitors", icon: "monitor", on: monitors },
+          { id: "directions", label: "Light directions", icon: "direction", on: directions },
+          { id: "polarization", label: "Polarization marks", icon: "polarization", on: polarization },
           { id: "distances", label: "Distances between Components", icon: "ruler", on: distances },
           { id: "shadows", label: "Shadows", icon: "shadow", on: lighting.shadows },
           { id: "light-graphics", label: "Light graphics", icon: "gauge", on: lightGraphics },
