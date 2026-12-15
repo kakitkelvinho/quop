@@ -60,7 +60,7 @@ import { beamsHit } from "@/components/builder/beam-pick";
 import { TabletopLabels, useLabelObstaclePath } from "@/components/builder/tabletop-labels";
 import { ComponentMesh } from "@/components/builder/component-models";
 import type { TraceResult } from "@/components/builder/trace-scene";
-import { traceRoutes, tracedDistanceLegs } from "@/components/builder/trace-routes";
+import { branchLegs, branchSelectionId, traceRoutes, tracedDistanceLegs, type LightRoute } from "@/components/builder/trace-routes";
 import { traceGuideGeometry } from "@/components/builder/trace-guide";
 import { HALO_MARGIN_MM, SELECTED_HALO_MARGIN_MM, powerOpacity, powerShares, tubeRings, type TubeRing } from "@/components/builder/beam-drawing";
 import { polarizationMarkGeometry } from "@/components/builder/polarization-marks";
@@ -1666,6 +1666,17 @@ export default function BuilderCanvas({
   const shown = useMemo(() => visibility({ components, frames, groups }), [components, frames, groups]);
   const isTracedBeamDrawn = useCallback((beam: Beam) => isBeamDrawn(beam, shown), [shown]);
   const routes = useMemo(() => traceRoutes(trace, beams), [trace, beams]);
+  // blueprint ink draws lines, not light, so it keeps the flat drawing
+  const v2Drawing = beamsV2 && palette.theme !== "blueprint";
+  // a lit laser draws all its light under v2; a hidden branch only as the ghost of its selection
+  const v2Legs = useMemo(() => v2Drawing
+    ? branchLegs(routes, (route) => !route.beam || isBeamDrawn(route.beam, shown) || route.beam.id === ghostBeamId)
+    : [], [v2Drawing, routes, shown, ghostBeamId]);
+  const routeColor = useCallback((route: LightRoute) => {
+    if (route.beam) return route.beam.color;
+    const laser = components.find((part) => part.id === route.laserId);
+    return laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0];
+  }, [components]);
   const shareOf = useMemo(() => powerShares(components
     .filter((part) => part.type === "laser-source" && part.on !== false)
     .map((laser) => ({ id: laser.id, powerMw: laser.powerMw }))), [components]);
@@ -1683,18 +1694,24 @@ export default function BuilderCanvas({
       if (beam.arrows === false || matchedDrawnBeamIds.has(beam.id) || !isBeamDrawn(beam, shown)) continue;
       add(`beam:${beam.id}`, measureBeam(components, beam).points, isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1, beam.color);
     }
-    for (const route of routes) {
-      const beam = route.beam;
-      const reveal = !beam && (hoveredRouteId === route.id || hoveredRouteId === "*");
-      if (beam ? beam.arrows === false || !isBeamDrawn(beam, shown) : !reveal) continue;
-      const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
-      const laser = components.find((part) => part.id === route.laserId);
-      const color = beam?.color ?? (laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0]);
-      route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], fade, color));
+    if (v2Drawing) {
+      for (const { key, segment, route } of v2Legs) {
+        if (route.beam?.arrows === false) continue;
+        const fade = route.beam && isBeamFaded(route.beam, shown) ? FADED_BEAM_FACTOR : 1;
+        add(`route:${key}`, [segment.fromMm, segment.toMm], fade, routeColor(route));
+      }
+    } else {
+      for (const route of routes) {
+        const beam = route.beam;
+        const reveal = !beam && (hoveredRouteId === route.id || hoveredRouteId === "*");
+        if (beam ? beam.arrows === false || !isBeamDrawn(beam, shown) : !reveal) continue;
+        const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
+        route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], fade, routeColor(route)));
+      }
     }
     if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), 1);
     return placeFloorArrows(legs);
-  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft]);
+  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, v2Drawing, v2Legs, routeColor]);
   const traceDistances = useMemo(() => showDistances
     ? tracedDistanceLegs(routes, components)
     : [], [showDistances, routes, components]);
@@ -1875,33 +1892,41 @@ export default function BuilderCanvas({
         );
       })}
 
-      <TraceGuides trace={trace} beams={beams} components={components} blueprintInk={blueprintInk} />
+      {v2Drawing ? null : <TraceGuides trace={trace} beams={beams} components={components} blueprintInk={blueprintInk} />}
       <PolarizationMarks trace={trace} beams={beams} components={components} isDrawn={isTracedBeamDrawn} blueprintInk={blueprintInk} />
-      {routes.flatMap((route) => {
+      {v2Drawing ? v2Legs.map(({ key, segment, route }) => {
+        const beam = route.beam;
+        const ghost = Boolean(beam?.hidden && beam.id === ghostBeamId);
+        const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
+        const selectionId = branchSelectionId(route);
+        return (
+          <Fragment key={key}>
+            <TracedTube
+              fromMm={segment.fromMm}
+              toMm={segment.toMm}
+              rings={tubeRings(segment.gaussian, Math.hypot(...segment.toMm.map((value, axis) => value - segment.fromMm[axis])), beamSize)}
+              color={routeColor(route)}
+              opacity={powerOpacity(shareOf(route.laserId, segment.power)) * fade}
+              selected={selectionId === selectedBeamId}
+              core={beam ? beam.arrows !== false : true}
+              ghost={ghost}
+              labelsAvoid
+            />
+            {beamsInteractive ? (
+              <BeamHit beamId={selectionId} points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]} width={BEAM_WIDTH_MM} onClick={onBeamClick} />
+            ) : null}
+          </Fragment>
+        );
+      }) : routes.flatMap((route) => {
         const beam = route.beam;
         const ghost = Boolean(beam?.hidden && beam.id === ghostBeamId);
         const reveal = !beam && (hoveredRouteId === route.id || hoveredRouteId === "*");
         if ((beam && !isBeamDrawn(beam, shown) && !ghost) || (!beam && !reveal)) return [];
-        const laser = components.find((part) => part.id === route.laserId);
-        const color = beam?.color ?? (laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0]);
-        const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
-        if (beamsV2 && !blueprintInk) return route.segments.map((segment, index) => <TracedTube
-          key={`${route.id}-${index}`}
-          fromMm={segment.fromMm}
-          toMm={segment.toMm}
-          rings={tubeRings(segment.gaussian, Math.hypot(...segment.toMm.map((value, axis) => value - segment.fromMm[axis])), beamSize)}
-          color={color}
-          opacity={powerOpacity(shareOf(route.laserId, segment.power)) * fade}
-          selected={beam?.id === selectedBeamId || reveal}
-          core={beam ? beam.arrows !== false : false}
-          ghost={ghost}
-          labelsAvoid={!reveal}
-        />);
         return route.segments.map((segment, index) => <BeamPath
           key={`${route.id}-${index}`}
           points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]}
           blueprintInk={blueprintInk}
-          color={color}
+          color={routeColor(route)}
           width={beam?.width}
           opacity={beam && isBeamFaded(beam, shown) ? (beam.opacity ?? 1) * FADED_BEAM_FACTOR : beam?.opacity}
           core={beam ? beam.arrows !== false : false}

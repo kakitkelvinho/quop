@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 
 import { fromYawDeg } from "./quaternion.ts";
-import { traceRoutes, tracedDistanceLegs, looseTraceChecks } from "./trace-routes.ts";
+import { branchLegs, branchSelectionId, isBranchSelectionId, looseTraceChecks, selectedBranch, traceRoutes, tracedDistanceLegs } from "./trace-routes.ts";
 import { traceScene, type TraceResult } from "./trace-scene.ts";
 import { SCENE_VERSION, type BuilderComponent, type BuilderSceneData } from "./types.ts";
 
@@ -75,4 +75,29 @@ it("measures each part-to-part leg of unsaved traced light once", () => {
     ["split", "through", 100],
     ["split", "reflected", 100],
   ]);
+});
+
+it("draws a shared trunk once, and leaves it to a sibling when its first branch is hidden", () => {
+  const routes = traceRoutes(traceScene(setup(200)), []);
+  const all = branchLegs(routes, () => true);
+  const trunk = routes[0].segments[0];
+  assert.equal(routes[1].segments.includes(trunk), true);
+  assert.equal(all.filter((leg) => leg.segment === trunk).length, 1);
+  assert.equal(all.length, new Set(routes.flatMap((route) => route.segments)).size);
+  const withoutFirst = branchLegs(routes, (route) => route !== routes[0]);
+  assert.equal(withoutFirst.find((leg) => leg.segment === trunk)?.route, routes[1]);
+  assert.equal(withoutFirst.some((leg) => leg.route === routes[0]), false);
+});
+
+it("selects a branch by its saved Beam, or by its route when nothing is saved", () => {
+  const scene = setup(200);
+  scene.beams = [{ id: "saved", path: ["laser", "split", "through"], color: "#dc2626" }];
+  const routes = traceRoutes(traceScene(scene), scene.beams);
+  assert.equal(branchSelectionId(routes[0]), "saved");
+  assert.equal(isBranchSelectionId(branchSelectionId(routes[0])), false);
+  const unsaved = branchSelectionId(routes[1]);
+  assert.equal(isBranchSelectionId(unsaved), true);
+  assert.equal(selectedBranch(routes, unsaved), routes[1]);
+  assert.equal(selectedBranch(routes, "saved"), routes[0]);
+  assert.equal(selectedBranch(routes, null), null);
 });

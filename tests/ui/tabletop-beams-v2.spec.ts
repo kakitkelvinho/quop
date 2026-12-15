@@ -19,3 +19,49 @@ test("Beam size is offered only behind ?beams=2, and the bar names a size off th
   await expect(statusBar(page)).toContainText("beams ×20");
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}").beamSize)).toBe(20);
 });
+
+test("under ?beams=2 a lit laser draws its light, and a clicked branch saves its overrides only once set", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("builder/tabletop/?beams=2");
+  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("button", { name: "QUOP" }).click();
+  await page.getByRole("menuitem", { name: /^\.json/ }).click();
+  const setup = {
+    version: 30,
+    components: [
+      { id: "laser", type: "laser-source", position: [-150, 100, 0], orientation: [0, 0, 0, 1] },
+      { id: "stop", type: "beam-block", position: [150, 100, 0], orientation: [0, 0, 0, 1] },
+    ],
+    beams: [], connections: [], frames: [], groups: [],
+  };
+  await page.locator('input[type="file"]').setInputFiles({ name: "branch.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(setup)) });
+  await page.getByRole("button", { name: "Replace the table" }).click();
+  await page.getByRole("button", { name: "Close Setup JSON" }).click();
+  await page.getByRole("button", { name: "Camera" }).click();
+  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+  await page.getByRole("button", { name: "Minimise Light" }).click();
+
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}"));
+  await expect.poll(async () => (await saved()).components?.length).toBe(2);
+  const foot = async (name: string) => {
+    const box = (await page.locator(".builderLabel").filter({ hasText: new RegExp(`^${name}$`) }).locator("xpath=ancestor::*[contains(@class,'builderCallout')][1]").boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height };
+  };
+  const [laser, dump] = [await foot("Laser"), await foot("Dump")];
+  await page.mouse.click((laser.x + dump.x) / 2, (laser.y + dump.y) / 2);
+
+  await expect(page.getByRole("heading", { name: "Branch" })).toBeVisible();
+  await expect(page.locator(".builderInspector")).toContainText("Laser → Dump");
+  expect((await saved()).beams).toEqual([]);
+
+  await page.getByRole("button", { name: "Hide this branch" }).click();
+  await expect(page.getByRole("button", { name: "Show this branch" })).toBeVisible();
+  await expect.poll(async () => (await saved()).beams?.length).toBe(1);
+  const [branch] = (await saved()).beams;
+  expect(branch.path).toEqual(["laser", "stop"]);
+  expect(branch.hidden).toBe(true);
+
+  await page.getByRole("button", { name: "Reset to the laser's light" }).click();
+  await expect(page.getByRole("heading", { name: "Branch" })).toBeVisible();
+  await expect.poll(async () => (await saved()).beams?.length).toBe(0);
+});
