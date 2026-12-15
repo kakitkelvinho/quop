@@ -5888,6 +5888,13 @@ html[data-mode="dark"] .builderStatusBar__checks {
   color: var(--accent-strong);
 }
 
+.builderStatusBar__beamSize {
+  flex: none;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
 .builderStatusBar__message {
   flex: 1;
   color: var(--muted);

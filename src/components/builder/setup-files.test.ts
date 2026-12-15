@@ -44,6 +44,7 @@ const FIXTURES = [
   "setup-v27.json",
   "setup-v28.json",
   "setup-v29.json",
+  "setup-v30.json",
 ];
 
 /** Older files name beam cubes these ways; they open as beam cubes. */
@@ -189,6 +190,19 @@ describe("setup-v29.json, the first version with a laser's on/off and power", ()
     const [on, off] = saved.components.filter(({ type }) => type === "laser-source");
     assert.equal("on" in on, false);
     assert.equal(off.on, false);
+  });
+});
+
+describe("setup-v30.json, the first version with a Beam size", () => {
+  it("keeps the Setup's Beam size", () => {
+    assert.equal(open("setup-v30.json").beamSize, 8);
+  });
+
+  it("ignores a Beam size in a file before version 30, and holds one to its range", () => {
+    const saved = readSaved("setup-v30.json");
+    assert.equal(parseScene({ ...saved, version: 29 })?.beamSize, undefined);
+    assert.equal(parseScene({ ...saved, beamSize: 400 })?.beamSize, 20);
+    assert.equal(parseScene({ ...saved, beamSize: 4 })?.beamSize, undefined);
   });
 });
 
