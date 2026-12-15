@@ -19,7 +19,8 @@ import BuilderCanvas, {
   type CanvasApi,
   tablePoint,
 } from "@/components/builder/builder-canvas";
-import BuilderHud, { type ConnectDraft } from "@/components/builder/builder-hud";
+import BuilderHud from "@/components/builder/builder-hud";
+import type { ConnectDraft } from "@/components/builder/builder-hud-props";
 import {
   clickDrawing,
   dragRectangle,
