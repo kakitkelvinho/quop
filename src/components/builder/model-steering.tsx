@@ -112,10 +112,10 @@ export function MirrorMount({ palette, color, axis, orientation, post = true }: 
   const corner = LIOP_FRAME_HALF - LIOP_FRAME_ARM / 2;
   const support = mirrorSupport(orientation, axis);
   const posts = useContext(PostsVisible);
-  const arm = new Vector3(...support.mountContactMm).sub(new Vector3(...support.topMm));
-  const armTurn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), arm.clone().normalize());
+  const armMm = new Vector3(...support.mountContactMm).sub(new Vector3(...support.topMm));
+  const armTurn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), armMm.clone().normalize());
   const mountedHeight = useContext(MountedOnStage);
-  const stageArm = new Vector3(support.topMm[0], 0, support.topMm[2]);
+  const stageArmMm = new Vector3(support.topMm[0], 0, support.topMm[2]);
   return (
     <group>
       <Stand>{post && posts ? <>
@@ -124,14 +124,14 @@ export function MirrorMount({ palette, color, axis, orientation, post = true }: 
         </group>
         {support.joint ? <>
           {mountedHeight !== null ? <mesh
-            position={[stageArm.x / 2, mountedHeight, stageArm.z / 2]}
-            quaternion={new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), stageArm.clone().normalize())}
+            position={[stageArmMm.x / 2, mountedHeight, stageArmMm.z / 2]}
+            quaternion={new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), stageArmMm.clone().normalize())}
           >
-            <cylinderGeometry args={[5, 5, stageArm.length(), 16]} />
+            <cylinderGeometry args={[5, 5, stageArmMm.length(), 16]} />
             <Support palette={palette} />
           </mesh> : null}
-          <mesh name="mirror-support-arm" position={new Vector3(...support.topMm).addScaledVector(arm, 0.5)} quaternion={armTurn}>
-            <cylinderGeometry args={[3, 3, arm.length(), 16]} />
+          <mesh name="mirror-support-arm" position={new Vector3(...support.topMm).addScaledVector(armMm, 0.5)} quaternion={armTurn}>
+            <cylinderGeometry args={[3, 3, armMm.length(), 16]} />
             <Support palette={palette} />
           </mesh>
           <mesh position={support.topMm}>
