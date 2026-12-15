@@ -1359,21 +1359,19 @@ html[data-mode="dark"] .beamProfile {
   stroke-width: 2px;
 }
 
+/* the tools to the left, Search in the middle, Save to the right */
 .interactiveChart__footer {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  align-content: flex-start;
   column-gap: 0.4rem;
-  row-gap: 0.2rem;
-  justify-content: flex-start;
   position: relative;
   min-width: 0;
   padding-top: 0;
 }
 
-/* Save sits at the footer's far end, leaving the tools together at the start */
-.interactiveChart__saveButton { margin-left: auto; }
+.interactiveChart__footerStart, .interactiveChart__footerEnd { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.interactiveChart__footerEnd { justify-content: flex-end; }
 
 /* the corner of the figure's frame: drag it to resize, double-click to reset */
 .interactiveChart__resize {
@@ -7884,10 +7882,23 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   border-color: var(--muted);
 }
 
+/* twice the width the label and hint need, so it reads as the field it is; a phone has no room for it */
+@media (min-width: 521px) {
+  .interactiveChart__searchButton {
+    justify-content: space-between;
+    width: 15rem;
+  }
+}
+
 .interactiveChart__formatChoice { display: flex; align-items: center; gap: 0.75rem; margin: 0; padding: 0; border: 0; }
 .interactiveChart__formatChoice legend { float: left; margin-right: 0.25rem; padding: 0; font-weight: 700; }
 .interactiveChart__quickButtons { display: flex; align-items: center; gap: 2px; }
 .interactiveChart__quickButtons .interactiveChart__iconButton:disabled { opacity: 0.4; cursor: default; }
 @media (pointer: coarse) {
-  .interactiveChart__quickButtons .interactiveChart__iconButton { min-width: 44px; min-height: 44px; }
+  .interactiveChart__footer .interactiveChart__iconButton { min-width: 44px; min-height: 44px; }
+}
+
+/* on a phone the footer's three groups need the room the shortcut hint takes, and a touch screen has no key to press */
+@media (max-width: 520px) {
+  .interactiveChart__featuresKey { display: none; }
 }
