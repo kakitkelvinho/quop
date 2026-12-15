@@ -17,26 +17,66 @@ for (const theme of ["Space", "Blueprint"] as const) {
     const upper = page.locator(".builderLabel").filter({ hasText: /^Upper Mirror$/ });
     await expect(upper).toBeVisible();
     const workspace = page.locator(".builderWorkspace");
-    await expect(workspace).toHaveScreenshot(`pitched-periscope-${theme.toLowerCase()}.png`, { maxDiffPixelRatio: 0.01 });
+    await expect(workspace).toHaveScreenshot(`pitched-periscope-${theme.toLowerCase()}.png`, { maxDiffPixelRatio: 0.001 });
     await testInfo.attach("Periscope at rest", { body: await workspace.screenshot(), contentType: "image/png" });
+    await page.getByRole("button", { name: "Camera", exact: true }).click();
+    await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+    await expect(workspace).toHaveScreenshot(`pitched-periscope-top-${theme.toLowerCase()}.png`, { maxDiffPixelRatio: 0.001 });
 
     const lower = page.locator(".builderLabel").filter({ hasText: /^Lower Mirror$/ });
     const foot = await lower.evaluate((element) => {
       const rect = element.closest(".builderCallout")!.getBoundingClientRect();
       return { x: rect.left, y: rect.top };
     });
+    const otherFoot = await upper.evaluate((element) => {
+      const rect = element.closest(".builderCallout")!.getBoundingClientRect();
+      return { x: rect.left, y: rect.top };
+    });
+    expect(Math.hypot(foot.x - otherFoot.x, foot.y - otherFoot.y)).toBeGreaterThan(20);
     await page.mouse.click(foot.x, foot.y);
     await expect(page.getByRole("heading", { name: "Mirror", exact: true })).toBeVisible();
     await expect(page.locator(".builderCallout.is-selected .builderLabel")).toHaveText("Lower Mirror");
     await expect(page.locator(".builderInspector").getByRole("spinbutton", { name: /^Height\b/ })).toHaveValue("100");
 
-    // Coincident pedestals pick the lower Mirror; search reaches the upper one independently.
     await page.keyboard.press("ControlOrMeta+k");
     const search = page.getByTestId("spotlight-input");
     await search.fill("Upper Mirror");
     await search.press("Enter");
     await expect(page.locator(".builderCallout.is-selected .builderLabel")).toHaveText("Upper Mirror");
     await expect(page.locator(".builderInspector").getByRole("spinbutton", { name: /^Height\b/ })).toHaveValue("250");
+    const upperFoot = await upper.evaluate((element) => {
+      const rect = element.closest(".builderCallout")!.getBoundingClientRect();
+      return { x: rect.left, y: rect.top };
+    });
+    await page.keyboard.press("Escape");
+    await page.mouse.click(upperFoot.x, upperFoot.y);
+    await expect(page.locator(".builderCallout.is-selected .builderLabel")).toHaveText("Upper Mirror");
     await testInfo.attach("Selected upper Mirror", { body: await workspace.screenshot(), contentType: "image/png" });
+  });
+}
+
+for (const theme of ["Space", "Blueprint"] as const) {
+  test(`${theme} keeps the dedicated Periscope on its RS99 support`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const setup = JSON.parse(readFileSync("docs/reviews/periscope-one-part/setup.json", "utf8"));
+    setup.components = setup.components.filter((part: { id: string }) => ["laser", "p0", "dump"].includes(part.id));
+    setup.beams = setup.beams.filter((beam: { id: string }) => beam.id === "b1");
+    await page.addInitScript(({ setup, theme }) => {
+      localStorage.setItem("site-theme", theme.toLowerCase());
+      localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));
+    }, { setup, theme });
+    await page.goto("builder/tabletop/");
+    await page.getByRole("button", { name: "Got it", exact: true }).click();
+    await page.getByRole("button", { name: "Minimise Light" }).click();
+    await expect(page.locator(".builderLabel")).toHaveCount(3);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator(".builderWorkspace")).toHaveScreenshot(`native-periscope-${theme.toLowerCase()}.png`, { maxDiffPixelRatio: 0.001 });
+    const foot = await page.locator(".builderLabel").filter({ hasText: /^Periscope$/ }).evaluate((element) => {
+      const rect = element.closest(".builderCallout")!.getBoundingClientRect();
+      return { x: rect.left, y: rect.top };
+    });
+    await page.mouse.click(foot.x, foot.y);
+    await expect(page.getByRole("heading", { name: "Periscope", exact: true, level: 2 })).toBeVisible();
+    await expect(page.locator(".builderCallout.is-selected .builderLabel")).toHaveText("Periscope");
   });
 }

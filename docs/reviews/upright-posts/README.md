@@ -1,36 +1,71 @@
 # Upright posts (#473)
 
 Heads keep the full saved orientation about the optical centre. Posts, bases,
-post adapters and stages turn in yaw only, with labels and selection rings in
-the level table frame. The Setup shape, surface transforms and trace are unchanged.
+post adapters and stages turn in yaw only, with labels in the level table frame.
+The Setup shape, surface transforms and trace are unchanged.
 
-The fixture is two stacked aimed Mirrors, taking a Beam from 100 mm to 250 mm.
-Both screenshots use the same file and fitted camera; before is main at 4889785.
+Pitched and rolled Mirrors use a side post and swivel bracket. The bracket
+ends at a corner of the rotated mount's back frame; its post reaches exactly
+that height. Choosing the corner furthest from the light keeps the bracket
+on the same side of the Beam as the post. Level Mirrors keep their existing
+pedestal. A mounted Mirror's adapter connects its side post to the stage.
+The selection ring follows the Mirror's pedestal.
 
-| Theme / mode | Before | After |
-| --- | --- | --- |
-| Space / day | ![Before Space day](before-space-light.png) | ![After Space day](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/pitched-periscope-space-light-linux.png) |
-| Space / night | ![Before Space night](before-space-dark.png) | ![After Space night](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/pitched-periscope-space-dark-linux.png) |
-| Blueprint / day | ![Before Blueprint day](before-blueprint-light.png) | ![After Blueprint day](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/pitched-periscope-blueprint-light-linux.png) |
-| Blueprint / night | ![Before Blueprint night](before-blueprint-dark.png) | ![After Blueprint night](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/pitched-periscope-blueprint-dark-linux.png) |
+The stacked-mirror fixture takes a Beam from 100 mm to 250 mm. The original
+main screenshots are from 4889785. The reviewed screenshots are from c34f1f2:
+they demonstrate the earlier PR's centred-post collision and floating mount.
+The revision is based on main 3fefccd and keeps the same fixture and camera.
 
-The split covers Laser source, Fiber collimator, Mirror, Beam cube, Lens,
-Waveplate, Polarizer, Filter, Iris, Sample, Photodiode, Beam block, Objective,
-Block, AOM, EOM, Faraday isolator, Faraday rotator, Camera and Single-photon
-detector. Periscope and Delay line supports, including the carriage and rail,
-also use the stand frame; the standalone Translation stage is entirely a stand.
+| Theme / mode | Original main | Reviewed PR | Revised |
+| --- | --- | --- | --- |
+| Space / day | ![Original Space day](before-space-light.png) | ![Reviewed Space day](reviewed-space-light.png) | ![Revised Space day](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/pitched-periscope-space-light-linux.png) |
+| Space / night | ![Original Space night](before-space-dark.png) | ![Reviewed Space night](reviewed-space-dark.png) | ![Revised Space night](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/pitched-periscope-space-dark-linux.png) |
+| Blueprint / day | ![Original Blueprint day](before-blueprint-light.png) | ![Reviewed Blueprint day](reviewed-blueprint-light.png) | ![Revised Blueprint day](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/pitched-periscope-blueprint-light-linux.png) |
+| Blueprint / night | ![Original Blueprint night](before-blueprint-dark.png) | ![Reviewed Blueprint night](reviewed-blueprint-dark.png) | ![Revised Blueprint night](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/pitched-periscope-blueprint-dark-linux.png) |
+
+## Dedicated Periscope
+
+ADR 0003's Periscope is already on main. It keeps its RS99 support, fixed mirror
+cells and real two-surface trace. This change does not convert a pair of Mirrors
+or introduce another Periscope kind; it fixes ordinary pitched hardware.
+
+| Theme / mode | Existing Periscope after the revision |
+| --- | --- |
+| Space / day | ![Periscope Space day](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/native-periscope-space-light-linux.png) |
+| Space / night | ![Periscope Space night](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/native-periscope-space-dark-linux.png) |
+| Blueprint / day | ![Periscope Blueprint day](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/native-periscope-blueprint-light-linux.png) |
+| Blueprint / night | ![Periscope Blueprint night](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/native-periscope-blueprint-dark-linux.png) |
+
+## Coverage
+
+The head/stand split covers Laser source, Fiber collimator, Mirror, Beam cube,
+Lens, Waveplate, Polarizer, Filter, Iris, Sample, Photodiode, Beam block,
+Objective, Block, AOM, EOM, Faraday isolator, Faraday rotator, Camera and
+Single-photon detector. Periscope and Delay line supports, including the
+carriage and rail, also use the stand frame; the standalone Translation stage
+is entirely a stand.
 
 Paul trap, Cavity, Particle, Monitor, Spectrometer and Time tagger have no post
 and keep their existing full model orientation.
 
-Known limit: stand heights and offsets stay fixed. Tilting a mount can leave a
-gap above its post, visible below the upper Mirror in the screenshots; an
-offset Objective or Sample mount can likewise separate from its support.
-The drawing does not add joints or alter a mount to bridge that gap.
+The Mirror swivel closes its support gap. Other off-axis mounts, such as an
+Objective or Sample mount, still use their fixed support heights and offsets;
+strong tilts can separate those heads from their supports.
 
 Node tests check the composed world transforms across yaw, pitch, roll, height
-and reference-point offsets; the optical centre stays fixed and the head's
-world matrix matches the previous drawing. They also check pedestal label
-measurement and raycasting. Browser tests check the periscope in both themes
-and modes, picking the lower Mirror at its pedestal and selecting the upper
-Mirror through keyboard search. Coincident pedestals pick the lower Mirror.
+and reference-point offsets. Mirror regression tests raycast every traced
+stacked-mirror leg against the posts, pedestals and brackets, inflated by the
+maximum v2 drawn Beam radius and halo. They also pin the swivel to the rotated
+mount's back frame, cover rolled/pitched orientations and preserve level
+Mirror geometry. Browser tests check both stacked Mirrors and the dedicated
+Periscope in Space and Blueprint, by day and night, including pedestal picking
+and label/Inspector selection.
+
+### Clearance from above
+
+The top view makes the post offsets visible independently of height and
+perspective overlap:
+
+| Space / day | Blueprint / night |
+| --- | --- |
+| ![Space top view](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/pitched-periscope-top-space-light-linux.png) | ![Blueprint top view](../../../tests/ui/tabletop-upright-posts.spec.ts-snapshots/pitched-periscope-top-blueprint-dark-linux.png) |

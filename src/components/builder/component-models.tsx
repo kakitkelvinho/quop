@@ -35,7 +35,8 @@ import { LABEL_FOOT_NAME } from "@/components/builder/label-foot";
 import { MONITOR_CARD_RADIUS_MM } from "@/components/builder/monitor";
 import { periscopeSurfaces } from "@/components/builder/component-surfaces";
 import { componentStandMatrix } from "@/components/builder/component-stand";
-import { fromYawDeg } from "@/components/builder/quaternion";
+import { MIRROR_FRAME_ARM_MM, MIRROR_FRAME_HALF_MM, MIRROR_FRAME_BEVEL_MM, MIRROR_FRAME_DEPTH_MM, MIRROR_FRAME_X_MM, mirrorSupport } from "@/components/builder/mirror-support";
+import { fromYawDeg, type Quat } from "@/components/builder/quaternion";
 import { TabletopLabel } from "@/components/builder/tabletop-labels";
 import { HalEye, TraceRing } from "@/components/builder/theme-space-parts";
 import {
@@ -796,10 +797,10 @@ function lFrame(size: number, arm: number, depth: number) {
 }
 
 const LIOP_FRONT_GEOMETRY = chamferedPlate(PLATE - 2, 7, OPTIC_D + 1, 7);
-const LIOP_FRAME_ARM = 14;
-const LIOP_FRAME_HALF = (PLATE - 3) / 2;
-const LIOP_FRAME_BEVEL = 1.4;
-const LIOP_FRAME_GEOMETRY = lFrame(PLATE - 3, LIOP_FRAME_ARM, 11);
+const LIOP_FRAME_ARM = MIRROR_FRAME_ARM_MM;
+const LIOP_FRAME_HALF = MIRROR_FRAME_HALF_MM;
+const LIOP_FRAME_BEVEL = MIRROR_FRAME_BEVEL_MM;
+const LIOP_FRAME_GEOMETRY = lFrame(2 * LIOP_FRAME_HALF, LIOP_FRAME_ARM, MIRROR_FRAME_DEPTH_MM);
 const MIRROR_BOW = 60;
 const MIRROR_CAP = Math.asin((OPTIC_D / 2 - 1.1) / MIRROR_BOW);
 
@@ -836,13 +837,43 @@ function KnurledKnob({
  * black front plate holding the mirror, an L-shaped frame behind it in the
  * mount colour, and two black knurled adjusters out the back.
  */
-function MirrorMount({ palette, color, axis, post = true }: ModelProps & { post?: boolean }) {
+function MirrorMount({ palette, color, axis, orientation, post = true }: ModelProps & { orientation: Quat; post?: boolean }) {
   const frame = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   const corner = LIOP_FRAME_HALF - LIOP_FRAME_ARM / 2;
+  const support = mirrorSupport(orientation, axis);
+  const posts = useContext(PostsVisible);
+  const arm = new Vector3(...support.mountContactMm).sub(new Vector3(...support.topMm));
+  const armTurn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), arm.clone().normalize());
+  const mountedHeight = useContext(MountedOnStage);
+  const stageArm = new Vector3(support.topMm[0], 0, support.topMm[2]);
   return (
     <group>
-      {/* flush with the underside of the frame, not sunk into it */}
-      <Stand>{post ? <Pillar palette={palette} top={axis - LIOP_FRAME_HALF - LIOP_FRAME_BEVEL} /> : null}</Stand>
+      <Stand>{post && posts ? <>
+        <group position={[support.topMm[0], 0, support.topMm[2]]}>
+          <Pillar palette={palette} top={support.topMm[1]} />
+        </group>
+        {support.joint ? <>
+          {mountedHeight !== null ? <mesh
+            position={[stageArm.x / 2, mountedHeight, stageArm.z / 2]}
+            quaternion={new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), stageArm.clone().normalize())}
+          >
+            <cylinderGeometry args={[5, 5, stageArm.length(), 16]} />
+            <Support palette={palette} />
+          </mesh> : null}
+          <mesh name="mirror-support-arm" position={new Vector3(...support.topMm).addScaledVector(arm, 0.5)} quaternion={armTurn}>
+            <cylinderGeometry args={[3, 3, arm.length(), 16]} />
+            <Support palette={palette} />
+          </mesh>
+          <mesh position={support.topMm}>
+            <sphereGeometry args={[6, 16, 12]} />
+            <Support palette={palette} />
+          </mesh>
+          <mesh name="mirror-support-swivel" position={support.mountContactMm}>
+            <sphereGeometry args={[4, 16, 12]} />
+            <Hardware palette={palette} />
+          </mesh>
+        </> : null}
+      </> : null}</Stand>
       {/* front plate, x = +4 .. -3 */}
       <mesh
         geometry={LIOP_FRONT_GEOMETRY}
@@ -858,7 +889,7 @@ function MirrorMount({ palette, color, axis, post = true }: ModelProps & { post?
       {/* the L frame behind it, in the mount colour, satin anodised */}
       <mesh
         geometry={LIOP_FRAME_GEOMETRY}
-        position={[-5, axis, 0]}
+        position={[MIRROR_FRAME_X_MM, axis, 0]}
         rotation={[0, -Math.PI / 2, 0]}
       >
         <meshStandardMaterial color={frame} roughness={0.36} metalness={0.4} />
@@ -2532,7 +2563,7 @@ function modelSignature(
   stubTaken: boolean,
   mountedHeight: number | null,
 ): string {
-  const placed = { ...component, position: component.position[1], orientation: component.symbol ? component.orientation : undefined };
+  const placed = { ...component, position: component.position[1], orientation: component.symbol || component.type === "mirror-mount" ? component.orientation : undefined };
   return JSON.stringify([placed, showPosts, stubTaken, mountedHeight]);
 }
 
@@ -2555,7 +2586,7 @@ const COMPONENT_MODELS: Record<
   "fiber-collimator": (_, { modelProps, stubTaken }) => (
     <FiberCollimator {...modelProps} stub={!stubTaken} />
   ),
-  "mirror-mount": (_, { modelProps }) => <MirrorMount {...modelProps} />,
+  "mirror-mount": (component, { modelProps }) => <MirrorMount {...modelProps} orientation={component.orientation} />,
   "beam-splitter": (_, { modelProps }) => <BeamSplitter {...modelProps} />,
   lens: (component, { modelProps }) => (
     <Lens
@@ -2656,6 +2687,7 @@ export const ComponentMesh = memo(function ComponentMesh({
     [component.orientation, axis, referenceXMm],
   );
   const headTransform = useMemo(() => standTransform.clone().invert(), [standTransform]);
+  const mirrorFoot = component.type === "mirror-mount" ? mirrorSupport(component.orientation, axis).topMm : undefined;
   const modelProps = useMemo<ModelProps>(
     () => ({ palette, color: component.color, axis }),
     [palette, component.color, axis],
@@ -2743,6 +2775,7 @@ export const ComponentMesh = memo(function ComponentMesh({
           </group>
         </MountedOnStage.Provider>
 
+        <group position={mirrorFoot ? [mirrorFoot[0], 0, mirrorFoot[2]] : [0, 0, 0]}>
         {hovered && !selected ? (
           palette.trace ? (
             <TraceRing radiusMm={radius} coreMm={0.6} color={palette.trace} opacity={0.45} bloom={false} liftMm={0.4} />
@@ -2757,6 +2790,7 @@ export const ComponentMesh = memo(function ComponentMesh({
             <SelectionRing radius={radius} color={palette.accent} />
           )
         ) : null}
+        </group>
         {beamOrder ? (
           <BeamOrderBadge order={beamOrder} height={axis + top} />
         ) : null}
