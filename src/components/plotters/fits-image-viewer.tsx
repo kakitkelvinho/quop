@@ -47,7 +47,6 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from "@/components/plotters/chart-icons";
-import { ChartInfo, ToolGesture } from "@/components/plotters/chart-info";
 import { titleFromFileName } from "@/components/plotters/figure-spec";
 import { ChartFeatures, type ChartFeature } from "./chart-features";
 import { EditableFigureText } from "./inline-chart-text";
@@ -999,36 +998,6 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
 
       <div className="interactiveChart__footer">
         <ChartFeatures features={features} />
-        <ChartInfo
-          hints={
-            isSurface
-              ? [
-                  { text: <><strong>Drag</strong> to turn the surface.</> },
-                  { text: <><strong>Right-drag</strong> to move it.</> },
-                  { text: <><strong>Scroll</strong> to zoom.</> },
-                ]
-              : [
-                  { text: <><strong>Point</strong> at the image to read a pixel&rsquo;s value.</> },
-                  { text: <><strong>Drag</strong> a box to zoom in on it.</> },
-                  {
-                    text: (
-                      <>
-                        <strong>Click</strong> a pixel to pick the{" "}
-                        {sliceAxis === "horizontal" ? "row" : "column"} the slice shows.
-                      </>
-                    ),
-                  },
-                  {
-                    gesture: (
-                      <ToolGesture>
-                        <ResetZoomIcon />
-                      </ToolGesture>
-                    ),
-                    text: <><strong>Reset zoom</strong> to go back.</>,
-                  },
-                ]
-          }
-        />
       </div>
 
       {isSurface ? (

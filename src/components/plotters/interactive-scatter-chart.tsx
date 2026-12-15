@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type PointerEvent,
+  type ReactNode,
   type WheelEvent,
 } from "react";
 import { Scatter } from "react-chartjs-2";
@@ -23,10 +24,13 @@ import {
 
 import {
   AxisLabelsIcon,
+  DotsAndLineIcon,
+  DotsOnlyIcon,
+  FitFigureIcon,
   FontIcon,
   JoinDotsIcon,
   LegendIcon,
-  PointSizeIcon,
+  LineOnlyIcon,
   ResetZoomIcon,
   SaveIcon,
   ScrollIcon,
@@ -39,11 +43,13 @@ import {
 } from "@/components/plotters/chart-icons";
 import { CHART_STYLE_FONTS, MATPLOTLIB_FONT_FAMILY, PDF_FONT, SVG_FONT_ALIASES } from "@/components/plotters/chart-fonts";
 import {
+  CHART_STYLE_PALETTES,
   CLASSIC_FONT_FAMILY,
   setChartStyle,
   useChartStyle,
 } from "@/components/plotters/chart-style";
 import {
+  applySeriesStyles,
   figureData,
   figureOptions,
   type Bounds,
@@ -51,6 +57,7 @@ import {
   type FigureTarget,
   type LegendMarker,
   type Series,
+  type SeriesStyle,
   type XFormat,
 } from "@/components/plotters/figure-spec";
 import { axisLabelBounds, axisTickBounds, scaleAnnotationBounds, chartTitleBounds, matplotlibFrame } from "@/components/plotters/matplotlib-skin";
@@ -60,7 +67,10 @@ import { AxisScaleEditor } from "./axis-scale-editor";
 import { ChartFeatures, type ChartFeature } from "./chart-features";
 import { renderChartPdf } from "@/components/plotters/pdf-export";
 import { renderChartSvg } from "@/components/plotters/svg-export";
-import { ChartInfo, DragGesture, ToolGesture } from "@/components/plotters/chart-info";
+import { boxZoomAxes } from "@/components/plotters/box-zoom";
+import { FontGrip } from "@/components/plotters/font-grip";
+import { LegendEditor } from "@/components/plotters/legend-editor";
+import { SignIcon } from "@/components/sign-icon";
 
 ChartJS.register(
   LinearScale,
@@ -83,6 +93,24 @@ const FONT_OPTIONS = [
   { label: "Courier New", value: '"Courier New", Courier, monospace' },
 ];
 
+/** The plot's dots and lines: both, the dots alone, or the line alone. */
+type PlotMode = "both" | "points" | "line";
+
+const PLOT_MODES: { mode: PlotMode; label: string; icon: ReactNode }[] = [
+  { mode: "both", label: "Dots and line", icon: <DotsAndLineIcon /> },
+  { mode: "points", label: "Dots only", icon: <DotsOnlyIcon /> },
+  { mode: "line", label: "Line only", icon: <LineOnlyIcon /> },
+];
+
+/** The least a drag of the figure's corner leaves it, in CSS pixels; there is no most. */
+const MIN_FIGURE = { width: 280, height: 220 };
+const FIGURE_NUDGE_PX = 20;
+
+type FigureSize = { width: number; height: number };
+
+/** Where a legend entry is drawn, in the plot's CSS pixels. */
+type LegendBox = { left: number; top: number; width: number; height: number };
+
 function downloadUrl(href: string, fileName: string) {
   const link = document.createElement("a");
   link.href = href;
@@ -92,21 +120,19 @@ function downloadUrl(href: string, fileName: string) {
 
 type DragSelection =
   | {
-      axis: "x";
+      /** a box dragged across the plot, to zoom in on what it holds */
+      axis: "box";
       chartAreaBottom: number;
+      chartAreaLeft: number;
+      chartAreaRight: number;
       chartAreaTop: number;
       chartHeight: number;
       chartWidth: number;
       currentX: number;
-      startX: number;
-    }
-  | {
-      axis: "y";
-      chartAreaLeft: number;
-      chartAreaRight: number;
-      chartHeight: number;
-      chartWidth: number;
       currentY: number;
+      /** Shift is held: the box zooms x only */
+      lockX: boolean;
+      startX: number;
       startY: number;
     }
   | {
@@ -399,7 +425,28 @@ function InteractiveScatterChartInner({
       cancelled = true;
     };
   }, []);
-  const [joinedPoints, setJoinedPoints] = useState(true);
+  const [plotMode, setPlotMode] = useState<PlotMode>("both");
+  const joinedPoints = plotMode !== "points";
+  const showPoints = plotMode !== "line";
+  const stageRef = useRef<HTMLDivElement>(null);
+  const resizeStartRef = useRef<({ x: number; y: number } & FigureSize) | null>(null);
+  const resizeHandleRef = useRef<HTMLButtonElement>(null);
+  // null: the size the page gives it; dragging the corner sets one
+  const [figureSize, setFigureSize] = useState<FigureSize | null>(null);
+  // the user's legend labels and line colours, by series index
+  const [seriesStyles, setSeriesStyles] = useState<Record<number, SeriesStyle>>({});
+  // the toolbar's choice is for every series, so it overrides any one's own
+  function chooseAll(mode: PlotMode) {
+    setPlotMode(mode);
+    setSeriesStyles((current) => {
+      const next: Record<number, SeriesStyle> = {};
+      for (const [index, style] of Object.entries(current)) {
+        next[Number(index)] = { label: style.label, color: style.color };
+      }
+      return next;
+    });
+  }
+  const styledSeries = useMemo(() => applySeriesStyles(series, seriesStyles), [series, seriesStyles]);
   const [fontControlsOpen, setFontControlsOpen] = useState(false);
   // a font picked here wins over the style's, in either style
   const [pickedFontFamily, setPickedFontFamily] = useState<string | undefined>(undefined);
@@ -420,7 +467,20 @@ function InteractiveScatterChartInner({
   const [xAxisLabel, setXAxisLabel] = useState(initialXAxisLabel);
   const [yAxisLabel, setYAxisLabel] = useState(initialYAxisLabel);
   const [axisLabelFontSize, setAxisLabelFontSize] = useState(14);
-  const [legendControlsOpen, setLegendControlsOpen] = useState(false);
+  // which series' legend entry is open for editing, and where each entry is on the plot
+  const [editingSeries, setEditingSeries] = useState<number | null>(null);
+  const [legendBoxes, setLegendBoxes] = useState<LegendBox[]>([]);
+  const legendTargets = useMemo<Plugin<"scatter">>(() => ({
+    id: "legendTargets",
+    afterDraw(chart) {
+      // legendHitBoxes is Chart.js's own bookkeeping, laid out before every draw
+      const hitBoxes = (chart.legend as unknown as { legendHitBoxes?: LegendBox[] } | undefined)?.legendHitBoxes ?? [];
+      const next = chart.legend?.options.display
+        ? hitBoxes.map(({ left, top, width, height }) => ({ left, top, width, height }))
+        : [];
+      setLegendBoxes((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+    },
+  }), []);
   const [legendFontSize, setLegendFontSize] = useState(12);
   const [tickControlsOpen, setTickControlsOpen] = useState(false);
   const [xTickExponent, setXTickExponent] = useState(0);
@@ -515,6 +575,17 @@ function InteractiveScatterChartInner({
     });
   }
 
+  const zoomed =
+    viewport.xMin !== baseBounds.xMin ||
+    viewport.xMax !== baseBounds.xMax ||
+    viewport.yMin !== baseBounds.yMin ||
+    viewport.yMax !== baseBounds.yMax;
+
+  function resetZoom() {
+    setViewport(baseBounds);
+    clearDragSelection();
+  }
+
   function clearDragSelection() {
     setDragSelection(null);
     panStartRef.current = null;
@@ -535,13 +606,11 @@ function InteractiveScatterChartInner({
       point.y >= chartArea.top &&
       point.y <= chartArea.bottom;
     const isWithinYAxis =
-      !event.shiftKey &&
       point.x >= 0 &&
       point.x < chartArea.left &&
       point.y >= chartArea.top &&
       point.y <= chartArea.bottom;
     const isWithinXAxis =
-      !event.shiftKey &&
       point.x >= chartArea.left &&
       point.x <= chartArea.right &&
       point.y > chartArea.bottom &&
@@ -571,27 +640,19 @@ function InteractiveScatterChartInner({
       return;
     }
 
-    if (event.shiftKey && isWithinPlot) {
-      setDragSelection({
-        axis: "y",
-        chartAreaLeft: chartArea.left,
-        chartAreaRight: chartArea.right,
-        chartHeight: chart.height,
-        chartWidth: chart.width,
-        currentY: point.y,
-        startY: point.y,
-      });
-      return;
-    }
-
     setDragSelection({
-      axis: "x",
+      axis: "box",
       chartAreaBottom: chartArea.bottom,
+      chartAreaLeft: chartArea.left,
+      chartAreaRight: chartArea.right,
       chartAreaTop: chartArea.top,
       chartHeight: chart.height,
       chartWidth: chart.width,
       currentX: point.x,
+      currentY: point.y,
+      lockX: event.shiftKey,
       startX: point.x,
+      startY: point.y,
     });
   }
 
@@ -647,17 +708,12 @@ function InteractiveScatterChartInner({
       return;
     }
 
-    if (dragSelection.axis === "x") {
-      setDragSelection({
-        ...dragSelection,
-        currentX: clamp(point.x, chartArea.left, chartArea.right),
-      });
-      return;
-    }
-
     setDragSelection({
       ...dragSelection,
+      currentX: clamp(point.x, chartArea.left, chartArea.right),
       currentY: clamp(point.y, chartArea.top, chartArea.bottom),
+      // Shift can be pressed or let go mid-drag
+      lockX: event.shiftKey,
     });
   }
 
@@ -681,53 +737,34 @@ function InteractiveScatterChartInner({
       return;
     }
 
-    if (activeSelection.axis === "x") {
-      const startX = activeSelection.startX;
-      const endX = activeSelection.currentX;
-
-      if (Math.abs(endX - startX) < 6) {
-        return;
-      }
-
-      const xScale = chart.scales.x;
-      const left = Math.min(startX, endX);
-      const right = Math.max(startX, endX);
-      const leftValue = xScale.getValueForPixel(left);
-      const rightValue = xScale.getValueForPixel(right);
-
-      if (leftValue === undefined || rightValue === undefined) {
-        return;
-      }
-
-      const next = normalizeXBounds(baseBounds, leftValue, rightValue);
-      setViewport((current) => ({ ...current, ...next }));
-      return;
-    }
-
-    const startY = activeSelection.startY;
-    const endY = activeSelection.currentY;
-
-    if (Math.abs(endY - startY) < 6) {
-      return;
-    }
-
-    const yScale = chart.scales.y;
-    const top = Math.min(startY, endY);
-    const bottom = Math.max(startY, endY);
-    const topValue = yScale.getValueForPixel(top);
-    const bottomValue = yScale.getValueForPixel(bottom);
-
-    if (topValue === undefined || bottomValue === undefined) {
-      return;
-    }
-
-    const next = normalizeYBounds(
-      baseBounds,
-      Math.min(topValue, bottomValue),
-      Math.max(topValue, bottomValue),
+    // a box zooms both ways; a drag thinner than a few pixels one way is a
+    // sweep along the other, so it zooms that axis alone
+    const { x: wide, y: tall } = boxZoomAxes(
+      activeSelection.currentX - activeSelection.startX,
+      activeSelection.currentY - activeSelection.startY,
+      event.shiftKey,
     );
 
-    setViewport((current) => ({ ...current, ...next }));
+    if (!wide && !tall) {
+      return;
+    }
+
+    const xScale = chart.scales.x;
+    const yScale = chart.scales.y;
+    const leftValue = xScale.getValueForPixel(Math.min(activeSelection.startX, activeSelection.currentX));
+    const rightValue = xScale.getValueForPixel(Math.max(activeSelection.startX, activeSelection.currentX));
+    const topValue = yScale.getValueForPixel(Math.min(activeSelection.startY, activeSelection.currentY));
+    const bottomValue = yScale.getValueForPixel(Math.max(activeSelection.startY, activeSelection.currentY));
+
+    setViewport((current) => ({
+      ...current,
+      ...(wide && leftValue !== undefined && rightValue !== undefined
+        ? normalizeXBounds(baseBounds, leftValue, rightValue)
+        : {}),
+      ...(tall && topValue !== undefined && bottomValue !== undefined
+        ? normalizeYBounds(baseBounds, Math.min(topValue, bottomValue), Math.max(topValue, bottomValue))
+        : {}),
+    }));
   }
 
   function handleWheel(event: WheelEvent<HTMLDivElement>) {
@@ -803,10 +840,35 @@ function InteractiveScatterChartInner({
 
     return {
       type: "scatter",
-      data: figureData(series, figureState, target),
+      data: figureData(styledSeries, figureState, target),
       options: figureOptions(figureState, target),
       plugins: exportPlugins,
     };
+  }
+
+  function setSeriesStyle(index: number, change: SeriesStyle) {
+    setSeriesStyles((current) => ({ ...current, [index]: { ...current[index], ...change } }));
+  }
+
+  function resetSeriesStyle(index: number) {
+    setSeriesStyles((current) => {
+      const rest = { ...current };
+      delete rest[index];
+      return rest;
+    });
+  }
+
+  function currentStageSize(): FigureSize {
+    const box = stageRef.current?.getBoundingClientRect();
+    return { width: box?.width ?? MIN_FIGURE.width, height: box?.height ?? MIN_FIGURE.height };
+  }
+
+  /** The figure at `from` plus a pointer's travel. */
+  function resizeFigure(dx: number, dy: number, from: FigureSize) {
+    setFigureSize({
+      width: Math.max(MIN_FIGURE.width, Math.round(from.width + dx)),
+      height: Math.max(MIN_FIGURE.height, Math.round(from.height + dy)),
+    });
   }
 
   function handleSave() {
@@ -857,27 +919,31 @@ function InteractiveScatterChartInner({
     downloadUrl(await renderChartPdf(svg, chart.width, chart.height, PDF_FONT), `${getExportFileName()}.pdf`);
   }
 
+  // a box thin in one direction is drawn across the whole plot that way, so
+  // it reads as the sweep it is
   const selectionStyle =
-    dragSelection?.axis === "x"
-      ? {
-          left: `${(Math.min(dragSelection.startX, dragSelection.currentX) / dragSelection.chartWidth) * 100}%`,
-          width: `${(Math.abs(dragSelection.currentX - dragSelection.startX) / dragSelection.chartWidth) * 100}%`,
-          top: `${(dragSelection.chartAreaTop / dragSelection.chartHeight) * 100}%`,
-          height: `${((dragSelection.chartAreaBottom - dragSelection.chartAreaTop) / dragSelection.chartHeight) * 100}%`,
-        }
-      : dragSelection?.axis === "y"
-        ? {
-            left: `${(dragSelection.chartAreaLeft / dragSelection.chartWidth) * 100}%`,
-            width: `${((dragSelection.chartAreaRight - dragSelection.chartAreaLeft) / dragSelection.chartWidth) * 100}%`,
-            top: `${(Math.min(dragSelection.startY, dragSelection.currentY) / dragSelection.chartHeight) * 100}%`,
-            height: `${(Math.abs(dragSelection.currentY - dragSelection.startY) / dragSelection.chartHeight) * 100}%`,
-          }
-        : null;
+    dragSelection?.axis === "box"
+      ? (() => {
+          const d = dragSelection;
+          const { x: wide, y: tall } = boxZoomAxes(d.currentX - d.startX, d.currentY - d.startY, d.lockX);
+          const left = wide ? Math.min(d.startX, d.currentX) : d.chartAreaLeft;
+          const right = wide ? Math.max(d.startX, d.currentX) : d.chartAreaRight;
+          const top = tall ? Math.min(d.startY, d.currentY) : d.chartAreaTop;
+          const bottom = tall ? Math.max(d.startY, d.currentY) : d.chartAreaBottom;
+          return {
+            left: `${(left / d.chartWidth) * 100}%`,
+            width: `${((right - left) / d.chartWidth) * 100}%`,
+            top: `${(top / d.chartHeight) * 100}%`,
+            height: `${((bottom - top) / d.chartHeight) * 100}%`,
+          };
+        })()
+      : null;
 
   const figureState: FigureState = {
     style: chartStyle,
     fontFamily,
     pointSize,
+    showPoints,
     joinedPoints,
     title: chartTitle,
     titleFontSize: chartTitleFontSize,
@@ -894,24 +960,25 @@ function InteractiveScatterChartInner({
     animate: animate && dragSelection?.axis !== "pan-y" && dragSelection?.axis !== "pan-x",
   };
   const chartData = useMemo(
-    () => figureData(series, { style: chartStyle, pointSize, joinedPoints }, { kind: "screen" }),
-    [chartStyle, series, joinedPoints, pointSize],
+    () => figureData(styledSeries, { style: chartStyle, pointSize, joinedPoints, showPoints }, { kind: "screen" }),
+    [chartStyle, styledSeries, joinedPoints, showPoints, pointSize],
   );
   const chartOptions = figureOptions(figureState, { kind: "screen", theme: colorMode });
   const features: ChartFeature[] = [
-    { label: "Reset zoom", description: "Restore the full x and y range", icon: <ResetZoomIcon />, run: () => { setViewport(baseBounds); clearDragSelection(); } },
+    { label: "Reset zoom", description: "Restore the full x and y range", icon: <ResetZoomIcon />, run: resetZoom },
     { label: "Zoom in", description: "Narrow both axes", icon: <ZoomInIcon />, run: () => zoomBoth(0.8) },
     { label: "Zoom out", description: "Widen both axes", icon: <ZoomOutIcon />, run: () => zoomBoth(1.25) },
     { label: "Scroll zoom", description: "Use the mouse wheel to zoom vertically", icon: <ScrollIcon />, active: scrollZoomEnabled, run: () => setScrollZoomEnabled((current) => !current) },
-    { label: "Join points", description: "Connect data points with lines", icon: <JoinDotsIcon />, active: joinedPoints, run: () => setJoinedPoints((current) => !current) },
+    { label: "Points and lines", description: "Dot size, and whether the line joins them", icon: <JoinDotsIcon />, active: pointSizeControlsOpen, run: () => setPointSizeControlsOpen((current) => !current) },
     { label: "x-axis scale", description: xFormat?.kind === "clock" ? "Clock column uses times of day" : "Multiply by a power of ten · exponent · Auto", icon: <TickAxesIcon />, disabled: xFormat?.kind === "clock", run: () => editAxisScale("x") },
     { label: "y-axis scale", description: "Multiply by a power of ten · exponent · Auto", icon: <TickAxesIcon />, run: () => editAxisScale("y") },
     { label: "Title", description: "Edit chart title in place", icon: <TitleIcon />, run: editTitle },
     { label: "Title font size", description: "Adjust the title's font size", icon: <TitleIcon />, active: titleControlsOpen, run: () => setTitleControlsOpen((current) => !current) },
     { label: "Axis labels", description: "Edit x and y labels and their font size", icon: <AxisLabelsIcon />, active: axisControlsOpen, run: () => setAxisControlsOpen((current) => !current) },
-    { label: "Legend", description: "Adjust legend font size", icon: <LegendIcon />, active: legendControlsOpen, run: () => setLegendControlsOpen((current) => !current) },
+    { label: "Legend", description: "Rename a series, pick its colour, show its dots or line", icon: <LegendIcon />, disabled: !legend, run: () => setEditingSeries(0) },
     { label: "Font", description: "Choose the chart font family", icon: <FontIcon />, active: fontControlsOpen, run: () => setFontControlsOpen((current) => !current) },
-    { label: "Point size", description: "Adjust the size of data markers", icon: <PointSizeIcon />, active: pointSizeControlsOpen, run: () => setPointSizeControlsOpen((current) => !current) },
+    { label: "Figure size", description: "Drag the corner, or use the arrow keys on it", icon: <ScrollIcon />, run: () => resizeHandleRef.current?.focus() },
+    { label: "Reset figure size", description: "Back to the size the page gives it", icon: <FitFigureIcon />, disabled: !figureSize, run: () => setFigureSize(null) },
     { label: "Ticks", description: "Set decimal places and tick font sizes", icon: <TickAxesIcon />, active: tickControlsOpen, run: () => setTickControlsOpen((current) => !current) },
     { label: isMatplotlib ? "Switch all charts to the Chart.js style" : "Switch all charts to the matplotlib style", description: "Change the shared chart style", icon: <StyleIcon />, run: () => setChartStyle(isMatplotlib ? "chartjs" : "matplotlib") },
     { label: colorMode === "dark" ? "Switch this chart to bright mode" : "Switch this chart to dark mode", description: "Change this chart's lighting", icon: <ThemeIcon />, run: () => setColorMode((current) => current === "dark" ? "light" : "dark") },
@@ -923,10 +990,15 @@ function InteractiveScatterChartInner({
 
   return (
     <div
-      className={`interactiveChart interactiveChart--${colorMode} interactiveChart--${chartStyle}`}
+      className={`interactiveChart interactiveChart--${colorMode} interactiveChart--${chartStyle}${figureSize ? " interactiveChart--sized" : ""}`}
     >
       <div
         className="interactiveChart__stage"
+        ref={stageRef}
+        // on the plot itself, not on a label or legend entry laid over it; the
+        // stage holds the pointer during a press, so it can be the target
+        onDoubleClick={(event) => { if (event.target instanceof HTMLCanvasElement || event.target === event.currentTarget) resetZoom(); }}
+        style={figureSize ? { width: figureSize.width, height: figureSize.height } : undefined}
         onPointerDown={handlePointerDown}
         onPointerLeave={clearDragSelection}
         onPointerMove={handlePointerMove}
@@ -936,7 +1008,7 @@ function InteractiveScatterChartInner({
         <Scatter
           data={chartData}
           options={chartOptions}
-          plugins={[matplotlibFrame, axisLabelTargets]}
+          plugins={[matplotlibFrame, axisLabelTargets, legendTargets]}
           ref={chartRef}
         />
         <button type="button" aria-label={chartTitle ? "Edit chart title" : "Add chart title"} className={chartTitle ? "interactiveChart__axisLabelTarget" : "interactiveChart__addTitle"} style={chartTitle ? titleArea ?? undefined : undefined} onPointerDown={(event) => event.stopPropagation()} onClick={editTitle}>{chartTitle ? null : "Add title"}</button>
@@ -976,15 +1048,65 @@ function InteractiveScatterChartInner({
             fontFamily={fontFamily}
             fontSize={inlineEditing.kind === "title" ? chartTitleFontSize : axisLabelFontSize}
             onChange={(value) => { if (inlineEditing.kind === "title") setChartTitle(value); else if (inlineEditing.kind === "x") setXAxisLabel(value); else setYAxisLabel(value); }}
+            onFontSize={inlineEditing.kind === "title" ? setChartTitleFontSize : setAxisLabelFontSize}
             onFinish={() => setInlineEditing(null)}
             onCancel={() => { if (inlineEditing.kind === "title") setChartTitle(inlineEditing.original); else if (inlineEditing.kind === "x") setXAxisLabel(inlineEditing.original); else setYAxisLabel(inlineEditing.original); setInlineEditing(null); }}
           />
+        ) : null}
+        {legendBoxes.map((box, index) => styledSeries[index] ? (
+          <button
+            key={`legend-${index}`}
+            type="button"
+            className="interactiveChart__legendTarget"
+            aria-label={`Edit ${styledSeries[index].label} in the legend`}
+            title="Click to rename, recolour, or hide its dots or line"
+            style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => setEditingSeries(index)}
+          />
+        ) : null)}
+        {editingSeries !== null && legendBoxes[editingSeries] && series[editingSeries] ? (
+          (() => {
+            const box = legendBoxes[editingSeries];
+            const palette = CHART_STYLE_PALETTES[chartStyle];
+            const style = seriesStyles[editingSeries];
+            const entry = series[editingSeries];
+            return (
+              <LegendEditor
+                key={editingSeries}
+                anchor={{ left: Math.max(4, box.left), top: box.top + box.height + 4 }}
+                label={style?.label ?? entry.label}
+                color={style?.color ?? entry.color ?? palette[editingSeries % palette.length]}
+                showPoints={style?.showPoints ?? entry.showPoints ?? showPoints}
+                showLine={style?.showLine ?? entry.showLine ?? joinedPoints}
+                fontSize={legendFontSize}
+                changed={style !== undefined}
+                onLabel={(label) => setSeriesStyle(editingSeries, { label })}
+                onColor={(color) => setSeriesStyle(editingSeries, { color })}
+                onShowPoints={(on) => setSeriesStyle(editingSeries, { showPoints: on })}
+                onShowLine={(on) => setSeriesStyle(editingSeries, { showLine: on })}
+                onFontSize={setLegendFontSize}
+                onReset={() => resetSeriesStyle(editingSeries)}
+                onClose={() => setEditingSeries(null)}
+              />
+            );
+          })()
         ) : null}
         {selectionStyle ? (
           <div
             className={`interactiveChart__selection interactiveChart__selection--${dragSelection?.axis}`}
             style={selectionStyle}
           />
+        ) : null}
+        {/* while an axis's numbers are open for scaling, a grip on their frame sizes their text */}
+        {scaleEditorAxis && tickAreas[scaleEditorAxis] ? (
+          <div className="interactiveChart__tickBox" style={tickAreas[scaleEditorAxis]}>
+            <FontGrip
+              label={`${scaleEditorAxis} tick`}
+              size={scaleEditorAxis === "x" ? xTickFontSize : yTickFontSize}
+              onSize={scaleEditorAxis === "x" ? setXTickFontSize : setYTickFontSize}
+            />
+          </div>
         ) : null}
         {scaleEditorAxis ? (
           <AxisScaleEditor
@@ -1000,53 +1122,103 @@ function InteractiveScatterChartInner({
             onClose={closeScaleEditor}
           />
         ) : null}
+        <button
+          ref={resizeHandleRef}
+          type="button"
+          aria-label="Resize the figure"
+          title="Drag to resize · double-click to reset"
+          className="interactiveChart__resize"
+          onDoubleClick={() => setFigureSize(null)}
+          onKeyDown={(event) => {
+            const step = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            resizeFigure(step[0] * FIGURE_NUDGE_PX, step[1] * FIGURE_NUDGE_PX, figureSize ?? currentStageSize());
+          }}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            resizeStartRef.current = { x: event.clientX, y: event.clientY, ...currentStageSize() };
+          }}
+          onPointerMove={(event) => {
+            const start = resizeStartRef.current;
+            if (start) resizeFigure(event.clientX - start.x, event.clientY - start.y, start);
+          }}
+          onPointerUp={(event) => {
+            resizeStartRef.current = null;
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+          }}
+        />
       </div>
 
       <div className="interactiveChart__footer">
         <ChartFeatures features={features} />
-        <ChartInfo
-          hints={[
-            {
-              text: <><strong>Click an axis label</strong> to edit it.</>,
-            },
-            { text: <><strong>Click ticks</strong> to scale an axis; <strong>drag ticks</strong> to pan.</> },
-            {
-              gesture: <DragGesture axis="x" />,
-              text: <><strong>Drag</strong>: horizontal windowing.</>,
-            },
-            {
-              gesture: <DragGesture axis="y" shift />,
-              text: <><strong>Shift + drag</strong>: vertical windowing.</>,
-            },
-            {
-              gesture: (
-                <ToolGesture>
-                  <ResetZoomIcon />
-                </ToolGesture>
-              ),
-              text: <><strong>Reset zoom</strong> to go back.</>,
-            },
-          ]}
-          title="Windowing"
-        />
+        <button
+          type="button"
+          className={`interactiveChart__featuresButton${pointSizeControlsOpen ? " is-open" : ""}`}
+          aria-label="Points"
+          title="Dots and line"
+          aria-expanded={pointSizeControlsOpen}
+          onClick={() => setPointSizeControlsOpen((current) => !current)}
+        >
+          <SignIcon><JoinDotsIcon /></SignIcon>
+        </button>
+        {zoomed ? (
+          <button
+            type="button"
+            className="interactiveChart__featuresButton"
+            aria-label="Reset zoom"
+            title="Show all the data (or double-click the plot)"
+            onClick={resetZoom}
+          >
+            <SignIcon><ResetZoomIcon /></SignIcon>
+          </button>
+        ) : null}
+        {figureSize ? (
+          <button
+            type="button"
+            className="interactiveChart__featuresButton"
+            aria-label="Reset figure size"
+            title="Back to the page's size"
+            onClick={() => setFigureSize(null)}
+          >
+            <SignIcon><FitFigureIcon /></SignIcon>
+          </button>
+        ) : null}
       </div>
 
       {pointSizeControlsOpen ? (
-        <div className="interactiveChart__sliderBar">
-          <label className="interactiveChart__sliderLabel">
-            <span>Point size</span>
-            <strong>{pointSize.toFixed(2)}</strong>
-          </label>
+        <div className="interactiveChart__editorBar interactiveChart__pointsBar">
+          <div className="interactiveChart__segmented" role="group" aria-label="Draw every series as">
+            {PLOT_MODES.map(({ mode, label, icon }) => (
+              <button
+                key={mode}
+                type="button"
+                aria-label={label}
+                aria-pressed={plotMode === mode}
+                className={plotMode === mode ? "is-active" : ""}
+                title={label}
+                onClick={() => chooseAll(mode)}
+              >
+                <SignIcon>{icon}</SignIcon>
+              </button>
+            ))}
+          </div>
+          <span aria-hidden="true" className="interactiveChart__dotSample interactiveChart__dotSample--small" />
           <input
             aria-label="Point size"
             className="interactiveChart__slider"
+            disabled={!showPoints}
             max="5"
             min="0.05"
             onChange={(event) => setPointSize(Number(event.target.value))}
             step="0.05"
+            title={`Dot size ${pointSize.toFixed(2)}`}
             type="range"
             value={pointSize}
           />
+          <span aria-hidden="true" className="interactiveChart__dotSample interactiveChart__dotSample--large" />
         </div>
       ) : null}
 
@@ -1088,7 +1260,7 @@ function InteractiveScatterChartInner({
           <input
             aria-label="Title font size"
             className="interactiveChart__slider"
-            max="32"
+            max="72"
             min="10"
             onChange={(event) =>
               setChartTitleFontSize(Number(event.target.value))
@@ -1133,7 +1305,7 @@ function InteractiveScatterChartInner({
           <input
             aria-label="Axis label font size"
             className="interactiveChart__slider"
-            max="24"
+            max="48"
             min="8"
             onChange={(event) =>
               setAxisLabelFontSize(Number(event.target.value))
@@ -1141,25 +1313,6 @@ function InteractiveScatterChartInner({
             step="1"
             type="range"
             value={axisLabelFontSize}
-          />
-        </div>
-      ) : null}
-
-      {legendControlsOpen ? (
-        <div className="interactiveChart__editorBar">
-          <label className="interactiveChart__sliderLabel">
-            <span>Legend font size</span>
-            <strong>{legendFontSize.toFixed(0)}</strong>
-          </label>
-          <input
-            aria-label="Legend font size"
-            className="interactiveChart__slider"
-            max="24"
-            min="8"
-            onChange={(event) => setLegendFontSize(Number(event.target.value))}
-            step="1"
-            type="range"
-            value={legendFontSize}
           />
         </div>
       ) : null}

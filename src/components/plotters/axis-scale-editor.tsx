@@ -21,6 +21,8 @@ export function AxisScaleEditor({ axis, exponent, automatic, sample, onChange, o
   }, []);
   useEffect(() => {
     function dismiss(event: PointerEvent) {
+      // the tick text's grip belongs to this edit: pressing it keeps the editor open
+      if (event.target instanceof Element && event.target.closest("[data-font-grip]")) return;
       if (event.target instanceof Node && !editorRef.current?.contains(event.target)) onClose();
     }
     document.addEventListener("pointerdown", dismiss, true);

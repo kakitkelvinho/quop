@@ -368,3 +368,47 @@ export function SaveIcon() {
     </svg>
   );
 }
+
+/** Three dots on a line: each point marked, and joined. */
+export function DotsAndLineIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M4 16 10 8l5 6 5-8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" />
+      <circle cx="4" cy="16" r="2" fill="currentColor" />
+      <circle cx="10" cy="8" r="2" fill="currentColor" />
+      <circle cx="15" cy="14" r="2" fill="currentColor" />
+      <circle cx="20" cy="6" r="2" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Dots alone, not joined. */
+export function DotsOnlyIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <circle cx="4.5" cy="16" r="2" fill="currentColor" />
+      <circle cx="10" cy="8" r="2" fill="currentColor" />
+      <circle cx="15" cy="14" r="2" fill="currentColor" />
+      <circle cx="19.5" cy="6" r="2" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** A line alone, no dots. */
+export function LineOnlyIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M3 16 10 8l5 6 6-8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+    </svg>
+  );
+}
+
+/** A frame with arrows pointing in at its corners: back to the page's size. */
+export function FitFigureIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <rect x="4" y="4" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8 8l4 4M16 16l-4-4M10 14H8v2M14 10h2V8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" />
+    </svg>
+  );
+}

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 
 import { CHART_STYLE_PALETTES, CLASSIC_DARK, CLASSIC_EXPORT, CLASSIC_LIGHT } from "./chart-style.ts";
 import {
+  applySeriesStyles,
   figureData,
   figureOptions,
   formatClockTick,
@@ -16,6 +17,7 @@ const state: FigureState = {
   style: "matplotlib",
   fontFamily: "serif",
   pointSize: 2,
+  showPoints: true,
   joinedPoints: true,
   title: "power",
   titleFontSize: 18,
@@ -284,4 +286,57 @@ describe("titleFromFileName", () => {
     assert.equal(titleFromFileName(undefined), "");
     assert.equal(titleFromFileName(" / "), "");
   });
+});
+
+test("applySeriesStyles lays a label and a colour over a series, keeping the rest", () => {
+  const series = [
+    { label: "a", points: [] },
+    { label: "b", points: [] },
+  ];
+  const styled = applySeriesStyles(series, { 1: { label: "Beam", color: "#112233" } });
+
+  assert.equal(styled[0], series[0]);
+  assert.deepEqual(styled[1], { label: "Beam", color: "#112233", points: [] });
+});
+
+test("applySeriesStyles never blanks a legend entry and returns the same array when nothing changed", () => {
+  const series = [{ label: "a", points: [] }];
+
+  assert.equal(applySeriesStyles(series, {}), series);
+  assert.equal(applySeriesStyles(series, { 0: { label: "   " } })[0].label, "a");
+});
+
+test("a picked colour replaces the style's cycle, and a line-only plot draws no dots", () => {
+  const data = figureData(
+    [{ label: "a", points: [], color: "#abcdef" }],
+    { style: "matplotlib", pointSize: 2, joinedPoints: true, showPoints: false },
+    { kind: "screen" },
+  );
+
+  assert.equal(data.datasets[0].borderColor, "#abcdef");
+  assert.equal(data.datasets[0].pointRadius, 0);
+  assert.equal(data.datasets[0].showLine, true);
+});
+
+test("a series' own dots and line win over the chart's setting for all", () => {
+  const data = figureData(
+    [
+      { label: "a", points: [], showPoints: false, showLine: false },
+      { label: "b", points: [] },
+    ],
+    { style: "matplotlib", pointSize: 2, joinedPoints: true, showPoints: true },
+    { kind: "screen" },
+  );
+
+  assert.equal(data.datasets[0].pointRadius, 0);
+  assert.equal(data.datasets[0].showLine, false);
+  assert.equal(data.datasets[1].pointRadius, 2);
+  assert.equal(data.datasets[1].showLine, true);
+});
+
+test("applySeriesStyles carries a series' dots and line toggles", () => {
+  const styled = applySeriesStyles([{ label: "a", points: [] }], { 0: { showLine: false } });
+
+  assert.equal(styled[0].showLine, false);
+  assert.equal(styled[0].showPoints, undefined);
 });

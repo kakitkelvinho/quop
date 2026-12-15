@@ -38,7 +38,7 @@ test("tick scaling, panning and searchable features work together", async ({ pag
   await page.mouse.up();
   await expect(chart.getByRole("dialog", { name: "x-axis scale", exact: true })).not.toBeVisible();
 
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
   const features = page.getByRole("dialog", { name: "Chart features", exact: true });
   const search = features.getByRole("combobox", { name: "Search chart features" });
   await expect(search).toBeFocused();
@@ -54,9 +54,9 @@ test("tick scaling, panning and searchable features work together", async ({ pag
   expect(svg).toContain("×10");
   expect(svg).toContain("−6");
   await expect(features).not.toBeVisible();
-  await expect(chart.getByRole("button", { name: "Features", exact: true })).toBeFocused();
+  await expect(chart.getByRole("button", { name: "Search", exact: true })).toBeFocused();
 
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
   await search.fill("Chart.js style");
   await search.press("Enter");
   await expect(chart).toHaveClass(/interactiveChart--chartjs/);
@@ -74,7 +74,7 @@ test("clock axes keep time-of-day ticks", async ({ page }) => {
   await page.getByLabel("Choose a CSV, TSV or TXT file").setInputFiles({ name: "clock.csv", mimeType: "text/csv", buffer: Buffer.from("clock,signal\n11:00:00,1\n11:00:10,2\n11:00:20,3\n") });
   const chart = page.locator(".interactiveChart");
   await expect(chart.getByRole("button", { name: "Edit x-axis scale", exact: true })).toHaveCount(0);
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: "x-axis scale" })).toBeDisabled();
 });
 
@@ -136,7 +136,7 @@ test("axis scaling and feature search previews", async ({ page }) => {
   await chart.getByRole("dialog", { name: "y-axis scale" }).getByRole("button", { name: "Use exponent -6", exact: true }).click();
   await expect(chart).toHaveScreenshot("axis-scaling-y.png", { maxDiffPixelRatio: 0.01 });
   await page.keyboard.press("Escape");
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
   const features = page.getByRole("dialog", { name: "Chart features" });
   await features.getByRole("combobox", { name: "Search chart features" }).fill("scale");
   await expect(features).toHaveScreenshot("chart-features.png");
@@ -146,18 +146,19 @@ test("feature toggles keep their names and show their state as pressed", async (
   await page.goto("plotters/array-plotter/");
   const chart = page.locator(".interactiveChart");
   const features = page.getByRole("dialog", { name: "Chart features", exact: true });
-  const joinPoints = features.getByRole("button", { name: "Join points" });
+  // Points and lines is pressed while its panel is open
+  const pointsAndLines = features.getByRole("button", { name: "Points and lines" });
   const scrollZoom = features.getByRole("button", { name: "Scroll zoom" });
 
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
-  await expect(joinPoints).toHaveAttribute("aria-pressed", "true");
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(pointsAndLines).toHaveAttribute("aria-pressed", "false");
   await expect(scrollZoom).toHaveAttribute("aria-pressed", "false");
-  await joinPoints.click();
+  await pointsAndLines.click();
 
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
-  await expect(joinPoints).toHaveAttribute("aria-pressed", "false");
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(pointsAndLines).toHaveAttribute("aria-pressed", "true");
   await scrollZoom.click();
 
-  await chart.getByRole("button", { name: "Features", exact: true }).click();
+  await chart.getByRole("button", { name: "Search", exact: true }).click();
   await expect(scrollZoom).toHaveAttribute("aria-pressed", "true");
 });

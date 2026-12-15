@@ -19,7 +19,45 @@ import { clockTicks, formatClock, formatClockPoint } from "./clock-axis.ts";
 import type { DataPoint } from "./csv-parsing.ts";
 import { DARK_SKIN, LIGHT_SKIN, plainLabel, type SkinColors } from "./matplotlib-skin.ts";
 
-export type Series = { label: string; points: DataPoint[] };
+export type Series = {
+  label: string;
+  points: DataPoint[];
+  /** a colour picked for this series; absent, the style's cycle colours it */
+  color?: string;
+  /** this series' own dots and line; absent, the chart's setting for all */
+  showPoints?: boolean;
+  showLine?: boolean;
+};
+
+/** What the user changed about one series: its legend label, colour, dots and line. */
+export type SeriesStyle = { label?: string; color?: string; showPoints?: boolean; showLine?: boolean };
+
+/**
+ * The series with the user's label and colour changes laid over them, keyed
+ * by series index. A blank label is no change: a legend entry must not
+ * disappear. Returns the same array when nothing was changed, so the chart's
+ * data is not rebuilt for nothing.
+ */
+export function applySeriesStyles(series: Series[], styles: Record<number, SeriesStyle>): Series[] {
+  if (Object.keys(styles).length === 0) {
+    return series;
+  }
+
+  return series.map((entry, index) => {
+    const style = styles[index];
+    const label = style?.label?.trim() ? style.label : entry.label;
+    const merged = {
+      label,
+      color: style?.color ?? entry.color,
+      showPoints: style?.showPoints ?? entry.showPoints,
+      showLine: style?.showLine ?? entry.showLine,
+    };
+    const same = (Object.keys(merged) as (keyof typeof merged)[]).every((key) => merged[key] === entry[key]);
+
+    // keys left unset stay absent, not undefined
+    return same ? entry : { ...entry, ...Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined)) };
+  });
+}
 
 export type Bounds = {
   xMin: number;
@@ -54,6 +92,8 @@ export type FigureState = {
   style: ChartStyle;
   fontFamily: string;
   pointSize: number;
+  /** false: the dots are not drawn, only the lines (with `joinedPoints`) */
+  showPoints: boolean;
   joinedPoints: boolean;
   title: string;
   titleFontSize: number;
@@ -185,25 +225,25 @@ function targetColors(state: FigureState, target: FigureTarget) {
 /** The series, coloured by the style's cycle; an export's points are copies. */
 export function figureData(
   series: Series[],
-  state: Pick<FigureState, "style" | "pointSize" | "joinedPoints">,
+  state: Pick<FigureState, "style" | "pointSize" | "joinedPoints" | "showPoints">,
   target: { kind: "screen" } | { kind: "export"; scale: number },
 ): ChartData<"scatter"> {
   const palette = CHART_STYLE_PALETTES[state.style];
   const scale = target.kind === "export" ? target.scale : 1;
 
   return {
-    datasets: series.map(({ label, points }, index) => ({
+    datasets: series.map(({ label, points, color, showPoints, showLine }, index) => ({
       label,
       // a second chart, the export, must not share the screen's arrays
       data: target.kind === "export" ? points.map((point) => ({ ...point })) : points,
-      borderColor: palette[index % palette.length],
-      backgroundColor: palette[index % palette.length],
+      borderColor: color ?? palette[index % palette.length],
+      backgroundColor: color ?? palette[index % palette.length],
       // matplotlib's lines.linewidth
       borderWidth: (state.style === "matplotlib" ? 1.5 : 2) * scale,
       pointHoverRadius: hoverRadius(state.pointSize) * scale,
-      pointRadius: state.pointSize * scale,
-      radius: state.pointSize * scale,
-      showLine: state.joinedPoints,
+      pointRadius: (showPoints ?? state.showPoints) ? state.pointSize * scale : 0,
+      radius: (showPoints ?? state.showPoints) ? state.pointSize * scale : 0,
+      showLine: showLine ?? state.joinedPoints,
     })),
   };
 }
