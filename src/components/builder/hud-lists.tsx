@@ -14,7 +14,7 @@ import type { TraceResult } from "@/components/builder/trace-scene";
 import { type LightRoute, traceRoutes, looseTraceChecks } from "@/components/builder/trace-routes";
 import { polarizationLabel, polarizationState } from "@/components/builder/polarization";
 import { type MonitorReading, readMonitor } from "@/components/builder/monitor";
-import { lengthLabel, timeLabel } from "@/components/builder/monitor-view";
+import { lengthLabel, powerLabel, timeLabel } from "@/components/builder/monitor-view";
 import { rotate } from "@/components/builder/quaternion";
 import { laserBeam } from "@/components/builder/component-geometry";
 import { formatSignificant } from "@/components/calculators/format-quantity";
@@ -42,9 +42,13 @@ function PowerMeter({ power }: { power: number }) {
  * A Monitor's row in the Light panel: power and radius with one spot; total
  * power, how many spots, and the spread in arrival time with several.
  */
-function monitorHeadline({ spots, pairs, totalPower }: MonitorReading): string {
+function monitorHeadline({ spots, pairs, totalPower }: MonitorReading, laserPowerMw: (laserId: string) => number | undefined = () => undefined): string {
   if (spots.length === 0) return "no light here";
-  const power = `${formatSignificant(totalPower * 100, 3)}%`;
+  // in mW only when every spot's laser has a Power: a share of one laser can't be added to another's
+  const known = spots.every((spot) => laserPowerMw(spot.laserId) !== undefined);
+  const power = known
+    ? powerLabel(spots.reduce((sum, spot) => sum + laserPowerMw(spot.laserId)! * spot.power, 0))
+    : `${formatSignificant(totalPower * 100, 3)}%`;
   if (spots.length === 1) return spots[0].gaussian ? `${power} · r ${lengthLabel(spots[0].gaussian.radiusMm)}` : power;
   const widest = pairs.reduce((most, pair) => Math.max(most, pair.deltaTimePs), 0);
   return `${power} · ${spots.length} spots${pairs.length ? ` · Δt ${timeLabel(widest)}` : ""}`;
@@ -269,7 +273,7 @@ export function LaserLightList({
       {monitors.length ? <section className="builderLightList__monitors" aria-label="Monitors"><h3>Monitors</h3>{monitors.map((monitor) => (
         <button key={monitor.id} type="button" className="builderLightList__monitor" onClick={() => onSelectComponent(monitor.id)}>
           <span className="builderLightList__monitorName">{componentDisplayName(monitor)}</span>
-          <span className="builderLightList__monitorValue">{monitorHeadline(readMonitor(trace, monitor.position, rotate(monitor.orientation, [1, 0, 0]), nameOf))}</span>
+          <span className="builderLightList__monitorValue">{monitorHeadline(readMonitor(trace, monitor.position, rotate(monitor.orientation, [1, 0, 0]), nameOf), (id) => lasers.find((laser) => laser.id === id)?.powerMw)}</span>
         </button>
       ))}</section> : null}
       {handDrawn.length ? <section className="builderLightList__legacy" aria-label="Drawn"><h3>Drawn</h3><div className="builderLightList__drawn" role="list">{handDrawn.map((beam) => (

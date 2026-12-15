@@ -19,6 +19,19 @@ export function lengthLabel(mm: number): string {
   return Math.abs(mm) < 0.1 ? `${formatSignificant(mm * 1000, 3)} µm` : `${formatSignificant(mm, 3)} mm`;
 }
 
+/** "4.20 mW", or W from 1000 mW and µW below 0.1 mW, to three figures. */
+export function powerLabel(mw: number): string {
+  if (mw >= 1000) return `${formatSignificant(mw / 1000, 3)} W`;
+  if (mw < 0.1) return `${formatSignificant(mw * 1000, 3)} µW`;
+  return `${formatSignificant(mw, 3)} mW`;
+}
+
+/** A spot's power: in mW when its laser's Power is set, always with its share of the laser. */
+function spotPowerLabel(share: number, laserMw: number | undefined): string {
+  const percent = `${formatSignificant(share * 100, 3)}%`;
+  return laserMw === undefined ? `${percent} of the laser` : `${powerLabel(laserMw * share)} · ${percent} of the laser`;
+}
+
 /** "41.4 ps", or ns from 1000 ps. */
 export function timeLabel(ps: number): string {
   return Math.abs(ps) >= 1000 ? `${formatSignificant(ps / 1000, 4)} ns` : `${formatSignificant(ps, 3)} ps`;
@@ -253,10 +266,10 @@ function wavefrontLabel(curvatureMm: number): string {
   return `R = ${lengthLabel(Math.abs(curvatureMm))}, ${curvatureMm > 0 ? "diverging" : "converging"}`;
 }
 
-function SpotStats({ spot }: { spot: MonitorSpot }) {
+function SpotStats({ spot, laserMw }: { spot: MonitorSpot; laserMw: number | undefined }) {
   const g = spot.gaussian;
   const rows: [string, string][] = [
-    ["Power", `${formatSignificant(spot.power * 100, 3)}% of the laser`],
+    ["Power", spotPowerLabel(spot.power, laserMw)],
     ["Path length", `${formatSignificant(spot.pathLengthMm, 4)} mm · ${timeLabel(spot.timePs)}`],
     ["Heading", spot.towardViewer ? "⊙ toward you, as the card is drawn" : "⊗ away from you, as the card is drawn"],
     ["Centre", Math.hypot(...spot.offsetMm) < 0.001 ? "on the card's centre" : `${lengthLabel(spot.offsetMm[0])} across, ${lengthLabel(spot.offsetMm[1])} up`],
@@ -289,10 +302,13 @@ export function MonitorView({
   reading,
   laserName,
   laserColor,
+  laserPowerMw,
 }: {
   reading: MonitorReading;
   laserName: (laserId: string) => string;
   laserColor: (laserId: string) => string;
+  /** the laser's Power, when set: the one place the table gives light's power as a number */
+  laserPowerMw: (laserId: string) => number | undefined;
 }) {
   const { spots, pairs } = reading;
   const colorOf = useMemo(() => (spot: MonitorSpot) => laserColor(spot.laserId), [laserColor]);
@@ -328,13 +344,13 @@ export function MonitorView({
             spot.name ? (
               <details key={index} className="builderMonitor__spot">
                 <summary>
-                  {spot.towardViewer ? "⊙" : "⊗"} {spot.name} · {formatSignificant(spot.power * 100, 3)}%
+                  {spot.towardViewer ? "⊙" : "⊗"} {spot.name} · {laserPowerMw(spot.laserId) === undefined ? `${formatSignificant(spot.power * 100, 3)}%` : powerLabel(laserPowerMw(spot.laserId)! * spot.power)}
                   {spot.gaussian ? ` · r ${lengthLabel(spot.gaussian.radiusMm)}` : ""}
                   {spot.deltaPathMm ? ` · Δ ${formatSignificant(spot.deltaPathMm, 4)} mm` : ""}
                 </summary>
-                <SpotStats spot={spot} />
+                <SpotStats spot={spot} laserMw={laserPowerMw(spot.laserId)} />
               </details>
-            ) : <SpotStats key={index} spot={spot} />
+            ) : <SpotStats key={index} spot={spot} laserMw={laserPowerMw(spot.laserId)} />
           ))}
           {pairs.filter((pair) => spots[pair.a].laserId === laserId).map((pair) => (
             <p key={`${pair.a}-${pair.b}`} className="builderMonitor__pair">

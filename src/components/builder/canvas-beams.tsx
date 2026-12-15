@@ -145,6 +145,76 @@ function lightTint(color: string, mode: "light" | "dark"): Color {
 export const GLOW_BLOOM_THRESHOLD = 7;
 const GLOW_MARGIN_MM = { shown: 4, selected: 6 } as const;
 const GLOW_HALO_OPACITY = { light: 0.55, dark: 0.7 } as const;
+/**
+ * By day there is no bloom, and a core of one flat colour reads as a solid
+ * ribbon, not light. Light on a bright table reads as light because its centre
+ * is hotter than its rim: near white down the middle, saturated at the edge,
+ * soft where it meets the table. Power sets how hot and how wide that centre
+ * is (none for Class 2, a broad one for Class 4), and Class 4's halo grows
+ * wider and denser than the halo's plain scaling gives.
+ */
+const DAYLIGHT_POWER = {
+  hotMax: 1,
+  hotToWhite: 0.22,
+  /** higher is a thinner hot line: pow(facing, sharpness); a thin white one reads as a glass rod */
+  sharpness: 2.5,
+  rimSaturation: 0.25,
+  rimLightness: 0,
+  /** the rim's alpha against the centre's: light is not a solid, so its edge lets the table through */
+  rimAlpha: 0.1,
+  haloWidthPower: 1.6,
+  haloOpacityMax: 1.35,
+} as const;
+
+const DAYLIGHT_CORE_FRAGMENT = /* glsl */ `
+  uniform vec3 rim;
+  uniform vec3 hot;
+  uniform float hotness;
+  uniform float sharpness;
+  uniform float rimAlpha;
+  uniform float opacity;
+  varying float vFacing;
+  void main() {
+    vec3 color = mix(rim, hot, hotness * pow(vFacing, sharpness));
+    gl_FragColor = vec4(color, opacity * mix(rimAlpha, 1.0, vFacing * vFacing));
+    #include <colorspace_fragment>
+  }
+`;
+
+/** The daylight target look's core: hot down the middle, saturated and soft at the rim. */
+function DaylightCoreMaterial({ color, opacity, strength }: { color: string; opacity: number; strength: number }) {
+  const material = useMemo(
+    () =>
+      new ShaderMaterial({
+        uniforms: {
+          rim: { value: new Color() }, hot: { value: new Color() }, hotness: { value: 0 },
+          sharpness: { value: DAYLIGHT_POWER.sharpness }, rimAlpha: { value: DAYLIGHT_POWER.rimAlpha }, opacity: { value: 1 },
+        },
+        vertexShader: HALO_VERTEX,
+        fragmentShader: DAYLIGHT_CORE_FRAGMENT,
+        transparent: true,
+      }),
+    [],
+  );
+  const { rim, hot } = useMemo(() => {
+    const deeper = Math.max(1, strength);
+    const rim = lightTint(color, "light").offsetHSL(0, DAYLIGHT_POWER.rimSaturation * deeper, DAYLIGHT_POWER.rimLightness * deeper);
+    return { rim, hot: rim.clone().lerp(new Color("#ffffff"), DAYLIGHT_POWER.hotToWhite) };
+  }, [color, strength]);
+  useEffect(() => () => material.dispose(), [material]);
+  return (
+    <primitive
+      object={material}
+      attach="material"
+      uniforms-rim-value={rim}
+      uniforms-hot-value={hot}
+      uniforms-hotness-value={DAYLIGHT_POWER.hotMax * Math.min(1, strength)}
+      // Class 4 widens the hot line
+      uniforms-sharpness-value={DAYLIGHT_POWER.sharpness / Math.max(1, strength)}
+      uniforms-opacity-value={opacity}
+    />
+  );
+}
 
 /** `strength` 0 keeps the core out of the night bloom (a Class 2 beam); 1 is the full glow; above 1, Class 4 */
 function GlowCoreMaterial({ color, mode, opacity, strength }: { color: string; mode: "light" | "dark"; opacity: number; strength: number }) {
@@ -349,7 +419,8 @@ export const TracedTube = memo(function TracedTube({
   // a selected leg always shows a halo, or a faint Class 2 line could not be seen picked
   const haloShown = selected && !ghost ? Math.max(haloStrength, SELECTED_HALO_FLOOR) : haloStrength;
   const baseMargin = glow ? (selected ? GLOW_MARGIN_MM.selected : GLOW_MARGIN_MM.shown) : selected ? SELECTED_HALO_MARGIN_MM : HALO_MARGIN_MM;
-  const margin = baseMargin * Math.max(1, haloShown);
+  const daylight = glow === "light";
+  const margin = baseMargin * Math.max(1, haloShown) ** (daylight ? DAYLIGHT_POWER.haloWidthPower : 1);
   const tint = useMemo(() => `#${lightTint(color, glow ?? "dark").getHexString()}`, [color, glow]);
   const halo = core ? (selected ? HALO.underCoreSelected : HALO.underCore) : selected ? HALO.aloneSelected : HALO.alone;
   const { position, quaternion, length } = useMemo(() => {
@@ -369,10 +440,14 @@ export const TracedTube = memo(function TracedTube({
     <group position={position} quaternion={quaternion}>
       {haloShown > 0 ? (
         <mesh geometry={geometries.halo}>
-          <HaloMaterial color={glow ? tint : color} opacity={(glow ? GLOW_HALO_OPACITY[glow] : halo.opacity) * haloAlpha * Math.min(1, haloShown)} additive={glow === "dark"} />
+          <HaloMaterial color={glow ? tint : color} opacity={Math.min(1, (glow ? GLOW_HALO_OPACITY[glow] : halo.opacity) * haloAlpha * Math.min(daylight ? DAYLIGHT_POWER.haloOpacityMax : 1, haloShown))} additive={glow === "dark"} />
         </mesh>
       ) : null}
-      {core && glow ? (
+      {core && glow === "light" ? (
+        <mesh geometry={geometries.core}>
+          <DaylightCoreMaterial color={color} opacity={alpha} strength={glowStrength} />
+        </mesh>
+      ) : core && glow ? (
         <mesh geometry={geometries.core}>
           <GlowCoreMaterial color={color} mode={glow} opacity={alpha} strength={glowStrength} />
         </mesh>

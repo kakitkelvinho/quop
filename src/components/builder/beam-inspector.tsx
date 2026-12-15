@@ -389,11 +389,9 @@ export function BranchInspector({
             <dt>Time of flight</dt>
             <dd>{lengthToPicoseconds(route.lengthMm).toFixed(1)} ps</dd>
           </div>
-          <div>
-            <dt>Power</dt>
-            <dd>{formatPowerShare(route.power)} of the laser</dd>
-          </div>
         </dl>
+        {/* as on a real table: brightness says roughly how much light runs here, a meter says how much */}
+        <p className="builderInspector__hint">Its brightness shows its power; drop a Monitor on it to read the number.</p>
       </InspectorSection>
       <InspectorSection title="Colour">
         <BeamSwatches value={beam?.color ?? laserColor} onChange={(color) => onOverride({ color, inheritColor: undefined })} />
@@ -405,9 +403,4 @@ export function BranchInspector({
       ) : null}
     </div>
   );
-}
-
-function formatPowerShare(share: number): string {
-  const percent = share * 100;
-  return `${percent >= 10 ? Math.round(percent) : Number(percent.toPrecision(2))}%`;
 }

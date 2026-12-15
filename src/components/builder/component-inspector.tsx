@@ -145,6 +145,7 @@ export function ComponentInspector({
             reading={readMonitor(trace, component.position, rotate(component.orientation, [1, 0, 0]), (id) => componentDisplayName(componentById(components, id) ?? component))}
             laserName={(id) => componentDisplayName(componentById(components, id) ?? component)}
             laserColor={(id) => { const laser = componentById(components, id); return laser ? laserLightColor(laser) : palette.accent; }}
+            laserPowerMw={(id) => componentById(components, id)?.powerMw}
           />
         </InspectorSection>
       ) : null}
