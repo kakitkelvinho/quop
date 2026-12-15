@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
-import { CLICK_SLOP_PX } from "@/components/builder/builder-canvas";
+import { CLICK_SLOP_PX } from "@/components/builder/canvas-table";
 import type { Corner } from "@/components/builder/types";
 
 /** A second click this soon after the first, in the same place, makes a double-click. */

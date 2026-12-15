@@ -5,7 +5,7 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Vector3, type Group } from "three";
 
-import { DELAY_KNOB } from "@/components/builder/component-models";
+import { DELAY_KNOB } from "@/components/builder/model-steering";
 import { ARROW_INK } from "@/components/builder/rotation-handle";
 import { delayArmMm, delaySetting, type BuilderComponent } from "@/components/builder/types";
 
