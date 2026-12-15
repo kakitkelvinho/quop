@@ -193,8 +193,8 @@ brightnesses. The problem was never the lighting model.
 
 ## Ground rules
 
-**Materials go through the helpers.** `component-models.tsx` defines `Enamel`,
-`Anodised`, `Glass`, `Stainless` and `Hardware` near the top. Any new mesh uses
+**Materials go through the helpers.** `model-kit.tsx` defines `Enamel`,
+`Anodised`, `Glass`, `Stainless` and `Hardware`. Any new mesh uses
 one of those rather than an inline `<meshStandardMaterial color="#...">`. This
 is what lets shading work and geometry work proceed in the same file without
 colliding, and a part added later inherits the shading for free.

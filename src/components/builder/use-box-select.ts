@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-import { CLICK_SLOP_PX } from "@/components/builder/builder-canvas";
+import { CLICK_SLOP_PX } from "@/components/builder/canvas-table";
 
 /** A box on screen, px. */
 export type ScreenBox = { left: number; top: number; right: number; bottom: number };

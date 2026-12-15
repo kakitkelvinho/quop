@@ -971,17 +971,38 @@ file in another wrapping.
 
 | File | What it holds |
 | --- | --- |
-| `src/components/builder/types.ts` | Data model, component specs, table geometry, JSON parsing |
+| `src/components/builder/types.ts` | The data model's one import path; it re-exports the modules below |
+| `src/components/builder/scene-model.ts` | The setup's types: components, beams, connections, frames, groups |
+| `src/components/builder/builder-constants.ts` | Grid and rotation steps, heights, defaults and ranges |
+| `src/components/builder/component-specs.ts` | `COMPONENT_SPECS`, `COMPONENT_FIELDS` and the kind sets |
+| `src/components/builder/component-geometry.ts` | Heights, reference points, radii, hosts and stage mounts |
+| `src/components/builder/beam-edits.ts` | Beam stop and beam list edits, and the beam-line snap |
+| `src/components/builder/aim-angles.ts` | The yaw a part takes from the light around it |
+| `src/components/builder/connection-kinds.ts` | Fibre and cable kinds, indices and delays |
+| `src/components/builder/frame-outlines.ts` | Frame outlines and frame list edits |
+| `src/components/builder/scene-file.ts` | Reading and writing setup files |
 | `src/components/builder/use-builder-scene.ts` | Scene state, undo/redo, autosave |
 | `src/components/builder/group-edits.ts` | Edits to several components at once: move, turn, copy, delete, height, mount colour |
 | `src/components/builder/use-box-select.ts` | Ctrl/⌘ + click and box select on the canvas, and the touch hold-then-drag box |
 | `src/components/builder/scene-theme.ts` | Day/night lighting and backdrop palettes, bound to `data-theme` |
-| `src/components/builder/component-models.tsx` | The 3D part models |
-| `src/components/builder/builder-canvas.tsx` | Canvas, camera fit, lighting, backdrop, table, beams, post effects |
+| `src/components/builder/component-models.tsx` | `ComponentMesh`: picks a part's 3D model, with its rings and label |
+| `src/components/builder/model-kit.tsx` | What the models are built from: materials, posts, rounded and bevelled blocks |
+| `src/components/builder/model-*.tsx` | The 3D models by family: stages, lasers, steering, optics, samples, detectors |
+| `src/components/builder/builder-canvas.tsx` | The canvas: what it draws, and post effects |
+| `src/components/builder/canvas-camera.tsx` | Camera fit, label zoom, orbiting, the table plane under the pointer |
+| `src/components/builder/canvas-lighting.tsx` | Lights, shadows, motion shading, render budget, backdrop |
+| `src/components/builder/canvas-table.tsx` | The table |
+| `src/components/builder/canvas-beams.tsx` | Drawn beams and their hit targets, trace guides, polarization marks |
+| `src/components/builder/group-outline.tsx` | The outline round a group on the table |
 | `src/components/builder/frame-mesh.tsx` | A frame: flat fill of its outline, one edge strip per side, label, and the edge strips that take a press |
 | `src/components/builder/connection-geometry.ts` | A fibre or cable's route and movable middle, keeping its connector leads attached |
 | `src/components/builder/connection-path.tsx` | A connection's tube, picking surface, label and selected route handle |
-| `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP and + menus, undo/redo, the search field, Show and its status strip, Share and the ? menu, mode badge, lists, the panel rail, the camera, the setup brief and JSON panels |
+| `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP and + menus, undo/redo, Share and the ? menu, the panel rail, the camera |
+| `src/components/builder/builder-hud-props.ts` | What the scene hands the HUD |
+| `src/components/builder/hud-lists.tsx` | The rail's lists: light, frames, groups |
+| `src/components/builder/show-menu.tsx` | Show and its status strip |
+| `src/components/builder/json-panel.tsx`, `hud-dialogs.tsx` | The JSON panel; the import, share and setup brief dialogs |
+| `src/components/builder/search-field.tsx`, `mode-badge.tsx` | The search field; the mode badge and its key hints |
 | `src/components/builder/corner-fan.tsx` | A corner menu: a column of boxes that unfolds from its trigger along the edge, a keyboard menu |
 | `src/components/builder/file-fan.tsx` | The QUOP mark's file menu |
 | `src/components/builder/show-boxes.tsx` | Show's row of boxes under the search field, and the slider each box pops |
@@ -991,9 +1012,12 @@ file in another wrapping.
 | `src/components/builder/setup-brief.ts` | The setup brief: Markdown for an AI assistant to write a setup file, built from `types.ts` |
 | `src/components/builder/builder-guide.tsx` | The quick guide: the coach marks and the cheat sheet |
 | `src/components/builder/builder-parts-panel.tsx` | The parts panel: grouped parts with icons, and search |
-| `src/components/builder/builder-inspector.tsx` | Inspector bodies for a component, a beam, and a beam being drawn |
+| `src/components/builder/*-inspector.tsx` | Inspector bodies for a component, beam, connection, frame and group; `inspector-fields.tsx` holds their shared rows |
 | `src/components/builder/builder-icons.tsx` | The builder's icon set, icon button, and one glyph per part |
-| `src/components/builder/builder-scene.tsx` | Orchestration: selection, drag, keyboard, files |
+| `src/components/builder/builder-scene.tsx` | Orchestration: selection, drag, files |
+| `src/components/builder/use-scene-keys.ts` | Keyboard shortcuts and the browser's copy, cut and paste |
+| `src/components/builder/use-share-links.ts` | Share links in the address, at opening and pasted later |
+| `src/components/builder/scene-edit-state.ts`, `setup-export.ts` | Edit modes and drag state; setup file and PNG export |
 
 ## Known gaps
 

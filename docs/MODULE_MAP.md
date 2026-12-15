@@ -169,16 +169,16 @@ graph LR
 
 | Module | What it does |
 |---|---|
-| `types.ts` | The data model and part catalog (`ComponentType`, `COMPONENT_SPECS`), scene versioning and parsing, beam path length and time of flight, automatic part angles, and scene edits. |
+| `types.ts` | The data model's one import path: re-exports `scene-model.ts` (types), `builder-constants.ts`, `component-specs.ts` (`COMPONENT_SPECS`, `COMPONENT_FIELDS`), `component-geometry.ts`, `beam-edits.ts`, `aim-angles.ts` (automatic part angles), `connection-kinds.ts`, `frame-outlines.ts` and `scene-file.ts` (parsing). |
 | `model-dimensions.ts` | 3D-model measurements that non-rendering code relies on (port offsets, jack positions). |
-| `component-models.tsx` | The three.js models of every part (mounts, lenses, cavity mode, AOM, detectors, …). |
+| `component-models.tsx` | `ComponentMesh` and the kind-to-model map; the models themselves are in `model-kit.tsx` and `model-{stages,lasers,steering,optics,samples,detectors}.tsx`. |
 | `block-symbol.tsx` | Electronics block symbols (mixer, PID, scope, …) drawn on block faces. |
 | `builder-scene-loader.tsx` | Client-only `next/dynamic` wrapper that keeps the builder out of SSR. |
 | `builder-scene.tsx` | The Tabletop's controller: owns scene state, modes, drags, keyboard, files and sharing, and composes canvas and HUD. |
 | `use-builder-scene.ts` | Scene state hook: edits, undo/redo, settling hosts/periscopes/angles, autosave. |
-| `builder-canvas.tsx` | The React Three Fiber canvas: table, parts, beams, frames, connections, handles, picking, lighting and post-processing. |
-| `builder-hud.tsx` | The heads-up display around the canvas: dock, menus, panels, beam/frame/group lists, JSON panel. |
-| `builder-inspector.tsx` | The inspector panel: edits the selected part's, beam's, frame's or group's fields. |
+| `builder-canvas.tsx` | The React Three Fiber canvas: parts, frames, connections, handles, picking and post-processing; camera, table, lighting and beams are in `canvas-*.tsx`. |
+| `builder-hud.tsx` | The heads-up display around the canvas: dock, menus, panels; its lists, Show menu, JSON panel and dialogs are in `hud-lists.tsx`, `show-menu.tsx`, `json-panel.tsx` and `hud-dialogs.tsx`. |
+| `*-inspector.tsx` | The inspector panel, one module per selection kind (component, beam, connection, frame, group), with shared rows in `inspector-fields.tsx`. |
 | `builder-parts-panel.tsx` | The searchable parts panel used to add parts. |
 | `builder-guide.tsx` | The quick guide and coach marks. |
 | `builder-icons.tsx` | The builder's icon set, one per control and one per part kind. |
@@ -804,8 +804,8 @@ Faraday isolator and periscope (`31a8d85`) and the delay line (`950b14f`).
 
 | File | Change |
 |---|---|
-| `src/components/builder/types.ts` | Add the id to `ComponentType`, add a `COMPONENT_SPECS` entry (label, tag, aliases, top, minHeight, radius, referenceX, fields, flags such as `mounted`, `angle`, `lit`), and list it in `PART_CATEGORIES`. |
-| `src/components/builder/component-models.tsx` | The 3D model, and its entry in the kind-to-model map near the end of the file. |
+| `src/components/builder/scene-model.ts`, `component-specs.ts` | Add the id to `ComponentType`, add a `COMPONENT_SPECS` entry (label, tag, aliases, top, minHeight, radius, referenceX, fields, flags such as `mounted`, `angle`, `lit`), and list it in `PART_CATEGORIES`. |
+| `src/components/builder/model-*.tsx`, `component-models.tsx` | The 3D model in its family's module, and its entry in the kind-to-model map in `component-models.tsx`. |
 | `src/components/builder/builder-icons.tsx` | Its part icon (`Record<ComponentType, …>`, so the build fails without one). |
 | `src/components/builder/connection-jacks.ts` | Its jack, or none (`Record<ComponentType, …>`). |
 | `src/components/builder/setup-brief.ts` | Wording in the AI setup brief, if the part has its own fields or rules. |
@@ -817,9 +817,9 @@ Faraday isolator and periscope (`31a8d85`) and the delay line (`950b14f`).
 | When | Files |
 |---|---|
 | It has a port or a fibre/cable connector | `builder/model-dimensions.ts` (measurements that both the model and `types.ts`/`connection-jacks.ts` read) |
-| It has its own settings (focal length, length, colour of light, …) | `COMPONENT_FIELDS` and defaults in `types.ts`; a section in `builder/builder-inspector.tsx` |
-| It is an electronics block | `BLOCK_SYMBOLS` in `types.ts`; `builder/block-symbol.tsx` |
-| It is a linked pair or angles itself from beams (like the periscope or the delay line) | `types.ts` (settle functions), `use-builder-scene.ts`, `group-edits.ts`, `builder-scene.tsx`, `builder-canvas.tsx`, possibly `builder-hud.tsx` and `stage-handle.tsx`; its own `*.test.ts` |
+| It has its own settings (focal length, length, colour of light, …) | `COMPONENT_FIELDS` in `component-specs.ts` and defaults in `builder-constants.ts`; a section in `builder/component-inspector.tsx` |
+| It is an electronics block | `BLOCK_SYMBOLS` in `scene-model.ts`; `builder/block-symbol.tsx` |
+| It is a linked pair or angles itself from beams (like the periscope or the delay line) | `aim-angles.ts` and `component-geometry.ts` (settle functions), `use-builder-scene.ts`, `group-edits.ts`, `builder-scene.tsx`, `builder-canvas.tsx`, possibly `builder-hud.tsx` and `stage-handle.tsx`; its own `*.test.ts` |
 | It adds a saved field or changes the file shape | Bump `SCENE_VERSION` and add a migration in `types.ts`; add `setup-fixtures/setup-vN.json` and `setup-snapshots/setup-vN.json`; register it in `setup-files.test.ts` (ADR `docs/adr/0001-setup-files-stay-compatible.md`) |
 
 The parts panel (`builder-parts-panel.tsx`) and the canvas pick the new kind
