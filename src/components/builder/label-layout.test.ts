@@ -380,3 +380,11 @@ test("60 labels on a crowded bench with Beams lay out well within a frame", () =
   const perLayoutMs = Math.min(...batchMeansMs);
   assert.ok(perLayoutMs < 25, `${perLayoutMs.toFixed(1)} ms per layout`);
 });
+
+test("a part off the screen leaves its name unplaced, rather than pinned to the edge", () => {
+  const inView = anchor("shown");
+  const offRight = { ...anchor("off-right"), foot: { x: 1500, y: 200 } };
+  const offTop = { ...anchor("off-top"), foot: { x: 200, y: -40 }, manual: { x: 210, y: 210 } };
+  const placements = layoutLabels([inView, offRight, offTop], { width: 1000, height: 800 });
+  assert.deepEqual(placements.map((placement) => placement.id), ["shown"]);
+});

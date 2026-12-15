@@ -346,7 +346,10 @@ function untangleLeaders(placed: LabelPlacement[], leaders: LabelSegment[], beyo
  * crossing costs its length times the label height, as if it hid that strip. Among spots that cover equally, the one
  * whose leader crosses fewer leaders wins.
  */
-export function layoutLabels(anchors: LabelAnchor[], viewport: { width: number; height: number }, reserved: LabelRect[] = [], beams: LabelSegment[] = []): LabelPlacement[] {
+export function layoutLabels(allAnchors: LabelAnchor[], viewport: { width: number; height: number }, reserved: LabelRect[] = [], beams: LabelSegment[] = []): LabelPlacement[] {
+  // A part off the screen keeps its name hidden: clamped to the edge it would point at nothing in view, and zoomed in,
+  // every such name would pile up along the edge over the names of the parts still shown.
+  const anchors = allAnchors.filter(({ foot }) => foot.x >= 0 && foot.x <= viewport.width && foot.y >= 0 && foot.y <= viewport.height);
   const placed: LabelPlacement[] = [];
   const leaders: LabelSegment[] = [];
   const beyond = new Set<string>();
