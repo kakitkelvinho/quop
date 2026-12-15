@@ -16,7 +16,7 @@ import {
   SPCM_DEPTH_MM, FC_TIP_RADIUS_MM, SPCM_JACK_Z_MM, SPCM_JACK_DROP_MM, TAGGER_DEPTH_MM, TAGGER_PANEL_MM,
   TAGGER_INPUTS, taggerInputZ, TAGGER_NUT_MM,
 } from "@/components/builder/model-dimensions";
-import {
+import { Stand,
   annulus, Bevelled, CERAMIC, componentBodyColor, Enamel, FIBER_JACKET, GOLD, Hardware, type ModelProps,
   Pillar, RoundedBox, SENSOR_SILICON, SmaConnector, Stainless, stubCurve, Support,
 } from "@/components/builder/model-kit";
@@ -63,7 +63,7 @@ export function BeamBlock({ palette, axis }: ModelProps) {
   const black = palette.mode === "dark" ? "#15181d" : "#1b1f26";
   return (
     <group>
-      <Pillar palette={palette} top={axis - plateY - BLOCK_PLATE_MM / 2} />
+      <Stand><Pillar palette={palette} top={axis - plateY - BLOCK_PLATE_MM / 2} /></Stand>
       {[-1, 1].map((side) => (
         <RoundedBox
           key={side}
@@ -118,7 +118,7 @@ export function GenericBlock({ palette, color, axis, size, symbol, yaw }: ModelP
   const ink = palette.theme === "blueprint" ? palette.accent : palette.anodise;
   if (symbol) return (
     <group>
-      <Pillar palette={palette} top={axis - dy / 2} />
+      <Stand><Pillar palette={palette} top={axis - dy / 2} /></Stand>
       <RoundedBox args={[dx, dy, dz]} radius={Math.min(3, Math.min(dx, dy, dz) / 4)} smoothness={3} position={[0, axis, 0]}>
         <Enamel color={color ?? palette.body} />
         <Edges color={ink} threshold={18} />
@@ -128,7 +128,7 @@ export function GenericBlock({ palette, color, axis, size, symbol, yaw }: ModelP
   );
   return (
     <group>
-      <Pillar palette={palette} top={axis - dy / 2} />
+      <Stand><Pillar palette={palette} top={axis - dy / 2} /></Stand>
       <RoundedBox
         args={[dx, dy, dz]}
         radius={Math.min(3, Math.min(dx, dy, dz) / 4)}
@@ -168,7 +168,7 @@ export function Photodiode({ palette, color, axis, stub }: ModelProps & { stub: 
   const fiber = useMemo(() => stubCurve(photodiodeStubPoints(axis)), [axis]);
   return (
     <group>
-      <Pillar palette={palette} top={axis - PD_RADIUS} />
+      <Stand><Pillar palette={palette} top={axis - PD_RADIUS} /></Stand>
       <group position={[0, axis, 0]}>
         {/* the face plate, extruded from x = 0 toward the beam */}
         <mesh geometry={PD_FACE_GEOMETRY} rotation={[0, -Math.PI / 2, 0]}>
@@ -224,7 +224,7 @@ export function CameraBody({ palette, color, axis }: ModelProps) {
   return (
     <group>
       {/* flush with the body's underside, not sunk into it */}
-      <Pillar palette={palette} top={axis - CAMERA_HALF_MM} />
+      <Stand><Pillar palette={palette} top={axis - CAMERA_HALF_MM} /></Stand>
       <RoundedBox
         args={[CAMERA_DEPTH_MM, 2 * CAMERA_HALF_MM, 2 * CAMERA_HALF_MM]}
         radius={3}
@@ -297,7 +297,7 @@ export function SinglePhotonDetector({ palette, color, axis }: ModelProps) {
   const tipEnd = barrelEnd - FC_TIP_LENGTH_MM;
   return (
     <group>
-      <Pillar palette={palette} top={axis - SPCM_HALF_MM} />
+      <Stand><Pillar palette={palette} top={axis - SPCM_HALF_MM} /></Stand>
       <RoundedBox
         args={[SPCM_DEPTH_MM, 2 * SPCM_HALF_MM, SPCM_WIDTH_MM]}
         radius={3}

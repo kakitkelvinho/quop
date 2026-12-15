@@ -3,12 +3,15 @@
 // Parts that steer light: mirrors, the periscope, Faraday parts, the delay line and the beam cube.
 
 import { Shape, Path, ExtrudeGeometry, Vector3, Quaternion } from "three";
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import type { ScenePalette } from "@/components/builder/scene-theme";
+import { type Quat } from "@/components/builder/quaternion";
+import { MIRROR_FRAME_ARM_MM, MIRROR_FRAME_HALF_MM, MIRROR_FRAME_BEVEL_MM, MIRROR_FRAME_DEPTH_MM, MIRROR_FRAME_X_MM, mirrorSupport } from "@/components/builder/mirror-support";
 import { periscopeSurfaces } from "@/components/builder/component-surfaces";
 import { DEFAULT_MOUNT_COLOR, type Vec3 } from "@/components/builder/types";
 import { DELAY_RAIL_DROP_MM, DELAY_DRIVE_MM, BEAM_CUBE_EDGE_MM } from "@/components/builder/model-dimensions";
 import {
+  Support, PostsVisible, MountedOnStage, Stand,
   Anodised, Bevelled, componentBodyColor, Enamel, Glass, GLASS_CYAN, Hardware, type ModelProps, NO_RAYCAST,
   OPTIC_D, Pillar, PLATE, RoundedBox, Stainless,
 } from "@/components/builder/model-kit";
@@ -64,10 +67,10 @@ function lFrame(size: number, arm: number, depth: number) {
 }
 
 const LIOP_FRONT_GEOMETRY = chamferedPlate(PLATE - 2, 7, OPTIC_D + 1, 7);
-const LIOP_FRAME_ARM = 14;
-const LIOP_FRAME_HALF = (PLATE - 3) / 2;
-const LIOP_FRAME_BEVEL = 1.4;
-const LIOP_FRAME_GEOMETRY = lFrame(PLATE - 3, LIOP_FRAME_ARM, 11);
+const LIOP_FRAME_ARM = MIRROR_FRAME_ARM_MM;
+const LIOP_FRAME_HALF = MIRROR_FRAME_HALF_MM;
+const LIOP_FRAME_BEVEL = MIRROR_FRAME_BEVEL_MM;
+const LIOP_FRAME_GEOMETRY = lFrame(2 * LIOP_FRAME_HALF, LIOP_FRAME_ARM, MIRROR_FRAME_DEPTH_MM);
 const MIRROR_BOW = 60;
 const MIRROR_CAP = Math.asin((OPTIC_D / 2 - 1.1) / MIRROR_BOW);
 
@@ -104,13 +107,43 @@ function KnurledKnob({
  * black front plate holding the mirror, an L-shaped frame behind it in the
  * mount colour, and two black knurled adjusters out the back.
  */
-export function MirrorMount({ palette, color, axis, post = true }: ModelProps & { post?: boolean }) {
+export function MirrorMount({ palette, color, axis, orientation, post = true }: ModelProps & { orientation: Quat; post?: boolean }) {
   const frame = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   const corner = LIOP_FRAME_HALF - LIOP_FRAME_ARM / 2;
+  const support = mirrorSupport(orientation, axis);
+  const posts = useContext(PostsVisible);
+  const armMm = new Vector3(...support.mountContactMm).sub(new Vector3(...support.topMm));
+  const armTurn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), armMm.clone().normalize());
+  const mountedHeight = useContext(MountedOnStage);
+  const stageArmMm = new Vector3(support.topMm[0], 0, support.topMm[2]);
   return (
     <group>
-      {/* flush with the underside of the frame, not sunk into it */}
-      {post ? <Pillar palette={palette} top={axis - LIOP_FRAME_HALF - LIOP_FRAME_BEVEL} /> : null}
+      <Stand>{post && posts ? <>
+        <group position={[support.topMm[0], 0, support.topMm[2]]}>
+          <Pillar palette={palette} top={support.topMm[1]} />
+        </group>
+        {support.joint ? <>
+          {mountedHeight !== null ? <mesh
+            position={[stageArmMm.x / 2, mountedHeight, stageArmMm.z / 2]}
+            quaternion={new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), stageArmMm.clone().normalize())}
+          >
+            <cylinderGeometry args={[5, 5, stageArmMm.length(), 16]} />
+            <Support palette={palette} />
+          </mesh> : null}
+          <mesh name="mirror-support-arm" position={new Vector3(...support.topMm).addScaledVector(armMm, 0.5)} quaternion={armTurn}>
+            <cylinderGeometry args={[3, 3, armMm.length(), 16]} />
+            <Support palette={palette} />
+          </mesh>
+          <mesh position={support.topMm}>
+            <sphereGeometry args={[6, 16, 12]} />
+            <Support palette={palette} />
+          </mesh>
+          <mesh name="mirror-support-swivel" position={support.mountContactMm}>
+            <sphereGeometry args={[4, 16, 12]} />
+            <Hardware palette={palette} />
+          </mesh>
+        </> : null}
+      </> : null}</Stand>
       {/* front plate, x = +4 .. -3 */}
       <mesh
         geometry={LIOP_FRONT_GEOMETRY}
@@ -126,7 +159,7 @@ export function MirrorMount({ palette, color, axis, post = true }: ModelProps & 
       {/* the L frame behind it, in the mount colour, satin anodised */}
       <mesh
         geometry={LIOP_FRAME_GEOMETRY}
-        position={[-5, axis, 0]}
+        position={[MIRROR_FRAME_X_MM, axis, 0]}
         rotation={[0, -Math.PI / 2, 0]}
       >
         <meshStandardMaterial color={frame} roughness={0.36} metalness={0.4} />
@@ -209,9 +242,9 @@ export function Periscope({ palette, color, axis, riseMm, turnDeg }: ModelProps 
   const armLength = PERISCOPE_POST_OFFSET_MM - PERISCOPE_CELL_REACH_MM;
   return (
     <group>
-      <group position={[0, 0, -PERISCOPE_POST_OFFSET_MM]}>
+      <Stand><group position={[0, 0, -PERISCOPE_POST_OFFSET_MM]}>
         <Pillar palette={palette} top={clampHeight(higher) + PERISCOPE_CLAMP_MM / 2} />
-      </group>
+      </group></Stand>
       {mirrors.map(({ height, normal, turn, ring }) => (
         <group key={height}>
           <mesh position={[0, clampHeight(height), -PERISCOPE_POST_OFFSET_MM]}>
@@ -258,7 +291,7 @@ export function FaradayIsolator({ palette, axis }: ModelProps) {
   const body = palette.theme === "space" ? palette.body : palette.anodise;
   return (
     <group>
-      <Pillar palette={palette} top={axis - height / 2 - 4} />
+      <Stand><Pillar palette={palette} top={axis - height / 2 - 4} /></Stand>
       <RoundedBox args={[length - 6, 4, width - 4]} radius={1.5} smoothness={2} position={[0, axis - height / 2 - 2, 0]}>
         <Anodised color={palette.anodise} />
       </RoundedBox>
@@ -305,7 +338,7 @@ export function FaradayIsolator({ palette, axis }: ModelProps) {
 export function FaradayRotator({ palette, axis }: ModelProps) {
   return (
     <group>
-      <Pillar palette={palette} top={axis - 16} />
+      <Stand><Pillar palette={palette} top={axis - 16} /></Stand>
       <mesh position={[0, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[13, 13, 28, 32]} />
         <meshStandardMaterial color={palette.anodise} roughness={0.43} metalness={0.45} />
@@ -415,34 +448,36 @@ export function DelayLine({
             </group>
           ))
         : null}
-      {posts.map((x) => (
+      <Stand>{posts.map((x) => (
         <group key={x} position={[x, 0, 0]}>
           <Pillar palette={palette} top={railY - 5} />
         </group>
-      ))}
+      ))}</Stand>
       {/* the rail runs on past the port, under the fold mirrors' plate, so the plate stands on it */}
-      <RoundedBox
+      <Stand><RoundedBox
         args={[rail + DELAY_PORT_PLATE_MM, 10, 34]}
         radius={2}
         smoothness={2}
         position={[DELAY_PORT_PLATE_MM / 2, railY, 0]}
       >
         <Anodised color={palette.anodise} />
-      </RoundedBox>
+      </RoundedBox></Stand>
       {/* the guide on top of the rail */}
-      <Bevelled args={[rail - 8, 2, 12]} radiusMm={1.5} position={[0, railY + 6, 0]}>
+      <Stand><Bevelled args={[rail - 8, 2, 12]} radiusMm={1.5} position={[0, railY + 6, 0]}>
         <Hardware palette={palette} />
-      </Bevelled>
+      </Bevelled></Stand>
       {/* the fold mirrors on the beam line */}
       <group position={[front, 0, 0]}>
         <FoldPair palette={palette} axis={axis} bottom={railY - 5} facing={-1} />
       </group>
-      {/* the carriage, and the V of mirrors on it facing the port */}
+      {/* the V of mirrors on the carriage faces the port */}
       <group position={[carriageX, 0, 0]}>
+        <FoldPair palette={palette} axis={axis} bottom={railY + 15} facing={1} />
+      </group>
+      <Stand><group position={[carriageX, 0, 0]}>
         <RoundedBox args={[26, 8, 46]} radius={1} smoothness={2} position={[-5, railY + 11, 0]}>
           <Enamel color={palette.body} />
         </RoundedBox>
-        <FoldPair palette={palette} axis={axis} bottom={railY + 15} facing={1} />
         {/* a knurled thumbscrew on each side; dragging either slides the carriage */}
         {[-1, 1].map((side) => (
           <group
@@ -460,12 +495,12 @@ export function DelayLine({
             </mesh>
           </group>
         ))}
-      </group>
+      </group></Stand>
       {/* the drive knob at the far end */}
-      <mesh position={[-front - DELAY_DRIVE_MM / 2, railY, 0]} rotation={[0, 0, Math.PI / 2]}>
+      <Stand><mesh position={[-front - DELAY_DRIVE_MM / 2, railY, 0]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[9, 9, DELAY_DRIVE_MM, 28]} />
         <meshStandardMaterial color={palette.anodise} roughness={0.55} metalness={0.3} flatShading />
-      </mesh>
+      </mesh></Stand>
     </group>
   );
 }
@@ -477,7 +512,7 @@ export function BeamSplitter({ palette, color, axis }: ModelProps) {
   const cube = BEAM_CUBE_EDGE_MM;
   return (
     <group>
-      <Pillar palette={palette} top={axis - cube / 2 - 6} />
+      <Stand><Pillar palette={palette} top={axis - cube / 2 - 6} /></Stand>
       {/* cube platform: a plain anodised plate, the way a PBS actually sits */}
       <RoundedBox
         args={[44, 8, 44]}

@@ -4,6 +4,7 @@
 // SHADING.md says why every material goes through these helpers.
 
 import { RoundedBox as DreiRoundedBox } from "@react-three/drei";
+import type { componentStandMatrix } from "@/components/builder/component-stand";
 import { Shape, Path, ExtrudeGeometry, CatmullRomCurve3, Vector3, type Side } from "three";
 import { createContext, type ComponentProps, useContext, type ReactNode } from "react";
 import type { ScenePalette } from "@/components/builder/scene-theme";
@@ -63,6 +64,12 @@ export function Support({ palette }: { palette: ScenePalette }) {
     : <Enamel color={palette.post} />;
 }
 export const MountedOnStage = createContext<number | null>(null);
+export const StandTransform = createContext<ReturnType<typeof componentStandMatrix> | null>(null);
+
+export function Stand({ children }: { children: ReactNode }) {
+  const matrix = useContext(StandTransform);
+  return <group name="component-stand" matrix={matrix ?? undefined} matrixAutoUpdate={false}>{children}</group>;
+}
 
 /** Glow and the parts inside a host must not catch the pointer. */
 export const NO_RAYCAST = () => null;
