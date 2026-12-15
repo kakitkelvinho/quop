@@ -1010,18 +1010,22 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
       </div>
 
       <div className="interactiveChart__footer">
+        <div className="interactiveChart__footerStart">
+          <QuickChartButtons zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={() => { setViewport(baseViewport); setDragSelection(null); }} zoomDisabled={isSurface} />
+        </div>
         <ChartFeatures features={features} />
-        <QuickChartButtons zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={() => { setViewport(baseViewport); setDragSelection(null); }} zoomDisabled={isSurface} />
-        <button
-          type="button"
-          className={`interactiveChart__featuresButton interactiveChart__saveButton${saveControlsOpen ? " is-open" : ""}`}
-          aria-label="Save figure"
-          title="Save as PNG, SVG or PDF"
-          aria-expanded={saveControlsOpen}
-          onClick={() => setSaveControlsOpen((current) => !current)}
-        >
-          <SignIcon><SaveIcon /></SignIcon>
-        </button>
+        <div className="interactiveChart__footerEnd">
+          <button
+            type="button"
+            className={`interactiveChart__iconButton${saveControlsOpen ? " is-open" : ""}`}
+            aria-label="Save figure"
+            title="Save as PNG, SVG or PDF"
+            aria-expanded={saveControlsOpen}
+            onClick={() => setSaveControlsOpen((current) => !current)}
+          >
+            <SignIcon><SaveIcon /></SignIcon>
+          </button>
+        </div>
       </div>
 
       {isSurface ? (
