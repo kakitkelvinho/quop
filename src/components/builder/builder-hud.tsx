@@ -28,16 +28,11 @@ import { JsonPanelFiles } from "@/components/builder/json-panel-files";
 import { spotlightEntries, type Entry as SpotlightEntry } from "@/components/builder/spotlight";
 import { SpotlightDialog } from "@/components/builder/spotlight-dialog";
 import { isTypingTarget } from "@/components/builder/typing-target";
-import {
-  BeamDraftInspector,
-  BeamInspector,
-  ComponentInspector,
-  ConnectionDraftInspector,
-  ConnectionInspector,
-  FrameInspector,
-  GroupInspector,
-  GroupsMenu,
-} from "@/components/builder/builder-inspector";
+import { BeamDraftInspector, BeamInspector } from "@/components/builder/beam-inspector";
+import { ComponentInspector } from "@/components/builder/component-inspector";
+import { ConnectionDraftInspector, ConnectionInspector } from "@/components/builder/connection-inspector";
+import { FrameInspector } from "@/components/builder/frame-inspector";
+import { GroupInspector, GroupsMenu } from "@/components/builder/group-inspector";
 import { StatusPicker, ThemeMenu } from "@/components/builder/status-pickers";
 import { BRIGHTNESS_RANGE, type Lighting } from "@/components/builder/scene-theme";
 import type { GraphicsQuality } from "@/components/builder/graphics-quality";
