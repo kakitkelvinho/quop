@@ -351,6 +351,11 @@ test("CSV Plotter derives a single series y-label and keeps an edited label", as
   await target.click();
   const input = chart.getByRole("textbox", { name: "y-axis label text", exact: true });
   await expect(input).toHaveValue("signal_a");
+  await input.press("Escape");
+  await page.getByRole("checkbox", { name: "signal_b", exact: true }).check();
+  await expect(chart.getByRole("button", { name: "Add y-axis label", exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "signal_b", exact: true }).uncheck();
+  await target.click();
   await input.fill("Power (W)");
   await input.press("Enter");
   await page.getByRole("checkbox", { name: "signal_a", exact: true }).uncheck();

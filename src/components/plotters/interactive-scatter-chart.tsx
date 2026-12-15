@@ -368,9 +368,9 @@ function InteractiveScatterChartInner({
   xFormat,
   pointSize: initialPointSize = 3,
   animate = true,
-}: InteractiveScatterChartProps & { onYLabelChange: (value: string) => void }) {
+}: InteractiveScatterChartProps & { onYLabelChange: (value: string | undefined) => void }) {
   const chartRef = useRef<ChartJS<"scatter"> | null>(null);
-  const [inlineEditing, setInlineEditing] = useState<{ kind: "x" | "y" | "title"; original: string; bounds: NonNullable<ReturnType<typeof axisLabelBounds>> } | null>(null);
+  const [inlineEditing, setInlineEditing] = useState<{ kind: "x" | "y" | "title"; original: string; yLabelOverride?: string; bounds: NonNullable<ReturnType<typeof axisLabelBounds>> } | null>(null);
   const [titleArea, setTitleArea] = useState<ReturnType<typeof chartTitleBounds>>(null);
   const tickTargetsRef = useRef<Partial<Record<"x" | "y", HTMLButtonElement | null>>>({});
   const panStartRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -471,7 +471,7 @@ function InteractiveScatterChartInner({
   function editAxisLabel(axis: "x" | "y") {
     // a blank label has no drawn bounds yet; once typing draws it, its own bounds take over
     const bounds = axisLabelAreas[axis] ?? BLANK_LABEL_BOUNDS[axis];
-    setInlineEditing({ kind: axis, original: axis === "x" ? xAxisLabel : yAxisLabel, bounds });
+    setInlineEditing({ kind: axis, original: axis === "x" ? xAxisLabel : yAxisLabel, yLabelOverride, bounds });
   }
   function editTitle() {
     setInlineEditing({ kind: "title", original: chartTitle, bounds: titleArea ?? { left: "25%", top: "4px", width: "50%", height: "28px" } });
@@ -1068,7 +1068,7 @@ function InteractiveScatterChartInner({
             onChange={(value) => { if (inlineEditing.kind === "title") setChartTitle(value); else if (inlineEditing.kind === "x") setXAxisLabel(value); else setYAxisLabel(value); }}
             onFontSize={inlineEditing.kind === "title" ? setChartTitleFontSize : setAxisLabelFontSize}
             onFinish={() => setInlineEditing(null)}
-            onCancel={() => { if (inlineEditing.kind === "title") setChartTitle(inlineEditing.original); else if (inlineEditing.kind === "x") setXAxisLabel(inlineEditing.original); else setYAxisLabel(inlineEditing.original); setInlineEditing(null); }}
+            onCancel={() => { if (inlineEditing.kind === "title") setChartTitle(inlineEditing.original); else if (inlineEditing.kind === "x") setXAxisLabel(inlineEditing.original); else setYAxisLabel(inlineEditing.yLabelOverride); setInlineEditing(null); }}
           />
         ) : null}
         {legendBoxes.map((box, index) => styledSeries[index] ? (
