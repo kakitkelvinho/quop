@@ -222,7 +222,9 @@ function GlowCoreMaterial({ color, mode, opacity, strength }: { color: string; m
     const { toWhite, gain } = GLOW_CORE[mode];
     return lightTint(color, mode).lerp(new Color("#ffffff"), toWhite * Math.min(1, strength)).multiplyScalar(1 + (gain - 1) * strength);
   }, [color, mode, strength]);
-  return <meshBasicMaterial color={hot} toneMapped={false} transparent={opacity < 1} opacity={opacity} />;
+  // at night light adds to what is behind it, as light does; blended over it, faint light reads as tinted plastic
+  const adds = mode === "dark";
+  return <meshBasicMaterial key={adds ? "adds" : "blends"} color={hot} toneMapped={false} transparent={adds || opacity < 1} opacity={opacity} blending={adds ? AdditiveBlending : NormalBlending} depthWrite={!adds} />;
 }
 
 const HALO = {
