@@ -69,7 +69,7 @@ export function LightList({
   const [openReadout, setOpenReadout] = useState<string | null>(null);
   const routes = traceRoutes(trace, beams);
   const routed = new Set(routes.flatMap((route) => route.beam ? [route.beam.id] : []));
-  const handDrawn = beams.filter((beam) => !routed.has(beam.id));
+  const handDrawn = beams.filter((beam) => !routed.has(beam.id) && !trace.darkBeamIds?.includes(beam.id));
   const unpinned = routes.filter((route) => !route.beam);
   const looseChecks = looseTraceChecks(trace, routes);
   const nameOf = (id: string) => {

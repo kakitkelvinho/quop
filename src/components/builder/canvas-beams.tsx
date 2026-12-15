@@ -5,16 +5,17 @@
 import { Line } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useMemo, useEffect, memo, useRef } from "react";
-import { Color, Vector3, ShaderMaterial, Quaternion } from "three";
+import { Color, Vector3, ShaderMaterial, Quaternion, Vector2, LatheGeometry, DoubleSide } from "three";
 import { beamPoints } from "@/components/builder/beam-measurement";
 import { beamsHit } from "@/components/builder/beam-pick";
 import { useLabelObstaclePath } from "@/components/builder/tabletop-labels";
 import type { TraceResult } from "@/components/builder/trace-scene";
 import { traceGuideGeometry } from "@/components/builder/trace-guide";
+import { type TubeRing, SELECTED_HALO_MARGIN_MM, HALO_MARGIN_MM } from "@/components/builder/beam-drawing";
 import { polarizationMarkGeometry } from "@/components/builder/polarization-marks";
 import { beamForTracePath } from "@/components/builder/beam-branches";
 import {
-  type Beam, type BuilderComponent, laserLightColor, LASER_LIGHT_COLORS, BEAM_WIDTH_MM,
+  type Beam, type BuilderComponent, laserLightColor, LASER_LIGHT_COLORS, BEAM_WIDTH_MM, type Vec3,
 } from "@/components/builder/types";
 import { CLICK_SLOP_PX } from "@/components/builder/canvas-table";
 
@@ -271,6 +272,76 @@ export const BeamPath = memo(function BeamPath({
     </group>
   );
 }, sameBeamPath);
+
+/**
+ * One leg of traced light under Beam drawing v2 (#463): a tube whose radius
+ * follows the beam's along the leg (a hyperboloid through a focus), in a
+ * halo reaching a fixed margin past it, at the opacity its power earns.
+ */
+export const TracedTube = memo(function TracedTube({
+  fromMm,
+  toMm,
+  rings,
+  color,
+  opacity,
+  selected,
+  core: coreWanted,
+  ghost,
+  labelsAvoid,
+}: {
+  fromMm: Vec3;
+  toMm: Vec3;
+  rings: TubeRing[];
+  color: string;
+  opacity: number;
+  selected: boolean;
+  core: boolean;
+  ghost: boolean;
+  labelsAvoid: boolean;
+}) {
+  const points = useMemo(() => [new Vector3(...fromMm), new Vector3(...toMm)], [fromMm, toMm]);
+  useLabelObstaclePath(labelsAvoid && !ghost ? points : null);
+  const core = coreWanted && !ghost;
+  const alpha = ghost ? GHOST_OPACITY : opacity;
+  const haloAlpha = selected && !ghost ? Math.max(alpha, SELECTED_HALO_FLOOR) : alpha;
+  const margin = selected ? SELECTED_HALO_MARGIN_MM : HALO_MARGIN_MM;
+  const halo = core ? (selected ? HALO.underCoreSelected : HALO.underCore) : selected ? HALO.aloneSelected : HALO.alone;
+  const { position, quaternion, length } = useMemo(() => {
+    const direction = new Vector3().subVectors(points[1], points[0]);
+    const length = direction.length();
+    const mid = new Vector3().addVectors(points[0], points[1]).multiplyScalar(0.5);
+    return { position: mid, quaternion: new Quaternion().setFromUnitVectors(UP, direction.normalize()), length };
+  }, [points]);
+  // a lathe turns its profile about +y, which the quaternion lays along the leg
+  const geometries = useMemo(() => {
+    const profile = (extra: number) => rings.map((ring) => new Vector2(ring.radiusMm + extra, ring.alongMm - length / 2));
+    return { core: new LatheGeometry(profile(0), 20), halo: new LatheGeometry(profile(margin), 20) };
+  }, [rings, length, margin]);
+  useEffect(() => () => { geometries.core.dispose(); geometries.halo.dispose(); }, [geometries]);
+  if (length < 1e-6) return null;
+  return (
+    <group position={position} quaternion={quaternion}>
+      <mesh geometry={geometries.halo}>
+        <HaloMaterial color={color} opacity={halo.opacity * haloAlpha} />
+      </mesh>
+      {core ? (
+        <mesh geometry={geometries.core}>
+          <meshStandardMaterial
+            key={alpha < 1 ? "faded" : "solid"}
+            color={color}
+            emissive={color}
+            emissiveIntensity={0.18}
+            roughness={0.15}
+            metalness={0}
+            transparent={alpha < 1}
+            opacity={alpha}
+            side={DoubleSide}
+          />
+        </mesh>
+      ) : null}
+    </group>
+  );
+});
 
 /**
  * The points are rebuilt on every render, so they are compared by value: a

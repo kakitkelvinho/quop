@@ -35,7 +35,7 @@ function KindChoice({ value, onChange }: { value: ConnectionKind; onChange: (kin
   );
 }
 
-function endName(components: BuilderComponent[], id: string): string {
+export function endName(components: BuilderComponent[], id: string): string {
   const component = componentById(components, id);
   return component ? componentDisplayName(component) : "—";
 }

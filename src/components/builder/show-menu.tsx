@@ -6,7 +6,9 @@ import { type RefObject, Fragment, useRef, useEffect, useCallback } from "react"
 import { type IconName, Icon } from "@/components/builder/builder-icons";
 import { type ShowBox, ShowBoxes } from "@/components/builder/show-boxes";
 import { useBubbleDismiss } from "@/components/builder/use-bubble-dismiss";
+import { BEAM_SIZE_RANGE } from "@/components/builder/beam-drawing";
 import { type Lighting, BRIGHTNESS_RANGE } from "@/components/builder/scene-theme";
+import { formatSignificant } from "@/components/calculators/format-quantity";
 import { LABEL_SCALE_RANGE } from "@/components/builder/types";
 
 /** Show's order, in its row and in the strip: what's on the table, a wider gap, how it's drawn. */
@@ -85,6 +87,7 @@ export function ShowMenu({
   onLightingChange,
   lightGraphics,
   onToggleQuality,
+  beamSize,
   open,
   setOpen,
 }: {
@@ -107,6 +110,8 @@ export function ShowMenu({
   onLightingChange: (patch: Partial<Lighting>) => void;
   lightGraphics: boolean;
   onToggleQuality: () => void;
+  /** Beam drawing v2's Beam size, shown only while v2 is on */
+  beamSize?: { value: number; onChange: (size: number) => void };
 }) {
   const stripRef = useRef<HTMLButtonElement>(null);
   // the strip is hidden while the row is open, so focus can only go back to it once it shows again
@@ -179,10 +184,28 @@ export function ShowMenu({
       onChange: (brightness) => onLightingChange({ brightness }),
     },
   };
+  // the slider runs on ln(size), so each step is the same ratio, ×1 to ×20
+  const beamSizeBox: ShowBox | null = beamSize ? {
+    id: "beam-size",
+    label: "Beam size",
+    description: "How many times its real size traced light is drawn",
+    icon: "beams",
+    slider: {
+      label: "Beam size",
+      range: [Math.log(BEAM_SIZE_RANGE[0]), Math.log(BEAM_SIZE_RANGE[1])],
+      // 100 steps from end to end, so both ends are on the grid
+      step: (Math.log(BEAM_SIZE_RANGE[1]) - Math.log(BEAM_SIZE_RANGE[0])) / 100,
+      value: Math.log(beamSize.value),
+      onBegin,
+      onChange: (logSize) => beamSize.onChange(Math.round(Math.exp(logSize) * 10) / 10),
+      display: (logSize) => `×${formatSignificant(Math.exp(logSize), 2)}`,
+    },
+  } : null;
   const items = [
     ...SHOW_ORDER.slice(0, SHOW_BREAK).map((id) => toggles[id]),
     lightingBox,
     ...SHOW_ORDER.slice(SHOW_BREAK).map((id) => toggles[id]),
+    ...beamSizeBox ? [beamSizeBox] : [],
   ];
 
   return (

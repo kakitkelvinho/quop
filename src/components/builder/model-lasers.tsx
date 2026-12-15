@@ -17,9 +17,10 @@ const LASER_FOOT_MM = 6;
 /** how far in from each end of the head its mounting plates sit; 14 puts them at ±34 on the default head */
 const LASER_FOOT_INSET_MM = 14;
 
-export function LaserSource({ palette, axis, light, length }: ModelProps & { light: string; length: number }) {
+/** `on` false: the emitter goes dark, like a closed shutter (#463) */
+export function LaserSource({ palette, axis, light, length, on }: ModelProps & { light: string; length: number; on: boolean }) {
   const posts = useContext(PostsVisible);
-  if (palette.theme === "space") return <SpaceLaser palette={palette} axis={axis} light={light} length={length} />;
+  if (palette.theme === "space") return <SpaceLaser palette={palette} axis={axis} light={on ? light : LASER_OFF_COLOR} length={length} />;
   const feet = Math.max(1, axis - 18);
   const { frontX, faceX, arrowX } = laserLayout(length);
   const emitter = exposedBarrel(frontX, faceX, 7, 7);
@@ -47,9 +48,9 @@ export function LaserSource({ palette, axis, light, length }: ModelProps & { lig
       <mesh position={[emitter.xMm, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[emitter.radiusAtNegativeX, emitter.radiusAtPositiveX, emitter.lengthMm, 22]} />
         <meshStandardMaterial
-          color={EMITTER_RED}
+          color={on ? EMITTER_RED : LASER_OFF_COLOR}
           emissive={EMITTER_RED}
-          emissiveIntensity={0.6}
+          emissiveIntensity={on ? 0.6 : 0}
           roughness={ENAMEL_ROUGHNESS}
         />
       </mesh>
@@ -66,6 +67,9 @@ export function LaserSource({ palette, axis, light, length }: ModelProps & { lig
     </group>
   );
 }
+
+/** a switched-off laser's emitter, or Space's eye */
+const LASER_OFF_COLOR = "#24262b";
 
 const SPACE_LASER_RADIUS_MM = 20;
 /** the head's rounded shoulder, front and back */

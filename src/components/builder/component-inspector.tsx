@@ -15,12 +15,12 @@ import { polarizationLabel } from "@/components/builder/polarization";
 import { type TraceResult, segmentRadiusMm } from "@/components/builder/trace-scene";
 import {
   type LensShape, type BuilderComponent, COMPONENT_SPECS, componentById, type Vec3, componentTag,
-  componentDisplayName, laserLightColor, yawOf, withYaw, fieldValue, INTERNAL_PATH_RANGE_MM, clamp,
-  BEAM_WAIST_RANGE_MM, BEAM_WAIST_OFFSET_RANGE_MM, BEAM_WAVELENGTH_RANGE_NM, BEAM_M2_RANGE, laserBeam,
-  FOCAL_LENGTH_RANGE_MM, AOM_EFFICIENCY_RANGE, AOM_ORDER_ANGLE_RANGE_DEG, LASER_LENGTH_RANGE_MM,
-  PARTICLE_RADIUS_RANGE_MM, OBJECTIVE_LENGTH_RANGE_MM, BLOCK_SIZE_MM, SCOPE_BLOCK_SIZE_MM,
-  SYMBOL_BLOCK_SIZE_MM, DEFAULT_BLOCK_COLOR, BLOCK_SYMBOLS, BLOCK_SYMBOL_LABELS, blockSize,
-  BLOCK_SIZE_RANGE_MM, CAVITY_LENGTH_RANGE_MM, STAGE_MOUNTABLE_TYPES, type StageAxis, stageAxes,
+  componentDisplayName, laserLightColor, yawOf, withYaw, LASER_POWER_RANGE_MW, clamp, fieldValue,
+  INTERNAL_PATH_RANGE_MM, BEAM_WAIST_RANGE_MM, BEAM_WAIST_OFFSET_RANGE_MM, BEAM_WAVELENGTH_RANGE_NM,
+  BEAM_M2_RANGE, laserBeam, FOCAL_LENGTH_RANGE_MM, AOM_EFFICIENCY_RANGE, AOM_ORDER_ANGLE_RANGE_DEG,
+  LASER_LENGTH_RANGE_MM, PARTICLE_RADIUS_RANGE_MM, OBJECTIVE_LENGTH_RANGE_MM, BLOCK_SIZE_MM,
+  SCOPE_BLOCK_SIZE_MM, SYMBOL_BLOCK_SIZE_MM, DEFAULT_BLOCK_COLOR, BLOCK_SYMBOLS, BLOCK_SYMBOL_LABELS,
+  blockSize, BLOCK_SIZE_RANGE_MM, CAVITY_LENGTH_RANGE_MM, STAGE_MOUNTABLE_TYPES, type StageAxis, stageAxes,
   toggleStageAxis, MOUNTED_TYPES, hasStage, DEFAULT_HOUSING_COLORS, DEFAULT_MOUNT_COLOR,
   DEFAULT_SAMPLE_COLOR, SAMPLE_OPACITY_RANGE, DEFAULT_PARTICLE_COLOR, DEFAULT_OBJECTIVE_COLOR,
   DEFAULT_PHOTODIODE_COLOR,
@@ -216,6 +216,25 @@ export function ComponentInspector({
       ) : null}
       {component.type === "laser-source" ? (
         <InspectorSection title="Beam">
+          <div className="builderChoice" role="group" aria-label="Laser">
+            <button type="button" className="builderButton" aria-pressed={component.on !== false} onClick={() => onUpdate({ on: undefined })}>
+              On
+            </button>
+            <button type="button" className="builderButton" aria-pressed={component.on === false} onClick={() => onUpdate({ on: false })}>
+              Off
+            </button>
+          </div>
+          <NumberField
+            label="Power"
+            unit="mW"
+            step={1}
+            min={LASER_POWER_RANGE_MW[0]}
+            max={LASER_POWER_RANGE_MW[1]}
+            placeholder="unknown"
+            value={component.powerMw}
+            onChange={(next) => onUpdate({ powerMw: clamp(next, LASER_POWER_RANGE_MW) })}
+            onClear={() => onUpdate({ powerMw: undefined })}
+          />
           <SliderField
             label="Linear polarization"
             value={fieldValue(component, "polarizationAngleDeg")}

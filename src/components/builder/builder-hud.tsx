@@ -20,14 +20,16 @@ import { groupSlotLabel } from "@/components/builder/group-mode";
 import { spotlightEntries, type Entry as SpotlightEntry } from "@/components/builder/spotlight";
 import { SpotlightDialog } from "@/components/builder/spotlight-dialog";
 import { isTypingTarget } from "@/components/builder/typing-target";
-import { BeamDraftInspector, BeamInspector } from "@/components/builder/beam-inspector";
+import { BeamDraftInspector, BranchInspector, BeamInspector } from "@/components/builder/beam-inspector";
 import { ComponentInspector } from "@/components/builder/component-inspector";
 import { ConnectionDraftInspector, ConnectionInspector } from "@/components/builder/connection-inspector";
 import { FrameInspector } from "@/components/builder/frame-inspector";
 import { GroupInspector, GroupsMenu } from "@/components/builder/group-inspector";
 import { StatusPicker, ThemeMenu } from "@/components/builder/status-pickers";
+import { DEFAULT_BEAM_SIZE } from "@/components/builder/beam-drawing";
 import { tracedBeamLengthMm } from "@/components/builder/trace-scene";
 import { traceRoutes } from "@/components/builder/trace-routes";
+import { componentById, laserLightColor, LASER_LIGHT_COLORS } from "@/components/builder/types";
 import type { BuilderHudProps } from "@/components/builder/builder-hud-props";
 import { ModeBadge, modeHints } from "@/components/builder/mode-badge";
 import { BriefPanel, ImportChoiceDialog, ShareChoiceDialog } from "@/components/builder/hud-dialogs";
@@ -250,6 +252,19 @@ export default function BuilderHud(props: BuilderHudProps) {
         }
       />
     );
+  } else if (props.selectedBranch) {
+    const branch = props.selectedBranch;
+    const laser = componentById(components, branch.laserId);
+    inspector = (
+      <BranchInspector
+        route={branch}
+        components={components}
+        laserColor={laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0]}
+        onOverride={(patch, record) => props.onBranchOverride(branch, patch, record)}
+        onCheckpoint={props.onCheckpoint}
+        onReset={() => props.onBranchReset(branch)}
+      />
+    );
   } else if (selectedBeam) {
     const pinned = traceRoutes(props.trace, beams).some((route) => route.beam?.id === selectedBeam.id);
     inspector = (
@@ -303,7 +318,7 @@ export default function BuilderHud(props: BuilderHudProps) {
       ? "connect-draft"
       : selected.length > 1
         ? "group"
-        : (selected[0]?.id ?? selectedBeam?.id ?? props.selectedFrame?.id ?? props.selectedConnection?.id);
+        : (selected[0]?.id ?? (props.selectedBranch ? `branch:${props.selectedBranch.id}` : undefined) ?? selectedBeam?.id ?? props.selectedFrame?.id ?? props.selectedConnection?.id);
   // the inspector's close button cancels a draft, or else deselects
   const cancelDraft = beamMode
     ? { label: "Cancel beam", run: props.onCancelBeam }
@@ -600,6 +615,7 @@ export default function BuilderHud(props: BuilderHudProps) {
             onLightingChange={props.onLightingChange}
             lightGraphics={props.quality === "light"}
             onToggleQuality={props.onToggleQuality}
+            beamSize={props.beamsV2 ? { value: props.beamSize, onChange: props.onBeamSizeChange } : undefined}
             open={showOpen}
             setOpen={setShowOpen}
           />
@@ -770,6 +786,7 @@ export default function BuilderHud(props: BuilderHudProps) {
             </div> : null}
           </div>
         )}
+        {props.beamsV2 && props.beamSize !== DEFAULT_BEAM_SIZE ? <span className="builderStatusBar__beamSize" title="Traced light is drawn this many times its real size">beams ×{props.beamSize}</span> : null}
         {props.upgradeMessage ? <span className="builderStatusBar__upgrade" aria-label={props.upgradeMessage} title={props.upgradeMessage}>
           <strong>Upgraded</strong><span className="builderStatusBar__upgradeDetail"> · {props.upgradeMessage.replace(/^This file was upgraded\.\s*/, "")}</span>
         </span> : null}

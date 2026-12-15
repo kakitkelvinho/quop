@@ -84,3 +84,44 @@ export function tracedDistanceLegs(routes: LightRoute[], components: BuilderComp
 export function looseTraceChecks(trace: TraceResult, routes: LightRoute[]): TraceCheck[] {
   return trace.checks.filter((check) => !routes.some((route) => route.checks.includes(check)));
 }
+
+/**
+ * Under Beam drawing v2 (#463) a branch with no saved Beam is selected under
+ * this id, so the scene's one beam selection covers it too. Its overrides
+ * are saved only once one is set, as a Beam along the branch.
+ */
+const BRANCH_SELECTION_PREFIX = "branch:";
+
+export function branchSelectionId(route: LightRoute): string {
+  return route.beam?.id ?? `${BRANCH_SELECTION_PREFIX}${route.id}`;
+}
+
+export function selectedBranch(routes: LightRoute[], selectionId: string | null): LightRoute | null {
+  if (!selectionId) return null;
+  return routes.find((route) => branchSelectionId(route) === selectionId) ?? null;
+}
+
+export function isBranchSelectionId(selectionId: string | null): boolean {
+  return Boolean(selectionId?.startsWith(BRANCH_SELECTION_PREFIX));
+}
+
+export type BranchLeg = { key: string; segment: TraceSegment; route: LightRoute };
+
+/**
+ * Each traced leg once, owned by the first shown branch through it: routes
+ * share their trunk, and a translucent trunk drawn once per branch would
+ * darken with every split. A hidden branch leaves its trunk to a sibling.
+ */
+export function branchLegs(routes: LightRoute[], isShown: (route: LightRoute) => boolean): BranchLeg[] {
+  const owned = new Set<TraceSegment>();
+  const legs: BranchLeg[] = [];
+  for (const route of routes) {
+    if (!isShown(route)) continue;
+    route.segments.forEach((segment, index) => {
+      if (owned.has(segment)) return;
+      owned.add(segment);
+      legs.push({ key: `${route.id}-${index}`, segment, route });
+    });
+  }
+  return legs;
+}

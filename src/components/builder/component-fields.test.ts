@@ -66,6 +66,8 @@ const GOOD: Record<KindField, unknown> = {
   beamWaistOffsetMm: -40,
   riseMm: 150,
   turnDeg: 45,
+  on: false,
+  powerMw: 25,
 };
 
 /** What a part refers to by id: a cavity for a particle's host. */
@@ -191,7 +193,7 @@ describe("COMPONENT_FIELDS", () => {
 
   it("ignores a field in a file from before its version, and reads it from that version on", () => {
     const versioned = FIELDS.filter((field) => "since" in COMPONENT_FIELDS[field]);
-    assert.deepEqual(versioned, ["polarizationAngleDeg", "cubeMode", "mirrorPhaseDeg", "faradayAngleDeg", "aomEfficiency", "aomOrderAngleDeg", "aim", "fold", "free", "riseMm", "turnDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm", "objectiveLength", "mountStage", "sampleStage", "stageColor", "stageAxes", "sampleStageLeft", "symbol"]);
+    assert.deepEqual(versioned, ["polarizationAngleDeg", "cubeMode", "mirrorPhaseDeg", "faradayAngleDeg", "aomEfficiency", "aomOrderAngleDeg", "aim", "fold", "free", "riseMm", "turnDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm", "on", "powerMw", "objectiveLength", "mountStage", "sampleStage", "stageColor", "stageAxes", "sampleStageLeft", "symbol"]);
     for (const field of versioned) {
       const { since } = COMPONENT_FIELDS[field] as { since: number };
       const extra = field === "sampleStageLeft" ? { sampleStage: "side", [field]: GOOD[field] } : { [field]: GOOD[field] };

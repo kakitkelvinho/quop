@@ -130,7 +130,7 @@ const COMPONENT_MODELS: Record<
   ComponentType,
   (component: BuilderComponent, context: ModelContext) => ReactNode
 > = {
-  "laser-source": (component, { modelProps }) => <LaserSource {...modelProps} light={laserLightColor(component)} length={laserLengthMm(component)} />,
+  "laser-source": (component, { modelProps }) => <LaserSource {...modelProps} light={laserLightColor(component)} length={laserLengthMm(component)} on={component.on !== false} />,
   "fiber-collimator": (_, { modelProps, stubTaken }) => (
     <FiberCollimator {...modelProps} stub={!stubTaken} />
   ),

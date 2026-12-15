@@ -1,16 +1,18 @@
 "use client";
 
-// The inspector for a beam, and for one being drawn.
+// The inspector for a beam, one being drawn, and a branch of traced light.
 
 import { useRef, useEffect, useState } from "react";
 import { IconButton } from "@/components/builder/builder-icons";
 import { measureBeam } from "@/components/builder/beam-measurement";
 import { useRowDrag } from "@/components/builder/use-row-drag";
+import type { LightRoute } from "@/components/builder/trace-routes";
 import {
   type BuilderComponent, componentById, componentDisplayName, moveStopTo, removeStop, BEAM_COLORS, type Beam,
   lengthToPicoseconds, BEAM_WIDTH_MM, BEAM_WIDTH_RANGE_MM, BEAM_OPACITY_RANGE,
 } from "@/components/builder/types";
 import { InspectorSection, SliderField } from "@/components/builder/inspector-fields";
+import { endName } from "@/components/builder/connection-inspector";
 
 function StopList({ components, path }: { components: BuilderComponent[]; path: string[] }) {
   return (
@@ -326,4 +328,86 @@ export function BeamDraftInspector({
       </div>
     </div>
   );
+}
+
+/**
+ * A branch of traced light under Beam drawing v2 (#463). Lasers on and off
+ * replace pinning, so a branch is selected by clicking its light; a hide,
+ * colour or name set here is saved as a Beam along where the branch goes.
+ */
+export function BranchInspector({
+  route,
+  components,
+  laserColor,
+  onOverride,
+  onCheckpoint,
+  onReset,
+}: {
+  route: LightRoute;
+  components: BuilderComponent[];
+  laserColor: string;
+  onOverride: (patch: Partial<Omit<Beam, "id">>, record?: boolean) => void;
+  onCheckpoint: () => void;
+  onReset: () => void;
+}) {
+  const beam = route.beam;
+  const laserName = endName(components, route.laserId);
+  const endLabel = route.endId ? endName(components, route.endId) : "open light";
+  const hidden = Boolean(beam?.hidden);
+
+  return (
+    <div className="builderInspector">
+      <div className="builderInspector__head">
+        <h2>Branch</h2>
+        <IconButton
+          icon={hidden ? "eyeOff" : "eye"}
+          label={hidden ? "Show this branch" : "Hide this branch"}
+          active={hidden}
+          onClick={() => onOverride({ hidden: hidden ? undefined : true, inheritHidden: undefined })}
+        />
+      </div>
+      <p className="builderInspector__hint">{laserName} → {endLabel}</p>
+      <label className="builderField">
+        <span className="builderField__label">Name</span>
+        <span className="builderField__control">
+          <input
+            type="text"
+            value={beam?.label ?? ""}
+            placeholder={`${laserName} → ${endLabel}`}
+            onFocus={onCheckpoint}
+            onChange={(event) => onOverride({ label: event.target.value || undefined, inheritLabel: undefined }, false)}
+          />
+        </span>
+      </label>
+      <InspectorSection title="Measurements">
+        <dl className="builderMetrics">
+          <div>
+            <dt>Traced length</dt>
+            <dd>{Math.round(route.lengthMm)} mm</dd>
+          </div>
+          <div>
+            <dt>Time of flight</dt>
+            <dd>{lengthToPicoseconds(route.lengthMm).toFixed(1)} ps</dd>
+          </div>
+          <div>
+            <dt>Power</dt>
+            <dd>{formatPowerShare(route.power)} of the laser</dd>
+          </div>
+        </dl>
+      </InspectorSection>
+      <InspectorSection title="Colour">
+        <BeamSwatches value={beam?.color ?? laserColor} onChange={(color) => onOverride({ color, inheritColor: undefined })} />
+      </InspectorSection>
+      {beam ? (
+        <button type="button" className="builderButton" onClick={onReset}>
+          Reset to the laser&apos;s light
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function formatPowerShare(share: number): string {
+  const percent = share * 100;
+  return `${percent >= 10 ? Math.round(percent) : Number(percent.toPrecision(2))}%`;
 }

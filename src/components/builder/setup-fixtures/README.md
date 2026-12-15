@@ -79,3 +79,10 @@ from versions 19 to 26 never held this kind, and drops one as those versions did
 v28 adds the `monitor`, which has no fields of its own. The fixture has one on
 the first laser's level leg, one on its rising leg (facing up) and one where no
 light passes. A file from before version 28 never held this kind, and drops one.
+
+v29 adds a laser's `on` and `powerMw`. The fixture's first laser gives 35 mW, and
+its second (the one through the Periscope) is off, so none of its light is traced.
+Older lasers open on, with no power set.
+
+v30 adds the Setup's `beamSize`, how many times its real radius traced light is
+drawn. The fixture draws it ×8. Older files draw at the default, ×4.

@@ -22,6 +22,7 @@ import {
   moveFrameTo as moveFrameInList,
   newComponent,
   nextLaserLightColor,
+  parseBeamSize,
   parseLabelScale,
   parseScene,
   setBeamHidden as setBeamHiddenInList,
@@ -345,7 +346,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
   // ---- beam edits ----------------------------------------------------------
 
   const addBeam = useCallback(
-    (path: string[], color?: string, label?: string, inheritColor = false, fromTrace = false) => {
+    (path: string[], color?: string, label?: string, inheritColor = false, fromTrace = false, overrides: Partial<Omit<Beam, "id" | "path">> = {}) => {
       if (path.length < 2) return;
       const id = createBeamId();
       commit((current) => {
@@ -365,6 +366,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
               ...(inheritColor ? { inheritColor: true } : {}),
               ...(!fromTrace ? { inheritLabel: true, inheritHidden: true } : {}),
             } : {}),
+            ...overrides,
           },
         ] };
         if (fromTrace) return added;
@@ -542,6 +544,22 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
     [commit, preview],
   );
 
+  /** How large traced light is drawn; unrecorded while a slider drags, after a checkpoint. */
+  const setBeamSize = useCallback(
+    (value: number, record = true) => {
+      const apply: Mutation = (current) => {
+        const beamSize = parseBeamSize(value);
+        if (beamSize === current.beamSize) return current;
+        const { beamSize: _old, ...rest } = current;
+        void _old;
+        return beamSize === undefined ? rest : { ...rest, beamSize };
+      };
+      if (record) commit(apply);
+      else preview(apply);
+    },
+    [commit, preview],
+  );
+
   const replaceScene = useCallback((next: BuilderSceneData) => commit(() => next), [commit]);
   const clearScene = useCallback(() => commit(() => EMPTY_SCENE), [commit]);
   const resetToExample = useCallback(() => commit(() => DEFAULT_SCENE), [commit]);
@@ -622,6 +640,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
       reorderFrame,
       setFrameHidden,
       setLabelScale,
+      setBeamSize,
       createGroup,
       renameGroup,
       setGroupColor,
@@ -670,6 +689,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
       reorderFrame,
       setFrameHidden,
       setLabelScale,
+      setBeamSize,
       createGroup,
       renameGroup,
       setGroupColor,

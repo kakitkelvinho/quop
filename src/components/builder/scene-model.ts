@@ -211,6 +211,10 @@ export type BuilderComponent = {
    * starts here counts it toward its path length.
    */
   internalPathMm?: number;
+  /** laser source only: false shuts it, like a closed shutter, so it is not traced; stored only when false */
+  on?: false;
+  /** laser source only, mW, within LASER_POWER_RANGE_MW; missing means unknown */
+  powerMw?: number;
 };
 
 export type Beam = {
@@ -302,7 +306,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 28 as const;
+export const SCENE_VERSION = 30 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -321,6 +325,11 @@ export type BuilderSceneData = {
    * stored only when it isn't 1, missing in setups from before version 11
    */
   labelScale?: number;
+  /**
+   * how many times its real radius traced light is drawn (#463), within BEAM_SIZE_RANGE;
+   * stored only when it isn't DEFAULT_BEAM_SIZE, missing in setups from before version 30
+   */
+  beamSize?: number;
 };
 
 export type BuilderSceneFile = BuilderSceneData & { schemaVersion: number };

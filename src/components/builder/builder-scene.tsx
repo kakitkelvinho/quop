@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_BEAM_SIZE } from "@/components/builder/beam-drawing";
 import type { ThreeEvent } from "@react-three/fiber";
 import { connectionRouteOffset } from "@/components/builder/connection-geometry";
 import { useState, useMemo, useCallback, useRef, useEffect, type CSSProperties } from "react";
@@ -28,7 +29,7 @@ import { createMatcher, VIM_BINDINGS, type Direction, type Action } from "@/comp
 import { type KeyScheme, readKeyScheme, storeKeyScheme } from "@/components/builder/keys-scheme";
 import { traceScene } from "@/components/builder/trace-scene";
 import { effectiveBeams } from "@/components/builder/beam-branches";
-import type { LightRoute } from "@/components/builder/trace-routes";
+import { selectedBranch, traceRoutes, type LightRoute, branchSelectionId } from "@/components/builder/trace-routes";
 import { settleAims, canAim } from "@/components/builder/aim-settling";
 import { upgradeNotice, upgradeNoticeText } from "@/components/builder/setup-upgrade";
 import { resetPanels } from "@/components/builder/panel-store";
@@ -44,7 +45,7 @@ import {
   type ComponentType, type BlockSymbol, findHost, snapToGrid, GRID_SIZE_MM, componentDisplayName,
   CONNECTION_KINDS, appendStop, delaySetting, delayRailOffset, clampToTable, FINE_ROTATION_STEP_DEG,
   ROTATION_STEP_DEG, handleSweep, FINE_GRID_MM, beamLineSnap, frameDisplayName, moveFrameTo, beamDisplayName,
-  type BuilderSceneData, translateCorners, FRAME_COLORS,
+  type BuilderSceneData, translateCorners, type Beam, laserLightColor, LASER_LIGHT_COLORS, FRAME_COLORS,
 } from "@/components/builder/types";
 import { arrive, useShareLinks } from "@/components/builder/use-share-links";
 import { useSceneKeys } from "@/components/builder/use-scene-keys";
@@ -60,12 +61,14 @@ export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
   const [arrival] = useState(arrive);
   const api = useBuilderScene(arrival.open);
+  // Beam drawing v2 (#463) is built behind `?beams=2` until it becomes the default
+  const [beamsV2] = useState(() => new URLSearchParams(window.location.search).get("beams") === "2");
   const palette = useScenePalette();
   const { scene } = api;
   const [openingScene] = useState(scene);
   const [upgradeMessage, setUpgradeMessage] = useState(() => upgradeNotice(openingScene));
   const trace = useMemo(() => traceScene(scene), [scene]);
-  const upgradedDrawnCount = upgradeMessage ? scene.beams.length - trace.matchedDrawnBeamIds.length : 0;
+  const upgradedDrawnCount = upgradeMessage ? scene.beams.length - trace.matchedDrawnBeamIds.length - (trace.darkBeamIds?.length ?? 0) : 0;
   const upgradeStatus = upgradedDrawnCount > 0 ? upgradeNoticeText(upgradedDrawnCount) : null;
   const aimStatuses = useMemo(() => settleAims(scene).statuses, [scene]);
 
@@ -189,6 +192,11 @@ export default function BuilderScene() {
   const selectedBeam = useMemo(
     () => shownBeams.find((beam) => beam.id === selectedBeamId) ?? null,
     [shownBeams, selectedBeamId],
+  );
+  // under Beam drawing v2 a click on light selects its branch, saved or not
+  const branch = useMemo(
+    () => beamsV2 ? selectedBranch(traceRoutes(trace, shownBeams), selectedBeamId) : null,
+    [beamsV2, trace, shownBeams, selectedBeamId],
   );
   // a selected hidden beam shows on screen as a ghost, so it can be edited; a PNG leaves it out
   const [exporting, setExporting] = useState(false);
@@ -1573,6 +1581,24 @@ export default function BuilderScene() {
     }
   }, [api, announce]);
 
+  // under Beam drawing v2 a branch's first override saves it as a Beam, in one undo step
+  const handleBranchOverride = useCallback((route: LightRoute, patch: Partial<Omit<Beam, "id">>, record = true) => {
+    if (route.beam) {
+      api.updateBeam(route.beam.id, patch, record);
+      return;
+    }
+    const laser = componentById(sceneRef.current.components, route.laserId);
+    const id = api.addBeam(route.path, laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0], undefined, false, true, patch);
+    if (id) setSelectedBeamId(id);
+  }, [api]);
+
+  const handleBranchReset = useCallback((route: LightRoute) => {
+    if (!route.beam) return;
+    api.deleteBeam(route.beam.id);
+    setSelectedBeamId(branchSelectionId({ ...route, beam: null }));
+    announce("Branch reset to the laser's light. ⌘Z undoes.");
+  }, [api, announce]);
+
   const handleUnpinRoute = useCallback((id: string) => {
     api.deleteBeam(id);
     setSelectedBeamId((current) => current === id ? null : current);
@@ -1620,6 +1646,8 @@ export default function BuilderScene() {
           showGrid={showGrid}
           showPosts={showPosts}
           showMonitors={showMonitors}
+          beamsV2={beamsV2}
+          beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
           view={view}
           fitToken={fitToken}
           dragging={dragging}
@@ -1664,6 +1692,9 @@ export default function BuilderScene() {
         frames={scene.frames}
         selected={selectedComponents}
         selectedBeam={selectedBeam}
+        selectedBranch={branch}
+        onBranchOverride={handleBranchOverride}
+        onBranchReset={handleBranchReset}
         selectedFrame={selectedFrame}
         focusFrameLabel={selectedFrame !== null && selectedFrame.id === labelFocusId}
         onFrameLabelFocused={() => setLabelFocusId(null)}
@@ -1767,7 +1798,7 @@ export default function BuilderScene() {
         onHoverRoute={setHoveredRouteId}
         onToggleAddStops={() => {
           if (editMode.kind === "add-stops") endMode();
-          else if (selectedBeamId) enterMode({ kind: "add-stops", beamId: selectedBeamId });
+          else if (selectedBeam) enterMode({ kind: "add-stops", beamId: selectedBeam.id });
         }}
         onUpdateBeam={api.updateBeam}
         onCheckpoint={() => api.commitCheckpoint(sceneRef.current)}
@@ -1811,6 +1842,9 @@ export default function BuilderScene() {
         onToggleMonitors={() => setShowMonitors((current) => !current)}
         onLightingChange={(patch) => setLighting((current) => ({ ...current, ...patch }))}
         onLabelScaleChange={(scale) => api.setLabelScale(scale, false)}
+        beamsV2={beamsV2}
+        beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
+        onBeamSizeChange={(size) => api.setBeamSize(size, false)}
         onViewChange={(next) => {
           // pressing the view you are already on still snaps back from an orbit
           setView(next);

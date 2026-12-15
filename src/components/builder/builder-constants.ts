@@ -87,6 +87,8 @@ export const DEFAULT_BEAM_WAVELENGTH_NM = 780;
 export const BEAM_WAVELENGTH_RANGE_NM: [number, number] = [200, 5000];
 export const BEAM_M2_RANGE: [number, number] = [1, 10];
 export const BEAM_WAIST_OFFSET_RANGE_MM: [number, number] = [-5000, 5000];
+/** A laser's output, mW: from a faint diode to a 100 W fibre amplifier (#463). */
+export const LASER_POWER_RANGE_MW: [number, number] = [0.001, 100000];
 export const FOCAL_LENGTH_RANGE_MM: [number, number] = [10, 2000];
 export const CAVITY_LENGTH_RANGE_MM: [number, number] = [10, 300];
 export const DEFAULT_PARTICLE_COLOR = "#ff5a36";

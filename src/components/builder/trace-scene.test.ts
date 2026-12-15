@@ -150,6 +150,15 @@ describe("traceScene", () => {
     assert.ok(result.checks.some((check) => check.kind === "wrong-height" && check.componentId === "pd"));
   });
 
+  it("traces nothing from a laser that is off, and leaves its saved Beams dark", () => {
+    const opened = parseScene(JSON.parse(readFileSync(new URL("./setup-fixtures/setup-v29.json", import.meta.url), "utf8")));
+    assert.ok(opened);
+    const result = traceScene(opened);
+    assert.deepEqual(result.trees.map((tree) => tree.laserId), ["laser"]);
+    assert.deepEqual(result.darkBeamIds, ["periscope-route"]);
+    assert.equal(result.checks.some((check) => check.message.startsWith("periscope-route")), false);
+  });
+
   it("keeps every saved Beam while tracing all setup fixtures", () => {
     for (let version = 1; version <= SCENE_VERSION; version++) {
       const saved = JSON.parse(readFileSync(new URL(`./setup-fixtures/setup-v${version}.json`, import.meta.url), "utf8"));
@@ -161,7 +170,7 @@ describe("traceScene", () => {
       assert.deepEqual(opened.beams, beamsBefore);
       assert.deepEqual(opened.components, componentsBefore);
       assert.ok(result.trees.every((tree) => tree.segments.length <= 256));
-      if (version >= 14) assert.deepEqual(result.matchedDrawnBeamIds, opened.beams.map((beam) => beam.id));
+      if (version >= 14) assert.deepEqual([...result.matchedDrawnBeamIds, ...result.darkBeamIds ?? []].sort(), opened.beams.map((beam) => beam.id).sort());
       else assert.ok(result.checks.some((check) => check.kind === "path-mismatch" || check.kind === "wrong-height"));
     }
   });

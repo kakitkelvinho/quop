@@ -1,5 +1,6 @@
 // Reading and writing setup files. Old files stay loadable (ADR 0001).
 
+import { BEAM_SIZE_RANGE, DEFAULT_BEAM_SIZE } from "./beam-drawing.ts";
 import { migrateSceneSchema, CURRENT_SCHEMA_VERSION } from "./scene-schema.ts";
 import { canonical, type Quat, fromYawDeg } from "./quaternion.ts";
 import { migrateLegacyPeriscopes } from "./legacy-periscope.ts";
@@ -237,6 +238,8 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
  * open with the defaults, a 0.5 mm waist at the output face at 780 nm.
  * Version 27 adds the one-part periscope, with its rise and turn; older files have none.
  * Version 28 adds the Monitor, which has no fields of its own; older files have none.
+ * Version 29 adds a laser's `on` and `powerMw`; older lasers open on, with no power set.
+ * Version 30 adds the Setup's `beamSize`; older files draw traced light at the default, ×4.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 
@@ -289,6 +292,7 @@ export function parseScene(value: unknown): BuilderSceneData | null {
     : [];
 
   const labelScale = parseLabelScale(raw.labelScale);
+  const beamSize = version >= 30 ? parseBeamSize(raw.beamSize) : undefined;
 
   const scene = settleStageMounts(null, settleHosts({
       version: SCENE_VERSION,
@@ -298,6 +302,7 @@ export function parseScene(value: unknown): BuilderSceneData | null {
       frames,
       groups,
       ...(labelScale !== undefined ? { labelScale } : {}),
+      ...(beamSize !== undefined ? { beamSize } : {}),
     }));
   if (version >= 19) return scene;
   if (version === 18) {
@@ -366,6 +371,14 @@ export function parseLabelScale(raw: unknown): number | undefined {
   if (value === undefined) return undefined;
   const held = clamp(value, LABEL_SCALE_RANGE);
   return held === 1 ? undefined : held;
+}
+
+/** A Beam size held to BEAM_SIZE_RANGE; undefined for a missing one or the default. */
+export function parseBeamSize(raw: unknown): number | undefined {
+  const value = finiteNumber(raw);
+  if (value === undefined) return undefined;
+  const held = clamp(value, BEAM_SIZE_RANGE);
+  return held === DEFAULT_BEAM_SIZE ? undefined : held;
 }
 
 /**

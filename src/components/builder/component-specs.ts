@@ -28,9 +28,9 @@ import {
   DEFAULT_LASER_LENGTH_MM, DEFAULT_LIGHT_COLOR, DEFAULT_MOUNT_COLOR, DEFAULT_OBJECTIVE_LENGTH_MM,
   DEFAULT_PERISCOPE_RISE_MM, DELAY_ARM_BASE_MM, DELAY_MIN_PATH_MM, DELAY_MIN_PATH_RANGE_MM, DELAY_TRAVEL_MM,
   DELAY_TRAVEL_RANGE_MM, FOCAL_LENGTH_RANGE_MM, INTERNAL_PATH_RANGE_MM, LASER_LENGTH_RANGE_MM,
-  LASER_LIGHT_COLORS, OBJECTIVE_LENGTH_RANGE_MM, PARTICLE_RADIUS_MM, PARTICLE_RADIUS_RANGE_MM,
-  PERISCOPE_MIN_RISE_MM, PERISCOPE_RISE_RANGE_MM, PERISCOPE_TURN_RANGE_DEG, SAMPLE_OPACITY,
-  SAMPLE_OPACITY_RANGE, wrapYaw,
+  LASER_LIGHT_COLORS, LASER_POWER_RANGE_MW, OBJECTIVE_LENGTH_RANGE_MM, PARTICLE_RADIUS_MM,
+  PARTICLE_RADIUS_RANGE_MM, PERISCOPE_MIN_RISE_MM, PERISCOPE_RISE_RANGE_MM, PERISCOPE_TURN_RANGE_DEG,
+  SAMPLE_OPACITY, SAMPLE_OPACITY_RANGE, wrapYaw,
 } from "./builder-constants.ts";
 
 /** Whether this component is drawn on a stage: an objective always, a sample unless it floats. */
@@ -120,7 +120,7 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     // the emitter's output face, where the beam leaves: 56
     // for the default head; componentReferenceX moves it with the head's length
     referenceX: laserLayout(LASER_BODY_MM).faceX,
-    fields: ["internalPathMm", "lightColor", "polarizationAngleDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm"],
+    fields: ["internalPathMm", "lightColor", "polarizationAngleDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm", "on", "powerMw"],
   },
   "mirror-mount": {
     label: "Mirror",
@@ -624,6 +624,16 @@ export const COMPONENT_FIELDS = {
     default: 0,
     since: 26,
     brief: `mm from the laser's output face to its beam's waist, ${briefRange(BEAM_WAIST_OFFSET_RANGE_MM)}; default 0, the waist at the face. Positive puts the waist downstream, so the beam leaves converging; negative puts it inside the laser, so the beam leaves diverging.`,
+  },
+  on: {
+    read: { as: "own", read: (raw) => raw.on === false ? { on: false } : {} },
+    since: 29,
+    brief: "`false` switches the laser off, like a closed shutter: none of its light is traced or drawn, and Monitors read nothing from it. Leave it out for on.",
+  },
+  powerMw: {
+    read: { as: "number", range: LASER_POWER_RANGE_MW },
+    since: 29,
+    brief: `mW, the laser's output power, ${briefRange(LASER_POWER_RANGE_MW)}. Leave it out when unknown; powers along the light are then shares of this laser's output.`,
   },
   objectiveLength: {
     read: { as: "number", range: OBJECTIVE_LENGTH_RANGE_MM },

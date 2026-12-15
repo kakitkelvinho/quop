@@ -39,7 +39,8 @@ export type TraceCheck = {
   message: string;
 };
 
-export type TraceResult = { trees: BeamTree[]; checks: TraceCheck[]; matchedDrawnBeamIds: string[]; losses?: TraceLoss[] };
+/** darkBeamIds: saved Beams from a laser that is off, which neither match nor differ from the trace (#463) */
+export type TraceResult = { trees: BeamTree[]; checks: TraceCheck[]; matchedDrawnBeamIds: string[]; darkBeamIds?: string[]; losses?: TraceLoss[] };
 
 /** The beam's 1/e² radius at a segment's start or end, mm; undefined for a segment with no Gaussian beam. */
 export function segmentRadiusMm(segment: TraceSegment, at: "start" | "end"): number | undefined {
@@ -180,7 +181,7 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
   const trees: BeamTree[] = [];
   const losses: TraceLoss[] = [];
 
-  for (const laser of scene.components.filter((component) => component.type === "laser-source")) {
+  for (const laser of scene.components.filter((component) => component.type === "laser-source" && component.on !== false)) {
     const start = referencePoint(laser);
     const states: TraceState[] = [{
       routeId: encodeURIComponent(laser.id),
@@ -248,7 +249,13 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
 
   const allSegments = trees.flatMap((tree) => tree.segments);
   const matchedDrawnBeamIds: string[] = [];
+  const darkBeamIds: string[] = [];
+  const offLaserIds = new Set(scene.components.filter((part) => part.type === "laser-source" && part.on === false).map((part) => part.id));
   for (const drawn of scene.beams) {
+    if (offLaserIds.has(drawn.path[0])) {
+      darkBeamIds.push(drawn.id);
+      continue;
+    }
     if (allSegments.some((segment) => tracePathContains(segment.path, drawn.path))) {
       matchedDrawnBeamIds.push(drawn.id);
       continue;
@@ -262,7 +269,7 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
     });
   }
 
-  const result = { trees, checks: [], matchedDrawnBeamIds, losses };
+  const result = { trees, checks: [], matchedDrawnBeamIds, darkBeamIds, losses };
   for (const component of scene.components) {
     if (component.type === "monitor" && !legThrough(result, component.position)) {
       addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: no light here` });
@@ -271,5 +278,5 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
       addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: waiting for light` });
     }
   }
-  return { trees, checks: [...checks.values()], matchedDrawnBeamIds, losses };
+  return { trees, checks: [...checks.values()], matchedDrawnBeamIds, darkBeamIds, losses };
 }
