@@ -57,7 +57,7 @@ The visible result of following light from a Laser source through Component surf
 
 **Beam tree**:
 The paths one Laser source's light takes. A Beam cube splits a path into transmitted and reflected branches, each carrying its own Path length and share of the source's power.
-Saved Beam paths with the same first Component form a matching tree: one is the trunk and later paths can name a parent branch. A branch may inherit its parent's colour, label and hidden state until it sets its own. The saved tree records intent and appearance; the traced tree follows surfaces.
+Saved Beam paths with the same first Component form a matching tree: one is the trunk and later paths can name a parent branch. A branch may inherit its parent's colour, label and hidden state until it sets its own. The saved tree records intent and appearance; the traced tree follows surfaces. Under Beam drawing v2 a click on traced light selects its branch, the traced route from its Laser to where that light ends; a hide, name or colour set on it is saved as a Beam along that route, and nothing is saved before.
 
 **Direction arrow**:
 A flat arrow drawn on the table under each leg of a drawn Beam, a little after the leg leaves its Component, pointing the way the light goes, as you would draw one with a marker on an optical table. It is a marking on the table, not part of the light, so it is drawn in its laser's marker (the light's colour toned toward the theme's marker ink) rather than in the light's own colour, and keeps one size whatever the Beam's width; a leg that mostly rises or falls, such as a periscope's, has none. Each Beam can turn it off, which also draws that Beam as a glow without its core; the setup file keeps this as `arrows: false`.
