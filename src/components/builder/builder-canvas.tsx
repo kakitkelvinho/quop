@@ -38,7 +38,7 @@ import {
   CameraRig, type CameraView, LabelZoom, OrbitPivot, tablePoint, TwistOrbit,
 } from "@/components/builder/canvas-camera";
 import {
-  BeamHit, BeamPath, beamVectors, FADED_BEAM_FACTOR, PolarizationMarks, TracedTube, TraceGuides,
+  BeamHit, BeamPath, beamVectors, FADED_BEAM_FACTOR, GLOW_BLOOM_THRESHOLD, PolarizationMarks, TracedTube, TraceGuides,
 } from "@/components/builder/canvas-beams";
 import {
   type AoPass, Backdrop, FrameWatcher, Lights, MotionShading, RenderBudget, RingRoom,
@@ -136,6 +136,8 @@ export type BuilderCanvasProps = {
   showMonitors: boolean;
   /** Beam drawing v2 (#463, `?beams=2`): traced light sized by its beam and faded by its power */
   beamsV2: boolean;
+  /** the target look prototype (`?look=target`): glowing light, no floor arrows or polarization marks */
+  targetLook?: boolean;
   /** how many times its real radius v2 draws traced light */
   beamSize: number;
   view: CameraView;
@@ -241,6 +243,7 @@ export default function BuilderCanvas({
   showPosts,
   showMonitors,
   beamsV2,
+  targetLook = false,
   beamSize,
   view,
   fitToken,
@@ -352,6 +355,8 @@ export default function BuilderCanvas({
   const matchedDrawnBeamIds = useMemo(() => new Set([...routes.flatMap((route) => route.beam ? [route.beam.id] : []), ...trace.darkBeamIds ?? []]), [routes, trace]);
   // one list for every drawn Beam, so light running back along another Beam's line steps aside from its arrow too
   const floorArrows = useMemo(() => {
+    // the target look shows direction along the light itself, not on the table
+    if (targetLook) return placeFloorArrows([]);
     const legs: (FloorLeg & { key: string; fade: number; color?: string })[] = [];
     const add = (key: string, points: Vec3[], fade: number, color?: string) => {
       for (let index = 1; index < points.length; index += 1) {
@@ -379,7 +384,7 @@ export default function BuilderCanvas({
     }
     if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), 1);
     return placeFloorArrows(legs);
-  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, v2Drawing, v2Legs, routeColor]);
+  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, v2Drawing, v2Legs, routeColor, targetLook]);
   const traceDistances = useMemo(() => showDistances
     ? tracedDistanceLegs(routes, components)
     : [], [showDistances, routes, components]);
@@ -391,7 +396,9 @@ export default function BuilderCanvas({
   const blueprint = palette.theme === "blueprint";
   const blueprintInk = blueprint ? BLUEPRINT_STYLES[palette.mode].ink : undefined;
   const settings = blueprint ? QUALITY_SETTINGS.light : QUALITY_SETTINGS[quality];
-  const composerPasses = blueprint && palette.mode === "dark" ? "bloom" : settings.effects ? "occlusion" : "none";
+  const composerPasses = blueprint && palette.mode === "dark"
+    ? "bloom"
+    : targetLook && palette.mode === "dark" ? "glow" : settings.effects ? "occlusion" : "none";
   const aoRef = useRef<AoPass>(null);
   const aoPass = useCallback(() => aoRef.current, []);
   return (
@@ -561,7 +568,7 @@ export default function BuilderCanvas({
       })}
 
       {v2Drawing ? null : <TraceGuides trace={trace} beams={beams} components={components} blueprintInk={blueprintInk} />}
-      <PolarizationMarks trace={trace} beams={beams} components={components} isDrawn={isTracedBeamDrawn} blueprintInk={blueprintInk} />
+      {targetLook ? null : <PolarizationMarks trace={trace} beams={beams} components={components} isDrawn={isTracedBeamDrawn} blueprintInk={blueprintInk} />}
       {v2Drawing ? v2Legs.map(({ key, segment, route }) => {
         const beam = route.beam;
         const ghost = Boolean(beam?.hidden && beam.id === ghostBeamId);
@@ -579,6 +586,7 @@ export default function BuilderCanvas({
               core={beam ? beam.arrows !== false : true}
               ghost={ghost}
               labelsAvoid
+              glow={targetLook ? palette.mode : undefined}
             />
             {beamsInteractive ? (
               <BeamHit beamId={selectionId} points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]} width={BEAM_WIDTH_MM} onClick={onBeamClick} />
@@ -701,6 +709,12 @@ export default function BuilderCanvas({
           // Blueprint's night: neon lines on black glow like a vector display.
           // Only the ink is bright enough to bloom; the black paper never does.
           <Bloom mipmapBlur luminanceThreshold={0.25} luminanceSmoothing={0.2} intensity={1.4} radius={0.55} />
+        ) : composerPasses === "glow" ? (
+          <>
+            {settings.effects ? <N8AO ref={aoRef} aoRadius={30} distanceFalloff={1} intensity={palette.occlusion} color="#000000" halfRes /> : <></>}
+            <Bloom mipmapBlur luminanceThreshold={GLOW_BLOOM_THRESHOLD} luminanceSmoothing={0.1} intensity={0.9} radius={0.6} />
+            <Vignette offset={0.35} darkness={palette.vignette} />
+          </>
         ) : composerPasses === "occlusion" ? (
           <>
             <N8AO

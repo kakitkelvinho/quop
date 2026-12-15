@@ -5,7 +5,7 @@
 import { Line } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useMemo, useEffect, memo, useRef } from "react";
-import { Color, Vector3, ShaderMaterial, Quaternion, Vector2, LatheGeometry, DoubleSide } from "three";
+import { AdditiveBlending, Color, Vector3, NormalBlending, ShaderMaterial, Quaternion, Vector2, LatheGeometry, DoubleSide } from "three";
 import { beamPoints } from "@/components/builder/beam-measurement";
 import { beamsHit } from "@/components/builder/beam-pick";
 import { useLabelObstaclePath } from "@/components/builder/tabletop-labels";
@@ -96,7 +96,7 @@ const HALO_FRAGMENT = /* glsl */ `
 `;
 
 /** One per halo mesh; every copy shares the same compiled shader program. */
-function HaloMaterial({ color, opacity }: { color: string; opacity: number }) {
+function HaloMaterial({ color, opacity, additive = false }: { color: string; opacity: number; additive?: boolean }) {
   const material = useMemo(
     () =>
       new ShaderMaterial({
@@ -105,8 +105,9 @@ function HaloMaterial({ color, opacity }: { color: string; opacity: number }) {
         fragmentShader: HALO_FRAGMENT,
         transparent: true,
         depthWrite: false,
+        blending: additive ? AdditiveBlending : NormalBlending,
       }),
-    [],
+    [additive],
   );
   const tint = useMemo(() => new Color(color), [color]);
   useEffect(() => () => material.dispose(), [material]);
@@ -124,6 +125,25 @@ function HaloMaterial({ color, opacity }: { color: string; opacity: number }) {
  * The halo's width (× the beam's) and opacity (× its alpha). Under a core it
  * is a faint glow; alone it has to carry the beam, so it is stronger.
  */
+/**
+ * The target look's light: the core is unlit and lifted toward white, as a
+ * beam's centre reads on a card, and at night pushed well past 1 so the
+ * bloom pass catches only the light, never a lit part.
+ */
+const GLOW_CORE = { light: { toWhite: 0.15, gain: 1 }, dark: { toWhite: 0.45, gain: 7 } } as const;
+/** above the brightest specular glint on a lit part, below the light's core */
+export const GLOW_BLOOM_THRESHOLD = 4;
+const GLOW_MARGIN_MM = { shown: 4, selected: 6 } as const;
+const GLOW_HALO_OPACITY = { light: 0.55, dark: 0.7 } as const;
+
+function GlowCoreMaterial({ color, mode, opacity }: { color: string; mode: "light" | "dark"; opacity: number }) {
+  const hot = useMemo(() => {
+    const { toWhite, gain } = GLOW_CORE[mode];
+    return new Color(color).lerp(new Color("#ffffff"), toWhite).multiplyScalar(gain);
+  }, [color, mode]);
+  return <meshBasicMaterial color={hot} toneMapped={false} transparent={opacity < 1} opacity={opacity} />;
+}
+
 const HALO = {
   underCore: { width: 3, opacity: 0.35 },
   underCoreSelected: { width: 4, opacity: 0.55 },
@@ -288,6 +308,7 @@ export const TracedTube = memo(function TracedTube({
   core: coreWanted,
   ghost,
   labelsAvoid,
+  glow,
 }: {
   fromMm: Vec3;
   toMm: Vec3;
@@ -298,13 +319,15 @@ export const TracedTube = memo(function TracedTube({
   core: boolean;
   ghost: boolean;
   labelsAvoid: boolean;
+  /** the target look: an unlit hot core in a wide soft glow, added to the night backdrop */
+  glow?: "light" | "dark";
 }) {
   const points = useMemo(() => [new Vector3(...fromMm), new Vector3(...toMm)], [fromMm, toMm]);
   useLabelObstaclePath(labelsAvoid && !ghost ? points : null);
   const core = coreWanted && !ghost;
   const alpha = ghost ? GHOST_OPACITY : opacity;
   const haloAlpha = selected && !ghost ? Math.max(alpha, SELECTED_HALO_FLOOR) : alpha;
-  const margin = selected ? SELECTED_HALO_MARGIN_MM : HALO_MARGIN_MM;
+  const margin = glow ? (selected ? GLOW_MARGIN_MM.selected : GLOW_MARGIN_MM.shown) : selected ? SELECTED_HALO_MARGIN_MM : HALO_MARGIN_MM;
   const halo = core ? (selected ? HALO.underCoreSelected : HALO.underCore) : selected ? HALO.aloneSelected : HALO.alone;
   const { position, quaternion, length } = useMemo(() => {
     const direction = new Vector3().subVectors(points[1], points[0]);
@@ -322,9 +345,13 @@ export const TracedTube = memo(function TracedTube({
   return (
     <group position={position} quaternion={quaternion}>
       <mesh geometry={geometries.halo}>
-        <HaloMaterial color={color} opacity={halo.opacity * haloAlpha} />
+        <HaloMaterial color={color} opacity={(glow ? GLOW_HALO_OPACITY[glow] : halo.opacity) * haloAlpha} additive={glow === "dark"} />
       </mesh>
-      {core ? (
+      {core && glow ? (
+        <mesh geometry={geometries.core}>
+          <GlowCoreMaterial color={color} mode={glow} opacity={alpha} />
+        </mesh>
+      ) : core ? (
         <mesh geometry={geometries.core}>
           <meshStandardMaterial
             key={alpha < 1 ? "faded" : "solid"}
