@@ -66,6 +66,8 @@ of its Laser's output. The trace does not recombine branches for interference.
 
 **A laser's beam has a size.** Under **Beam** in a laser's inspector, set its waist radius (the 1/e² intensity radius, 0.005–20 mm, 0.5 by default), where the waist lies (mm past the output face; negative inside the laser; 0 by default), its wavelength (200–5000 nm, 780 by default) and M² (1–10, 1 by default). The trace carries that beam down every branch as a Gaussian beam by its complex beam parameter, and a lens refocuses it as the thin-lens ABCD law says. Nothing else changes the beam's size: a mirror, window, waveplate or beam cube leaves it alone (their glass counts as air), and a tilted lens does not make it astigmatic. A part whose aperture would pass under 99% of the beam's power is listed in **Traced Beam checks** as clipping it, and the light that leaves it carries only the share that got through. A round part's aperture is its radius, a square one's its smaller half-side, and a tilted part sees the beam stretched by 1/cos of its angle, which overstates a little. Select any part the light reaches and open **Live light** in its inspector to read the beam's radius there: at the part's face for a part the light passes through, or on arrival for a detector. The four fields are saved from setup version 26; an older laser opens with the defaults.
 
+**A Monitor shows the light anywhere on it.** Add a **Monitor** (parts panel, Detection; search also finds it as screen, card or beam profiler) and drop it on traced light: within 5 mm it snaps on, takes the light's height and turns square to it, like a 1″ card. It has no surfaces, so the trace passes through it unchanged, and a Setup can hold any number. Select it to see what a beam profiler would: the card with every spot that lands on it, in its laser's colour, intensities added (no fringes); x and y profiles with their 1/e² radii; each beam's envelope along the light, solid over the leg it is on, with its waist and Rayleigh range marked; and per spot its power, path length and time of flight ($t = L/c$, geometric), offset on the card, polarization, radius, waist (size and how far ahead or behind), Rayleigh range and wavefront. Between two lenses the waist reads the same from anywhere on the light, which is how to find a focus. Where two paths from one laser meet, each is named after the first part where they differ ("via M1"), or "pass 1 / pass 2" for light that came back, with their Δ path, Δ time and the overlap of their fields, $\eta = |\int E_1 E_2^*|^2 / (\int|E_1|^2 \int|E_2|^2)$, which bounds the fringe visibility. Light from different lasers is never compared. The Light panel lists each Monitor's headline; one with no light is listed under checks as "no light here". A Monitor is never a Beam stop or an aim target, does not move when the light does, and **Show → Monitors** hides them from the table and a PNG. Monitors are saved from setup version 28; an older file has none.
+
 **A laser's head can be short.** The inspector's **Body length** under **Dimensions** (20–200 mm, 96 by default) sets how long the laser's head is, from a diode module's small housing to a long tube. Only the length changes: the 40 mm cross-section, the emitter and the arrow keep their size, and the plates or plinth under it shorten with it. A laser is placed by its output face, so changing the length never moves the beam: the head grows or shrinks behind the face, and the selection ring follows it (never smaller than a mirror's). Height is set separately, as for any part. A fibre leaves the arrow's tip and a cable the head's back, at any length. The length is saved from setup version 23; an older laser opens at 96 mm.
 
 **Path length is the payoff.** Traced segments have real 3D lengths, so
@@ -670,7 +672,7 @@ Keyboard shortcuts to open the menus are issue #347.
   Connections group **Connection**, Delay and Appearance; Frames group
   **Size** and Appearance. Groups stay last.
 - **Bottom left**: the *panel rail*, an island with three slots that are
-  always there: **Light** (called **Beams** in the earlier view), **Frames** and **Groups**, each with its count in
+  always there: **Light**, **Frames** and **Groups**, each with its count in
   small mono type in its corner (`panel-rail.tsx`, `rail-slots.ts`). A slot
   with items shows or hides its list, which stacks up from the rail like a
   window over a taskbar; a slot whose list is minimised brings it back. A
@@ -683,7 +685,7 @@ Keyboard shortcuts to open the menus are issue #347.
   its mode is live, a slot stops it, and the slot is lit in the accent while
   it is. Starting any other mode ends group mode (`group-mode.ts`).
 
-  In traced view the Light box groups routes by Laser. A route shows its
+  The Light box groups routes by Laser. A route shows its
   endpoint, length, time of flight and power as a filled battery bar with a
   percentage and polarization. Selecting a Component shows live power and
   polarization under **Live light** in its Inspector; a Polarizer's absorbed
@@ -693,22 +695,14 @@ Keyboard shortcuts to open the menus are issue #347.
   they appear below the traced routes under **Legacy**; the untouched example
   has no Legacy section and no pinned routes.
 
-  In the earlier view the Beams box has one stacked row per beam with its colour,
-  name and path length; click a row to select that beam, or press anywhere on
-  it and drag it to a new place in the list (the rows around it open a gap; on
-  a touch screen, rest a finger on the row first, then drag; `Esc` cancels; a
-  focused row also moves with `Alt+↑` / `Alt+↓`). Each row also has buttons to
-  hide or show it on the table, and to delete it (the beam only: its parts
-  stay); with a mouse they show only on the row under the pointer or with
-  focus, and a hidden row keeps its closed eye. The list order is
-  the setup's beam order, so it is saved, and each move, hide or delete is one
-  undo step. It scrolls once there
-  are more beams than fit. While the parts panel (or the setup brief, which
+  The lists scroll once there are more rows than fit. While the parts panel (or the setup brief, which
   takes its place and size) is open the lists move to sit
   beside it; on a phone, where the panel spans the width, they hide until the
   panel closes. The Frames box, when there are frames, sits under it: one row
   per frame with its colour and label, an eye to hide or show it, and a trash button.
-  Its rows drag to reorder, like the beams box's.
+  Its rows drag to reorder (the rows around it open a gap; on a touch screen,
+  rest a finger on the row first, then drag; `Esc` cancels; a focused row also
+  moves with `Alt+↑` / `Alt+↓`).
   The Groups box, when the setup has groups, sits under that: one row per
   group with its colour (click it to pick another), its name (double-click,
   or ⋯ → Rename, to edit it in place: Enter keeps it, Esc puts it back), its
@@ -836,11 +830,11 @@ gathers the ones worth learning, and stays shut until asked for.
 **The inspector on a phone** is a sheet over the lower table. Selecting a part
 opens it folded to its head, so the part stays in view and can be dragged: the
 name, then **Rotate −15°**, **Rotate +15°** and, for a Mirror, Beam cube or
-Periscope in a traced setup, **Flip** (**Step turn** for a Periscope), then
+Periscope, **Flip** (**Step turn** for a Periscope), then
 **Select** (**Done** while that mode is on; see below), duplicate and delete,
 with close at the right. A phone has no `R` or `F` key, so
 these are the same actions as the keys and as the buttons under **Placement** and
-**Reflection**; Rotate is disabled while a beam sets the angle. With several
+**Reflection**. With several
 parts selected the head has the two Rotate buttons, about their centre. The grip
 above the head unfolds the sheet to its fields, and the head's extra buttons
 give way to the ones inside. Starting a drag folds it again. A long name is cut
@@ -881,6 +875,16 @@ in the top-right corner gives the Shift orbit. The camera is orthographic. It or
 turntable (up stays up) but never dips below the table, and Iso / Top jump straight back
 to the isometric or top-down view (no animation). Placing and dragging still
 work from any angle: they land on the table plane.
+
+**Dragging a part on a touch screen** shows its position above the finger, since
+the fingertip covers the part and the grid hole or beam line it has snapped to.
+From the first move that changes the part's position until the finger lifts (or a
+second finger lands), a small badge reads `X 125 mm · Z −40 mm`, the snapped values
+the drag applies, and `on beam line` under them while the part is locked onto the
+beam line between its neighbours. In a group drag it shows the pressed part. It is
+fixed to the screen, centred on the finger with its foot 64 px above it, and kept
+8 px inside the window. It never takes a touch and is hidden from screen readers,
+and a mouse or pen drag shows nothing.
 
 ## Visual language
 

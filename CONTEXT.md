@@ -13,6 +13,10 @@ belongs to the browser, not a Setup. The Tabletop currently has Station and
 Space designs; other pages use Station styling while their themes are developed.
 _Avoid_: look, skin, appearance
 
+**Monitor**:
+An ideal, lossless screen placed square to traced light to show it at that point: the beam's cross-section, path length, power, polarization, Beam size, waist, and the difference between paths that meet there, with the overlap of their spots. It has no surfaces, so it never changes the trace, and it is never in a Beam's path or an Aim.
+_Avoid_: probe (it clashes with pump–probe), sensor, tap
+
 **Mode**:
 Day or night lighting and colours, chosen independently of Theme. It follows
 the browser's colour scheme until the viewer chooses a mode.
@@ -49,7 +53,7 @@ The Component a Mirror or Beam cube sends reflected light toward. The Tabletop w
 The side an unaimed Mirror or Beam cube sends incoming light toward at 45°. Its saved value is `1` or `-1`; F flips the side.
 
 **Traced beam**:
-The visible result of following light from a Laser source through Component surfaces. The Tabletop shows short, fading orange guides where light leaves or enters a Component; selecting a saved Beam path reveals its full traced route with that path's colour, width, opacity, halo and Direction arrow setting. For one release, `?traced=0` restores the earlier drawn-Beam view.
+The visible result of following light from a Laser source through Component surfaces. The Tabletop shows short, fading orange guides where light leaves or enters a Component; selecting a saved Beam path reveals its full traced route with that path's colour, width, opacity, halo and Direction arrow setting.
 
 **Beam tree**:
 The paths one Laser source's light takes. A Beam cube splits a path into transmitted and reflected branches, each carrying its own Path length and share of the source's power.

@@ -3,24 +3,20 @@ import { readFileSync } from "node:fs";
 
 const statusBar = (page: import("@playwright/test").Page) => page.getByRole("toolbar", { name: "Tabletop status" });
 
-test("what's new appears once and can open the earlier view", async ({ page }) => {
+test("what's new appears once", async ({ page }) => {
   await page.goto("builder/tabletop/");
-  const card = page.getByRole("region", { name: "Light follows the table" });
+  const card = page.getByRole("region", { name: "See the beam on a Monitor" });
   await expect(card).toBeVisible();
   const gotItColors = await card.getByRole("button", { name: "Got it" }).evaluate((button) => {
     const style = getComputedStyle(button);
     return { background: style.backgroundColor, text: style.color };
   });
   expect(gotItColors.text).not.toBe(gotItColors.background);
-  await expect(card).toContainText("Hand-drawn Beams are still there, and older Setups still work.");
-  await card.getByRole("button", { name: "Use earlier view" }).click();
+  await expect(card.getByRole("button", { name: "Use earlier view" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Got it" }).click();
   await expect(card).toHaveCount(0);
-  await expect(statusBar(page)).toContainText("Legacy view: drawn Beams, not traced");
   await page.reload();
   await expect(card).toHaveCount(0);
-  await expect(statusBar(page)).toContainText("Legacy view: drawn Beams, not traced");
-  await page.goto("builder/tabletop/");
-  await expect(statusBar(page)).toContainText("Legacy view: drawn Beams, not traced");
 });
 
 test("mode hints move to the bar and Select shows at rest", async ({ page }) => {
@@ -62,24 +58,6 @@ test("checks popover closes with Esc and selects its Component", async ({ page }
   await expect(page.getByRole("dialog", { name: "Checks" })).toHaveCount(0);
 });
 
-test("Legacy switch and back keep query settings and the page view", async ({ page }) => {
-  await page.goto("builder/tabletop/?foo=bar");
-  await page.getByRole("button", { name: "Camera" }).click();
-  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
-  const bar = statusBar(page);
-  await expect(bar.getByRole("group", { name: "Light view" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Light", exact: true }).getByRole("button", { name: /^Power:/ }).first()).toBeVisible();
-  await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Use earlier view" }).click();
-  await expect(bar).toContainText("Legacy view: drawn Beams, not traced");
-  await expect(page).toHaveURL(/foo=bar.*traced=0/);
-  await expect(page.getByRole("region", { name: "Light", exact: true })).toHaveCount(0);
-  await bar.getByRole("button", { name: "Switch to traced Beams" }).click();
-  await expect(page).toHaveURL(/foo=bar/);
-  await expect(page).not.toHaveURL(/traced=0/);
-  await expect(page.getByRole("region", { name: "Light", exact: true }).getByRole("button", { name: /^Power:/ }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Camera" })).toHaveAttribute("title", "Camera: top");
-});
-
 test("the 400 px bar has no wrapping or overlapping controls", async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 800 });
   await page.goto("builder/tabletop/");
@@ -99,11 +77,6 @@ test("the 400 px bar has no wrapping or overlapping controls", async ({ page }) 
   expect(geometry.width).toBe(400);
   for (let at = 1; at < geometry.children.length; at++) expect(geometry.children[at].left).toBeGreaterThanOrEqual(geometry.children[at - 1].right - 1);
   expect(geometry.children.every((child) => child.height <= geometry.height)).toBe(true);
-  await page.getByRole("region", { name: "Light follows the table" }).getByRole("button", { name: "Use earlier view" }).click();
-  await expect(bar.getByRole("button", { name: "Switch to traced Beams" })).toBeVisible();
-  const legacy = await measure();
-  for (let at = 1; at < legacy.children.length; at++) expect(legacy.children[at].left).toBeGreaterThanOrEqual(legacy.children[at - 1].right - 1);
-  expect(legacy.children.every((child) => child.height <= legacy.height)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
 });
 

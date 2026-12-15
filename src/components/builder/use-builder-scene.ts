@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import * as groupEdits from "@/components/builder/group-edits";
 import * as groups from "@/components/builder/groups";
 import { removeBeamBranch } from "@/components/builder/beam-branches";
+import { snapMovedMonitors } from "@/components/builder/monitor-snap";
 import { aimAt, canAim, catchAims, flipFold, insertIntoAimedPath, settleAims, turnedByHand } from "@/components/builder/aim-settling";
 import {
   BEAM_COLORS,
@@ -18,7 +19,6 @@ import {
   createComponentId,
   createConnectionId,
   createFrameId,
-  moveBeamTo as moveBeamInList,
   moveFrameTo as moveFrameInList,
   newComponent,
   nextLaserLightColor,
@@ -26,7 +26,6 @@ import {
   parseScene,
   setBeamHidden as setBeamHiddenInList,
   setFrameHidden as setFrameHiddenInList,
-  settleAngles,
   settleHosts,
   settleStageMounts,
   setStageMount as setStageMountInScene,
@@ -52,16 +51,13 @@ const AUTOSAVE_DELAY_MS = 500;
 
 type Mutation = (scene: BuilderSceneData) => BuilderSceneData;
 
-/**
- * Every edit settles hosted positions and orientations. Drawn Beams control
- * angles only in the temporary fallback mode; physical aims control them normally.
- */
-function settled(mutate: Mutation, traced: boolean): Mutation {
+/** Every edit settles hosted positions, snaps moved Monitors onto the light and settles aims. */
+function settled(mutate: Mutation): Mutation {
   return (scene) => {
     const next = mutate(scene);
     if (next === scene) return scene;
     const placed = settleHosts(settleStageMounts(scene, next));
-    return traced ? settleAims(placed).scene : settleAngles(placed);
+    return settleAims(snapMovedMonitors(scene, placed)).scene;
   };
 }
 
@@ -143,15 +139,15 @@ export function readStoredScene(): BuilderSceneData | null {
   return null;
 }
 
-function initialState(opening: BuilderSceneData | null, traced: boolean): HistoryState {
+function initialState(opening: BuilderSceneData | null): HistoryState {
   const source = opening ?? readStoredScene() ?? DEFAULT_SCENE;
-  const scene = traced ? carryUpgrade(source, settleAims(source).scene) : source;
+  const scene = carryUpgrade(source, settleAims(source).scene);
   return { scene, past: [], future: [] };
 }
 
 /** `opening` is a setup the table opens with in place of the autosaved one, such as a shared link's. */
-export function useBuilderScene(opening: BuilderSceneData | null = null, traced = true) {
-  const [state, dispatch] = useReducer(reducer, opening, (start) => initialState(start, traced));
+export function useBuilderScene(opening: BuilderSceneData | null = null) {
+  const [state, dispatch] = useReducer(reducer, opening, initialState);
   const { scene } = state;
 
   // A drag previews a new scene on every pointer move; serialising each one
@@ -190,12 +186,12 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
   }, [flush]);
 
   const commit = useCallback(
-    (mutate: Mutation) => dispatch({ kind: "commit", mutate: settled(mutate, traced) }),
-    [traced],
+    (mutate: Mutation) => dispatch({ kind: "commit", mutate: settled(mutate) }),
+    [],
   );
   const preview = useCallback(
-    (mutate: Mutation) => dispatch({ kind: "preview", mutate: settled(mutate, traced) }),
-    [traced],
+    (mutate: Mutation) => dispatch({ kind: "preview", mutate: settled(mutate) }),
+    [],
   );
   const commitCheckpoint = useCallback(
     (snapshot: BuilderSceneData) => dispatch({ kind: "checkpoint", snapshot }),
@@ -218,13 +214,12 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
             ...(type === "laser-source" ? { lightColor: nextLaserLightColor(current.components) } : {}),
           }],
         };
-        if (!traced) return placed;
         const aimed = settleAims(placed).scene;
         return catchAims(insertIntoAimedPath(aimed, id), id);
       });
       return id;
     },
-    [commit, traced],
+    [commit],
   );
 
   const updateComponent = useCallback(
@@ -284,20 +279,18 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
     (origins: Record<string, groupEdits.Pose>, centre: [number, number], degrees: number) =>
       preview((current) => {
         const turned = groupEdits.turnComponents(current, origins, centre, degrees);
-        if (!traced) return turned;
         return { ...turned, components: turned.components.map((part) => origins[part.id] ? turnedByHand(part) : part) };
       }),
-    [preview, traced],
+    [preview],
   );
 
   const rotateComponents = useCallback(
     (ids: string[], direction: 1 | -1 = 1) =>
       commit((current) => {
         const turned = groupEdits.rotateComponents(current, ids, direction);
-        if (!traced) return turned;
         return { ...turned, components: turned.components.map((part) => ids.includes(part.id) ? turnedByHand(part) : part) };
       }),
-    [commit, traced],
+    [commit],
   );
 
   const setAim = useCallback((id: string, targetId: string) => commit((current) => aimAt(current, id, targetId)), [commit]);
@@ -306,9 +299,8 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
     part.id !== id || !canAim(part) ? part : part.type === "periscope" ? { ...part, free: undefined } : { ...part, aim: undefined, free: undefined },
   ) })), [commit]);
   const finishAimDrag = useCallback((id: string) => {
-    if (!traced) return;
     preview((current) => catchAims(insertIntoAimedPath(current, id), id));
-  }, [preview, traced]);
+  }, [preview]);
 
   const deleteComponents = useCallback(
     (ids: string[]) => commit((current) => groupEdits.deleteComponents(current, ids)),
@@ -375,7 +367,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
             } : {}),
           },
         ] };
-        if (!traced || fromTrace) return added;
+        if (fromTrace) return added;
         return path.slice(1).reduce((next, id, index) => {
           const from = path[index];
           return next.components.some((part) => part.id === from && canAim(part)) ? aimAt(next, from, id) : next;
@@ -383,7 +375,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
       });
       return id;
     },
-    [commit, traced],
+    [commit],
   );
 
   const updateBeam = useCallback(
@@ -408,19 +400,6 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
     [commit],
   );
 
-  /** Drop a beam at index `to` of the list; the beam's new place, or null when it can't go there. */
-  const moveBeam = useCallback(
-    (id: string, to: number): number | null => {
-      const edit = moveBeamInList(scene.beams, id, to);
-      if (!edit.ok) return null;
-      commit((current) => {
-        const moved = moveBeamInList(current.beams, id, to);
-        return moved.ok ? { ...current, beams: moved.beams } : current;
-      });
-      return to;
-    },
-    [commit, scene.beams],
-  );
 
   /** Hide or show a beam on the table: one undo step, and nothing else about the beam changes. */
   const setBeamHidden = useCallback(
@@ -635,7 +614,6 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
       addBeam,
       updateBeam,
       deleteBeam,
-      moveBeam,
       setBeamHidden,
       addFrame,
       updateFrame,
@@ -684,7 +662,6 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, traced 
       addBeam,
       updateBeam,
       deleteBeam,
-      moveBeam,
       setBeamHidden,
       addFrame,
       updateFrame,

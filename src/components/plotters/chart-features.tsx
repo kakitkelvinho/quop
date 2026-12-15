@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SignIcon } from "@/components/sign-icon";
+import { JoinDotsIcon, ResetZoomIcon, ZoomInIcon, ZoomOutIcon } from "./chart-icons";
 
 export type ChartFeature = {
   label: string;
@@ -165,6 +166,30 @@ function FeatureList({ features, onSelect }: { features: ChartFeature[]; onSelec
         ))}
         {!found.length ? <li className="builderSpotlight__none">No matching features.</li> : null}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * One-click zoom, and Join points on a line chart, beside Features: scope
+ * software keeps these a click away. Each runs its menu entry's handler under
+ * the same name, so the two never disagree.
+ */
+export function QuickChartButtons({ zoomOut, zoomIn, resetZoom, zoomDisabled = false, joinPoints }: {
+  zoomOut: () => void;
+  zoomIn: () => void;
+  resetZoom: () => void;
+  zoomDisabled?: boolean;
+  joinPoints?: { pressed: boolean; toggle: () => void };
+}) {
+  return (
+    <div className="interactiveChart__quickButtons" role="group" aria-label="Quick chart tools">
+      <button type="button" className="interactiveChart__iconButton" aria-label="Zoom out" title="Zoom out" disabled={zoomDisabled} onClick={zoomOut}><SignIcon><ZoomOutIcon /></SignIcon></button>
+      <button type="button" className="interactiveChart__iconButton" aria-label="Zoom in" title="Zoom in" disabled={zoomDisabled} onClick={zoomIn}><SignIcon><ZoomInIcon /></SignIcon></button>
+      <button type="button" className="interactiveChart__iconButton" aria-label="Reset zoom" title="Reset zoom" disabled={zoomDisabled} onClick={resetZoom}><SignIcon><ResetZoomIcon /></SignIcon></button>
+      {joinPoints ? (
+        <button type="button" className="interactiveChart__iconButton" aria-label="Join points" title="Join points" aria-pressed={joinPoints.pressed} onClick={joinPoints.toggle}><SignIcon><JoinDotsIcon /></SignIcon></button>
+      ) : null}
     </div>
   );
 }

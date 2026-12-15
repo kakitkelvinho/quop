@@ -62,8 +62,8 @@ import { traceRoutes, tracedDistanceLegs } from "@/components/builder/trace-rout
 import { traceGuideGeometry } from "@/components/builder/trace-guide";
 import { polarizationMarkGeometry } from "@/components/builder/polarization-marks";
 import { beamForTracePath } from "@/components/builder/beam-branches";
-import type { AimStatus } from "@/components/builder/aim-settling";
 import { leavesFromStub } from "@/components/builder/connection-jacks";
+import { PartGhost, type PartGhostAt } from "@/components/builder/part-ghost";
 import { PendingPlaceIsland } from "@/components/builder/pending-place-island";
 import {
   GroupRotationHandle,
@@ -1353,7 +1353,7 @@ function GroupOutline({ group, components, frames }: { group: Group; components:
 export type BuilderCanvasProps = {
   components: BuilderComponent[];
   beams: Beam[];
-  trace: TraceResult | null;
+  trace: TraceResult;
   connections: Connection[];
   frames: Frame[];
   /** a member of hidden groups only is left out of the drawing, and can't be picked */
@@ -1391,6 +1391,8 @@ export type BuilderCanvasProps = {
   showGrid: boolean;
   /** draw posts; off, the parts float at their heights over their shadows */
   showPosts: boolean;
+  /** Monitors are drawn, and so in a PNG */
+  showMonitors: boolean;
   view: CameraView;
   fitToken: number;
   dragging: boolean;
@@ -1405,10 +1407,11 @@ export type BuilderCanvasProps = {
   rotationHandle: RotationHandleSpec | null;
   onRotationHandlePointerDown: (event: ThreeEvent<PointerEvent>) => void;
   /** the part just picked on a touch screen, which floats Place and Cancel above it (#485) */
+  /** the part being placed, where a click would put it; null while the pointer is off the table */
+  placeGhost: PartGhostAt | null;
   pendingPlaceId: string | null;
   onPlacePending: () => void;
   onCancelPending: () => void;
-  aimStatuses: Map<string, AimStatus> | null;
   onFlipAim: (id: string) => void;
   /** a lone selected delay line, whose carriage gets a handle to slide it, and whether it is sliding now */
   stageHandle: { component: BuilderComponent; sliding: boolean } | null;
@@ -1491,6 +1494,7 @@ export default function BuilderCanvas({
   showDistances,
   showGrid,
   showPosts,
+  showMonitors,
   view,
   fitToken,
   dragging,
@@ -1501,10 +1505,10 @@ export default function BuilderCanvas({
   onComponentHover,
   rotationHandle,
   onRotationHandlePointerDown,
+  placeGhost,
   pendingPlaceId,
   onPlacePending,
   onCancelPending,
-  aimStatuses,
   onFlipAim,
   stageHandle,
   onStageHandlePointerDown,
@@ -1582,7 +1586,7 @@ export default function BuilderCanvas({
   // count in path lengths and angle mirrors, so only drawing reads this
   const shown = useMemo(() => visibility({ components, frames, groups }), [components, frames, groups]);
   const isTracedBeamDrawn = useCallback((beam: Beam) => isBeamDrawn(beam, shown), [shown]);
-  const routes = useMemo(() => trace ? traceRoutes(trace, beams) : [], [trace, beams]);
+  const routes = useMemo(() => traceRoutes(trace, beams), [trace, beams]);
   const matchedDrawnBeamIds = useMemo(() => new Set(routes.flatMap((route) => route.beam ? [route.beam.id] : [])), [routes]);
   // one list for every drawn Beam, so light running back along another Beam's line steps aside from its arrow too
   const floorArrows = useMemo(() => {
@@ -1608,12 +1612,12 @@ export default function BuilderCanvas({
     if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), 1);
     return placeFloorArrows(legs);
   }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft]);
-  const traceDistances = useMemo(() => showDistances && trace
+  const traceDistances = useMemo(() => showDistances
     ? tracedDistanceLegs(routes, components)
-    : [], [showDistances, trace, routes, components]);
+    : [], [showDistances, routes, components]);
   const shownComponents = useMemo(
-    () => components.filter((component) => shown.components.has(component.id)),
-    [components, shown],
+    () => components.filter((component) => shown.components.has(component.id) && (showMonitors || component.type !== "monitor")),
+    [components, shown, showMonitors],
   );
   const shownFrames = useMemo(() => frames.filter((frame) => isFrameDrawn(frame, shown)), [frames, shown]);
   const blueprint = palette.theme === "blueprint";
@@ -1707,12 +1711,13 @@ export default function BuilderCanvas({
         );
       })}
 
+      {placeGhost ? <PartGhost at={placeGhost} palette={palette} /> : null}
+
       {rotationHandle?.kind === "part" ? (
         <PartRotationHandle
           component={rotationHandle.component}
           color={palette.trace ?? palette.accent}
           dark={palette.mode === "dark"}
-          locked={rotationHandle.locked}
           rotating={rotationHandle.rotating}
           onPointerDown={onRotationHandlePointerDown}
         />
@@ -1734,7 +1739,7 @@ export default function BuilderCanvas({
           onCancel={onCancelPending}
         />
       ) : null}
-      {aimStatuses ? components.filter((part) => part.type === "mirror-mount" || part.type === "beam-splitter").map((part) => {
+      {components.filter((part) => part.type === "mirror-mount" || part.type === "beam-splitter").map((part) => {
         const point = referencePoint(part);
         const shown = selection.includes(part.id) || hoveredId === part.id;
         return (
@@ -1748,7 +1753,7 @@ export default function BuilderCanvas({
             ) : null}
           </Fragment>
         );
-      }) : null}
+      })}
       {stageHandle ? (
         <StageHandle
           component={stageHandle.component}
@@ -1764,8 +1769,7 @@ export default function BuilderCanvas({
         const drawn = !matched && isBeamDrawn(beam, shown);
         const ghost = !matched && !drawn && beam.id === ghostBeamId;
         if (!drawn && !ghost) return null;
-        const measurement = measureBeam(components, beam);
-        const points = measurement.points.map((point) => new Vector3(...point));
+        const points = measureBeam(components, beam).points.map((point) => new Vector3(...point));
         if (points.length < 2) return null;
         const selected = beam.id === selectedBeamId;
         return (
@@ -1784,21 +1788,12 @@ export default function BuilderCanvas({
             {beamsInteractive ? (
               <BeamHit beamId={beam.id} points={points} width={beam.width ?? BEAM_WIDTH_MM} onClick={onBeamClick} />
             ) : null}
-            {!trace && (selected || showDistances && drawn) ? (
-              <BeamDistances
-                points={points}
-                lengths={measurement.legLengthsMm}
-                color={blueprintInk ?? beam.color}
-                width={beam.width ?? BEAM_WIDTH_MM}
-                faded={ghost}
-              />
-            ) : null}
           </Fragment>
         );
       })}
 
-      {trace ? <TraceGuides trace={trace} beams={beams} components={components} blueprintInk={blueprintInk} /> : null}
-      {trace ? <PolarizationMarks trace={trace} beams={beams} components={components} isDrawn={isTracedBeamDrawn} blueprintInk={blueprintInk} /> : null}
+      <TraceGuides trace={trace} beams={beams} components={components} blueprintInk={blueprintInk} />
+      <PolarizationMarks trace={trace} beams={beams} components={components} isDrawn={isTracedBeamDrawn} blueprintInk={blueprintInk} />
       {routes.flatMap((route) => {
         const beam = route.beam;
         const ghost = Boolean(beam?.hidden && beam.id === ghostBeamId);

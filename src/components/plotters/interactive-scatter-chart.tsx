@@ -64,7 +64,8 @@ import { axisLabelBounds, axisTickBounds, scaleAnnotationBounds, chartTitleBound
 import { automaticScaleExponent } from "./axis-scaling";
 import { InlineChartText } from "./inline-chart-text";
 import { AxisScaleEditor } from "./axis-scale-editor";
-import { ChartFeatures, type ChartFeature } from "./chart-features";
+import { EXPORT_FORMATS, exportOptions, type ExportFormat } from "./export-format";
+import { ChartFeatures, QuickChartButtons, type ChartFeature } from "./chart-features";
 import { renderChartPdf } from "@/components/plotters/pdf-export";
 import { renderChartSvg } from "@/components/plotters/svg-export";
 import { boxZoomAxes } from "@/components/plotters/box-zoom";
@@ -494,6 +495,7 @@ function InteractiveScatterChartInner({
   const [yTickDecimalPlacesDraft, setYTickDecimalPlacesDraft] = useState("");
   const [xTickFontSize, setXTickFontSize] = useState(12);
   const [yTickFontSize, setYTickFontSize] = useState(12);
+  const [saveFormat, setSaveFormat] = useState<ExportFormat>("png");
   const [saveControlsOpen, setSaveControlsOpen] = useState(false);
   const [saveHighQuality, setSaveHighQuality] = useState(true);
   const [saveWhiteBackground, setSaveWhiteBackground] = useState(true);
@@ -574,12 +576,6 @@ function InteractiveScatterChartInner({
       return { ...current, ...next };
     });
   }
-
-  const zoomed =
-    viewport.xMin !== baseBounds.xMin ||
-    viewport.xMax !== baseBounds.xMax ||
-    viewport.yMin !== baseBounds.yMin ||
-    viewport.yMax !== baseBounds.yMax;
 
   function resetZoom() {
     setViewport(baseBounds);
@@ -982,10 +978,7 @@ function InteractiveScatterChartInner({
     { label: "Ticks", description: "Set decimal places and tick font sizes", icon: <TickAxesIcon />, active: tickControlsOpen, run: () => setTickControlsOpen((current) => !current) },
     { label: isMatplotlib ? "Switch all charts to the Chart.js style" : "Switch all charts to the matplotlib style", description: "Change the shared chart style", icon: <StyleIcon />, run: () => setChartStyle(isMatplotlib ? "chartjs" : "matplotlib") },
     { label: colorMode === "dark" ? "Switch this chart to bright mode" : "Switch this chart to dark mode", description: "Change this chart's lighting", icon: <ThemeIcon />, run: () => setColorMode((current) => current === "dark" ? "light" : "dark") },
-    { label: "Save options", description: "High quality and white background for export", icon: <SaveIcon />, active: saveControlsOpen, run: () => setSaveControlsOpen((current) => !current) },
-    { label: "Save PNG", description: "Download the chart as an image", icon: <SaveIcon />, run: handleSave },
-    { label: "Save SVG", description: "Download a vector figure", icon: <SaveIcon />, run: handleSaveSvg },
-    { label: "Save PDF", description: "Download a publication-ready figure", icon: <SaveIcon />, run: handleSavePdf },
+    { label: "Save…", description: "Download as PNG, SVG or PDF", icon: <SaveIcon />, active: saveControlsOpen, run: () => setSaveControlsOpen((current) => !current) },
   ];
 
   return (
@@ -1164,17 +1157,7 @@ function InteractiveScatterChartInner({
         >
           <SignIcon><JoinDotsIcon /></SignIcon>
         </button>
-        {zoomed ? (
-          <button
-            type="button"
-            className="interactiveChart__featuresButton"
-            aria-label="Reset zoom"
-            title="Show all the data (or double-click the plot)"
-            onClick={resetZoom}
-          >
-            <SignIcon><ResetZoomIcon /></SignIcon>
-          </button>
-        ) : null}
+        <QuickChartButtons zoomOut={() => zoomBoth(1.25)} zoomIn={() => zoomBoth(0.8)} resetZoom={resetZoom} />
         {figureSize ? (
           <button
             type="button"
@@ -1393,43 +1376,34 @@ function InteractiveScatterChartInner({
       ) : null}
 
       {saveControlsOpen ? (
-        <div className="interactiveChart__editorBar">
-          <label className="interactiveChart__checkboxRow">
-            <input
-              checked={saveHighQuality}
-              onChange={(event) => setSaveHighQuality(event.target.checked)}
-              type="checkbox"
-            />
-            <span>High quality</span>
-          </label>
-          <label className="interactiveChart__checkboxRow">
-            <input
-              checked={saveWhiteBackground}
-              onChange={(event) => setSaveWhiteBackground(event.target.checked)}
-              type="checkbox"
-            />
-            <span>White background</span>
-          </label>
+        <div className="interactiveChart__editorBar" role="group" aria-label="Save">
+          <fieldset className="interactiveChart__formatChoice">
+            <legend>Format</legend>
+            {EXPORT_FORMATS.map((format) => (
+              <label className="interactiveChart__checkboxRow" key={format}>
+                <input checked={saveFormat === format} name="chart-save-format" onChange={() => setSaveFormat(format)} type="radio" value={format} />
+                <span>{format.toUpperCase()}</span>
+              </label>
+            ))}
+          </fieldset>
+          {exportOptions(saveFormat).highQuality ? (
+            <label className="interactiveChart__checkboxRow">
+              <input checked={saveHighQuality} onChange={(event) => setSaveHighQuality(event.target.checked)} type="checkbox" />
+              <span>High quality</span>
+            </label>
+          ) : null}
+          {exportOptions(saveFormat).whiteBackground ? (
+            <label className="interactiveChart__checkboxRow">
+              <input checked={saveWhiteBackground} onChange={(event) => setSaveWhiteBackground(event.target.checked)} type="checkbox" />
+              <span>White background</span>
+            </label>
+          ) : null}
           <button
             className="interactiveChart__applyButton"
-            onClick={handleSave}
+            onClick={() => { if (saveFormat === "png") handleSave(); else if (saveFormat === "svg") void handleSaveSvg(); else void handleSavePdf(); }}
             type="button"
           >
-            Save PNG
-          </button>
-          <button
-            className="interactiveChart__applyButton"
-            onClick={handleSaveSvg}
-            type="button"
-          >
-            Save SVG
-          </button>
-          <button
-            className="interactiveChart__applyButton"
-            onClick={handleSavePdf}
-            type="button"
-          >
-            Save PDF
+            Save {saveFormat.toUpperCase()}
           </button>
         </div>
       ) : null}

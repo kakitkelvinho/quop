@@ -7,6 +7,8 @@ import type { ComponentType } from "@/components/builder/types";
 const ICONS = {
   back: <path d="M15 5 8 12l7 7" />,
   chevron: <path d="m6 9 6 6 6-6" />,
+  viewGallery: <path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z" />,
+  viewList: <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   undo: (
     <>
@@ -95,6 +97,14 @@ const ICONS = {
     </>
   ),
   // a fluted classical column: abacus and echinus, three flutes, base and plinth
+  // light through a card seen edge-on, with its Gaussian spot beside it
+  monitor: (
+    <>
+      <path d="M2 12h20" />
+      <path d="M12 4v16" />
+      <path d="M15 12c1.5 0 2-5 3.5-5s2 5 3.5 5" />
+    </>
+  ),
   posts: (
     <>
       <path d="M4 4h16" />
@@ -518,6 +528,7 @@ const PART_ICONS: Record<ComponentType, ReactNode> = {
     </>
   ),
   // a beam running into a finned stack
+  monitor: ICONS.monitor,
   "beam-block": (
     <>
       <path d="M3 12h7" />

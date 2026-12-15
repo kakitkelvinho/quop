@@ -48,7 +48,7 @@ import {
   ZoomOutIcon,
 } from "@/components/plotters/chart-icons";
 import { titleFromFileName } from "@/components/plotters/figure-spec";
-import { ChartFeatures, type ChartFeature } from "./chart-features";
+import { ChartFeatures, QuickChartButtons, type ChartFeature } from "./chart-features";
 import { EditableFigureText } from "./inline-chart-text";
 import { useNumberDraft } from "@/components/use-number-draft";
 
@@ -998,6 +998,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
 
       <div className="interactiveChart__footer">
         <ChartFeatures features={features} />
+        <QuickChartButtons zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={() => { setViewport(baseViewport); setDragSelection(null); }} zoomDisabled={isSurface} />
       </div>
 
       {isSurface ? (

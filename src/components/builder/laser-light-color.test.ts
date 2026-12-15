@@ -36,7 +36,7 @@ it("uses the first free colour, counting old lasers' displayed orange", () => {
 it("keeps each guide vertex tied to the laser that emitted it", () => {
   const trace = { trees: ["a", "b"].map((laserId) => ({ laserId, segments: [{
     fromMm: [0, 100, 0] as [number, number, number], toMm: [100, 100, 0] as [number, number, number],
-    fromId: laserId, toId: null, path: [laserId], power: 1, pathLengthMm: 100, arm: "through" as const,
+    fromId: laserId, toId: null, path: [laserId], power: 1, pathLengthMm: 100, startPathLengthMm: 0, arm: "through" as const,
   }] })), checks: [], matchedDrawnBeamIds: [] };
   const guide = traceGuideGeometry(trace, []);
   assert.deepEqual([...new Set(guide.laserIds)], ["a", "b"]);
