@@ -82,3 +82,33 @@ test("Show → Monitors hides them from the table, and the Light panel lists the
   await page.getByRole("toolbar", { name: "Show" }).getByRole("button", { name: "Monitors on the table and in a PNG" }).click();
   await expect(label).toHaveCount(0);
 });
+
+test("a laser switched off leaves its Monitor dark, and stays off after a reload", async ({ page }) => {
+  await page.addInitScript((parts) => {
+    if (localStorage.getItem("quop.builder.scene.v1")) return;
+    localStorage.setItem("quop.builder.scene.v1", JSON.stringify({
+      version: 29,
+      components: parts.map((part) => ({ orientation: [0, 0, 0, 1], ...part })),
+      beams: [], connections: [], frames: [], groups: [],
+    }));
+  }, AFTER_LENS);
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  const row = page.getByRole("region", { name: "Monitors" }).getByRole("button", { name: /^Monitor 1\b/ });
+  await expect(row).toContainText("100% · r");
+  await page.getByRole("button", { name: "Camera", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+  const label = page.locator(".builderLabel").filter({ hasText: /^Laser$/ });
+  const foot = await label.evaluate((element) => {
+    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
+    return { x: rect.left, y: rect.top };
+  });
+  await page.mouse.click(foot.x, foot.y);
+  await expect(page.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  const laser = page.getByRole("group", { name: "Laser", exact: true });
+  await laser.getByRole("button", { name: "Off" }).click();
+  await expect(laser.getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+  await expect(row).toContainText("no light here");
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Monitors" }).getByRole("button", { name: /^Monitor 1\b/ })).toContainText("no light here");
+});

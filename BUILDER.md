@@ -68,6 +68,10 @@ of its Laser's output. The trace does not recombine branches for interference.
 
 **A Monitor shows the light anywhere on it.** Add a **Monitor** (parts panel, Detection; search also finds it as screen, card or beam profiler) and drop it on traced light: within 5 mm it snaps on, takes the light's height and turns square to it, like a 1″ card. It has no surfaces, so the trace passes through it unchanged, and a Setup can hold any number. Select it to see what a beam profiler would: the card with every spot that lands on it, in its laser's colour, intensities added (no fringes); x and y profiles with their 1/e² radii; each beam's envelope along the light, solid over the leg it is on, with its waist and Rayleigh range marked; and per spot its power, path length and time of flight ($t = L/c$, geometric), offset on the card, polarization, radius, waist (size and how far ahead or behind), Rayleigh range and wavefront. Between two lenses the waist reads the same from anywhere on the light, which is how to find a focus. Where two paths from one laser meet, each is named after the first part where they differ ("via M1"), or "pass 1 / pass 2" for light that came back, with their Δ path, Δ time and the overlap of their fields, $\eta = |\int E_1 E_2^*|^2 / (\int|E_1|^2 \int|E_2|^2)$, which bounds the fringe visibility. Light from different lasers is never compared. The Light panel lists each Monitor's headline; one with no light is listed under checks as "no light here". A Monitor is never a Beam stop or an aim target, does not move when the light does, and **Show → Monitors** hides them from the table and a PNG. Monitors are saved from setup version 28; an older file has none.
 
+**Beam drawing v2 is in preview behind `?beams=2`** (#463). There, a traced leg is drawn as a tube whose radius follows the beam's 1/e² radius along it, $r_\text{drawn}(z) = \mathrm{clamp}\big(k\,w(z),\ 0.4\ \text{mm},\ 12\ \text{mm}\big)$, so a lens's focus shows as a waist in the tube. Its halo reaches 1.5 mm past the tube (3 mm when selected). Its opacity falls with the logarithm of its power, $1 + 0.25\log_{10} P$, from 1 at full power to a floor of 0.25 at 0.1%. $P$ is the leg's share of its laser's output, or, when every lit laser has a **Power**, its power in mW over the brightest laser's. The factor $k$ is the Setup's **Beam size**, set from a box in the Show row (×1 to ×20 in even ratio steps, ×4 by default); the status bar reads "beams ×k" when it isn't ×4. Real sizes are read on a Monitor, never off the drawing. Beam size is saved from setup version 30 as `beamSize`, only when it isn't 4. In this preview a lit laser draws all of its light, each leg once, and the faint guides are gone; a laser switched off draws none. Clicking light selects its **branch** (the route from its laser to where that light ends). The Branch inspector shows its traced length, time of flight and share of the laser's power, and offers **Hide this branch**, a name and a colour. Nothing is saved for a branch until one of those is set; then it is saved as a Beam along the branch, the same record a pinned route makes, so the default view draws it as a pinned route. **Reset to the laser's light** removes that Beam. The Light panel still lists routes with pin buttons until it is rebuilt.
+
+**A laser can be switched off, and given a power.** At the top of **Beam** in a laser's inspector, **On** and **Off** switch it like a shutter: an off laser's emitter goes dark, none of its light is traced or drawn, Monitors read nothing from it, and a saved Beam that starts at it is neither drawn nor listed under Legacy. **Power** sets its output in mW (0.001–100 000); empty means unknown, and powers along the light stay shares of the laser's output. The file saves an off laser as `on: false` and the power as `powerMw`, from setup version 29; an older laser opens on, with no power set.
+
 **A laser's head can be short.** The inspector's **Body length** under **Dimensions** (20–200 mm, 96 by default) sets how long the laser's head is, from a diode module's small housing to a long tube. Only the length changes: the 40 mm cross-section, the emitter and the arrow keep their size, and the plates or plinth under it shorten with it. A laser is placed by its output face, so changing the length never moves the beam: the head grows or shrinks behind the face, and the selection ring follows it (never smaller than a mirror's). Height is set separately, as for any part. A fibre leaves the arrow's tip and a cable the head's back, at any length. The length is saved from setup version 23; an older laser opens at 96 mm.
 
 **Path length is the payoff.** Traced segments have real 3D lengths, so
@@ -967,17 +971,38 @@ file in another wrapping.
 
 | File | What it holds |
 | --- | --- |
-| `src/components/builder/types.ts` | Data model, component specs, table geometry, JSON parsing |
+| `src/components/builder/types.ts` | The data model's one import path; it re-exports the modules below |
+| `src/components/builder/scene-model.ts` | The setup's types: components, beams, connections, frames, groups |
+| `src/components/builder/builder-constants.ts` | Grid and rotation steps, heights, defaults and ranges |
+| `src/components/builder/component-specs.ts` | `COMPONENT_SPECS`, `COMPONENT_FIELDS` and the kind sets |
+| `src/components/builder/component-geometry.ts` | Heights, reference points, radii, hosts and stage mounts |
+| `src/components/builder/beam-edits.ts` | Beam stop and beam list edits, and the beam-line snap |
+| `src/components/builder/aim-angles.ts` | The yaw a part takes from the light around it |
+| `src/components/builder/connection-kinds.ts` | Fibre and cable kinds, indices and delays |
+| `src/components/builder/frame-outlines.ts` | Frame outlines and frame list edits |
+| `src/components/builder/scene-file.ts` | Reading and writing setup files |
 | `src/components/builder/use-builder-scene.ts` | Scene state, undo/redo, autosave |
 | `src/components/builder/group-edits.ts` | Edits to several components at once: move, turn, copy, delete, height, mount colour |
 | `src/components/builder/use-box-select.ts` | Ctrl/⌘ + click and box select on the canvas, and the touch hold-then-drag box |
 | `src/components/builder/scene-theme.ts` | Day/night lighting and backdrop palettes, bound to `data-theme` |
-| `src/components/builder/component-models.tsx` | The 3D part models |
-| `src/components/builder/builder-canvas.tsx` | Canvas, camera fit, lighting, backdrop, table, beams, post effects |
+| `src/components/builder/component-models.tsx` | `ComponentMesh`: picks a part's 3D model, with its rings and label |
+| `src/components/builder/model-kit.tsx` | What the models are built from: materials, posts, rounded and bevelled blocks |
+| `src/components/builder/model-*.tsx` | The 3D models by family: stages, lasers, steering, optics, samples, detectors |
+| `src/components/builder/builder-canvas.tsx` | The canvas: what it draws, and post effects |
+| `src/components/builder/canvas-camera.tsx` | Camera fit, label zoom, orbiting, the table plane under the pointer |
+| `src/components/builder/canvas-lighting.tsx` | Lights, shadows, motion shading, render budget, backdrop |
+| `src/components/builder/canvas-table.tsx` | The table |
+| `src/components/builder/canvas-beams.tsx` | Drawn beams and their hit targets, trace guides, polarization marks |
+| `src/components/builder/group-outline.tsx` | The outline round a group on the table |
 | `src/components/builder/frame-mesh.tsx` | A frame: flat fill of its outline, one edge strip per side, label, and the edge strips that take a press |
 | `src/components/builder/connection-geometry.ts` | A fibre or cable's route and movable middle, keeping its connector leads attached |
 | `src/components/builder/connection-path.tsx` | A connection's tube, picking surface, label and selected route handle |
-| `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP and + menus, undo/redo, the search field, Show and its status strip, Share and the ? menu, mode badge, lists, the panel rail, the camera, the setup brief and JSON panels |
+| `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP and + menus, undo/redo, Share and the ? menu, the panel rail, the camera |
+| `src/components/builder/builder-hud-props.ts` | What the scene hands the HUD |
+| `src/components/builder/hud-lists.tsx` | The rail's lists: light, frames, groups |
+| `src/components/builder/show-menu.tsx` | Show and its status strip |
+| `src/components/builder/json-panel.tsx`, `hud-dialogs.tsx` | The JSON panel; the import, share and setup brief dialogs |
+| `src/components/builder/search-field.tsx`, `mode-badge.tsx` | The search field; the mode badge and its key hints |
 | `src/components/builder/corner-fan.tsx` | A corner menu: a column of boxes that unfolds from its trigger along the edge, a keyboard menu |
 | `src/components/builder/file-fan.tsx` | The QUOP mark's file menu |
 | `src/components/builder/show-boxes.tsx` | Show's row of boxes under the search field, and the slider each box pops |
@@ -987,9 +1012,12 @@ file in another wrapping.
 | `src/components/builder/setup-brief.ts` | The setup brief: Markdown for an AI assistant to write a setup file, built from `types.ts` |
 | `src/components/builder/builder-guide.tsx` | The quick guide: the coach marks and the cheat sheet |
 | `src/components/builder/builder-parts-panel.tsx` | The parts panel: grouped parts with icons, and search |
-| `src/components/builder/builder-inspector.tsx` | Inspector bodies for a component, a beam, and a beam being drawn |
+| `src/components/builder/*-inspector.tsx` | Inspector bodies for a component, beam, connection, frame and group; `inspector-fields.tsx` holds their shared rows |
 | `src/components/builder/builder-icons.tsx` | The builder's icon set, icon button, and one glyph per part |
-| `src/components/builder/builder-scene.tsx` | Orchestration: selection, drag, keyboard, files |
+| `src/components/builder/builder-scene.tsx` | Orchestration: selection, drag, files |
+| `src/components/builder/use-scene-keys.ts` | Keyboard shortcuts and the browser's copy, cut and paste |
+| `src/components/builder/use-share-links.ts` | Share links in the address, at opening and pasted later |
+| `src/components/builder/scene-edit-state.ts`, `setup-export.ts` | Edit modes and drag state; setup file and PNG export |
 
 ## Known gaps
 

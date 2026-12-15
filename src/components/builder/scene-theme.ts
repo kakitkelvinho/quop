@@ -74,7 +74,20 @@ export type ScenePalette = {
   stage: string;
   /** the bearing seams between a stage's plates: light lines that split the stack */
   stageSeam: string;
+  /** the target look's prototype only (#463): a muted colour for mounts left at their default */
+  mount?: string;
 };
+
+/**
+ * The target look prototype (`?look=target`) mutes mounts to one graphite, so
+ * the light and the optics carry the colour. Blueprint draws ink, not paint,
+ * so it is left alone. Nothing is saved.
+ */
+const TARGET_MOUNT = { light: "#3b4048", dark: "#6b717a" } as const;
+
+export function withTargetLook(palette: ScenePalette): ScenePalette {
+  return palette.theme === "blueprint" ? palette : { ...palette, mount: TARGET_MOUNT[palette.mode] };
+}
 
 /**
  * The viewer's lighting settings, laid over the palette: not part of the

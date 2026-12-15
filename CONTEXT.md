@@ -43,7 +43,7 @@ The default height, 100 mm, that a component gets when first placed: the height 
 _Avoid_: optical axis
 
 **Beam**:
-Light traced from a Laser source through Component surfaces in 3D. The trace follows each Component's optical rule, so a Beam can split, reflect, pass through, miss an aperture or stop. An author may save an ordered path through Components to record the intended route and give a branch its colour, label and visibility. A saved path that disagrees with the trace remains visible as a hand-drawn Beam.
+Light traced from a Laser source through Component surfaces in 3D. The trace follows each Component's optical rule, so a Beam can split, reflect, pass through, miss an aperture or stop. An author may save an ordered path through Components to record the intended route and give a branch its colour, label and visibility. A saved path that disagrees with the trace remains visible as a hand-drawn Beam. A Laser source that is switched off is not traced, and a saved path that starts at it is not drawn.
 _Avoid_: ray, trace
 
 **Aim**:
@@ -57,7 +57,7 @@ The visible result of following light from a Laser source through Component surf
 
 **Beam tree**:
 The paths one Laser source's light takes. A Beam cube splits a path into transmitted and reflected branches, each carrying its own Path length and share of the source's power.
-Saved Beam paths with the same first Component form a matching tree: one is the trunk and later paths can name a parent branch. A branch may inherit its parent's colour, label and hidden state until it sets its own. The saved tree records intent and appearance; the traced tree follows surfaces.
+Saved Beam paths with the same first Component form a matching tree: one is the trunk and later paths can name a parent branch. A branch may inherit its parent's colour, label and hidden state until it sets its own. The saved tree records intent and appearance; the traced tree follows surfaces. Under Beam drawing v2 a click on traced light selects its branch, the traced route from its Laser to where that light ends; a hide, name or colour set on it is saved as a Beam along that route, and nothing is saved before.
 
 **Direction arrow**:
 A flat arrow drawn on the table under each leg of a drawn Beam, a little after the leg leaves its Component, pointing the way the light goes, as you would draw one with a marker on an optical table. It is a marking on the table, not part of the light, so it is drawn in its laser's marker (the light's colour toned toward the theme's marker ink) rather than in the light's own colour, and keeps one size whatever the Beam's width; a leg that mostly rises or falls, such as a periscope's, has none. Each Beam can turn it off, which also draws that Beam as a glow without its core; the setup file keeps this as `arrows: false`.
@@ -67,7 +67,7 @@ _Avoid_: chevron, cone, beam arrow
 The orientation and relative phase of a Beam's electric field across its direction of travel. A Laser starts with linear polarization; a λ/2 plate turns it, a Polarizer projects it and removes rejected power, and a Faraday rotator turns it in the same lab direction on a return trip. A Mirror carries it through a 3D turn and may add a specified phase difference between S and P. Each traced branch carries its own polarization and fraction of the Laser's power. Branches are not recombined for interference. A small mark on the guides just before and after each Component shows it: a double arrow for linear light, an ellipse or circle with an arrowhead in the field's turning sense for elliptical or circular light, drawn across the beam in the plane the field swings in.
 
 **Beam size**:
-A traced Beam's 1/e² intensity radius, worked out from its Laser source's waist, wavelength and M² by the complex beam parameter, $q = z + i z_R$. Free space adds the distance to $q$; a Lens takes it to $q' = q f/(f - q)$. No other Component changes it, so a Mirror, a window or a Beam cube leaves the size alone, and the beam stays round: a tilted lens has no astigmatism. A Component whose aperture lets through under 99% of the beam's power is flagged as clipping it;.
+A traced Beam's 1/e² intensity radius, worked out from its Laser source's waist, wavelength and M² by the complex beam parameter, $q = z + i z_R$. Free space adds the distance to $q$; a Lens takes it to $q' = q f/(f - q)$. No other Component changes it, so a Mirror, a window or a Beam cube leaves the size alone, and the beam stays round: a tilted lens has no astigmatism. A Component whose aperture lets through under 99% of the beam's power is flagged as clipping it. Beam drawing v2 draws a traced leg as a tube this radius times the Setup's **Beam size** setting (`beamSize`, ×4 by default); that setting changes only the drawing.
 _Avoid_: spot size, beam diameter
 
 **S and P**:

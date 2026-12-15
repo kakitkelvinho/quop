@@ -5874,6 +5874,13 @@ html[data-mode="dark"] .builderStatusBar__checks {
   color: var(--accent-strong);
 }
 
+.builderStatusBar__beamSize {
+  flex: none;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
 .builderStatusBar__message {
   flex: 1;
   color: var(--muted);
@@ -6251,6 +6258,30 @@ html[data-theme="station"] .builderCallout__marker {
 
 html[data-theme="station"] .builderCallout__arrow {
   stroke-width: calc(1.5px * var(--label-size, 1));
+}
+
+/* The target look prototype (?look=target, #463): a label is quiet type beside
+   its part, not a sign. The plate, marker and arrow go, the leader becomes a
+   hairline, and a halo in the backdrop's colour keeps the type legible over light. */
+.builderCanvasHost.is-targetLook .builderCallout__shape > path:not(.builderCallout__leader) {
+  display: none;
+}
+
+html[data-theme] .builderCanvasHost.is-targetLook .builderCallout .builderLabel.is-callout {
+  padding: 0.15em 0.3em;
+  color: var(--foreground);
+  font-weight: 600;
+  text-shadow: 0 0 2px var(--background), 0 0 6px var(--background);
+}
+
+html[data-theme] .builderCanvasHost.is-targetLook .builderCallout:is(.is-selected, .is-hovered) .builderLabel.is-callout {
+  color: var(--accent);
+}
+
+html[data-theme] .builderCanvasHost.is-targetLook .builderCallout__leader {
+  stroke: var(--muted);
+  stroke-opacity: 0.5;
+  stroke-width: calc(1px * var(--label-size, 1));
 }
 
 /* a frame's label sits in the frame's corner, in its colour, rather than lifted above a part */
