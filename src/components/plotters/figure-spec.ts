@@ -62,6 +62,17 @@ export function applySeriesStyles(series: Series[], styles: Record<number, Serie
   });
 }
 
+export function figurePresentation(
+  series: Pick<Series, "label">[],
+  yLabel: string | undefined,
+  legend: LegendMarker | undefined,
+) {
+  return {
+    yLabel: yLabel ?? (series.length === 1 ? series[0].label : ""),
+    legend: series.length > 1 ? legend ?? null : null,
+  };
+}
+
 export type Bounds = {
   xMin: number;
   xMax: number;

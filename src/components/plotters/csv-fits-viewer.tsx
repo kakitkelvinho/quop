@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { tableStatus } from "@/components/plotters/plotter-status";
 import { readCsvTable } from "@/components/plotters/csv-parsing";
 import { timeSeries } from "@/components/plotters/csv-series";
 import { createDemoTimeSeriesCsv, DEMO_TIME_SERIES_LABEL } from "@/components/plotters/demo-csv";
@@ -31,7 +32,7 @@ function CsvCompactPanel() {
         <p className="resultCard comparisonResultCard">
           {error
             ? error
-            : `${parsed.rowCount} rows.${parsed.skippedRowCount > 0 ? ` ${parsed.skippedRowCount} skipped.` : ""}`}
+            : tableStatus(parsed.rowCount, parsed.skippedRowCount)}
         </p>
       </div>
 
@@ -39,7 +40,6 @@ function CsvCompactPanel() {
         <InteractiveScatterChart
           series={parsed.series}
           xLabel={parsed.xLabel}
-          yLabel="channels"
           legend="points"
           title={titleFromFileName(source.label)}
           pointSize={1.5}
