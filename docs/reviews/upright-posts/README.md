@@ -14,7 +14,8 @@ The selection ring follows the Mirror's pedestal.
 The stacked-mirror fixture takes a Beam from 100 mm to 250 mm. The original
 main screenshots are from 4889785. The reviewed screenshots are from c34f1f2:
 they demonstrate the earlier PR's centred-post collision and floating mount.
-The revision is based on main 3fefccd and keeps the same fixture and camera.
+The revised screenshots were captured on main 3fefccd with the same fixture
+and camera. The branch also includes main 4ecfa7e.
 
 | Theme / mode | Original main | Reviewed PR | Revised |
 | --- | --- | --- | --- |
