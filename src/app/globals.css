@@ -4003,6 +4003,21 @@ html[data-mode="dark"] .builderCoach {
   stroke-dasharray: 2 2;
 }
 
+/* white with a dark edge, so a glyph reads on a bright spot and on the black card alike */
+.builderMonitor__polarization,
+.builderMonitor__heading {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.9);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 0.6px rgb(0 0 0 / 0.9));
+}
+
+.builderMonitor__headingDot {
+  fill: rgb(255 255 255 / 0.9);
+}
+
 .builderMonitor__scaleBar {
   stroke: #fff;
   stroke-width: 1.5;
@@ -4846,6 +4861,120 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 .builderLightList__drawnRow small {
   grid-column: 1 / -1;
   padding-left: 0.3rem;
+}
+
+/* Beam drawing v2's Light panel (#463): lasers with their switches, no routes */
+.builderLightList.is-v2 .builderLightList__drawnRow {
+  grid-template-columns: 1fr auto auto;
+}
+
+.builderLightList.is-v2 .builderLightList__drawnRow.is-hidden > button:first-child {
+  opacity: 0.5;
+}
+
+.builderLightList__lasers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.builderLightList__laserRow {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.15rem 0.35rem 0.15rem 0.1rem;
+  border-radius: var(--builder-radius, 4px);
+  font-size: 0.76rem;
+}
+
+.builderLightList__laserRow:hover {
+  background: var(--builder-hover);
+}
+
+.builderLightList__laserName {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.builderLightList__laserValue {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.builderLightList__laserRow.is-off :is(.builderLightList__laserName, .builderLightList__laserValue) {
+  opacity: 0.5;
+}
+
+.builderLightList__hidden {
+  padding: 0 0.3rem;
+  border: 1px solid var(--builder-hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.builderLightList__hidden[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* a small slide switch, as on the laser's housing: lit while on */
+.builderLightList__switch {
+  position: relative;
+  flex: none;
+  width: 1.7rem;
+  height: 0.95rem;
+  padding: 0;
+  border: 1px solid var(--builder-hairline);
+  border-radius: 999px;
+  background: var(--builder-hover);
+  cursor: pointer;
+}
+
+.builderLightList__switch > span {
+  position: absolute;
+  top: 50%;
+  left: 0.1rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--muted);
+  transform: translateY(-50%);
+  transition: left 120ms ease, background 120ms ease;
+}
+
+.builderLightList__switch[aria-checked="true"] {
+  border-color: var(--accent);
+}
+
+.builderLightList__switch[aria-checked="true"] > span {
+  left: calc(100% - 0.75rem);
+  background: var(--accent);
+}
+
+.builderLightList__switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .builderLightList__switch > span {
+    transition: none;
+  }
 }
 
 /* the parts panel holds the left edge while it is open; the boxes step out beside it */

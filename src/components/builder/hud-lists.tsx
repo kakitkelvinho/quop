@@ -1,6 +1,6 @@
 "use client";
 
-// The rail's lists: light routes and monitors, frames, and groups.
+// The rail's lists: light (routes, or under v2 lasers) and monitors, frames, and groups.
 
 import { type CSSProperties, useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
@@ -16,6 +16,7 @@ import { polarizationLabel, polarizationState } from "@/components/builder/polar
 import { type MonitorReading, readMonitor } from "@/components/builder/monitor";
 import { lengthLabel, timeLabel } from "@/components/builder/monitor-view";
 import { rotate } from "@/components/builder/quaternion";
+import { laserBeam } from "@/components/builder/component-geometry";
 import { formatSignificant } from "@/components/calculators/format-quantity";
 import {
   type BuilderComponent, type Beam, componentDisplayName, laserLightColor, beamDisplayName,
@@ -172,6 +173,114 @@ export function LightList({
           <small>{reason}</small>
         </div>;
       })}</div></section> : null}
+    </div>
+  );
+  if (!panel.moves) return <div className="builderIsland builderLightList__panel">{list}</div>;
+  return <section {...panel.frame} className={`builderIsland builderHud__frames builderHud__beamsPanel builderLightList__panel${panel.className}`} aria-labelledby="builderLightTitle" data-guide="beams">
+    <PanelBar title="Light" titleId="builderLightTitle" grip={false} {...panel.bar} />
+    {list}
+    {panel.resize ? <PanelResize {...panel.resize} /> : null}
+  </section>;
+}
+
+/** "780 nm · 5 mW": what sets how a laser's light is drawn */
+function laserSummary(laser: BuilderComponent): string {
+  // a set value reads as typed: 780 nm, not 780.0 nm
+  const plain = (value: number) => String(Number(value.toPrecision(4)));
+  const wavelength = `${plain(laserBeam(laser).wavelengthNm)} nm`;
+  if (laser.powerMw === undefined) return wavelength;
+  const power = laser.powerMw >= 1000 ? `${plain(laser.powerMw / 1000)} W` : `${plain(laser.powerMw)} mW`;
+  return `${wavelength} · ${power}`;
+}
+
+/**
+ * The Light panel under Beam drawing v2 (#463): lasers, each with its switch;
+ * Monitors with their headline readouts; hand-drawn Beams; and the checks.
+ * There is no list of routes: a lit laser draws all of its light, and a
+ * branch is picked on the table. Hovering a laser's row sketches its paths.
+ */
+export function LaserLightList({
+  components, beams, trace, selectedBeamId, besideParts, onToggleLaser, onSelectComponent, onSelectBeam, onHoverLaser,
+  onSetHidden, onDeleteBeam,
+}: {
+  components: BuilderComponent[];
+  beams: Beam[];
+  trace: TraceResult;
+  selectedBeamId: string | null;
+  besideParts: boolean;
+  onToggleLaser: (id: string) => void;
+  onSelectComponent: (id: string) => void;
+  onSelectBeam: (id: string) => void;
+  onHoverLaser: (id: string | null) => void;
+  onSetHidden: (id: string, hidden: boolean) => void;
+  onDeleteBeam: (id: string) => void;
+}) {
+  const panel = usePanel("beams", LIST_PANEL);
+  const routes = traceRoutes(trace, beams);
+  const routed = new Set(routes.flatMap((route) => route.beam ? [route.beam.id] : []));
+  const handDrawn = beams.filter((beam) => !routed.has(beam.id) && !trace.darkBeamIds?.includes(beam.id));
+  const lasers = components.filter((part) => part.type === "laser-source");
+  const monitors = components.filter((part) => part.type === "monitor");
+  const checks = [...new Map([...routes.flatMap((route) => route.checks), ...looseTraceChecks(trace, routes)]
+    .map((check) => [`${check.kind}-${check.componentId}`, check])).values()];
+  const nameOf = (id: string) => {
+    const component = components.find((part) => part.id === id);
+    return component ? componentDisplayName(component) : id;
+  };
+  const hover = (id: string | null) => ({
+    onMouseEnter: () => onHoverLaser(id),
+    onMouseLeave: () => onHoverLaser(null),
+    onFocus: () => onHoverLaser(id),
+    onBlur: () => onHoverLaser(null),
+  });
+  const list = (
+    <div className={`builderHud__beams builderLightList is-v2${besideParts ? " is-besideParts" : ""}`} aria-label="Light" data-guide="beams">
+      {lasers.length ? <section className="builderLightList__lasers" aria-label="Lasers"><h3>Lasers</h3>{lasers.map((laser) => {
+        const on = laser.on !== false;
+        const name = componentDisplayName(laser);
+        const hidden = routes.filter((route) => route.laserId === laser.id && route.beam?.hidden);
+        return <div key={laser.id} className={`builderLightList__laserRow${on ? "" : " is-off"}`} {...hover(laser.id)}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            aria-label={`${name} on`}
+            title={on ? `Switch ${name} off` : `Switch ${name} on`}
+            className="builderLightList__switch"
+            onClick={() => onToggleLaser(laser.id)}
+          ><span /></button>
+          <button type="button" className="builderLightList__laserName" onClick={() => onSelectComponent(laser.id)}>
+            <span className="builderBeamRow__dot" style={{ background: laserLightColor(laser) }} />
+            <span>{name}</span>
+          </button>
+          <span className="builderLightList__laserValue">{laserSummary(laser)}</span>
+          {hidden.length ? <button
+            type="button"
+            className="builderLightList__hidden"
+            title="Select a hidden branch, to show it again"
+            aria-pressed={hidden.some((route) => route.beam!.id === selectedBeamId)}
+            onClick={() => {
+              const at = hidden.findIndex((route) => route.beam!.id === selectedBeamId);
+              onSelectBeam(hidden[(at + 1) % hidden.length].beam!.id);
+            }}
+          >{hidden.length} hidden</button> : null}
+        </div>;
+      })}</section> : null}
+      {monitors.length ? <section className="builderLightList__monitors" aria-label="Monitors"><h3>Monitors</h3>{monitors.map((monitor) => (
+        <button key={monitor.id} type="button" className="builderLightList__monitor" onClick={() => onSelectComponent(monitor.id)}>
+          <span className="builderLightList__monitorName">{componentDisplayName(monitor)}</span>
+          <span className="builderLightList__monitorValue">{monitorHeadline(readMonitor(trace, monitor.position, rotate(monitor.orientation, [1, 0, 0]), nameOf))}</span>
+        </button>
+      ))}</section> : null}
+      {handDrawn.length ? <section className="builderLightList__legacy" aria-label="Drawn"><h3>Drawn</h3><div className="builderLightList__drawn" role="list">{handDrawn.map((beam) => (
+        <div key={beam.id} className={`builderLightList__drawnRow${beam.hidden ? " is-hidden" : ""}`} role="listitem">
+          <button type="button" aria-pressed={selectedBeamId === beam.id} onClick={() => onSelectBeam(beam.id)}><span className="builderBeamRow__dot" style={{ background: beam.color }} />{beamDisplayName(beam)}</button>
+          <IconButton icon={beam.hidden ? "eyeOff" : "eye"} label={`Hide ${beamDisplayName(beam)}`} active={Boolean(beam.hidden)} onClick={() => onSetHidden(beam.id, !beam.hidden)} />
+          <IconButton icon="trash" label={`Delete ${beamDisplayName(beam)}`} onClick={() => onDeleteBeam(beam.id)} />
+        </div>
+      ))}</div></section> : null}
+      {checks.length ? <section className="builderLightList__loose" aria-label="Checks"><h3>Checks</h3>{checks.map((check) => <button type="button" className="builderLightList__check" key={`${check.kind}-${check.componentId}`} onClick={() => onSelectComponent(check.componentId)}>{check.message}</button>)}</section> : null}
+      {lasers.length === 0 && monitors.length === 0 && handDrawn.length === 0 ? <p className="builderInspector__hint">No lasers yet: add one from the parts panel.</p> : null}
     </div>
   );
   if (!panel.moves) return <div className="builderIsland builderLightList__panel">{list}</div>;
