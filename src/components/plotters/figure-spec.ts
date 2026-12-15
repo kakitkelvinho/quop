@@ -27,10 +27,12 @@ export type Series = {
   /** this series' own dots and line; absent, the chart's setting for all */
   showPoints?: boolean;
   showLine?: boolean;
+  /** drawn no more, but its legend entry stays to click it back */
+  hidden?: boolean;
 };
 
-/** What the user changed about one series: its legend label, colour, dots and line. */
-export type SeriesStyle = { label?: string; color?: string; showPoints?: boolean; showLine?: boolean };
+/** What the user changed about one series: its legend label, colour, dots and line, and whether it shows. */
+export type SeriesStyle = { label?: string; color?: string; showPoints?: boolean; showLine?: boolean; hidden?: boolean };
 
 /**
  * The series with the user's label and colour changes laid over them, keyed
@@ -51,6 +53,7 @@ export function applySeriesStyles(series: Series[], styles: Record<number, Serie
       color: style?.color ?? entry.color,
       showPoints: style?.showPoints ?? entry.showPoints,
       showLine: style?.showLine ?? entry.showLine,
+      hidden: style?.hidden ?? entry.hidden,
     };
     const same = (Object.keys(merged) as (keyof typeof merged)[]).every((key) => merged[key] === entry[key]);
 
@@ -103,6 +106,8 @@ export type FigureState = {
   /** null: no legend */
   legend: LegendMarker | null;
   legendFontSize: number;
+  /** absent: the style's own (Chart.js draws a grid, matplotlib none) */
+  gridlines?: boolean;
   xTicks: AxisTicks;
   yTicks: AxisTicks;
   xFormat?: XFormat;
@@ -216,6 +221,8 @@ function targetColors(state: FigureState, target: FigureTarget) {
   return {
     dark,
     classic,
+    /** matplotlib's grid.color, #b0b0b0, on paper; paler on the dark figure */
+    matplotlibGrid: dark ? "rgba(207, 207, 207, 0.28)" : "#b0b0b0",
     /** the matplotlibFrame plugin's colours: the spines, or the Chart.js grid's */
     frame: isMatplotlib ? skin : { text: classic.text, frame: classic.grid },
     text: isMatplotlib ? skin.text : classic.text,
@@ -232,8 +239,10 @@ export function figureData(
   const scale = target.kind === "export" ? target.scale : 1;
 
   return {
-    datasets: series.map(({ label, points, color, showPoints, showLine }, index) => ({
+    datasets: series.map(({ label, points, color, showPoints, showLine, hidden }, index) => ({
       label,
+      // a hidden series keeps its legend entry, struck through, to click back on
+      hidden: hidden ?? false,
       // a second chart, the export, must not share the screen's arrays
       data: target.kind === "export" ? points.map((point) => ({ ...point })) : points,
       borderColor: color ?? palette[index % palette.length],
@@ -268,11 +277,16 @@ function axisOptions(
   const clock = axis === "x" && state.xFormat?.kind === "clock";
   const viewport = state.viewport;
   const matplotlib = state.style === "matplotlib";
+  const gridOn = state.gridlines ?? !matplotlib;
 
   return {
     min: axis === "x" ? viewport.xMin : viewport.yMin,
     max: axis === "x" ? viewport.xMax : viewport.yMax,
-    grid: matplotlib ? { display: false } : { color: colors.classic.grid },
+    grid: !gridOn
+      ? { display: false }
+      : matplotlib
+        ? { display: true, color: colors.matplotlibGrid, lineWidth: 0.8 * scale }
+        : { color: colors.classic.grid },
     border: matplotlib ? { display: false } : {},
     // a clock axis ticks on whole minutes, hours, ...
     ...(clock

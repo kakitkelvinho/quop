@@ -428,6 +428,8 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
   const [selectedRow, setSelectedRow] = useState(() => Math.floor(summary.height / 2));
   const [selectedColumn, setSelectedColumn] = useState(() => Math.floor(summary.width / 2));
   const [titleControlsOpen, setTitleControlsOpen] = useState(false);
+  // blank text an "Add …" button is filling in, drawn so it can be edited
+  const [addingText, setAddingText] = useState<"title" | "x" | "y" | null>(null);
   const [chartTitle, setChartTitle] = useState(() =>
     titleFromFileName(summary.sourceLabel),
   );
@@ -858,26 +860,36 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
   return (
     <div className="fitsImageFrame">
       <div className="fitsImageFigure" ref={figureRef}>
-        {chartTitle ? (
+        {!chartTitle || !xAxisLabel || (!yAxisLabel && !isSurface) ? (
+          <div className="chartAddText">
+            {chartTitle || addingText === "title" ? null : <button type="button" aria-label="Add image title" onClick={() => setAddingText("title")}>Add title</button>}
+            {xAxisLabel || isSurface || addingText === "x" ? null : <button type="button" aria-label="Add image x-axis label" onClick={() => setAddingText("x")}>Add x label</button>}
+            {yAxisLabel || isSurface || addingText === "y" ? null : <button type="button" aria-label="Add image y-axis label" onClick={() => setAddingText("y")}>Add y label</button>}
+          </div>
+        ) : null}
+        {chartTitle || addingText === "title" ? (
           <div
             className="fitsImageFigure__title"
             ref={titleRef}
             style={{ fontSize: `${chartTitleFontSize}px` }}
           >
-            <EditableFigureText label="image title" value={chartTitle} onChange={setChartTitle} />
+            <EditableFigureText label="image title" value={chartTitle} onChange={setChartTitle} autoEdit={addingText === "title"} onDone={() => setAddingText(null)} />
           </div>
         ) : null}
         <div className="fitsImageFigure__body">
           {isSurface ? (
             // the Surface view labels its axes in the scene; this keeps the grid's columns
             <div aria-hidden="true" className="fitsImageFigure__axis fitsImageFigure__axis--y" />
-          ) : yAxisLabel ? (
+          ) : yAxisLabel || addingText === "y" ? (
             <div className="fitsImageFigure__axis fitsImageFigure__axis--y" ref={yAxisRef}>
               <span className="fitsImageFigure__axisLabel fitsImageFigure__axisLabel--y" style={{ fontSize: `${axisLabelFontSize}px` }}>
-                <EditableFigureText label="image y-axis label" value={yAxisLabel} onChange={setYAxisLabel} />
+                <EditableFigureText label="image y-axis label" value={yAxisLabel} onChange={setYAxisLabel} autoEdit={addingText === "y"} onDone={() => setAddingText(null)} />
               </span>
             </div>
-          ) : null}
+          ) : (
+            // a blank y label still holds its grid column, or the image collapses into it
+            <div aria-hidden="true" className="fitsImageFigure__axis fitsImageFigure__axis--y" />
+          )}
           <div className={`fitsImageViewport${isSurface ? "" : " fitsImageViewport--ticked"}`}>
             {isSurface ? (
               <div className="fitsSurfaceHost" ref={surfaceHostRef}>
@@ -985,13 +997,13 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
             </span>
           </div>
         </div>
-        {xAxisLabel && !isSurface ? (
+        {(xAxisLabel || addingText === "x") && !isSurface ? (
           <div
             className="fitsImageFigure__axis fitsImageFigure__axis--x"
             ref={xAxisRef}
             style={{ fontSize: `${axisLabelFontSize}px` }}
           >
-            <EditableFigureText label="image x-axis label" value={xAxisLabel} onChange={setXAxisLabel} />
+            <EditableFigureText label="image x-axis label" value={xAxisLabel} onChange={setXAxisLabel} autoEdit={addingText === "x"} onDone={() => setAddingText(null)} />
           </div>
         ) : null}
       </div>

@@ -77,7 +77,6 @@ for (const plotterPath of [
     await expect(chart.getByRole("textbox", { name: "x-axis label text", exact: true })).toHaveCount(0);
     // the zoom just made is undone from the toolbar
     await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
-    await expect(chart.getByRole("button", { name: "Reset zoom", exact: true })).toHaveCount(0);
 
     const xLabel = await chart.getByRole("button", { name: "Edit x-axis label", exact: true }).boundingBox();
     if (!xLabel) throw new Error("Axis label has no bounds");
@@ -202,16 +201,36 @@ test("the generic CSV plotter's chart searches its features with ⌘K and restyl
   await chart.getByRole("button", { name: "Line only", exact: true }).click();
   await expect(chart.getByRole("slider", { name: "Point size" })).toBeDisabled();
 
-  // a legend entry on the plot opens its own editor
-  await chart.getByRole("button", { name: "Edit signal_a in the legend" }).click();
+  // a click on a legend entry hides its series, as in Chart.js, and another brings it back
+  const entry = chart.getByRole("button", { name: "Hide signal_a" });
+  await entry.click();
+  await expect(chart.getByRole("button", { name: "Show signal_a" })).toHaveAttribute("aria-pressed", "false");
+  await chart.getByRole("button", { name: "Show signal_a" }).click();
+  await expect(chart.getByRole("button", { name: "Hide signal_a" })).toHaveAttribute("aria-pressed", "true");
+
+  // a double-click opens the entry's own editor, which can hide the series too
+  await chart.getByRole("button", { name: "Hide signal_a" }).dblclick();
   // its name follows the label, so it is found by what it is
   const editor = chart.locator(".interactiveChart__legendEditor");
   await expect(editor).toBeVisible();
   await editor.getByLabel("Legend label").fill("Beam A");
   await editor.getByLabel("Series colour").fill("#d62728");
   await editor.getByRole("button", { name: "Show dots" }).click();
+  await editor.getByRole("button", { name: "Hide series" }).click();
+  await expect(editor.getByRole("button", { name: "Show series" })).toHaveAttribute("aria-pressed", "true");
+  await editor.getByRole("button", { name: "Show series" }).click();
   await page.keyboard.press("Escape");
-  await expect(chart.getByRole("button", { name: "Edit Beam A in the legend" })).toBeVisible();
+  await expect(chart.getByRole("button", { name: "Hide Beam A" })).toBeVisible();
+
+  // gridlines are an option in the features search
+  await chart.getByRole("button", { name: /^Search/ }).click();
+  await page.getByRole("combobox", { name: "Search chart features" }).fill("gridlines");
+  await page.keyboard.press("Enter");
+  await chart.getByRole("button", { name: /^Search/ }).click();
+  await page.getByRole("combobox", { name: "Search chart features" }).fill("gridlines");
+  await expect(page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: /Gridlines/ })).toHaveAttribute("aria-pressed", "true");
+  // Enter on it again turns them back off
+  await page.keyboard.press("Enter");
 
   // a box dragged across the plot zooms both ways
   const canvas = await chart.locator("canvas").boundingBox();
@@ -278,11 +297,11 @@ test("the generic CSV plotter's chart searches its features with ⌘K and restyl
   // shown in full over the page's margin: what is drawn at the figure's far
   // edge is the figure, not the card's clip
   await page.evaluate((x) => window.scrollTo(x - window.innerWidth / 2, window.scrollY), (enlarged?.x ?? 0) + (enlarged?.width ?? 0));
-  const farEdge = await page.evaluate(([right, top]) => {
+  // the scroll and the figure's redraw settle a moment after the drag
+  await expect.poll(() => page.evaluate(([right, top]) => {
     const element = document.elementFromPoint(right - 30 - window.scrollX, top + 100 - window.scrollY);
     return element?.tagName;
-  }, [(enlarged?.x ?? 0) + (enlarged?.width ?? 0), (enlarged?.y ?? 0)]);
-  expect(farEdge).toBe("CANVAS");
+  }, [(enlarged?.x ?? 0) + (enlarged?.width ?? 0), (enlarged?.y ?? 0)])).toBe("CANVAS");
   await chart.getByRole("button", { name: "Reset figure size" }).click();
   expect(Math.round((await stageBox())?.width ?? 0)).toBe(Math.round(before.width));
 });

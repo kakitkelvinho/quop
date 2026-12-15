@@ -1253,8 +1253,11 @@ html[data-mode="dark"] .beamProfile {
 .interactiveChart__inlineText { position: absolute; z-index: 3; }
 .interactiveChart__inlineText input { display: block; min-width: 4rem; padding: 0 5px; border: 1px solid var(--accent); border-radius: 3px; background: var(--interactive-chart-stage-bg); color: inherit; text-align: center; }
 
-.interactiveChart__addTitle { position: absolute; right: 12px; top: 8px; padding: 3px 7px; border: 1px solid var(--interactive-chart-border); border-radius: 4px; background: var(--interactive-chart-stage-bg); color: inherit; opacity: 0; cursor: pointer; }
-.interactiveChart__stage:hover .interactiveChart__addTitle, .interactiveChart__addTitle:focus-visible { opacity: 1; }
+/* "Add title", "Add x label", "Add y label": blank text has nothing to click, so these stand in, shown on hover or focus */
+.chartAddText { position: absolute; right: 12px; top: 8px; z-index: 2; display: flex; gap: 6px; }
+.chartAddText button { padding: 3px 7px; border: 1px solid var(--interactive-chart-border, var(--border)); border-radius: 4px; background: var(--interactive-chart-stage-bg, var(--background)); color: inherit; font: inherit; font-size: 0.8rem; opacity: 0; cursor: pointer; }
+:is(.interactiveChart__stage, .fitsImageFigure):hover .chartAddText button, .chartAddText button:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .chartAddText button { opacity: 1; } }
 
 .interactiveChart__selection {
   position: absolute;
@@ -1288,9 +1291,12 @@ html[data-mode="dark"] .beamProfile {
   font: 13px var(--font-sans);
 }
 
-.interactiveChart__scaleEditor--x { right: 12px; bottom: 48px; }
-.interactiveChart__scaleEditor--y { left: 12px; top: 40px; }
+/* it opens clear of the tick numbers' frame, whose corner grip sizes their text */
+.interactiveChart__scaleEditor--x { right: 12px; bottom: 96px; }
+.interactiveChart__scaleEditor--y { left: 88px; top: 40px; }
 .interactiveChart__scaleHeading, .interactiveChart__scaleField { display: flex; align-items: center; gap: 8px; }
+.interactiveChart__scaleHeading { cursor: move; touch-action: none; user-select: none; }
+.interactiveChart__scaleHeading button { cursor: pointer; }
 .interactiveChart__scaleHeading { justify-content: space-between; margin-bottom: 12px; }
 .interactiveChart__scaleHeading button { padding: 0 6px; border: 0; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
 .interactiveChart__scalePresets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 12px; }

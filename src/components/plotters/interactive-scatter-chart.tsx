@@ -27,6 +27,7 @@ import {
   DotsAndLineIcon,
   DotsOnlyIcon,
   FitFigureIcon,
+  GridIcon,
   FontIcon,
   JoinDotsIcon,
   LegendIcon,
@@ -105,6 +106,12 @@ const PLOT_MODES: { mode: PlotMode; label: string; icon: ReactNode }[] = [
 
 /** The least a drag of the figure's corner leaves it, in CSS pixels; there is no most. */
 const MIN_FIGURE = { width: 280, height: 220 };
+/** Where a blank label's editor opens: under the x ticks, beside the y ticks. */
+const BLANK_LABEL_BOUNDS = {
+  x: { left: "30%", top: "calc(100% - 34px)", width: "40%", height: "28px" },
+  y: { left: "2px", top: "30%", width: "28px", height: "40%" },
+};
+
 const FIGURE_NUDGE_PX = 20;
 
 type FigureSize = { width: number; height: number };
@@ -459,8 +466,9 @@ function InteractiveScatterChartInner({
   const [chartTitleFontSize, setChartTitleFontSize] = useState(18);
   const [axisControlsOpen, setAxisControlsOpen] = useState(false);
   function editAxisLabel(axis: "x" | "y") {
-    const bounds = axisLabelAreas[axis];
-    if (bounds) setInlineEditing({ kind: axis, original: axis === "x" ? xAxisLabel : yAxisLabel, bounds });
+    // a blank label has no drawn bounds yet; once typing draws it, its own bounds take over
+    const bounds = axisLabelAreas[axis] ?? BLANK_LABEL_BOUNDS[axis];
+    setInlineEditing({ kind: axis, original: axis === "x" ? xAxisLabel : yAxisLabel, bounds });
   }
   function editTitle() {
     setInlineEditing({ kind: "title", original: chartTitle, bounds: titleArea ?? { left: "25%", top: "4px", width: "50%", height: "28px" } });
@@ -483,6 +491,8 @@ function InteractiveScatterChartInner({
     },
   }), []);
   const [legendFontSize, setLegendFontSize] = useState(12);
+  // null: the chart style's own grid
+  const [gridlines, setGridlines] = useState<boolean | null>(null);
   const [tickControlsOpen, setTickControlsOpen] = useState(false);
   const [xTickExponent, setXTickExponent] = useState(0);
   const [yTickExponent, setYTickExponent] = useState(0);
@@ -948,6 +958,7 @@ function InteractiveScatterChartInner({
     axisLabelFontSize,
     legend: legend ?? null,
     legendFontSize,
+    ...(gridlines === null ? {} : { gridlines }),
     xTicks: { multiplier: xTickMultiplier, decimalPlaces: xTickDecimalPlaces, fontSize: xTickFontSize },
     yTicks: { multiplier: yTickMultiplier, decimalPlaces: yTickDecimalPlaces, fontSize: yTickFontSize },
     xFormat,
@@ -975,6 +986,7 @@ function InteractiveScatterChartInner({
     { label: "Font", description: "Choose the chart font family", icon: <FontIcon />, active: fontControlsOpen, run: () => setFontControlsOpen((current) => !current) },
     { label: "Figure size", description: "Drag the corner, or use the arrow keys on it", icon: <ScrollIcon />, run: () => resizeHandleRef.current?.focus() },
     { label: "Reset figure size", description: "Back to the size the page gives it", icon: <FitFigureIcon />, disabled: !figureSize, run: () => setFigureSize(null) },
+    { label: "Gridlines", description: "Draw or hide lines across the plot at each tick", icon: <GridIcon />, active: gridlines ?? !isMatplotlib, run: () => setGridlines((current) => !(current ?? !isMatplotlib)) },
     { label: "Ticks", description: "Set decimal places and tick font sizes", icon: <TickAxesIcon />, active: tickControlsOpen, run: () => setTickControlsOpen((current) => !current) },
     { label: isMatplotlib ? "Switch all charts to the Chart.js style" : "Switch all charts to the matplotlib style", description: "Change the shared chart style", icon: <StyleIcon />, run: () => setChartStyle(isMatplotlib ? "chartjs" : "matplotlib") },
     { label: colorMode === "dark" ? "Switch this chart to bright mode" : "Switch this chart to dark mode", description: "Change this chart's lighting", icon: <ThemeIcon />, run: () => setColorMode((current) => current === "dark" ? "light" : "dark") },
@@ -1004,7 +1016,16 @@ function InteractiveScatterChartInner({
           plugins={[matplotlibFrame, axisLabelTargets, legendTargets]}
           ref={chartRef}
         />
-        <button type="button" aria-label={chartTitle ? "Edit chart title" : "Add chart title"} className={chartTitle ? "interactiveChart__axisLabelTarget" : "interactiveChart__addTitle"} style={chartTitle ? titleArea ?? undefined : undefined} onPointerDown={(event) => event.stopPropagation()} onClick={editTitle}>{chartTitle ? null : "Add title"}</button>
+        {chartTitle ? (
+          <button type="button" aria-label="Edit chart title" className="interactiveChart__axisLabelTarget" style={titleArea ?? undefined} onPointerDown={(event) => event.stopPropagation()} onClick={editTitle} />
+        ) : null}
+        {!chartTitle || !xAxisLabel || !yAxisLabel ? (
+          <div className="chartAddText" onPointerDown={(event) => event.stopPropagation()}>
+            {chartTitle ? null : <button type="button" aria-label="Add chart title" onClick={editTitle}>Add title</button>}
+            {xAxisLabel ? null : <button type="button" aria-label="Add x-axis label" onClick={() => editAxisLabel("x")}>Add x label</button>}
+            {yAxisLabel ? null : <button type="button" aria-label="Add y-axis label" onClick={() => editAxisLabel("y")}>Add y label</button>}
+          </div>
+        ) : null}
         {(["x", "y"] as const).map((axis) => tickAreas[axis] && !(axis === "x" && xFormat?.kind === "clock") ? (
           <button
             key={`ticks-${axis}`}
@@ -1051,11 +1072,14 @@ function InteractiveScatterChartInner({
             key={`legend-${index}`}
             type="button"
             className="interactiveChart__legendTarget"
-            aria-label={`Edit ${styledSeries[index].label} in the legend`}
-            title="Click to rename, recolour, or hide its dots or line"
+            aria-label={`${styledSeries[index].hidden ? "Show" : "Hide"} ${styledSeries[index].label}`}
+            aria-pressed={!styledSeries[index].hidden}
+            title="Click to hide or show this series · double-click to rename or recolour it"
             style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
             onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => setEditingSeries(index)}
+            // a click is Chart.js's own: hide or show. Editing takes a double-click, or the Legend entry in Search.
+            onClick={() => setSeriesStyle(index, { hidden: !styledSeries[index].hidden })}
+            onDoubleClick={() => setEditingSeries(index)}
           />
         ) : null)}
         {editingSeries !== null && legendBoxes[editingSeries] && series[editingSeries] ? (
@@ -1078,6 +1102,8 @@ function InteractiveScatterChartInner({
                 onColor={(color) => setSeriesStyle(editingSeries, { color })}
                 onShowPoints={(on) => setSeriesStyle(editingSeries, { showPoints: on })}
                 onShowLine={(on) => setSeriesStyle(editingSeries, { showLine: on })}
+                hidden={styledSeries[editingSeries]?.hidden ?? false}
+                onHidden={(hidden) => setSeriesStyle(editingSeries, { hidden })}
                 onFontSize={setLegendFontSize}
                 onReset={() => resetSeriesStyle(editingSeries)}
                 onClose={() => setEditingSeries(null)}

@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 
-import { DotsOnlyIcon, LineOnlyIcon } from "@/components/plotters/chart-icons";
+import { DotsOnlyIcon, HideSeriesIcon, LineOnlyIcon } from "@/components/plotters/chart-icons";
 import { SignIcon } from "@/components/sign-icon";
 
 /**
  * The popover a click on a legend entry opens, right under that entry: the
- * series' label, its colour, whether its dots and its line are drawn, and
+ * series' label, its colour, whether its dots and its line are drawn, whether it shows at all, and
  * the size of the legend's text. Esc or a click outside closes it.
  */
 export function LegendEditor({
@@ -16,12 +16,14 @@ export function LegendEditor({
   color,
   showPoints,
   showLine,
+  hidden,
   fontSize,
   changed,
   onLabel,
   onColor,
   onShowPoints,
   onShowLine,
+  onHidden,
   onFontSize,
   onReset,
   onClose,
@@ -32,12 +34,14 @@ export function LegendEditor({
   color: string;
   showPoints: boolean;
   showLine: boolean;
+  hidden: boolean;
   fontSize: number;
   changed: boolean;
   onLabel: (label: string) => void;
   onColor: (color: string) => void;
   onShowPoints: (on: boolean) => void;
   onShowLine: (on: boolean) => void;
+  onHidden: (hidden: boolean) => void;
   onFontSize: (size: number) => void;
   onReset: () => void;
   onClose: () => void;
@@ -115,6 +119,16 @@ export function LegendEditor({
           type="button"
         >
           <SignIcon><LineOnlyIcon /></SignIcon>
+        </button>
+        <button
+          aria-label={hidden ? "Show series" : "Hide series"}
+          aria-pressed={hidden}
+          className={`interactiveChart__iconButton${hidden ? " is-active" : ""}`}
+          onClick={() => onHidden(!hidden)}
+          title={hidden ? "Series hidden" : "Hide the whole series"}
+          type="button"
+        >
+          <SignIcon><HideSeriesIcon /></SignIcon>
         </button>
         <input
           aria-label="Legend text size"

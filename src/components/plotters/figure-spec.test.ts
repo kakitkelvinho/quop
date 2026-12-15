@@ -340,3 +340,29 @@ test("applySeriesStyles carries a series' dots and line toggles", () => {
   assert.equal(styled[0].showLine, false);
   assert.equal(styled[0].showPoints, undefined);
 });
+
+test("a hidden series stays in the data, flagged, so its legend entry can bring it back", () => {
+  const series = [
+    { label: "a", points: [{ x: 0, y: 1 }] },
+    { label: "b", points: [{ x: 0, y: 2 }] },
+  ];
+  const styled = applySeriesStyles(series, { 1: { hidden: true } });
+  const { datasets } = figureData(styled, { style: "matplotlib", pointSize: 2, joinedPoints: true, showPoints: true }, { kind: "screen" });
+  assert.deepEqual(datasets.map((dataset) => dataset.hidden), [false, true]);
+  assert.equal(datasets.length, 2);
+});
+
+test("gridlines follow the style unless asked: Chart.js draws them, matplotlib does not, and either can be set", () => {
+  const base = {
+    style: "matplotlib", fontFamily: "serif", pointSize: 2, showPoints: true, joinedPoints: true, title: "", titleFontSize: 16,
+    xLabel: "", yLabel: "", axisLabelFontSize: 14, legend: null, legendFontSize: 12,
+    xTicks: { multiplier: 1, decimalPlaces: null, fontSize: 12 }, yTicks: { multiplier: 1, decimalPlaces: null, fontSize: 12 },
+    viewport: { xMin: 0, xMax: 1, yMin: 0, yMax: 1 }, animate: false,
+  } as unknown as Parameters<typeof figureOptions>[0];
+  const grid = (state: Parameters<typeof figureOptions>[0]) =>
+    (figureOptions(state, { kind: "screen", theme: "light" }).scales as { x: { grid: { display?: boolean } } }).x.grid.display !== false;
+  assert.equal(grid(base), false);
+  assert.equal(grid({ ...base, gridlines: true }), true);
+  assert.equal(grid({ ...base, style: "chartjs" }), true);
+  assert.equal(grid({ ...base, style: "chartjs", gridlines: false }), false);
+});
