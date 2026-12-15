@@ -113,20 +113,6 @@ const ICONS = {
       <path d="M6.5 17.5h11M4.5 20.5h15" />
     </>
   ),
-  // a chevron on a line of light, as on the table
-  direction: (
-    <>
-      <path d="M3 12h18" />
-      <path d="m9 7 5 5-5 5" />
-    </>
-  ),
-  // the field's double arrow across a line of light seen side on
-  polarization: (
-    <>
-      <path d="M3 12h18" opacity="0.45" />
-      <path d="M12 4v16M9 7l3-3 3 3M9 17l3 3 3-3" />
-    </>
-  ),
   theme: (
     <>
       <circle cx="12" cy="12" r="8" />

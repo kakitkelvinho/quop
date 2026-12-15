@@ -36,7 +36,7 @@ import { BriefPanel, ImportChoiceDialog, ShareChoiceDialog } from "@/components/
 import { JsonPanel } from "@/components/builder/json-panel";
 import { SearchField } from "@/components/builder/search-field";
 import { ShowMenu } from "@/components/builder/show-menu";
-import { FrameList, GroupList, LightList } from "@/components/builder/hud-lists";
+import { FrameList, GroupList, LaserLightList, LightList } from "@/components/builder/hud-lists";
 
 const WHATS_NEW_KEY = "quop:builder:whats-new:1.3.0";
 
@@ -417,8 +417,6 @@ export default function BuilderHud(props: BuilderHudProps) {
           labels: props.showLabels,
           posts: props.showPosts,
           monitors: props.showMonitors,
-          directions: props.showDirections,
-          polarization: props.showPolarization,
           distances: props.showDistances,
           shadows: props.lighting.shadows,
           "light-graphics": props.quality === "light",
@@ -442,8 +440,6 @@ export default function BuilderHud(props: BuilderHudProps) {
           case "labels": return props.onToggleLabels();
           case "posts": return props.onTogglePosts();
           case "monitors": return props.onToggleMonitors();
-          case "directions": return props.onToggleDirections();
-          case "polarization": return props.onTogglePolarization();
           case "distances": return props.onToggleDistances();
           case "shadows": return props.onLightingChange({ shadows: !props.lighting.shadows });
           case "light-graphics": return props.onToggleQuality();
@@ -605,10 +601,6 @@ export default function BuilderHud(props: BuilderHudProps) {
             posts={props.showPosts}
             monitors={props.showMonitors}
             onToggleMonitors={props.onToggleMonitors}
-            directions={props.showDirections}
-            onToggleDirections={props.onToggleDirections}
-            polarization={props.showPolarization}
-            onTogglePolarization={props.onTogglePolarization}
             grid={props.showGrid}
             labels={props.showLabels}
             distances={props.showDistances}
@@ -680,7 +672,21 @@ export default function BuilderHud(props: BuilderHudProps) {
         {/* the lists stack up from the rail, like windows over a taskbar */}
         {anyList ? (
           <div className={`builderHud__lists${besideParts ? " is-besideParts" : ""}`}>
-            {listOn("beams", beams.length + 1) ? (
+            {listOn("beams", beams.length + 1) && props.beamsV2 ? (
+              <LaserLightList
+                components={components}
+                beams={beams}
+                trace={props.trace}
+                selectedBeamId={selectedBeam?.id ?? null}
+                besideParts={besideParts}
+                onToggleLaser={props.onToggleLaser}
+                onSelectComponent={props.onSelectComponent}
+                onSelectBeam={props.onSelectBeam}
+                onHoverLaser={props.onHoverLaser}
+                onSetHidden={props.onSetBeamHidden}
+                onDeleteBeam={props.onDeleteBeam}
+              />
+            ) : listOn("beams", beams.length + 1) ? (
               <LightList
                 components={components}
                 beams={beams}

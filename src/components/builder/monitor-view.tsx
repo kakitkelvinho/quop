@@ -29,6 +29,78 @@ function rgb(hex: string): [number, number, number] {
   return Number.isFinite(value) ? [(value >> 16) & 255, (value >> 8) & 255, value & 255] : [255, 255, 255];
 }
 
+/** a spot's polarization glyph never shrinks below this, so a tight focus still shows its field */
+const GLYPH_MIN_PX = 11;
+const GLYPH_MAX_PX = 34;
+const HEADING_PX = 4;
+
+/**
+ * At a spot's centre: ⊙ or ⊗ for which way it crosses the card, and the
+ * ellipse its field traces, as seen from the image's side, with an arrowhead
+ * for the turning sense (a double arrow for linear light).
+ */
+function SpotGlyph({ spot, cx, cy, radiusPx }: { spot: MonitorSpot; cx: number; cy: number; radiusPx: number }) {
+  const field = spot.polarizationOnCard;
+  const size = radiusPx;
+  // SVG y runs down
+  const at = (x: number, y: number) => `${(cx + size * x).toFixed(2)} ${(cy - size * y).toFixed(2)}`;
+  let polarization: string | null = null;
+  if (field) {
+    const [[Mx, My], [mx, my]] = [field.major, field.minor];
+    const head = 0.32;
+    if (Math.hypot(mx, my) < 1e-6) {
+      const side = [-My, Mx];
+      const tip = (end: 1 | -1) => `M${at(end * Mx, end * My)}L${at(end * Mx * (1 - head) + side[0] * head * 0.6, end * My * (1 - head) + side[1] * head * 0.6)}M${at(end * Mx, end * My)}L${at(end * Mx * (1 - head) - side[0] * head * 0.6, end * My * (1 - head) - side[1] * head * 0.6)}`;
+      polarization = `M${at(-Mx, -My)}L${at(Mx, My)}${tip(1)}${tip(-1)}`;
+    } else {
+      const steps = 40;
+      const on = (t: number) => at(Mx * Math.cos(t) + mx * Math.sin(t), My * Math.cos(t) + my * Math.sin(t));
+      polarization = Array.from({ length: steps + 1 }, (_, step) => `${step ? "L" : "M"}${on((2 * Math.PI * step) / steps)}`).join("");
+      // at t = 0 the field is at the major axis's end, moving along minor
+      const along = Math.hypot(mx, my);
+      const [ux, uy] = [mx / along, my / along];
+      const [bx, by] = [Mx - ux * head, My - uy * head];
+      polarization += `M${at(Mx, My)}L${at(bx + Mx * head * 0.5, by + My * head * 0.5)}M${at(Mx, My)}L${at(bx - Mx * head * 0.5, by - My * head * 0.5)}`;
+    }
+  }
+  const r = HEADING_PX;
+  const d = r * Math.SQRT1_2;
+  return (
+    <g className="builderMonitor__glyph">
+      {polarization ? <path d={polarization} className="builderMonitor__polarization" /> : null}
+      <circle cx={cx} cy={cy} r={r} className="builderMonitor__heading" />
+      {spot.towardViewer
+        ? <circle cx={cx} cy={cy} r={1.1} className="builderMonitor__headingDot" />
+        : <path d={`M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx - d} ${cy + d}L${cx + d} ${cy - d}`} className="builderMonitor__heading" />}
+    </g>
+  );
+}
+
+/**
+ * Where each spot's glyph goes: on its spot, except that spots landing on
+ * one another (light that came back the way it went) have their glyphs set
+ * side by side across the image, so ⊙ and ⊗ never sit on top of each other.
+ */
+function glyphPlaces(spots: MonitorSpot[], px: (mm: number) => number, radiusPxOf: (spot: MonitorSpot) => number): { cx: number; cy: number; radiusPx: number }[] {
+  const places = spots.map((spot) => {
+    const radiusPx = Math.min(GLYPH_MAX_PX, Math.max(GLYPH_MIN_PX, radiusPxOf(spot)));
+    return { cx: px(spot.offsetMm[0]), cy: px(-spot.offsetMm[1]), radiusPx };
+  });
+  const placed = new Set<number>();
+  places.forEach((place, index) => {
+    if (placed.has(index)) return;
+    const group = places.flatMap((other, at) => !placed.has(at) && Math.hypot(other.cx - place.cx, other.cy - place.cy) < GLYPH_MIN_PX ? [at] : []);
+    group.forEach((at) => placed.add(at));
+    if (group.length < 2) return;
+    const radiusPx = Math.min(...group.map((at) => places[at].radiusPx), (IMAGE_PX - 8) / (2 * group.length) - 2);
+    const pitch = 2 * radiusPx + 4;
+    group.forEach((at, k) => {
+      places[at] = { cx: place.cx + (k - (group.length - 1) / 2) * pitch, cy: place.cy, radiusPx };
+    });
+  });
+  return places;
+}
+
 /** The card as a beam profiler shows it: each spot in its laser's colour, intensities added. */
 function CardImage({ spots, halfMm, colorOf }: { spots: MonitorSpot[]; halfMm: number; colorOf: (spot: MonitorSpot) => string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -70,6 +142,9 @@ function CardImage({ spots, halfMm, colorOf }: { spots: MonitorSpot[]; halfMm: n
         {spots.map((spot, index) => spot.gaussian ? (
           <circle key={index} cx={px(spot.offsetMm[0])} cy={px(-spot.offsetMm[1])} r={(spot.gaussian.radiusMm / (2 * halfMm)) * IMAGE_PX} className="builderMonitor__waistRing" />
         ) : null)}
+        {glyphPlaces(spots, px, (spot) => spot.gaussian ? (spot.gaussian.radiusMm / (2 * halfMm)) * IMAGE_PX : GLYPH_MIN_PX).map((place, index) => (
+          <SpotGlyph key={`glyph-${index}`} spot={spots[index]} {...place} />
+        ))}
         <path d={`M8 ${IMAGE_PX - 8}h${(bar / (2 * halfMm)) * IMAGE_PX}`} className="builderMonitor__scaleBar" />
         <text x={8} y={IMAGE_PX - 12} className="builderMonitor__scaleText">{lengthLabel(bar)}</text>
       </svg>
@@ -183,6 +258,7 @@ function SpotStats({ spot }: { spot: MonitorSpot }) {
   const rows: [string, string][] = [
     ["Power", `${formatSignificant(spot.power * 100, 3)}% of the laser`],
     ["Path length", `${formatSignificant(spot.pathLengthMm, 4)} mm · ${timeLabel(spot.timePs)}`],
+    ["Heading", spot.towardViewer ? "⊙ toward you, as the card is drawn" : "⊗ away from you, as the card is drawn"],
     ["Centre", Math.hypot(...spot.offsetMm) < 0.001 ? "on the card's centre" : `${lengthLabel(spot.offsetMm[0])} across, ${lengthLabel(spot.offsetMm[1])} up`],
     ...(spot.field ? [["Polarization", polarizationLabel(spot.field, spot.direction)] as [string, string]] : []),
     ...(g ? [
@@ -252,7 +328,7 @@ export function MonitorView({
             spot.name ? (
               <details key={index} className="builderMonitor__spot">
                 <summary>
-                  {spot.name} · {formatSignificant(spot.power * 100, 3)}%
+                  {spot.towardViewer ? "⊙" : "⊗"} {spot.name} · {formatSignificant(spot.power * 100, 3)}%
                   {spot.gaussian ? ` · r ${lengthLabel(spot.gaussian.radiusMm)}` : ""}
                   {spot.deltaPathMm ? ` · Δ ${formatSignificant(spot.deltaPathMm, 4)} mm` : ""}
                 </summary>

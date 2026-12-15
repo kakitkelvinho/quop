@@ -9,6 +9,7 @@
 import { propagate, radiusMm, waistRadiusMm, type GaussianBeam } from "./gaussian-beam.ts";
 import { add, cross, dot, length, normalize, scale, type Vec3 } from "./quaternion.ts";
 import type { Field } from "./polarization.ts";
+import { polarizationEllipse } from "./polarization-marks.ts";
 import type { TraceResult, TraceSegment } from "./trace-scene.ts";
 
 /** A 1″ card: light whose centre lands within this of the card's centre falls on it. */
@@ -40,6 +41,14 @@ export type MonitorSpot = {
   field?: Field;
   /** which way the light travels through the card */
   direction: Vec3;
+  /**
+   * The card image is drawn facing the light the Monitor settled on, as a
+   * profiler sees it: that light comes toward the viewer (⊙) and light
+   * running the other way goes away (⊗).
+   */
+  towardViewer: boolean;
+  /** the field's ellipse on the card, in the image's x across and y up; minor is zero for linear light */
+  polarizationOnCard?: { major: [x: number, y: number]; minor: [x: number, y: number] };
   pathLengthMm: number;
   timePs: number;
   /** set when the trace carries a Gaussian beam on this leg */
@@ -181,6 +190,13 @@ function nameSpots(spots: MonitorSpot[], nameOf: (id: string) => string): void {
   }
 }
 
+function onCard(field: Field, across: Vec3, up: Vec3): MonitorSpot["polarizationOnCard"] {
+  const ellipse = polarizationEllipse(field);
+  if (!ellipse) return undefined;
+  const flat = (v: Vec3): [number, number] => [dot(v, across), dot(v, up)];
+  return { major: flat(ellipse.major), minor: flat(ellipse.minor) };
+}
+
 /**
  * Every traced leg that lands on a Monitor's card, centred at `centre` and
  * facing `normal`, as spots, with names, Δ and overlap within each laser.
@@ -212,6 +228,8 @@ export function readMonitor(
         power: segment.power,
         field: segment.field,
         direction: segmentDirection(segment)!,
+        towardViewer: dot(segmentDirection(segment)!, n) > 0,
+        polarizationOnCard: segment.field && onCard(segment.field, across, up),
         pathLengthMm,
         timePs: pathLengthMm / SPEED_OF_LIGHT_MM_PER_PS,
         gaussian: segment.gaussian && readGaussian(propagate(segment.gaussian, distanceMm)),

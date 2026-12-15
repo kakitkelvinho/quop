@@ -79,6 +79,7 @@ export default function BuilderScene() {
   const [selection, setSelection] = useState<string[]>([]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [hoveredRouteId, setHoveredRouteId] = useState<string | null>(null);
+  const [hoveredLaserRowId, setHoveredLaserRowId] = useState<string | null>(null);
   // the Groups box: the row under the pointer, outlined on the table, and the one being renamed
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
@@ -106,9 +107,6 @@ export default function BuilderScene() {
   const [showGrid, setShowGrid] = useState(false);
   const [showPosts, setShowPosts] = useState(true);
   const [showMonitors, setShowMonitors] = useState(true);
-  // the target look keeps direction arrows and polarization marks to the selected light unless Show asks for them everywhere
-  const [showDirections, setShowDirections] = useState(!targetLook);
-  const [showPolarization, setShowPolarization] = useState(!targetLook);
   const [lighting, setLighting] = useState<Lighting>(DEFAULT_LIGHTING);
   const [quality, setQuality] = useState<GraphicsQuality>("full");
   // whether a slow view may still step down to Light by itself: once a session,
@@ -198,7 +196,8 @@ export default function BuilderScene() {
   // under v2 a hovered laser sketches all its paths, as they would run were it on; the Light panel's hovered route sketches too
   const sketchRoutes = useMemo(() => {
     if (!beamsV2) return [];
-    const laser = hoveredId ? componentById(scene.components, hoveredId) : null;
+    const pointedId = hoveredLaserRowId ?? hoveredId;
+    const laser = pointedId ? componentById(scene.components, pointedId) : null;
     if (laser?.type === "laser-source") {
       const lit = laser.on === false
         ? traceScene({ ...scene, components: scene.components.map((part) => part.id === laser.id ? { ...part, on: undefined } : part) })
@@ -207,7 +206,7 @@ export default function BuilderScene() {
     }
     if (!hoveredRouteId) return [];
     return traceRoutes(trace, shownBeams).filter((route) => hoveredRouteId === "*" ? !route.beam : route.id === hoveredRouteId);
-  }, [beamsV2, hoveredId, hoveredRouteId, scene, trace, shownBeams]);
+  }, [beamsV2, hoveredId, hoveredLaserRowId, hoveredRouteId, scene, trace, shownBeams]);
   const selectedBeam = useMemo(
     () => shownBeams.find((beam) => beam.id === selectedBeamId) ?? null,
     [shownBeams, selectedBeamId],
@@ -1665,7 +1664,7 @@ export default function BuilderScene() {
           frameDraft={
             drawingView && { ...drawingView, color: FRAME_COLORS[scene.frames.length % FRAME_COLORS.length] }
           }
-          hoveredId={hoveredId}
+          hoveredId={hoveredId ?? hoveredLaserRowId}
           // the part a connection leaves from carries the "1" badge until the second click
           beamDraft={connectDraft?.from ? [connectDraft.from] : beamDraft}
           showLabels={showLabels}
@@ -1673,8 +1672,6 @@ export default function BuilderScene() {
           showGrid={showGrid}
           showPosts={showPosts}
           showMonitors={showMonitors}
-          showDirections={showDirections}
-          showPolarization={showPolarization}
           sketchRoutes={sketchRoutes}
           beamsV2={beamsV2}
           targetLook={targetLook}
@@ -1746,8 +1743,6 @@ export default function BuilderScene() {
         showGrid={showGrid}
         showPosts={showPosts}
         showMonitors={showMonitors}
-        showDirections={showDirections}
-        showPolarization={showPolarization}
         lighting={lighting}
         labelScale={scene.labelScale ?? 1}
         view={view}
@@ -1830,6 +1825,8 @@ export default function BuilderScene() {
         onPinRoute={handlePinRoute}
         onUnpinRoute={handleUnpinRoute}
         onHoverRoute={setHoveredRouteId}
+        onHoverLaser={setHoveredLaserRowId}
+        onToggleLaser={handleToggleLaser}
         onToggleAddStops={() => {
           if (editMode.kind === "add-stops") endMode();
           else if (selectedBeam) enterMode({ kind: "add-stops", beamId: selectedBeam.id });
@@ -1874,8 +1871,6 @@ export default function BuilderScene() {
         onToggleGrid={() => setShowGrid((current) => !current)}
         onTogglePosts={() => setShowPosts((current) => !current)}
         onToggleMonitors={() => setShowMonitors((current) => !current)}
-        onToggleDirections={() => setShowDirections((current) => !current)}
-        onTogglePolarization={() => setShowPolarization((current) => !current)}
         onLightingChange={(patch) => setLighting((current) => ({ ...current, ...patch }))}
         onLabelScaleChange={(scale) => api.setLabelScale(scale, false)}
         beamsV2={beamsV2}
