@@ -1,0 +1,369 @@
+"use client";
+
+// Beams on the table: drawn paths with their halo, hit targets, trace guides and polarization marks.
+
+import { Line } from "@react-three/drei";
+import type { ThreeEvent } from "@react-three/fiber";
+import { useMemo, useEffect, memo, useRef } from "react";
+import { Color, Vector3, ShaderMaterial, Quaternion } from "three";
+import { beamPoints } from "@/components/builder/beam-measurement";
+import { beamsHit } from "@/components/builder/beam-pick";
+import { useLabelObstaclePath } from "@/components/builder/tabletop-labels";
+import type { TraceResult } from "@/components/builder/trace-scene";
+import { traceGuideGeometry } from "@/components/builder/trace-guide";
+import { polarizationMarkGeometry } from "@/components/builder/polarization-marks";
+import { beamForTracePath } from "@/components/builder/beam-branches";
+import {
+  type Beam, type BuilderComponent, laserLightColor, LASER_LIGHT_COLORS, BEAM_WIDTH_MM,
+} from "@/components/builder/types";
+import { CLICK_SLOP_PX } from "@/components/builder/canvas-table";
+
+export function TraceGuides({ trace, beams, components, blueprintInk }: { trace: TraceResult; beams: Beam[]; components: BuilderComponent[]; blueprintInk?: string }) {
+  const guide = useMemo(() => {
+    const data = traceGuideGeometry(trace, beams);
+    const laserColors = new Map(components.filter((component) => component.type === "laser-source").map((component) => [component.id, new Color(laserLightColor(component))]));
+    const points: [number, number, number][] = [];
+    const colors: [number, number, number, number][] = [];
+    for (let at = 0; at < data.opacity.length; at++) {
+      const color = laserColors.get(data.laserIds[at]) ?? new Color(LASER_LIGHT_COLORS[0]);
+      points.push([data.positions[at * 3], data.positions[at * 3 + 1], data.positions[at * 3 + 2]]);
+      colors.push([color.r, color.g, color.b, data.opacity[at]]);
+    }
+    return { points, colors };
+  }, [trace, beams, components]);
+  if (guide.points.length === 0) return null;
+  if (blueprintInk) return <Line segments points={guide.points} color={blueprintInk} lineWidth={1} dashed dashSize={6} gapSize={4} depthTest depthWrite={false} />;
+  return <Line segments points={guide.points} vertexColors={guide.colors} lineWidth={2.5} depthTest depthWrite={false} />;
+}
+
+/**
+ * The polarization marks on the guides, in the laser's colour. A hidden
+ * Beam's segments carry none.
+ */
+export function PolarizationMarks({ trace, beams, components, isDrawn, blueprintInk }: { trace: TraceResult; beams: Beam[]; components: BuilderComponent[]; isDrawn: (beam: Beam) => boolean; blueprintInk?: string }) {
+  const marks = useMemo(() => {
+    const data = polarizationMarkGeometry(trace, (segment) => {
+      const beam = beamForTracePath(beams, segment.path, segment.toId === null);
+      return Boolean(beam && !isDrawn(beam));
+    });
+    const laserColors = new Map(components.filter((component) => component.type === "laser-source").map((component) => [component.id, new Color(laserLightColor(component))]));
+    const points: [number, number, number][] = [];
+    const colors: [number, number, number][] = [];
+    for (let at = 0; at < data.laserIds.length; at++) {
+      const color = laserColors.get(data.laserIds[at]) ?? new Color(LASER_LIGHT_COLORS[0]);
+      points.push([data.positions[at * 3], data.positions[at * 3 + 1], data.positions[at * 3 + 2]]);
+      colors.push([color.r, color.g, color.b]);
+    }
+    return { points, colors };
+  }, [trace, beams, components, isDrawn]);
+  if (marks.points.length === 0) return null;
+  if (blueprintInk) return <Line segments points={marks.points} color={blueprintInk} lineWidth={1.2} depthTest depthWrite={false} />;
+  return <Line segments points={marks.points} vertexColors={marks.colors} lineWidth={1.8} depthTest depthWrite={false} />;
+}
+
+// ---------------------------------------------------------------------------
+// Beams
+// ---------------------------------------------------------------------------
+
+const UP = new Vector3(0, 1, 0);
+
+/**
+ * The halo is a wider translucent tube around the core. It is densest where
+ * its surface faces the camera and fades to nothing at the silhouette, so it
+ * reads as a round glow with depth rather than a flat band of one colour.
+ */
+const HALO_VERTEX = /* glsl */ `
+  varying float vFacing;
+  void main() {
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    vec3 viewNormal = normalize(normalMatrix * normal);
+    vec3 toCamera = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-mvPosition.xyz);
+    vFacing = abs(dot(viewNormal, toCamera));
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+const HALO_FRAGMENT = /* glsl */ `
+  uniform vec3 color;
+  uniform float opacity;
+  varying float vFacing;
+  void main() {
+    gl_FragColor = vec4(color, opacity * vFacing * vFacing);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+/** One per halo mesh; every copy shares the same compiled shader program. */
+function HaloMaterial({ color, opacity }: { color: string; opacity: number }) {
+  const material = useMemo(
+    () =>
+      new ShaderMaterial({
+        uniforms: { color: { value: new Color() }, opacity: { value: 1 } },
+        vertexShader: HALO_VERTEX,
+        fragmentShader: HALO_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+      }),
+    [],
+  );
+  const tint = useMemo(() => new Color(color), [color]);
+  useEffect(() => () => material.dispose(), [material]);
+  return (
+    <primitive
+      object={material}
+      attach="material"
+      uniforms-color-value={tint}
+      uniforms-opacity-value={opacity}
+    />
+  );
+}
+
+/**
+ * The halo's width (× the beam's) and opacity (× its alpha). Under a core it
+ * is a faint glow; alone it has to carry the beam, so it is stronger.
+ */
+const HALO = {
+  underCore: { width: 3, opacity: 0.35 },
+  underCoreSelected: { width: 4, opacity: 0.55 },
+  alone: { width: 2.6, opacity: 0.8 },
+  aloneSelected: { width: 3.6, opacity: 1 },
+};
+
+/** × a Beam's opacity, and its floor arrow's, while it runs through faded parts */
+export const FADED_BEAM_FACTOR = 0.25;
+
+/** A selected hidden beam's glow, × the halo's own opacity: enough to see where it runs, far short of a shown beam. */
+const GHOST_OPACITY = 0.5;
+
+/** The least a selected beam's halo is scaled by, so even a 10% beam is findable when selected. */
+const SELECTED_HALO_FLOOR = 0.35;
+
+/**
+ * A beam, drawn in millimetres on the table: its width scales with the zoom
+ * like the parts do. The core is a lit tube, one per leg with a ball at each
+ * turn, so it reads as a round beam passing through the parts rather than a
+ * flat stroke. A selected beam keeps its own opacity, so the
+ * inspector's slider shows while it drags, and gets a stronger halo, scaled
+ * by that opacity down to a floor, so even a faint one can be found.
+ */
+type BeamPathProps = {
+  points: Vector3[];
+  color: string;
+  width?: number;
+  opacity?: number;
+  selected?: boolean;
+  /** off leaves only the halo, no tube core: a Beam's Direction arrow Off (#466) */
+  core?: boolean;
+  /** a hidden beam that is selected: only a faint glow, so it can be found and edited */
+  ghost?: boolean;
+  blueprintInk?: string;
+  /** false for a beam being drawn or a route shown only while its row is hovered, so labels hold still */
+  labelsAvoid?: boolean;
+};
+
+export const BeamPath = memo(function BeamPath({
+  points,
+  color,
+  width = BEAM_WIDTH_MM,
+  opacity = 1,
+  selected = false,
+  core: coreWanted = true,
+  ghost = false,
+  blueprintInk,
+  labelsAvoid = true,
+}: BeamPathProps) {
+  useLabelObstaclePath(labelsAvoid && !ghost ? points : null);
+  const core = coreWanted && !ghost;
+  const alpha = ghost ? GHOST_OPACITY : opacity;
+  const haloAlpha = selected && !ghost ? Math.max(alpha, SELECTED_HALO_FLOOR) : alpha;
+  const halo = core
+    ? selected
+      ? HALO.underCoreSelected
+      : HALO.underCore
+    : selected
+      ? HALO.aloneSelected
+      : HALO.alone;
+  const radius = width / 2;
+  const haloRadius = radius * halo.width;
+  const haloMaterial = <HaloMaterial color={color} opacity={halo.opacity * haloAlpha} />;
+  const legs = useMemo(() => {
+    const result: {
+      position: [number, number, number];
+      quaternion: Quaternion;
+      length: number;
+    }[] = [];
+    for (let index = 1; index < points.length; index += 1) {
+      const from = points[index - 1];
+      const to = points[index];
+      const direction = new Vector3().subVectors(to, from);
+      const length = direction.length();
+      if (length < 1e-6) continue;
+      const mid = new Vector3().addVectors(from, to).multiplyScalar(0.5);
+      const quaternion = new Quaternion().setFromUnitVectors(
+        UP,
+        direction.normalize(),
+      );
+      result.push({ position: [mid.x, mid.y, mid.z], quaternion, length });
+    }
+    return result;
+  }, [points]);
+  const turns = points.slice(1, -1);
+
+
+  // keyed so a fade rebuilds the material: three.js ignores a flip of `transparent`
+  const coreMaterial = (
+    <meshStandardMaterial
+      key={alpha < 1 ? "faded" : "solid"}
+      color={color}
+      emissive={color}
+      emissiveIntensity={0.18}
+      roughness={0.15}
+      metalness={0}
+      transparent={alpha < 1}
+      opacity={alpha}
+    />
+  );
+
+  if (blueprintInk) {
+    return <Line points={points} color={blueprintInk} lineWidth={1} dashed dashSize={6} gapSize={4} depthTest />;
+  }
+
+  return (
+    <group>
+      {/* soft halo around a round core — a beam should glow, not just be a stroke */}
+      {legs.map((leg, index) => (
+        <mesh
+          key={`halo-${index}`}
+          position={leg.position}
+          quaternion={leg.quaternion}
+        >
+          <cylinderGeometry args={[haloRadius, haloRadius, leg.length, 20, 1, true]} />
+          {haloMaterial}
+        </mesh>
+      ))}
+      {turns.map((point, index) => (
+        <mesh key={`halo-turn-${index}`} position={point}>
+          <sphereGeometry args={[haloRadius, 20, 14]} />
+          {haloMaterial}
+        </mesh>
+      ))}
+      {core
+        ? legs.map((leg, index) => (
+            <mesh
+              key={`leg-${index}`}
+              position={leg.position}
+              quaternion={leg.quaternion}
+            >
+              <cylinderGeometry args={[radius, radius, leg.length, 16, 1, true]} />
+              {coreMaterial}
+            </mesh>
+          ))
+        : null}
+      {core
+        ? turns.map((point, index) => (
+            <mesh key={`turn-${index}`} position={point}>
+              <sphereGeometry args={[radius, 16, 12]} />
+              {coreMaterial}
+            </mesh>
+          ))
+        : null}
+    </group>
+  );
+}, sameBeamPath);
+
+/**
+ * The points are rebuilt on every render, so they are compared by value: a
+ * beam a drag doesn't touch keeps its legs and skips the render.
+ */
+function sameBeamPath(before: BeamPathProps, after: BeamPathProps): boolean {
+  for (const key of Object.keys(after) as (keyof BeamPathProps)[]) {
+    if (key !== "points" && before[key] !== after[key]) return false;
+  }
+  if (Object.keys(before).length !== Object.keys(after).length) return false;
+  const [a, b] = [before.points, after.points];
+  return a.length === b.length && a.every((point, index) => point.equals(b[index]));
+}
+
+/** How far from a beam's axis a click still lands on it, mm: the drawn core is 2 mm. */
+const BEAM_HIT_RADIUS_MM = 5;
+
+/**
+ * A fatter, unseen tube along each leg of a beam that takes the click. A click
+ * is a press that didn't travel, so a left drag starting on a beam still pans.
+ * It hands over every beam under the pointer, nearest first, so the scene can
+ * cycle through beams that overlap.
+ */
+export const BeamHit = memo(function BeamHit({
+  beamId,
+  points,
+  width,
+  onClick,
+}: {
+  beamId: string;
+  points: Vector3[];
+  width: number;
+  onClick: (ids: string[], clientX: number, clientY: number) => void;
+}) {
+  const downAt = useRef<{ x: number; y: number } | null>(null);
+  const legs = useMemo(() => {
+    const result: { position: Vector3; quaternion: Quaternion; length: number }[] = [];
+    for (let index = 1; index < points.length; index += 1) {
+      const direction = new Vector3().subVectors(points[index], points[index - 1]);
+      const length = direction.length();
+      if (length < 1e-6) continue;
+      result.push({
+        position: new Vector3().addVectors(points[index - 1], points[index]).multiplyScalar(0.5),
+        quaternion: new Quaternion().setFromUnitVectors(UP, direction.normalize()),
+        length,
+      });
+    }
+    return result;
+  }, [points]);
+  const radius = Math.max(BEAM_HIT_RADIUS_MM, width / 2 + 2);
+  const userData = useMemo(() => ({ beamId }), [beamId]);
+
+  const handleDown = (event: ThreeEvent<PointerEvent>) => {
+    if (event.nativeEvent.button !== 0) return;
+    // the table behind mustn't also take this press as its own click
+    event.stopPropagation();
+    downAt.current = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY };
+  };
+  const handleUp = (event: ThreeEvent<PointerEvent>) => {
+    const start = downAt.current;
+    downAt.current = null;
+    if (!start) return;
+    event.stopPropagation();
+    const { clientX, clientY } = event.nativeEvent;
+    if (Math.hypot(clientX - start.x, clientY - start.y) > CLICK_SLOP_PX) return;
+    onClick(beamsHit(event.intersections), clientX, clientY);
+  };
+
+  return (
+    <group>
+      {legs.map((leg, index) => (
+        <mesh
+          key={index}
+          position={leg.position}
+          quaternion={leg.quaternion}
+          userData={userData}
+          onPointerDown={handleDown}
+          onPointerUp={handleUp}
+        >
+          <cylinderGeometry args={[radius, radius, leg.length, 6, 1]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}, (before, after) =>
+  before.beamId === after.beamId &&
+  before.width === after.width &&
+  before.onClick === after.onClick &&
+  before.points.length === after.points.length &&
+  before.points.every((point, index) => point.equals(after.points[index])),
+);
+
+export function beamVectors(components: BuilderComponent[], path: string[]): Vector3[] {
+  return beamPoints(components, path).map((point) => new Vector3(...point));
+}

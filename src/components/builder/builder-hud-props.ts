@@ -1,6 +1,6 @@
 // What the scene hands the HUD.
 
-import type { CameraView } from "@/components/builder/builder-canvas";
+import type { CameraView } from "@/components/builder/canvas-camera";
 import type { KeyScheme } from "@/components/builder/keys-scheme";
 import type { GroupShow } from "@/components/builder/groups";
 import type { Lighting } from "@/components/builder/scene-theme";

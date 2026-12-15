@@ -13,12 +13,9 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
-import BuilderCanvas, {
-  CLICK_SLOP_PX,
-  type CameraView,
-  type CanvasApi,
-  tablePoint,
-} from "@/components/builder/builder-canvas";
+import BuilderCanvas, { type CanvasApi } from "@/components/builder/builder-canvas";
+import { type CameraView, tablePoint } from "@/components/builder/canvas-camera";
+import { CLICK_SLOP_PX } from "@/components/builder/canvas-table";
 import BuilderHud from "@/components/builder/builder-hud";
 import type { ConnectDraft } from "@/components/builder/builder-hud-props";
 import {
