@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { measureBeam } from "./beam-measurement.ts";
 import { settleAims } from "./aim-settling.ts";
 import { fromYawDeg, fromYawPitchRollDeg } from "./quaternion.ts";
 import { traceScene, tracedBeamLengthMm } from "./trace-scene.ts";
@@ -171,7 +172,18 @@ describe("traceScene", () => {
       assert.deepEqual(opened.components, componentsBefore);
       assert.ok(result.trees.every((tree) => tree.segments.length <= 256));
       if (version >= 14) assert.deepEqual([...result.matchedDrawnBeamIds, ...result.darkBeamIds ?? []].sort(), opened.beams.map((beam) => beam.id).sort());
-      else assert.ok(result.checks.some((check) => check.kind === "path-mismatch" || check.kind === "wrong-height"));
+      for (const beam of opened.beams) {
+        if (result.matchedDrawnBeamIds.includes(beam.id) || result.darkBeamIds?.includes(beam.id)) continue;
+        assert.equal(tracedBeamLengthMm(result, beam), undefined);
+        assert.ok(result.checks.some((check) =>
+          (check.kind === "path-mismatch" || check.kind === "wrong-height") && beam.path.includes(check.componentId)));
+        const drawn = measureBeam(opened.components, beam);
+        assert.deepEqual(drawn.points, beam.path.flatMap((id) => {
+          const component = componentsBefore.find((part) => part.id === id);
+          return component ? [component.position] : [];
+        }));
+        assert.ok(Number.isFinite(drawn.lengthMm) && drawn.lengthMm > 0);
+      }
     }
   });
 });

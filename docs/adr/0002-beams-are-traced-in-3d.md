@@ -36,7 +36,9 @@ Each kind's rule is checked by throwing many random beams at it and asserting th
 - ray matrices: $AD - BC = n_1 / n_2$, which is $1$ in air
 - splitting: $R + T = 1$ when lossless
 - lossless polarisation optics: $J^\dagger J = I$
-- every rule is the same run backwards, except the Faraday isolator's
+- reciprocal pass, reflection and thin-lens rules retrace the incoming direction; each lossless split branch has a return branch along the input, with its power split again
+- lossless polarization transformations preserve field norm; Faraday rotation has the same lab-frame sense on a return pass, and an isolator blocks that pass
+- absorption, aperture clipping and projection by a Polarizer lose power and are not invertible; driven diffraction is checked for its direction and power laws rather than exact reversibility
 - every stored quaternion has $|q| = 1$
 
 ## Consequences
