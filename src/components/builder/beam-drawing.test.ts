@@ -44,10 +44,11 @@ describe("drawnRadiusMm", () => {
 });
 
 describe("beamLevel", () => {
-  it("draws Class 2 light as a faint line, 3B as the full glow and Class 4 wider still", () => {
+  it("draws Class 2 light as a faint line that still glows dimly, 3B as the full glow and Class 4 wider still", () => {
     const class2 = beamLevel(0.5, 1);
-    assert.equal(class2.halo, 0);
-    assert.equal(class2.glow, 0);
+    assert.ok(class2.halo > 0 && class2.halo < 0.5);
+    assert.ok(class2.glow < 0.1, "a Class 2 core stays dim at night");
+    assert.ok(beamLevel(0, 1).halo > 0, "the weakest light still has a halo");
     assert.ok(class2.opacity < 0.6);
     assert.deepEqual(beamLevel(LASER_CLASS_LIMITS_MW.class3B, 1), { opacity: 1, halo: 1, glow: 1 });
     const class4 = beamLevel(5000, 1);

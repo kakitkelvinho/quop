@@ -60,13 +60,14 @@ export type BeamLevel = { opacity: number; halo: number; glow: number };
 
 /**
  * Knots on log10(mW), joined by straight lines: a Class 2 beam is a faint
- * line with no halo; the halo grows through 3R; 3B is the full glow; Class 4
- * blazes wider than that.
+ * line with a dim glow (even a laser pointer glows; with none it reads as a
+ * coloured tube, not light); the halo grows through 3R; 3B is the full glow;
+ * Class 4 blazes wider than that.
  */
 const LEVEL_KNOTS: [number, BeamLevel][] = [
-  [-2, { opacity: POWER_OPACITY_FLOOR, halo: 0, glow: 0 }],
-  [0, { opacity: 0.6, halo: 0, glow: 0 }],
-  [Math.log10(LASER_CLASS_LIMITS_MW.class3R), { opacity: 1, halo: 0.6, glow: 0.4 }],
+  [-2, { opacity: POWER_OPACITY_FLOOR, halo: 0.3, glow: 0 }],
+  [0, { opacity: 0.6, halo: 0.45, glow: 0.08 }],
+  [Math.log10(LASER_CLASS_LIMITS_MW.class3R), { opacity: 1, halo: 0.65, glow: 0.45 }],
   [Math.log10(LASER_CLASS_LIMITS_MW.class3B), { opacity: 1, halo: 1, glow: 1 }],
   [Math.log10(5000), { opacity: 1, halo: 1.5, glow: 1.6 }],
 ];
