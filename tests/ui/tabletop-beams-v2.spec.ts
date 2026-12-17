@@ -2,13 +2,16 @@ import { expect, test } from "./checks";
 
 const statusBar = (page: import("@playwright/test").Page) => page.getByRole("toolbar", { name: "Tabletop status" });
 
-test("Beam size is offered only behind ?beams=2, and the bar names a size off the default", async ({ page }) => {
-  await page.goto("builder/tabletop/");
+test("the plain URL opens the newest view with Beam size, and ?beams=1 keeps the earlier view", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("builder/tabletop/?beams=1");
+  await expect(page.locator(".builderCanvasHost")).not.toHaveClass(/is-targetLook/);
   await page.getByRole("button", { name: /^Show: / }).click();
   const show = page.getByRole("toolbar", { name: "Show" });
   await expect(show.getByRole("button", { name: "How many times its real size traced light is drawn" })).toHaveCount(0);
 
-  await page.goto("builder/tabletop/?beams=2");
+  await page.goto("builder/tabletop/");
+  await expect(page.locator(".builderCanvasHost")).toHaveClass(/is-targetLook/);
   await page.getByRole("button", { name: /^Show: / }).click();
   await show.getByRole("button", { name: "How many times its real size traced light is drawn" }).click();
   const slider = page.getByRole("slider", { name: "Beam size" });
@@ -20,9 +23,10 @@ test("Beam size is offered only behind ?beams=2, and the bar names a size off th
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}").beamSize)).toBe(20);
 });
 
-test("under ?beams=2 a lit laser draws its light, and a clicked branch saves its overrides only once set", async ({ page }) => {
+test("by default a lit laser draws its light, and a clicked branch saves its overrides only once set", async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto("builder/tabletop/?beams=2");
+  await page.goto("builder/tabletop/");
+  await expect(page.locator(".builderCanvasHost")).toHaveClass(/is-targetLook/);
   await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await page.getByRole("button", { name: "QUOP" }).click();
   await page.getByRole("menuitem", { name: /^\.json/ }).click();
@@ -66,7 +70,7 @@ test("under ?beams=2 a lit laser draws its light, and a clicked branch saves its
   await expect.poll(async () => (await saved()).beams?.length).toBe(0);
 });
 
-test("under ?beams=2 the Light panel lists lasers with switches, Monitors in mW, finds a hidden branch, and lists no routes", async ({ page }) => {
+test("by default the Light panel lists lasers with switches, Monitors in mW, finds a hidden branch, and lists no routes", async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("quop.builder.scene.v1")) return;
     localStorage.setItem("quop.builder.scene.v1", JSON.stringify({
@@ -80,7 +84,8 @@ test("under ?beams=2 the Light panel lists lasers with switches, Monitors in mW,
       connections: [], frames: [], groups: [],
     }));
   });
-  await page.goto("builder/tabletop/?beams=2");
+  await page.goto("builder/tabletop/");
+  await expect(page.locator(".builderCanvasHost")).toHaveClass(/is-targetLook/);
   await page.getByRole("button", { name: "Got it", exact: true }).click();
   const light = page.getByRole("region", { name: "Light" });
   await expect(light.getByRole("heading", { name: "Lasers" })).toBeVisible();

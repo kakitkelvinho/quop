@@ -135,9 +135,9 @@ export type BuilderCanvasProps = {
   showPosts: boolean;
   /** Monitors are drawn, and so in a PNG */
   showMonitors: boolean;
-  /** Beam drawing v2 (#463, `?beams=2`): traced light sized by its beam and faded by its power */
+  /** Beam drawing v2 (#463): traced light sized by its beam and faded by its power */
   beamsV2: boolean;
-  /** the target look prototype (`?look=target`): glowing light, no floor arrows or polarization marks */
+  /** the default view: glowing light, no floor arrows or polarization marks */
   targetLook?: boolean;
   /** routes to sketch faintly, as a hovered laser's or Light panel row's; those already drawn as light are skipped */
   sketchRoutes: LightRoute[];

@@ -1,7 +1,7 @@
 import { expect, test } from "./checks";
 
 test("Space sets labels in Gillius and keeps the Light panel's buttons on the screen", async ({ page }, testInfo) => {
-  await page.goto("builder/tabletop/");
+  await page.goto("builder/tabletop/?beams=1");
   await page.evaluate(() => localStorage.setItem("site-theme", "space"));
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "space");
