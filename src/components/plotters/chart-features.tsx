@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SignIcon } from "@/components/sign-icon";
-import { JoinDotsIcon, ResetZoomIcon, ZoomInIcon, ZoomOutIcon } from "./chart-icons";
+import { JoinDotsIcon, ZoomInIcon } from "./chart-icons";
+import type { ZoomMode } from "./box-zoom";
 
 export type ChartFeature = {
   label: string;
@@ -170,23 +171,72 @@ function FeatureList({ features, onSelect }: { features: ChartFeature[]; onSelec
   );
 }
 
-/**
- * One-click zoom, and Join points on a line chart, beside Features: scope
- * software keeps these a click away. Each runs its menu entry's handler under
- * the same name, so the two never disagree.
- */
-export function QuickChartButtons({ zoomOut, zoomIn, resetZoom, zoomDisabled = false, joinPoints }: {
+export function ChartZoomMenu({ zoomOut, zoomIn, resetZoom, zoomDisabled = false, joinPoints, mode, onModeChange }: {
   zoomOut: () => void;
   zoomIn: () => void;
   resetZoom: () => void;
   zoomDisabled?: boolean;
+  mode: ZoomMode;
+  onModeChange: (mode: ZoomMode) => void;
   joinPoints?: { pressed: boolean; toggle: () => void };
 }) {
+  const id = useId();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  function run(action: () => void) {
+    action();
+    menuRef.current?.hidePopover();
+    buttonRef.current?.focus();
+  }
   return (
     <div className="interactiveChart__quickButtons" role="group" aria-label="Quick chart tools">
-      <button type="button" className="interactiveChart__iconButton" aria-label="Zoom in" title="Zoom in" disabled={zoomDisabled} onClick={zoomIn}><SignIcon><ZoomInIcon /></SignIcon></button>
-      <button type="button" className="interactiveChart__iconButton" aria-label="Zoom out" title="Zoom out" disabled={zoomDisabled} onClick={zoomOut}><SignIcon><ZoomOutIcon /></SignIcon></button>
-      <button type="button" className="interactiveChart__iconButton" aria-label="Reset zoom" title="Reset zoom" disabled={zoomDisabled} onClick={resetZoom}><SignIcon><ResetZoomIcon /></SignIcon></button>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="interactiveChart__iconButton interactiveChart__zoomButton"
+        aria-label="Zoom"
+        aria-expanded={open}
+        aria-controls={id}
+        popoverTarget={id}
+        disabled={zoomDisabled}
+      ><SignIcon><ZoomInIcon /></SignIcon><span>Zoom</span><span aria-hidden="true">▾</span></button>
+      <div
+        id={id}
+        ref={menuRef}
+        popover="auto"
+        role="group"
+        aria-label="Zoom options"
+        className="interactiveChart__zoomMenu"
+        onToggle={(event) => {
+          setOpen(event.newState === "open");
+          if (event.newState === "open") {
+            const menu = menuRef.current;
+            const rect = buttonRef.current?.getBoundingClientRect();
+            if (!menu || !rect) return;
+            const width = menu.offsetWidth;
+            const height = menu.offsetHeight;
+            menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+            const top = rect.bottom + height + 14 <= window.innerHeight ? rect.bottom + 6 : rect.top - height - 6;
+            menu.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
+            menu.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+          }
+        }}
+      >
+        <button type="button" onClick={() => run(zoomIn)}>Zoom in</button>
+        <button type="button" onClick={() => run(zoomOut)}>Zoom out</button>
+        <button type="button" onClick={() => run(resetZoom)}>Cancel zoom</button>
+        <fieldset>
+          <legend>Zoom mode</legend>
+          {([ ["x", "Along x"], ["y", "Along y"], ["box", "Box"] ] as const).map(([value, label]) => (
+            <label key={value}>
+              <input type="radio" name={`${id}-mode`} checked={mode === value} onChange={() => onModeChange(value)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+        <p>Hold Ctrl to switch between x and y. Escape cancels a drag.</p>
+      </div>
       {joinPoints ? (
         <button type="button" className="interactiveChart__iconButton" aria-label="Join points" title="Join points" aria-pressed={joinPoints.pressed} onClick={joinPoints.toggle}><SignIcon><JoinDotsIcon /></SignIcon></button>
       ) : null}

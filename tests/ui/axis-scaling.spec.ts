@@ -1,3 +1,4 @@
+import { zoomAction } from "./zoom-tools";
 import fs from "node:fs/promises";
 import { expect, test } from "./checks";
 
@@ -203,7 +204,7 @@ test("a blank axis label comes back through Add y label", async ({ page }) => {
   await expect(chart.getByRole("button", { name: "Add y-axis label", exact: true })).toHaveCount(0);
 });
 
-test("quick buttons zoom the line chart", async ({ page }) => {
+test("the zoom menu zooms the line chart", async ({ page }) => {
   await page.goto("plotters/array-plotter/");
   const chart = page.locator(".interactiveChart");
   const quick = chart.getByRole("group", { name: "Quick chart tools" });
@@ -211,19 +212,19 @@ test("quick buttons zoom the line chart", async ({ page }) => {
   // the chart animates each zoom, so wait for it to settle before comparing pixels
   const settled = async () => { await page.waitForTimeout(1200); return canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL()); };
   // the canvas settles its height on its first redraw, so take the full view after one zoom and reset
-  await quick.getByRole("button", { name: "Zoom in", exact: true }).click();
-  await quick.getByRole("button", { name: "Reset zoom", exact: true }).click();
+  await zoomAction(quick, "Zoom in");
+  await zoomAction(quick, "Cancel zoom");
   const full = await settled();
-  await quick.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await zoomAction(quick, "Zoom in");
   const zoomedIn = await settled();
   expect(zoomedIn).not.toBe(full);
-  await quick.getByRole("button", { name: "Zoom out", exact: true }).click();
+  await zoomAction(quick, "Zoom out");
   expect(await settled()).not.toBe(zoomedIn);
-  await quick.getByRole("button", { name: "Reset zoom", exact: true }).click();
+  await zoomAction(quick, "Cancel zoom");
   expect(await settled()).toBe(full);
 });
 
-test("quick buttons zoom the FITS image", async ({ page }) => {
+test("the zoom menu zooms the FITS image", async ({ page }) => {
   await page.goto("plotters/fits-plotter/");
   const frame = page.locator(".fitsImageFrame");
   const quick = frame.getByRole("group", { name: "Quick chart tools" });
@@ -231,9 +232,9 @@ test("quick buttons zoom the FITS image", async ({ page }) => {
   await expect(ticks.first()).toBeVisible();
   await page.waitForTimeout(500);
   const full = await ticks.allInnerTexts();
-  await quick.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await zoomAction(quick, "Zoom in");
   await expect.poll(() => ticks.allInnerTexts()).not.toEqual(full);
-  await quick.getByRole("button", { name: "Reset zoom", exact: true }).click();
+  await zoomAction(quick, "Cancel zoom");
   await expect.poll(() => ticks.allInnerTexts()).toEqual(full);
 });
 

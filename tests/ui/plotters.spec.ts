@@ -1,3 +1,4 @@
+import { zoomAction } from "./zoom-tools";
 import path from "node:path";
 
 import { expect, test } from "./checks";
@@ -76,7 +77,7 @@ for (const plotterPath of [
     await expect(chart.locator(".interactiveChart__selection")).toHaveCount(0);
     await expect(chart.getByRole("textbox", { name: "x-axis label text", exact: true })).toHaveCount(0);
     // the zoom just made is undone from the toolbar
-    await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
+    await zoomAction(chart, "Cancel zoom");
 
     const xLabel = await chart.getByRole("button", { name: "Edit x-axis label", exact: true }).boundingBox();
     if (!xLabel) throw new Error("Axis label has no bounds");
@@ -237,6 +238,10 @@ test("the generic CSV plotter's chart searches its features with ⌘K and restyl
   // Enter on it again turns them back off
   await page.keyboard.press("Enter");
 
+  await chart.getByRole("button", { name: "Zoom", exact: true }).click();
+  await chart.getByRole("radio", { name: "Box", exact: true }).check();
+  await page.keyboard.press("Escape");
+
   // a box dragged across the plot zooms both ways
   const canvas = await chart.locator("canvas").boundingBox();
   if (!canvas) throw new Error("Chart canvas has no bounds");
@@ -246,17 +251,18 @@ test("the generic CSV plotter's chart searches its features with ⌘K and restyl
   await expect(chart.locator(".interactiveChart__selection")).toBeVisible();
   await page.mouse.up();
 
-  // Shift locks a drag to x: the band drawn spans the plot's full height, however far the pointer went in y
-  await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
-  await page.keyboard.down("Shift");
+  await chart.getByRole("button", { name: "Zoom", exact: true }).click();
+  await chart.getByRole("radio", { name: "Along x", exact: true }).check();
+  await page.keyboard.press("Escape");
+
+  await zoomAction(chart, "Cancel zoom");
   await page.mouse.move(canvas.x + canvas.width * 0.3, canvas.y + canvas.height * 0.4);
   await page.mouse.down();
   await page.mouse.move(canvas.x + canvas.width * 0.5, canvas.y + canvas.height * 0.5, { steps: 5 });
   const band = await chart.locator(".interactiveChart__selection").boundingBox();
   expect(band?.height ?? 0).toBeGreaterThan(canvas.height * 0.6);
   await page.mouse.up();
-  await page.keyboard.up("Shift");
-  await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
+  await zoomAction(chart, "Cancel zoom");
 
   // a title's text is resized by the grip in its corner, without ending the edit
   await chart.getByRole("button", { name: "Edit chart title" }).click();
@@ -378,7 +384,7 @@ for (const plotterPath of ["plotters/generic-csv-plotter/", "plotters/csv-plotte
     const chart = page.locator(".interactiveChart");
     const canvas = chart.locator("canvas");
     await canvas.evaluate(async () => { await document.fonts.ready; });
-    await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
+    await zoomAction(chart, "Cancel zoom");
     await page.waitForTimeout(1200);
     await canvas.evaluate((element) => {
       const context = (element as HTMLCanvasElement).getContext("2d")!;

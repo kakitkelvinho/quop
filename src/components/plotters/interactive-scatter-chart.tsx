@@ -69,10 +69,11 @@ import { autoscaleYBounds } from "./series-autoscale";
 import { InlineChartText } from "./inline-chart-text";
 import { AxisScaleEditor } from "./axis-scale-editor";
 import { EXPORT_FORMATS, exportOptions, type ExportFormat } from "./export-format";
-import { ChartFeatures, QuickChartButtons, type ChartFeature } from "./chart-features";
+import { ChartFeatures, ChartZoomMenu, type ChartFeature } from "./chart-features";
 import { renderChartPdf } from "@/components/plotters/pdf-export";
 import { renderChartSvg } from "@/components/plotters/svg-export";
-import { boxZoomAxes } from "@/components/plotters/box-zoom";
+import { useZoomMode } from "./use-zoom-mode";
+import { boxZoomAxes, zoomAxes } from "@/components/plotters/box-zoom";
 import { FontGrip } from "@/components/plotters/font-grip";
 import { LegendEditor } from "@/components/plotters/legend-editor";
 import { SignIcon } from "@/components/sign-icon";
@@ -141,8 +142,7 @@ type DragSelection =
       chartWidth: number;
       currentX: number;
       currentY: number;
-      /** Shift is held: the box zooms x only */
-      lockX: boolean;
+      control: boolean;
       startX: number;
       startY: number;
     }
@@ -400,6 +400,16 @@ function InteractiveScatterChartInner({
   const [dragSelection, setDragSelection] = useState<DragSelection | null>(
     null,
   );
+  const [zoomMode, setZoomMode] = useZoomMode();
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDragSelection(null);
+      if (event.key === "Control") setDragSelection((current) => current?.axis === "box" ? { ...current, control: event.type === "keydown" } : current);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); };
+  }, []);
   const [scrollZoomEnabled, setScrollZoomEnabled] = useState(false);
   const [colorMode, setColorMode] = useState<"light" | "dark">("light");
   const chartStyle = useChartStyle();
@@ -567,7 +577,9 @@ function InteractiveScatterChartInner({
     });
   }
 
-  function zoomBoth(factor: number) {
+  function zoomStep(factor: number) {
+    const axes = zoomAxes(zoomMode, false);
+    if (axes.y && !axes.x) { zoomY(factor); return; }
     setViewport((current) => {
       const xCenter = (current.xMin + current.xMax) / 2;
       const yCenter = (current.yMin + current.yMax) / 2;
@@ -582,7 +594,7 @@ function InteractiveScatterChartInner({
         yCenter + (current.yMax - yCenter) * factor,
       );
 
-      return { ...current, ...nextX, ...(autoscaleSeries === null ? nextY : {}) };
+      return { ...current, ...(axes.x ? nextX : {}), ...(axes.y && autoscaleSeries === null ? nextY : {}) };
     });
   }
 
@@ -677,7 +689,7 @@ function InteractiveScatterChartInner({
       chartWidth: chart.width,
       currentX: point.x,
       currentY: point.y,
-      lockX: event.shiftKey,
+      control: event.ctrlKey,
       startX: point.x,
       startY: point.y,
     });
@@ -741,8 +753,7 @@ function InteractiveScatterChartInner({
       ...dragSelection,
       currentX: clamp(point.x, chartArea.left, chartArea.right),
       currentY: clamp(point.y, chartArea.top, chartArea.bottom),
-      // Shift can be pressed or let go mid-drag
-      lockX: event.shiftKey,
+      control: event.ctrlKey,
     });
   }
 
@@ -766,12 +777,11 @@ function InteractiveScatterChartInner({
       return;
     }
 
-    // a box zooms both ways; a drag thinner than a few pixels one way is a
-    // sweep along the other, so it zooms that axis alone
     const { x: wide, y: tall } = boxZoomAxes(
       activeSelection.currentX - activeSelection.startX,
       activeSelection.currentY - activeSelection.startY,
-      event.shiftKey,
+      zoomMode,
+      event.ctrlKey,
     );
 
     if (!wide && !tall) {
@@ -955,7 +965,7 @@ function InteractiveScatterChartInner({
     dragSelection?.axis === "box"
       ? (() => {
           const d = dragSelection;
-          const { x: wide, y: tall } = boxZoomAxes(d.currentX - d.startX, d.currentY - d.startY, d.lockX);
+          const { x: wide, y: tall } = boxZoomAxes(d.currentX - d.startX, d.currentY - d.startY, zoomMode, d.control);
           const left = wide ? Math.min(d.startX, d.currentX) : d.chartAreaLeft;
           const right = wide ? Math.max(d.startX, d.currentX) : d.chartAreaRight;
           const top = tall ? Math.min(d.startY, d.currentY) : d.chartAreaTop;
@@ -1007,8 +1017,8 @@ function InteractiveScatterChartInner({
   );
   const features: ChartFeature[] = [
     { label: "Reset zoom", description: "Restore the full x and y range", icon: <ResetZoomIcon />, run: resetZoom },
-    { label: "Zoom in", description: "Narrow both axes", icon: <ZoomInIcon />, run: () => zoomBoth(0.8) },
-    { label: "Zoom out", description: "Widen both axes", icon: <ZoomOutIcon />, run: () => zoomBoth(1.25) },
+    { label: "Zoom in", description: "Narrow the axes chosen in Zoom mode", icon: <ZoomInIcon />, run: () => zoomStep(0.8) },
+    { label: "Zoom out", description: "Widen the axes chosen in Zoom mode", icon: <ZoomOutIcon />, run: () => zoomStep(1.25) },
     { label: "Autoscale y", description: "Fit a selected series in the visible x range with padding", icon: <FitFigureIcon />, active: autoscaleSeries !== null, run: () => setAutoscaleControlsOpen((current) => !current) },
     { label: "Scroll zoom", description: "Use the mouse wheel to zoom vertically", icon: <ScrollIcon />, active: scrollZoomEnabled, run: () => setScrollZoomEnabled((current) => !current) },
     { label: "Points and lines", description: "Dot size, and whether the line joins them", icon: <JoinDotsIcon />, active: pointSizeControlsOpen, run: () => setPointSizeControlsOpen((current) => !current) },
@@ -1040,6 +1050,7 @@ function InteractiveScatterChartInner({
         onDoubleClick={(event) => { if (event.target instanceof HTMLCanvasElement || event.target === event.currentTarget) resetZoom(); }}
         style={figureSize ? { width: figureSize.width, height: figureSize.height } : undefined}
         onPointerDown={handlePointerDown}
+        onPointerCancel={clearDragSelection}
         onPointerLeave={clearDragSelection}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -1220,7 +1231,7 @@ function InteractiveScatterChartInner({
 
       <div className="interactiveChart__footer">
         <div className="interactiveChart__footerStart">
-          <QuickChartButtons zoomOut={() => zoomBoth(1.25)} zoomIn={() => zoomBoth(0.8)} resetZoom={resetZoom} />
+          <ChartZoomMenu mode={zoomMode} onModeChange={(mode) => { setZoomMode(mode); clearDragSelection(); }} zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={resetZoom} />
           <button
             type="button"
             className={`interactiveChart__iconButton${pointSizeControlsOpen ? " is-open" : ""}`}
