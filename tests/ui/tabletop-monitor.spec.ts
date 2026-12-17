@@ -97,14 +97,7 @@ test("a laser switched off leaves its Monitor dark, and stays off after a reload
   await page.getByRole("button", { name: "Got it", exact: true }).click();
   const row = page.getByRole("region", { name: "Monitors" }).getByRole("button", { name: /^Monitor 1\b/ });
   await expect(row).toContainText("100% · r");
-  await page.getByRole("button", { name: "Camera", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
-  const label = page.locator(".builderLabel").filter({ hasText: /^Laser$/ });
-  const foot = await label.evaluate((element) => {
-    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
-    return { x: rect.left, y: rect.top };
-  });
-  await page.mouse.click(foot.x, foot.y);
+  await page.getByRole("region", { name: "Lasers" }).getByRole("button", { name: "Laser", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
   const laser = page.getByRole("group", { name: "Laser", exact: true });
   await laser.getByRole("button", { name: "Off" }).click();
