@@ -19,11 +19,6 @@ import {
   type YSelection,
 } from "@/components/plotters/xy-selection";
 
-// past this many points or series the chart is drawn without animating
-// them in: setting up the animations alone takes seconds
-const LARGE_PLOT_POINTS = 20000;
-const LARGE_PLOT_SERIES = 50;
-
 const demoCsv = { text: createGenericDemoCsv(), label: DEMO_GENERIC_LABEL };
 
 export default function GenericCsvPlotter() {
@@ -65,9 +60,6 @@ export default function GenericCsvPlotter() {
     () => xySeries(parsed, resolvedXColumnIndex, resolvedYColumnIndexes),
     [parsed, resolvedXColumnIndex, resolvedYColumnIndexes],
   );
-
-  const pointCount = chartSeries.reduce((sum, { points }) => sum + points.length, 0);
-  const isLargePlot = pointCount > LARGE_PLOT_POINTS || chartSeries.length > LARGE_PLOT_SERIES;
 
   // the tooltip shows seconds when the readings are finer than a minute
   const xFormat = useMemo<XFormat | undefined>(
@@ -193,7 +185,7 @@ export default function GenericCsvPlotter() {
           title={titleFromFileName(source.label)}
           xFormat={xFormat}
           pointSize={1.5}
-          animate={!isLargePlot}
+          animate={false}
         />
         {!canRenderChart ? (
           <div className="visualizerEmptyState visualizerOverlayState">

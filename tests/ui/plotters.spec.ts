@@ -364,3 +364,49 @@ test("CSV Plotter derives a single series y-label and keeps an edited label", as
   await target.click();
   await expect(input).toHaveValue("Power (W)");
 });
+
+for (const plotterPath of ["plotters/generic-csv-plotter/", "plotters/csv-plotter/"]) {
+  test(`${plotterPath} avoids repainting a 7000-row chart for controls and box selection`, async ({ page }) => {
+    await page.goto(plotterPath);
+    const csv = ["time,signal_a,signal_b", ...Array.from({ length: 7000 }, (_, index) =>
+      `${index},${Math.sin(index / 100).toFixed(20)},${Math.cos(index / 100).toFixed(20)}`,
+    )].join("\n");
+    await page.getByLabel("Choose a CSV, TSV or TXT file").setInputFiles({
+      name: "7000-rows.csv", mimeType: "text/csv", buffer: Buffer.from(csv),
+    });
+    await expect(page.locator(".resultCard")).toHaveText("7000 rows");
+    const chart = page.locator(".interactiveChart");
+    const canvas = chart.locator("canvas");
+    await canvas.evaluate(async () => { await document.fonts.ready; });
+    await chart.getByRole("button", { name: "Reset zoom", exact: true }).click();
+    await page.waitForTimeout(1200);
+    await canvas.evaluate((element) => {
+      const context = (element as HTMLCanvasElement).getContext("2d")!;
+      const clear = context.clearRect.bind(context);
+      element.dataset.paints = "0";
+      context.clearRect = (...args) => {
+        element.dataset.paints = String(Number(element.dataset.paints) + 1);
+        clear(...args);
+      };
+    });
+    await chart.getByRole("button", { name: /^Search/ }).click();
+    await expect(page.getByRole("dialog", { name: "Chart features" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    expect(await canvas.getAttribute("data-paints")).toBe("0");
+    const bounds = await canvas.boundingBox();
+    if (!bounds) throw new Error("Chart canvas has no bounds");
+    await page.mouse.move(bounds.x + bounds.width * 0.3, bounds.y + bounds.height * 0.4);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width * 0.6, bounds.y + bounds.height * 0.7, { steps: 5 });
+    await expect(chart.locator(".interactiveChart__selection")).toBeVisible();
+    await page.waitForTimeout(200);
+    expect(await canvas.getAttribute("data-paints")).toBe("0");
+    await page.mouse.up();
+    await expect.poll(async () => Number(await canvas.getAttribute("data-paints"))).toBeGreaterThan(0);
+    await page.waitForTimeout(100);
+    const paints = await canvas.getAttribute("data-paints");
+    await page.waitForTimeout(200);
+    expect(await canvas.getAttribute("data-paints")).toBe(paints);
+  });
+}
