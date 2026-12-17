@@ -74,12 +74,12 @@ export type ScenePalette = {
   stage: string;
   /** the bearing seams between a stage's plates: light lines that split the stack */
   stageSeam: string;
-  /** the target look's prototype only (#463): a muted colour for mounts left at their default */
+  /** the default view (#463): a muted colour for mounts left at their default */
   mount?: string;
 };
 
 /**
- * The target look prototype (`?look=target`) mutes mounts to one graphite, so
+ * The default view mutes mounts to one graphite, so
  * the light and the optics carry the colour. Blueprint draws ink, not paint,
  * so it is left alone. Nothing is saved.
  */

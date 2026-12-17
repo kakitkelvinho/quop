@@ -61,10 +61,9 @@ export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
   const [arrival] = useState(arrive);
   const api = useBuilderScene(arrival.open);
-  // Beam drawing v2 (#463) is built behind `?beams=2` until it becomes the default
-  // ?look=target previews where #463 is heading (glowing light, quiet labels, muted mounts); it implies ?beams=2
-  const [targetLook] = useState(() => new URLSearchParams(window.location.search).get("look") === "target");
-  const [beamsV2] = useState(() => targetLook || new URLSearchParams(window.location.search).get("beams") === "2");
+  // Keep the earlier view reachable while Beam drawing v2 (#463) rolls out.
+  const [beamsV2] = useState(() => new URLSearchParams(window.location.search).get("beams") !== "1");
+  const targetLook = beamsV2;
   const themePalette = useScenePalette();
   const palette = useMemo(() => targetLook ? withTargetLook(themePalette) : themePalette, [targetLook, themePalette]);
   const { scene } = api;

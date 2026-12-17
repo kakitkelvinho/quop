@@ -166,7 +166,7 @@ export type BuilderHudProps = {
   onLightingChange: (patch: Partial<Lighting>) => void;
   /** unrecorded: a drag is made one undo step by onCheckpoint at its start */
   onLabelScaleChange: (scale: number) => void;
-  /** Beam drawing v2 (#463, `?beams=2`) is on: Show offers Beam size, and the bar names one off the default */
+  /** Beam drawing v2 (#463) is on: Show offers Beam size, and the bar names one off the default */
   beamsV2: boolean;
   beamSize: number;
   /** unrecorded, like onLabelScaleChange */
