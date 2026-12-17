@@ -65,6 +65,7 @@ import {
 } from "@/components/plotters/figure-spec";
 import { axisLabelBounds, axisTickBounds, scaleAnnotationBounds, chartTitleBounds, matplotlibFrame } from "@/components/plotters/matplotlib-skin";
 import { automaticScaleExponent } from "./axis-scaling";
+import { autoscaleYBounds } from "./series-autoscale";
 import { InlineChartText } from "./inline-chart-text";
 import { AxisScaleEditor } from "./axis-scale-editor";
 import { EXPORT_FORMATS, exportOptions, type ExportFormat } from "./export-format";
@@ -522,7 +523,20 @@ function InteractiveScatterChartInner({
     }
     return samples;
   }, [series]);
-  const [viewport, setViewport] = useState<Bounds>(baseBounds);
+  const [manualViewport, setViewport] = useState<Bounds>(baseBounds);
+  const [autoscaleSeries, setAutoscaleSeries] = useState<number | null>(null);
+  const [autoscaleControlsOpen, setAutoscaleControlsOpen] = useState(false);
+  const [autoscalePaddingPercent, setAutoscalePaddingPercent] = useState(8);
+  const viewport = useMemo(() => {
+    if (autoscaleSeries === null) return manualViewport;
+    const bounds = autoscaleYBounds(series[autoscaleSeries], manualViewport, autoscalePaddingPercent);
+    return bounds ? { ...manualViewport, ...bounds } : manualViewport;
+  }, [manualViewport, autoscaleSeries, autoscalePaddingPercent, series]);
+
+  function stopAutoscale() {
+    setViewport(viewport);
+    setAutoscaleSeries(null);
+  }
   const xScaleExponent = xFormat?.kind === "clock" ? 0 : xScaleAutomatic ? automaticScaleExponent(viewport.xMin, viewport.xMax) : xTickExponent;
   const yScaleExponent = yScaleAutomatic ? automaticScaleExponent(viewport.yMin, viewport.yMax) : yTickExponent;
   const xTickMultiplier = 10 ** -xScaleExponent;
@@ -539,7 +553,9 @@ function InteractiveScatterChartInner({
   }
 
   function zoomY(factor: number, anchor?: number) {
-    setViewport((current) => {
+    setAutoscaleSeries(null);
+    setViewport(() => {
+      const current = viewport;
       const center = anchor ?? (current.yMin + current.yMax) / 2;
       const next = normalizeYBounds(
         baseBounds,
@@ -566,7 +582,7 @@ function InteractiveScatterChartInner({
         yCenter + (current.yMax - yCenter) * factor,
       );
 
-      return { ...current, ...nextX, ...nextY };
+      return { ...current, ...nextX, ...(autoscaleSeries === null ? nextY : {}) };
     });
   }
 
@@ -592,6 +608,7 @@ function InteractiveScatterChartInner({
   }
 
   function resetZoom() {
+    setAutoscaleSeries(null);
     setViewport(baseBounds);
     clearDragSelection();
   }
@@ -690,7 +707,9 @@ function InteractiveScatterChartInner({
 
       if (previousValue !== undefined && nextValue !== undefined) {
         const shift = previousValue - nextValue;
-        setViewport((current) => {
+        setAutoscaleSeries(null);
+        setViewport(() => {
+          const current = viewport;
           const next = normalizeYBounds(
             baseBounds,
             current.yMin + shift,
@@ -766,12 +785,13 @@ function InteractiveScatterChartInner({
     const topValue = yScale.getValueForPixel(Math.min(activeSelection.startY, activeSelection.currentY));
     const bottomValue = yScale.getValueForPixel(Math.max(activeSelection.startY, activeSelection.currentY));
 
-    setViewport((current) => ({
-      ...current,
+    if (tall && !wide) setAutoscaleSeries(null);
+    setViewport(() => ({
+      ...viewport,
       ...(wide && leftValue !== undefined && rightValue !== undefined
         ? normalizeXBounds(baseBounds, leftValue, rightValue)
         : {}),
-      ...(tall && topValue !== undefined && bottomValue !== undefined
+      ...(tall && (!wide || autoscaleSeries === null) && topValue !== undefined && bottomValue !== undefined
         ? normalizeYBounds(baseBounds, Math.min(topValue, bottomValue), Math.max(topValue, bottomValue))
         : {}),
     }));
@@ -989,6 +1009,7 @@ function InteractiveScatterChartInner({
     { label: "Reset zoom", description: "Restore the full x and y range", icon: <ResetZoomIcon />, run: resetZoom },
     { label: "Zoom in", description: "Narrow both axes", icon: <ZoomInIcon />, run: () => zoomBoth(0.8) },
     { label: "Zoom out", description: "Widen both axes", icon: <ZoomOutIcon />, run: () => zoomBoth(1.25) },
+    { label: "Autoscale y", description: "Fit a selected series in the visible x range with padding", icon: <FitFigureIcon />, active: autoscaleSeries !== null, run: () => setAutoscaleControlsOpen((current) => !current) },
     { label: "Scroll zoom", description: "Use the mouse wheel to zoom vertically", icon: <ScrollIcon />, active: scrollZoomEnabled, run: () => setScrollZoomEnabled((current) => !current) },
     { label: "Points and lines", description: "Dot size, and whether the line joins them", icon: <JoinDotsIcon />, active: pointSizeControlsOpen, run: () => setPointSizeControlsOpen((current) => !current) },
     { label: "x-axis scale", description: xFormat?.kind === "clock" ? "Clock column uses times of day" : "Multiply by a power of ten · exponent · Auto", icon: <TickAxesIcon />, disabled: xFormat?.kind === "clock", run: () => editAxisScale("x") },
@@ -1236,6 +1257,43 @@ function InteractiveScatterChartInner({
           </button>
         </div>
       </div>
+
+      {autoscaleControlsOpen ? (
+        <div className="interactiveChart__editorBar" role="group" aria-label="Autoscale y">
+          <label className="interactiveChart__fieldRow">
+            <span>Autoscale y</span>
+            <select
+              aria-label="Autoscale series"
+              className="interactiveChart__select"
+              value={autoscaleSeries ?? "off"}
+              onChange={(event) => {
+                if (event.target.value === "off") stopAutoscale();
+                else setAutoscaleSeries(Number(event.target.value));
+              }}
+            >
+              <option value="off">Off</option>
+              {styledSeries.map((entry, index) => (
+                <option key={index} value={index}>{entry.label || `Series ${index + 1}`}</option>
+              ))}
+            </select>
+          </label>
+          <label className="interactiveChart__sliderLabel">
+            <span>Padding</span>
+            <strong>{autoscalePaddingPercent}%</strong>
+          </label>
+          <input
+            aria-label="Autoscale padding percent"
+            className="interactiveChart__slider"
+            type="range"
+            min="0"
+            max="50"
+            step="1"
+            value={autoscalePaddingPercent}
+            onChange={(event) => setAutoscalePaddingPercent(Number(event.target.value))}
+          />
+          <span>Fits the visible x range; gaps use the full series.</span>
+        </div>
+      ) : null}
 
       {pointSizeControlsOpen ? (
         <div className="interactiveChart__editorBar interactiveChart__pointsBar">
