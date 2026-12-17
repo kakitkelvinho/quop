@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import fc from "fast-check";
 
 import { aimAt, catchAims, flipFold, insertIntoAimedPath, settleAims } from "./aim-settling.ts";
-import { fromYawDeg, length, normalize, type Vec3 } from "./quaternion.ts";
+import { fromYawDeg, fromYawPitchRollDeg, length, normalize, rotate, type Vec3 } from "./quaternion.ts";
 import { traceScene } from "./trace-scene.ts";
 import { newComponent, SCENE_VERSION, type Beam, type BuilderComponent, type BuilderSceneData } from "./types.ts";
 
@@ -130,21 +130,46 @@ describe("aim settling", () => {
     assert.equal(settleAims(scene(components, [second, first])).statuses.get("m3")?.previousId, "m2");
   });
 
-  it("points the traced reflection at every reachable aim target", () => {
-    fc.assert(fc.property(
-      fc.double({ min: 20, max: 200, noNaN: true }),
-      fc.double({ min: 20, max: 200, noNaN: true }),
-      (dx, dz) => {
-        const data = scene([
-          part("laser-source", "laser", 0, 100, 0),
-          { ...part("mirror-mount", "m", 100, 100, 0), aim: "target" },
-          part("photodiode", "target", 100 + dx, 100, dz),
-        ]);
-        const settled = settleAims(data).scene;
-        const leaving = traceScene(settled).trees[0].segments.find((segment) => segment.fromId === "m");
-        assert.ok(leaving);
-        near(normalize([leaving.toMm[0] - leaving.fromMm[0], leaving.toMm[1] - leaving.fromMm[1], leaving.toMm[2] - leaving.fromMm[2]]), normalize([dx, 0, dz]), 1e-7);
-      },
-    ));
-  });
+  for (const type of ["mirror-mount", "beam-splitter"] as const) {
+    for (const behind of [false, true]) {
+      for (const rises of [false, true]) {
+        it(`${type} aims in full 3D ${behind ? "behind" : "ahead"} and ${rises ? "above" : "below"} its incoming Beam`, () => {
+          fc.assert(fc.property(
+            fc.double({ min: 30, max: 150, noNaN: true }),
+            fc.double({ min: 30, max: 100, noNaN: true }),
+            fc.double({ min: 30, max: 150, noNaN: true }),
+            fc.double({ min: -180, max: 180, noNaN: true }),
+            fc.double({ min: -60, max: 60, noNaN: true }),
+            (dx, dy, dz, yawDeg, pitchDeg) => {
+              const orientation = fromYawPitchRollDeg({ yawDeg, pitchDeg, rollDeg: 23 });
+              const outgoing: Vec3 = [behind ? -dx : dx, rises ? dy : -dy, dz];
+              const components = [
+                part("laser-source", "laser", 0, 0, 0),
+                { ...part(type, "optic", 200, 0, 0), aim: "target" },
+                part("photodiode", "target", 200 + outgoing[0], outgoing[1], outgoing[2]),
+              ].map((component) => {
+                const position = rotate(orientation, component.position);
+                return { ...component, orientation, position: [position[0], position[1] + 500, position[2]] as Vec3 };
+              });
+              const data = scene(components);
+              const before = structuredClone(data);
+              const settled = settleAims(data);
+              assert.deepEqual(data, before);
+              assert.equal(settled.statuses.get("optic")?.kind, "aimed");
+              assert.ok(settled.passes < 8);
+              const optic = at(settled.scene, "optic");
+              assert.ok(Math.abs(Math.hypot(...optic.orientation) - 1) < 1e-9);
+              assert.ok(optic.orientation[3] >= 0);
+              const leaving = traceScene(settled.scene).trees[0].segments.find((segment) =>
+                segment.fromId === "optic" && segment.toId === "target");
+              assert.ok(leaving, "reflected light must reach the target, including after a cube face");
+              near(leaving.toMm, at(settled.scene, "target").position, 1e-7);
+              near(leaving.direction!, rotate(orientation, normalize(outgoing)), 1e-7);
+              assert.deepEqual(settleAims(settled.scene).scene, settled.scene);
+            },
+          ), { numRuns: 100 });
+        });
+      }
+    }
+  }
 });

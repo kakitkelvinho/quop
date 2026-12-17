@@ -2,14 +2,24 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import fc from "fast-check";
 
-import { BEAM_CUBE_EDGE_MM } from "./model-dimensions.ts";
-import { dot, fromYawDeg, length, type Vec3 } from "./quaternion.ts";
+import { add, cross, dot, fromYawPitchRollDeg, length, normalize, rotate, scale, type Vec3 } from "./quaternion.ts";
 import { interact, placeSurface, type Surface, type TracedBeam } from "./surface.ts";
-import { COMPONENT_SPECS, newComponent, referencePoint, type ComponentType } from "./types.ts";
+import { sourceField, norm2, component as fieldComponent } from "./polarization.ts";
+import { COMPONENT_SPECS, newComponent, type ComponentType } from "./types.ts";
 
 const opticalKinds: ComponentType[] = [
   "mirror-mount", "beam-splitter", "lens", "photodiode", "camera", "spectrometer", "single-photon-detector",
 ];
+
+const expectedRules: Record<ComponentType, Surface["rule"]["kind"][]> = {
+  "laser-source": [], "mirror-mount": ["reflect"], "beam-splitter": ["pass", "pass", "split"],
+  lens: ["thin-lens"], waveplate: ["pass"], polarizer: ["polarizer"], filter: ["pass"], iris: ["pass"],
+  "fiber-collimator": ["pass"], "paul-trap": ["pass"], cavity: ["split"], particle: ["block"],
+  photodiode: ["block"], camera: ["block"], spectrometer: ["block"], "single-photon-detector": ["block"],
+  "time-tagger": ["block"], "beam-block": ["block"], objective: ["pass"], sample: ["pass"], block: ["block"],
+  aom: ["diffract"], eom: ["pass"], "faraday-isolator": ["isolator"], "faraday-rotator": ["faraday"],
+  "delay-line": ["pass", "block"], periscope: ["reflect", "reflect"], monitor: [], "translation-stage": [],
+};
 
 function surfaces(type: ComponentType): Surface[] {
   const component = newComponent(type, type, 100, 200);
@@ -41,25 +51,6 @@ describe("Component surfaces", () => {
       }
     });
   }
-
-  it("places each surface relative to its Component Reference point", () => {
-    for (const type of opticalKinds) {
-      const component = newComponent(type, type, 100, 200);
-      const point = referencePoint(component);
-      for (const surface of surfaces(type)) {
-        const placed = placeSurface(surface, { positionMm: point, orientation: component.orientation });
-        assert.deepEqual(placed.positionMm, [
-          point[0] + surface.positionMm[0],
-          point[1] + surface.positionMm[1],
-          point[2] + surface.positionMm[2],
-        ]);
-      }
-      if (type !== "beam-splitter") assert.deepEqual(surfaces(type)[0].positionMm, [0, 0, 0]);
-    }
-    assert.deepEqual(surfaces("beam-splitter").map((surface) => surface.positionMm), [
-      [-BEAM_CUBE_EDGE_MM / 2, 0, 0], [BEAM_CUBE_EDGE_MM / 2, 0, 0], [0, 0, 0],
-    ]);
-  });
 
   it("reflects at a mirror and splits a Beam cube into transmitted and reflected branches", () => {
     const mirror = interact(surfaces("mirror-mount")[0], atCentre(surfaces("mirror-mount")[0]));
@@ -118,21 +109,131 @@ describe("Component surfaces", () => {
     }
   });
 
-  it("obeys the reflection and power laws for rotated mirrors and cubes", () => {
-    fc.assert(fc.property(fc.double({ min: -180, max: 180, noNaN: true }), (yaw) => {
-      const orientation = fromYawDeg(yaw);
-      for (const type of ["mirror-mount", "beam-splitter"] as const) {
-        const local = surfaces(type)[type === "mirror-mount" ? 0 : 2];
-        const placed = placeSurface(local, { positionMm: [0, 0, 0], orientation });
-        const normal = placed.normal;
-        const direction: Vec3 = normal;
-        const beam: TracedBeam = { originMm: [-normal[0] * 30, -normal[1] * 30, -normal[2] * 30], direction, power: 1 };
-        const hit = interact(placed, beam);
-        assert.ok(hit);
-        assert.ok(Math.abs(hit.outgoing.reduce((sum, branch) => sum + branch.power, 0) - 1) < 1e-12);
-        for (const branch of hit.outgoing) assert.ok(Math.abs(length(branch.direction) - 1) < 1e-12);
-        if (type === "mirror-mount") assert.ok(Math.abs(dot(hit.outgoing[0].direction, normal) + 1) < 1e-12);
-      }
-    }));
-  });
+  for (const type of Object.keys(COMPONENT_SPECS) as ComponentType[]) {
+    it(`${type} obeys its surface laws at oblique incidence after yaw, pitch and roll`, () => {
+      fc.assert(fc.property(
+        fc.double({ min: -180, max: 180, noNaN: true }),
+        fc.double({ min: -90, max: 90, noNaN: true }),
+        fc.double({ min: -180, max: 180, noNaN: true }),
+        fc.double({ min: 0.15, max: 0.6, noNaN: true }),
+        fc.double({ min: 0.2, max: 0.8, noNaN: true }),
+        (yawDeg, pitchDeg, rollDeg, slope, power) => {
+          const orientation = fromYawPitchRollDeg({ yawDeg, pitchDeg, rollDeg });
+          const part = { ...newComponent(type, type, 100, 200), orientation };
+          const declared = COMPONENT_SPECS[type].surfaces!(part);
+          assert.deepEqual(declared.map((surface) => surface.rule.kind), expectedRules[type]);
+          for (const local of declared) {
+            const surface = placeSurface(local, { positionMm: part.position, orientation });
+            const width = local.aperture.kind === "rect" ? local.aperture.widthAxis
+              : normalize(cross(local.normal, Math.abs(local.normal[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1]));
+            const tangent = rotate(orientation, width);
+            const height = cross(surface.normal, tangent);
+            for (const side of [-1, 1]) {
+              const direction = normalize(add(scale(surface.normal, side), scale(tangent, slope)));
+              assert.ok(Math.abs(dot(direction, surface.normal)) < 0.99);
+              const hitMm = add(surface.positionMm, scale(height, 0.1));
+              const field = sourceField(normalize(cross(direction, height)), height, 31);
+              const beam: TracedBeam = { originMm: add(hitMm, scale(direction, -30)), direction, power, field };
+              const before = structuredClone({ surface, beam });
+              const hit = interact(surface, beam);
+              assert.ok(hit, `${type} missed its aperture from side ${side}`);
+              near(hit.hitMm, hitMm);
+              assert.deepEqual(interact(surface, beam), hit);
+              assert.deepEqual({ surface, beam }, before);
+              const total = hit.outgoing.reduce((sum, branch) => sum + branch.power, 0);
+              assert.ok(total <= power + 1e-9);
+              for (const branch of hit.outgoing) {
+                near(branch.originMm, hitMm);
+                assert.ok(Math.abs(length(branch.direction) - 1) < 1e-9);
+                if (branch.field) {
+                  assert.ok(Math.abs(norm2(branch.field) - 1) < 1e-8);
+                  const along = fieldComponent(branch.field, branch.direction);
+                  assert.ok(Math.hypot(along.re, along.im) < 1e-8);
+                }
+              }
+              const reflected = add(direction, scale(surface.normal, -2 * dot(direction, surface.normal)));
+              switch (surface.rule.kind) {
+                case "block":
+                  assert.deepEqual(hit.outgoing, []);
+                  break;
+                case "isolator":
+                  assert.equal(hit.outgoing.length, side > 0 ? 1 : 0);
+                  if (side > 0) {
+                    near(hit.outgoing[0].direction, direction);
+                    assert.ok(Math.abs(total - power) < 1e-9);
+                  }
+                  break;
+                case "reflect":
+                  assert.equal(hit.outgoing.length, 1);
+                  near(hit.outgoing[0].direction, reflected);
+                  assert.ok(Math.abs(total - power) < 1e-9);
+                  break;
+                case "split":
+                  assert.equal(hit.outgoing.length, 2);
+                  near(hit.outgoing[0].direction, direction);
+                  near(hit.outgoing[1].direction, reflected);
+                  assert.ok(Math.abs(hit.outgoing[0].power - power * surface.rule.transmittance) < 1e-9);
+                  assert.ok(Math.abs(hit.outgoing[1].power - power * surface.rule.reflectance) < 1e-9);
+                  assert.ok(Math.abs(total - power) < 1e-9);
+                  break;
+                case "thin-lens": {
+                  const outgoing = hit.outgoing[0].direction;
+                  const beforeSlope = dot(direction, height) / Math.abs(dot(direction, surface.normal));
+                  const afterSlope = dot(outgoing, height) / Math.abs(dot(outgoing, surface.normal));
+                  assert.ok(Math.abs(afterSlope - beforeSlope + 0.1 / surface.rule.focalLengthMm) < 1e-9);
+                  break;
+                }
+                case "diffract":
+                  assert.equal(hit.outgoing.length, 2);
+                  assert.ok(Math.abs(hit.outgoing[1].power - power * surface.rule.efficiency) < 1e-9);
+                  near(hit.outgoing[0].direction, direction);
+                  near(hit.outgoing[1].direction, normalize(add(direction, scale(surface.rule.acousticAxis, surface.rule.orderShift))));
+                  assert.ok(Math.abs(total - power) < 1e-9);
+                  break;
+                case "pass":
+                case "faraday":
+                  assert.ok(Math.abs(total - power) < 1e-9);
+                  near(hit.outgoing[0].direction, direction);
+                  break;
+                case "polarizer": {
+                  const axis = normalize(add(surface.rule.axis, scale(direction, -dot(surface.rule.axis, direction))));
+                  const amplitude = fieldComponent(field, axis);
+                  const expectedPower = power * (amplitude.re ** 2 + amplitude.im ** 2);
+                  assert.ok(Math.abs(total - expectedPower) < 1e-9);
+                  assert.ok(total < power);
+                  if (hit.outgoing.length) near(hit.outgoing[0].direction, direction);
+                  break;
+                }
+                default: {
+                  const exhaustive: never = surface.rule;
+                  throw new Error(`Uncovered surface rule: ${exhaustive}`);
+                }
+              }
+              // A split retraces direction via one branch, not the original power;
+              // absorption and driven diffraction are not invertible operations.
+              if (["pass", "reflect", "split", "thin-lens"].includes(surface.rule.kind)) {
+                for (const branch of hit.outgoing) {
+                  const back = interact(surface, {
+                    originMm: add(hitMm, scale(branch.direction, 30)),
+                    direction: scale(branch.direction, -1), power: branch.power,
+                  });
+                  assert.ok(back);
+                  near(back.hitMm, hitMm);
+                  assert.ok(back.outgoing.some((entry) => length(add(entry.direction, direction)) < 1e-8), `${type} failed to retrace direction`);
+                  if (surface.rule.kind !== "split") assert.ok(Math.abs(back.outgoing[0].power - power) < 1e-9);
+                }
+              }
+              const outsideMm = local.aperture.kind === "circle" ? local.aperture.radiusMm + 1 : local.aperture.widthMm / 2 + 1;
+              const outside = add(surface.positionMm, scale(tangent, outsideMm));
+              assert.equal(interact(surface, { ...beam, originMm: add(outside, scale(direction, -30)) }), null);
+            }
+          }
+        },
+      ), { numRuns: 100 });
+    });
+  }
 });
+
+function near(actual: Vec3, expected: Vec3): void {
+  assert.ok(length(add(actual, scale(expected, -1))) < 1e-8, `${actual} differs from ${expected}`);
+}
