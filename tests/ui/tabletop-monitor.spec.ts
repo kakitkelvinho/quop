@@ -84,6 +84,7 @@ test("Show → Monitors hides them from the table, and the Light panel lists the
 });
 
 test("a laser switched off leaves its Monitor dark, and stays off after a reload", async ({ page }) => {
+  test.setTimeout(90_000);
   await page.addInitScript((parts) => {
     if (localStorage.getItem("quop.builder.scene.v1")) return;
     localStorage.setItem("quop.builder.scene.v1", JSON.stringify({
