@@ -1,3 +1,4 @@
+import { zoomAction } from "./zoom-tools";
 import fs from "node:fs/promises";
 import { expect, test } from "./checks";
 
@@ -17,8 +18,8 @@ test("autoscale follows the selected series and visible x range in the figure an
   await picker.selectOption({ label: "signal" });
   await expect(chart.getByLabel("Autoscale padding percent")).toHaveValue("8");
   const zoom = chart.getByRole("group", { name: "Quick chart tools" });
-  await zoom.getByRole("button", { name: "Zoom in", exact: true }).click();
-  await zoom.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await zoomAction(zoom, "Zoom in");
+  await zoomAction(zoom, "Zoom in");
   await expect(picker).toHaveValue("0");
 
   await chart.getByRole("button", { name: "Save figure", exact: true }).click();
@@ -52,10 +53,10 @@ test("autoscale follows the selected series and visible x range in the figure an
   await picker.selectOption("off");
   const manualTicks = await exportedNumbers();
   expect(Math.max(...manualTicks)).toBeGreaterThanOrEqual(10000);
-  await zoom.getByRole("button", { name: "Reset zoom", exact: true }).click();
+  await zoomAction(zoom, "Cancel zoom");
   await expect(picker).toHaveValue("off");
   await picker.selectOption({ label: "signal" });
-  await zoom.getByRole("button", { name: "Reset zoom", exact: true }).click();
+  await zoomAction(zoom, "Cancel zoom");
   await expect(picker).toHaveValue("off");
   await picker.selectOption({ label: "signal" });
   await chart.getByRole("button", { name: "Search", exact: true }).click();

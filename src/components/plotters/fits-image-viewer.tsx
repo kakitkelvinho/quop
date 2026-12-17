@@ -49,7 +49,9 @@ import {
   ZoomOutIcon,
 } from "@/components/plotters/chart-icons";
 import { titleFromFileName } from "@/components/plotters/figure-spec";
-import { ChartFeatures, QuickChartButtons, type ChartFeature } from "./chart-features";
+import { ChartFeatures, ChartZoomMenu, type ChartFeature } from "./chart-features";
+import { boxZoomAxes, zoomAxes } from "./box-zoom";
+import { useZoomMode } from "./use-zoom-mode";
 import { SignIcon } from "@/components/sign-icon";
 import { EditableFigureText } from "./inline-chart-text";
 import { useNumberDraft } from "@/components/use-number-draft";
@@ -73,6 +75,7 @@ type FitsImageSummary = {
 };
 
 type DragSelection = {
+  control: boolean;
   currentX: number;
   currentY: number;
   startX: number;
@@ -409,6 +412,16 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
   const colorbarBottomLabelRef = useRef<HTMLSpanElement | null>(null);
   const [hoverSample, setHoverSample] = useState<HoverSample | null>(null);
   const [dragSelection, setDragSelection] = useState<DragSelection | null>(null);
+  const [zoomMode, setZoomMode] = useZoomMode();
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDragSelection(null);
+      if (event.key === "Control") setDragSelection((current) => current ? { ...current, control: event.type === "keydown" } : current);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); };
+  }, []);
   const [colorMap, setColorMap] = useState<ColorMapName>("gray");
   const [viewport, setViewport] = useState<Viewport>(() => buildBaseViewport(summary));
   const [sliceControlsOpen, setSliceControlsOpen] = useState(false);
@@ -485,6 +498,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
     event.preventDefault();
     canvas.setPointerCapture(event.pointerId);
     setDragSelection({
+      control: event.ctrlKey,
       currentX: nextSample.ratioX,
       currentY: nextSample.ratioY,
       startX: nextSample.ratioX,
@@ -517,6 +531,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
       current
         ? {
             ...current,
+            control: event.ctrlKey,
             currentX: nextSample.ratioX,
             currentY: nextSample.ratioY,
           }
@@ -552,14 +567,13 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
       return;
     }
 
-    if (xDistance < 6 || yDistance < 6) {
-      return;
-    }
+    const axes = boxZoomAxes(xDistance, yDistance, zoomMode, event.ctrlKey);
+    if (!axes.x && !axes.y) return;
 
-    const leftRatio = Math.min(activeSelection.startX, nextSample.ratioX);
-    const rightRatio = Math.max(activeSelection.startX, nextSample.ratioX);
-    const topRatio = Math.min(activeSelection.startY, nextSample.ratioY);
-    const bottomRatio = Math.max(activeSelection.startY, nextSample.ratioY);
+    const leftRatio = axes.x ? Math.min(activeSelection.startX, nextSample.ratioX) : 0;
+    const rightRatio = axes.x ? Math.max(activeSelection.startX, nextSample.ratioX) : 1;
+    const topRatio = axes.y ? Math.min(activeSelection.startY, nextSample.ratioY) : 0;
+    const bottomRatio = axes.y ? Math.max(activeSelection.startY, nextSample.ratioY) : 1;
     const nextLeft = viewport.left + leftRatio * viewport.width;
     const nextTop = viewport.top + topRatio * viewport.height;
     const nextWidth = (rightRatio - leftRatio) * viewport.width;
@@ -579,7 +593,11 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
   }
 
   function zoomStep(factor: number) {
-    setViewport((current) => zoomViewport(summary, current, factor));
+    const axes = zoomAxes(zoomMode, false);
+    setViewport((current) => {
+      const next = zoomViewport(summary, current, factor);
+      return { ...current, ...(axes.x ? { left: next.left, width: next.width } : {}), ...(axes.y ? { top: next.top, height: next.height } : {}) };
+    });
   }
 
   function handleSaveSliceCsv() {
@@ -816,12 +834,15 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
     Math.max(2, Math.round(5 * Math.min(1 / shownAspect, 1))),
   );
   const selectionStyle = dragSelection
-    ? {
-        height: `${Math.abs(dragSelection.currentY - dragSelection.startY) * 100}%`,
-        left: `${Math.min(dragSelection.startX, dragSelection.currentX) * 100}%`,
-        top: `${Math.min(dragSelection.startY, dragSelection.currentY) * 100}%`,
-        width: `${Math.abs(dragSelection.currentX - dragSelection.startX) * 100}%`,
-      }
+    ? (() => {
+        const axes = zoomAxes(zoomMode, dragSelection.control);
+        return {
+          height: `${axes.y ? Math.abs(dragSelection.currentY - dragSelection.startY) * 100 : 100}%`,
+          left: `${axes.x ? Math.min(dragSelection.startX, dragSelection.currentX) * 100 : 0}%`,
+          top: `${axes.y ? Math.min(dragSelection.startY, dragSelection.currentY) * 100 : 0}%`,
+          width: `${axes.x ? Math.abs(dragSelection.currentX - dragSelection.startX) * 100 : 100}%`,
+        };
+      })()
     : null;
   const sliceSeries = useMemo(
     () => buildSliceSeries(summary, sliceAxis, activeRow, activeColumn),
@@ -1015,7 +1036,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
 
       <div className="interactiveChart__footer">
         <div className="interactiveChart__footerStart">
-          <QuickChartButtons zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={() => { setViewport(baseViewport); setDragSelection(null); }} zoomDisabled={isSurface} />
+          <ChartZoomMenu mode={zoomMode} onModeChange={(mode) => { setZoomMode(mode); setDragSelection(null); }} zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={() => { setViewport(baseViewport); setDragSelection(null); }} zoomDisabled={isSurface} />
         </div>
         <ChartFeatures features={features} />
         <div className="interactiveChart__footerEnd">
