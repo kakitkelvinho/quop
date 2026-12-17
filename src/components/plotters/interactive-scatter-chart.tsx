@@ -949,7 +949,8 @@ function InteractiveScatterChartInner({
         })()
       : null;
 
-  const figureState: FigureState = {
+  const animateChart = animate && dragSelection?.axis !== "pan-y" && dragSelection?.axis !== "pan-x";
+  const figureState = useMemo<FigureState>(() => ({
     style: chartStyle,
     fontFamily,
     pointSize,
@@ -968,13 +969,22 @@ function InteractiveScatterChartInner({
     xFormat,
     viewport,
     // panning redraws on every move: animating each would lag behind the pointer
-    animate: animate && dragSelection?.axis !== "pan-y" && dragSelection?.axis !== "pan-x",
-  };
+    animate: animateChart,
+  }), [
+    chartStyle, fontFamily, pointSize, showPoints, joinedPoints, chartTitle,
+    chartTitleFontSize, xAxisLabel, yAxisLabel, axisLabelFontSize, presentation.legend,
+    legendFontSize, gridlines, xTickMultiplier, xTickDecimalPlaces, xTickFontSize,
+    yTickMultiplier, yTickDecimalPlaces, yTickFontSize, xFormat, viewport, animateChart,
+  ]);
   const chartData = useMemo(
     () => figureData(styledSeries, { style: chartStyle, pointSize, joinedPoints, showPoints }, { kind: "screen" }),
     [chartStyle, styledSeries, joinedPoints, showPoints, pointSize],
   );
-  const chartOptions = figureOptions(figureState, { kind: "screen", theme: colorMode });
+  // UI overlays must not trigger a Chart.js update for every React render.
+  const chartOptions = useMemo(
+    () => figureOptions(figureState, { kind: "screen", theme: colorMode }),
+    [figureState, colorMode],
+  );
   const features: ChartFeature[] = [
     { label: "Reset zoom", description: "Restore the full x and y range", icon: <ResetZoomIcon />, run: resetZoom },
     { label: "Zoom in", description: "Narrow both axes", icon: <ZoomInIcon />, run: () => zoomBoth(0.8) },

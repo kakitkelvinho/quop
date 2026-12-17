@@ -70,6 +70,7 @@ export default function CsvPlotter() {
           legend="points"
           title={titleFromFileName(source.label)}
           pointSize={1.5}
+          animate={false}
         />
         {parsed.error ? (
           <div className="visualizerEmptyState visualizerOverlayState">
