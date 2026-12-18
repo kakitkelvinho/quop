@@ -107,7 +107,7 @@ html[data-theme="space"]
   ) {
   font-family: var(--font-label);
   /* Gill is narrower than an extended face, so it needs the larger size */
-  font-size: 0.78rem;
+  font-size: var(--step--1);
   font-weight: 400;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -135,7 +135,7 @@ html[data-theme="space"] .builderInspectorSection > summary:is(:hover, :focus-vi
 
 html[data-theme="space"] :is(.builderReadout, .builderLightList__readouts, .builderInspector .builderField__control input[type="number"]) {
   font-family: var(--font-data);
-  font-size: 0.82rem;
+  font-size: var(--step--1);
   font-variant-numeric: tabular-nums;
 }
 

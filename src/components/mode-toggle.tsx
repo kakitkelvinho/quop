@@ -47,7 +47,7 @@ export function ModeToggle() {
 
   return (
     <button
-      className="modeToggle navTab inline-flex h-full min-w-11 items-center justify-center px-3 text-[1.05rem]"
+      className="modeToggle navTab inline-flex h-full min-w-11 items-center justify-center px-3 text-[length:var(--step-0)]"
       type="button"
       onClick={handleToggle}
       aria-label="Toggle dark mode"

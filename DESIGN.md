@@ -30,28 +30,28 @@ colors:
 typography:
   display:
     fontFamily: "var(--font-source-sans), -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "clamp(2.2rem, 5vw, 4.6rem)"
+    fontSize: "clamp(var(--step-4), 5vw, var(--step-8))"
     fontWeight: 400
     lineHeight: 1.02
     letterSpacing: "-0.03em"
   headline:
     fontFamily: "var(--font-source-sans), -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "clamp(1.25rem, 2.4vw, 1.9rem)"
+    fontSize: "clamp(var(--step-1), 2.4vw, var(--step-4))"
     fontWeight: 700
     lineHeight: 1.15
   body:
     fontFamily: "var(--font-source-sans), -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "1rem"
+    fontSize: "var(--step-0)"
     fontWeight: 400
     lineHeight: 1.6
   label:
     fontFamily: "var(--font-source-sans), -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "0.8rem"
+    fontSize: "var(--step--1)"
     fontWeight: 800
     letterSpacing: "0.08em"
   readout:
     fontFamily: "var(--font-source-sans), -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "0.78rem"
+    fontSize: "var(--step--2)"
     fontWeight: 500
     fontFeature: "tnum"
   code:
@@ -194,13 +194,32 @@ The sign selectors live in one list at the end of `globals.css`, so the gesture 
 
 **Character:** Source Sans 3, Adobe's open-source sibling of Myriad, carries the whole interface, the Tabletop HUD included, so the brand speaks in one sans. It sits in the humanist signage tradition of Frutiger and the station boards it echoes. It sets smaller than a grotesk, so the root font size is `106.25%`. One variable file (200–900) is self-hosted in `src/app/fonts`. There's no separate display face. Size and weight do the work of hierarchy. Two faces depart from it, each scoped tightly: mono where the content is code, and Garamond italic where the content is a physicist's handwriting.
 
+### Scale
+One modular scale sets every interface size: base `1rem`, ratio 1.2 (a minor third), eleven steps from `--step--2` to `--step-8`, defined once in `globals.css` as $1.2^n$ rem to three decimals. Tailwind reaches them as `text-step--2` and `text-step--1` (nav tabs and flyouts). A new size is a step, never a fresh rem value; if no step fits, the layout is wrong, not the scale.
+
+| Step | Size | Used for |
+|---|---|---|
+| `--step--2` | 0.694rem | readouts, key caps, HUD labels, nav tabs |
+| `--step--1` | 0.833rem | labels, notes, captions, footer, nav flyouts |
+| `--step-0` | 1rem | body, leads, card and sheet headings |
+| `--step-1` | 1.2rem | section `h2` (min), small headings |
+| `--step-2` | 1.44rem | secondary readouts, note equations |
+| `--step-3` | 1.728rem | tool title (min), note `h1` |
+| `--step-4` | 2.074rem | Display and Result (min), Headline (max) |
+| `--step-5` | 2.488rem | tool title (max), thin-film main readout |
+| `--step-6` | 2.986rem | Result (max), chapter heading (max) |
+| `--step-7` | 3.583rem | unused |
+| `--step-8` | 4.3rem | Display (max) |
+
+Left off the scale on purpose: sizes relative to their parent (`code` at `0.92em`, the readout unit at `0.5em`, sign markers, KaTeX), text inside figures and exports (plot ticks, colorbars, legends, the board's chalk SVG and equations), and labels in the Tabletop's 3D scene, which scale with zoom.
+
 ### Hierarchy
-- **Display** (400, `clamp(2.2rem, 5vw, 4.6rem)`, line-height 1.02, letter-spacing -0.03em): the `h1`s of the homepage and the section index pages — one per page, tight and large, and light, because at that size weight shouts. The homepage's chapter headings (`chapter__heading`) stay light with it: they are the board's story, not a working sheet. On calculator and plotter pages every heading — the `toolTitle` `h1` and the `h2`s — is set bold (700), since those pages are working sheets with no frames left to group them.
-- **Headline** (700, `clamp(1.25rem, 2.4vw, 1.9rem)`, line-height 1.15): `h2`s inside cards and sections. Bold, because with the card frames gone a heading is what tells one group from the next; at 400 it read as a large paragraph.
-- **Body** (400, 1rem, line-height 1.6): running copy. Lead paragraphs step up to `1.08rem` in the muted color, capped at `44rem` measure.
-- **Label** (800, `0.75–0.84rem`, letter-spacing 0.08em, uppercase): sign lettering on buttons, header tab text, and the structural labels (kickers, cluster labels) — the first two on a plate, the labels in `--muted` behind a small square `--accent` marker (see The Sign Rule).
-- **Readout** (500, `0.72–0.78rem`, Source Sans with tabular figures, `tnum`): FITS crosshair coordinates, colorbar labels and ticks, header values, the Tabletop's lengths, counts and key caps. Lighter than the words round it, so a column of numbers reads as data rather than shouting; tabular figures keep the digits lined up the way mono did.
-- **Result** (800, `clamp(2rem, 5vw, 3.2rem)`, line-height 0.95, letter-spacing -0.04em): the one place numbers get genuinely large: every calculator's answer, through the shared `Readout` (`readout--primary`) or, on a converter, inside both linked fields, with tabular figures, a few significant figures and an SI prefix (`1.00 mJ`, never `1.000000e-3 J`). Secondary answers step down to one small muted line under it (`readoutAside`). A tool page's own heading (`toolTitle`, 700, `clamp(1.8rem, 3.4vw, 2.5rem)`) sits below Display, so the answer, not the tool's name, is the largest thing on it.
+- **Display** (400, `clamp(var(--step-4), 5vw, var(--step-8))`, line-height 1.02, letter-spacing -0.03em): the `h1`s of the homepage and the section index pages — one per page, tight and large, and light, because at that size weight shouts. The homepage's chapter headings (`chapter__heading`) stay light with it: they are the board's story, not a working sheet. On calculator and plotter pages every heading — the `toolTitle` `h1` and the `h2`s — is set bold (700), since those pages are working sheets with no frames left to group them.
+- **Headline** (700, `clamp(var(--step-1), 2.4vw, var(--step-4))`, line-height 1.15): `h2`s inside cards and sections. Bold, because with the card frames gone a heading is what tells one group from the next; at 400 it read as a large paragraph.
+- **Body** (400, `--step-0`, line-height 1.6): running copy. Lead paragraphs keep `--step-0` in the muted color, capped at `44rem` measure.
+- **Label** (800, `--step--2`–`--step--1`, letter-spacing 0.08em, uppercase): sign lettering on buttons, header tab text, and the structural labels (kickers, cluster labels) — the first two on a plate, the labels in `--muted` behind a small square `--accent` marker (see The Sign Rule).
+- **Readout** (500, `--step--2`–`--step--1`, Source Sans with tabular figures, `tnum`): FITS crosshair coordinates, colorbar labels and ticks, header values, the Tabletop's lengths, counts and key caps. Lighter than the words round it, so a column of numbers reads as data rather than shouting; tabular figures keep the digits lined up the way mono did.
+- **Result** (800, `clamp(var(--step-4), 5vw, var(--step-6))`, line-height 0.95, letter-spacing -0.04em): the one place numbers get genuinely large: every calculator's answer, through the shared `Readout` (`readout--primary`) or, on a converter, inside both linked fields, with tabular figures, a few significant figures and an SI prefix (`1.00 mJ`, never `1.000000e-3 J`). Secondary answers step down to one small muted line under it (`readoutAside`). A tool page's own heading (`toolTitle`, 700, `clamp(var(--step-3), 3.4vw, var(--step-5))`) sits below Display, so the answer, not the tool's name, is the largest thing on it.
 - **Equation** (400 italic serif, `1.5–1.8rem`): the board's drifting equations. Sized per equation rather than by a scale step, because the shorter ones need to be larger to hold the same visual weight.
 
 ### Named Rules
@@ -303,11 +322,11 @@ The controls over the Tabletop's 3D scene are a compact, hard-edged instrument p
 
   [≡ ▭ ⊞]                                    [cube] ☾
   ```
-  - Top left: the QUOP mark (the wordmark, `0.8rem` 800, tracked `0.14em`, and a ▾) is the file menu, as a logo menu is: Home · .json · .png · Example · Clear. The + under it adds: Part · Beam · Frame · Cable; it lights while adding is live and, pressed again, stops it.
+  - Top left: the QUOP mark (the wordmark, `--step--1` 800, tracked `0.14em`, and a ▾) is the file menu, as a logo menu is: Home · .json · .png · Example · Clear. The + under it adds: Part · Beam · Frame · Cable; it lights while adding is live and, pressed again, stops it.
   - Top centre: the dock, one island of undo, the eye (Show) and redo. The eye is in the middle so Show's row fans out symmetrically: Grid · Labels · Posts · Lengths, a wider gap, Lighting · Shadows · Simple. Under the dock, Show's status strip: the same icons at `13px`, full ink while on, grey and slashed while off, one button that opens Show; it is how the toggles are found at rest. The mode badge and the cheat sheet hang under it.
   - Top right: Share (Copy link · Share… · Email · .json), and right of it the ? (an info icon): Guide · Keys · AI brief. The inspector opens below them, at `top: 3.9rem`.
   - Bottom right: the camera, showing the current view's icon (iso cube or top): Fit · Top · Iso. Left of it, the axis gizmo (X red, Y green, Z blue), a plain glyph with no plate. The day/night switch sits in the status bar beside the theme menu.
-  - Bottom left: the panel rail, three fixed slots (Beams, Frames, Groups) with their counts in `0.6rem` figures in the corner. The lists stack up from it like windows over a taskbar. An empty slot creates: a small + in place of its count, dimmed to 45 % until pointed at, its tooltip naming the action.
+  - Bottom left: the panel rail, three fixed slots (Beams, Frames, Groups) with their counts in `--step--2` figures in the corner. The lists stack up from it like windows over a taskbar. An empty slot creates: a small + in place of its count, dimmed to 45 % until pointed at, its tooltip naming the action.
 - **Boxes:** the one menu idiom, made of the dock's own parts rather than a widget of its own. A menu is square `2rem` buttons, each in its own island, `0.6rem` apart as the QUOP and + islands are. Each name floats beside its box with no plate, `0.75rem` 600, a scrim keeping it legible on any part: a soft oval of the page colour under it (72 % at the middle, gone by its edge, a background gradient, not a shadow or blur) and a 1px outline of the page colour on the glyphs; a name off is muted. The longer hint is the tooltip. Show is a row under the eye that fans out from its middle; the corner menus and Share are columns that unfold from their trigger along the edge (right of QUOP and the +, down from Share and the ?, up from the camera), names on the side towards the table. A box that is on is pressed in neutrally (wash and foot bar); an off toggle wears the one `/` slash, which every off icon shares. A box's slider pops under it in a slim island of its own, one at a time. Hover and focus are the neutral wash; Clear tints orange (`#c2410c` day, `#fb8c4a` night), never the accent. Motion is one short slide out of the trigger (`260ms`, the HUD's ease-out, a `22–25ms` stagger), and none under reduced motion. One corner menu is open at a time. On a phone Show's row wraps four over three.
 - **Touch targets:** on a touch screen (`pointer: coarse`) every Tabletop button has a hit area of at least `44px`, grown by a transparent `::after` so the plate, icon and gaps keep their size; neighbours' hit areas may overlap, and a tap between them goes to one of them, never to the table. The inspector's grip is the one exception to "same size": it is a real `44px` tall, since the sheet's edge would clip a pseudo-element. A mouse sees none of it.
 - **List panels** (Beams, Frames, Groups) have no window chrome: no grip and no maximise, the title muted at 600, and one small minimise on the right of the bar; the rail brings a minimised list back. Row names are 500. A row's eye and bin show only on hover or focus (on a device that hovers), and a hidden row keeps its closed eye.
@@ -315,15 +334,15 @@ The controls over the Tabletop's 3D scene are a compact, hard-edged instrument p
 - **Radius:** `--builder-radius`, which follows the site's `--radius` (`2px`, The Square Rule), for every island, button, input, menu, panel and its bar, label, badge, key cap, coach mark and the status toast. Only things round by meaning stay round (`999px`): a beam's or group's colour dot, the colour swatches and colour pickers. A frame's dot is square because a frame is.
 - **Plates:** opaque `--surface-strong` with a 1px `--builder-hairline` border. One plate inverts to the page's ink (`--foreground` fill, `--background` text: dark by day, light at night): the status toast. The mode badge has no plate at all: its words sit straight on the glass in `--foreground`, since a solid ink slab read as a white box glaring off the night void.
 - **Type:** set in the site's **Source Sans 3**, like every other page, so the Tabletop and the notebook speak one voice; numbers are its tabular figures at a lighter weight, and only the JSON and AI brief are mono, because they are code. Smaller than the rest of the site, because the scene is the content.
-  - Base `0.82rem` / 1.35: the workspace, inputs, menu items.
-  - Titles `0.92rem` 700: the inspector's head, a panel's title.
-  - Rows `0.8–0.84rem` 600: a part's name, a group item, buttons; a list row's name `0.8rem` 500.
-  - Small `0.72–0.75rem`: hints, panel bar titles (a list's muted, at 600), the cheat sheet, readouts (`0.75rem`, 500).
-  - Labels `0.62–0.68rem` 600–800: field labels (sentence case); list and group titles uppercase, tracked `0.04–0.08em`.
-  - Key caps `0.6–0.62rem` 500, tabular.
-  - Metric values `0.95rem` 500, tabular.
-  - Mode badge: the name `1.1rem` 700, uppercase, tracked `0.18em` (BEAM, FRAME, GROUP), after a `0.6rem` square `--accent` marker; its key hints `0.75rem` in sentence case.
-  - Status toast `0.8rem` 600.
+  - Base `--step--1` / 1.35: the workspace, inputs, menu items.
+  - Titles `--step-0` 700: the inspector's head, a panel's title.
+  - Rows `--step--1` 600: a part's name, a group item, buttons; a list row's name `--step--1` 500.
+  - Small `--step--2`: hints, panel bar titles (a list's muted, at 600), the cheat sheet, readouts (500).
+  - Labels `--step--2` 600–800: field labels (sentence case); list and group titles uppercase, tracked `0.04–0.08em`.
+  - Key caps `--step--2` 500, tabular.
+  - Metric values `--step-0` 500, tabular.
+  - Mode badge: the name `--step--2` 700, uppercase, tracked `0.18em` (BEAM, FRAME, GROUP), after a `0.6rem` square `--accent` marker; its key hints `--step--2` in sentence case.
+  - Status toast `--step--1` 600.
 - **Coach marks:** rings and leader lines in `--focus-ring`, so a thin mark clears 3:1 at night; tags on an `--accent` fill with light words; the card a flat dark plate with a white focus ring.
 
 ## Do's and Don'ts

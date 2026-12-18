@@ -1,6 +1,20 @@
 @import "tailwindcss";
 
 :root {
+  /* Modular type scale: base 1rem, ratio 1.2 (minor third), 1.2^n rem
+     rounded to 3 decimals. Every chrome font-size is one of these steps;
+     figure, export and 3D-scene text keeps its own sizes. See DESIGN.md. */
+  --step--2: 0.694rem;
+  --step--1: 0.833rem;
+  --step-0: 1rem;
+  --step-1: 1.2rem;
+  --step-2: 1.44rem;
+  --step-3: 1.728rem;
+  --step-4: 2.074rem;
+  --step-5: 2.488rem;
+  --step-6: 2.986rem;
+  --step-7: 3.583rem;
+  --step-8: 4.3rem;
   --background: #ffffff;
   --background-muted: #fafafa;
   --surface: #ffffff;
@@ -68,6 +82,12 @@ html[data-mode="dark"] {
   /* the Tabletop's Space and Blueprint themes; Source Sans catches the Greek Gillius lacks */
   --font-label: var(--font-gillius), "Gill Sans", var(--font-source-sans), sans-serif;
   --font-data: var(--font-archivo-narrow), "Arial Narrow", sans-serif;
+  /* the scale as Tailwind text-step-* utilities; each line height keeps the
+     ratio of the text-xs / text-sm class it replaced */
+  --text-step--2: var(--step--2);
+  --text-step--2--line-height: calc(1 / 0.75);
+  --text-step--1: var(--step--1);
+  --text-step--1--line-height: calc(1.25 / 0.875);
 }
 
 /* Element defaults sit in the base layer, under Tailwind's utilities, so a
@@ -164,14 +184,14 @@ p {
 }
 
 h1 {
-  font-size: clamp(2.2rem, 5vw, 4.6rem);
+  font-size: clamp(var(--step-4), 5vw, var(--step-8));
   line-height: 1.02;
   letter-spacing: -0.03em;
 }
 
 /* bold: with the card frames gone, a heading is what tells one group from the next */
 h2 {
-  font-size: clamp(1.25rem, 2.4vw, 1.9rem);
+  font-size: clamp(var(--step-1), 2.4vw, var(--step-4));
   font-weight: 700;
   line-height: 1.15;
 }
@@ -179,7 +199,7 @@ h2 {
 /* a tool's heading steps down from the page Display size, so the tool
    and its answer, not its name, fill the first screen */
 .toolTitle {
-  font-size: clamp(1.8rem, 3.4vw, 2.5rem);
+  font-size: clamp(var(--step-3), 3.4vw, var(--step-5));
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.025em;
@@ -190,14 +210,14 @@ h2 {
   display: block;
   margin-top: 0.35rem;
   color: var(--muted);
-  font-size: 1.05rem;
+  font-size: var(--step-0);
   font-weight: 500;
   letter-spacing: 0;
 }
 
 .lead {
   max-width: 44rem;
-  font-size: 1.08rem;
+  font-size: var(--step-0);
   color: var(--muted);
 }
 
@@ -232,7 +252,7 @@ html[data-mode="dark"] .chapter__links a:hover {
   padding-bottom: 1.75rem;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--step--1);
 }
 
 /* A section's tools: a list of rows, as a platform's signs are read one
@@ -281,7 +301,7 @@ a.toolCard:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  font-size: 1.35rem;
+  font-size: var(--step-2);
   line-height: 1.2;
 }
 
@@ -374,7 +394,7 @@ a.toolCard:focus-visible {
 /* the smaller answers under the main one, as one muted line */
 .readoutAside {
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: var(--step-0);
   font-variant-numeric: tabular-nums;
 }
 
@@ -419,7 +439,7 @@ a.toolCard:focus-visible {
 
 .linkedField > label {
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--step--1);
   font-weight: 600;
 }
 
@@ -428,7 +448,7 @@ a.toolCard:focus-visible {
 }
 
 .linkedField__control input {
-  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-size: clamp(var(--step-4), 5vw, var(--step-6));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -444,7 +464,7 @@ a.toolCard:focus-visible {
 .field__control .linkedField__unit:last-child {
   flex: none;
   color: var(--accent-strong);
-  font-size: 1.15rem;
+  font-size: var(--step-1);
   font-weight: 700;
 }
 
@@ -466,7 +486,7 @@ select.linkedField__unit {
 
 .readout__label {
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--step--1);
   font-weight: 600;
 }
 
@@ -478,7 +498,7 @@ select.linkedField__unit {
 .readout__value {
   overflow-wrap: anywhere;
   color: var(--foreground);
-  font-size: clamp(1.45rem, 3vw, 1.9rem);
+  font-size: clamp(var(--step-2), 3vw, var(--step-4));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
@@ -486,7 +506,7 @@ select.linkedField__unit {
 }
 
 .readout--primary .readout__value {
-  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-size: clamp(var(--step-4), 5vw, var(--step-6));
   line-height: 0.95;
   letter-spacing: -0.04em;
 }
@@ -505,14 +525,14 @@ select.linkedField__unit {
 
 /* a second set of fields on one calculator, named small above them */
 .calculatorSheet__heading {
-  font-size: 1.05rem;
+  font-size: var(--step-0);
   font-weight: 700;
 }
 
 .calculatorSheet__headingAside {
   display: block;
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--step--1);
   font-weight: 500;
 }
 
@@ -520,7 +540,7 @@ select.linkedField__unit {
 .advancedSettings > summary {
   padding: 0.2rem 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--step--1);
   font-weight: 700;
   cursor: pointer;
 }
@@ -536,7 +556,7 @@ select.linkedField__unit {
 
 .advancedSettings__note {
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--step--1);
   font-weight: 400;
 }
 
@@ -558,7 +578,7 @@ select.linkedField__unit {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 2.5rem;
-  font-size: 1.05rem;
+  font-size: var(--step-0);
 }
 
 .formulaSheet__equation {
@@ -578,7 +598,7 @@ select.linkedField__unit {
 .formulaSheet__symbols > summary {
   padding: 0.5rem 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--step--1);
   font-weight: 700;
   cursor: pointer;
 }
@@ -588,7 +608,7 @@ select.linkedField__unit {
   max-width: 100%;
   overflow-x: auto;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--step--1);
 }
 
 .formulaSheet__symbols :is(th, td) {
@@ -600,7 +620,7 @@ select.linkedField__unit {
 
 .formulaSheet__symbols thead th {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--step--1);
   font-weight: 700;
 }
 
@@ -664,7 +684,7 @@ html[data-mode="dark"] .beamProfile {
   gap: 0.3rem;
   max-width: 28rem;
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--step--1);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -680,7 +700,7 @@ html[data-mode="dark"] .beamProfile {
 
 .buttonLink.beamProfile__fit {
   padding: 0.4rem 0.75rem;
-  font-size: 0.84rem;
+  font-size: var(--step--1);
 }
 
 .buttonLink.beamProfile__fit:disabled {
@@ -812,7 +832,7 @@ html[data-mode="dark"] .beamProfile {
 }
 
 .sectionCard__kicker {
-  font-size: 0.84rem;
+  font-size: var(--step--1);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -842,7 +862,7 @@ html[data-mode="dark"] .beamProfile {
    reads the same beside a page title, a card heading or the builder's menu */
 .betaBadge {
   margin-left: 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   font-weight: 800;
   letter-spacing: 0.08em;
   line-height: 1.2;
@@ -907,7 +927,7 @@ html[data-mode="dark"] .beamProfile {
 
 .field__note {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--step--1);
   font-weight: 500;
 }
 
@@ -997,7 +1017,7 @@ html[data-mode="dark"] .beamProfile {
   color: var(--foreground);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 0.82rem;
+  font-size: var(--step--1);
   font-weight: 500;
 }
 
@@ -1007,7 +1027,7 @@ html[data-mode="dark"] .beamProfile {
 }
 
 .buttonCluster__label {
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1033,12 +1053,12 @@ html[data-mode="dark"] .beamProfile {
 }
 
 .buttonControl__title {
-  font-size: 1rem;
+  font-size: var(--step-0);
   line-height: 1.1;
 }
 
 .buttonControl__meta {
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   font-weight: 600;
   opacity: 0.9;
 }
@@ -1164,7 +1184,7 @@ html[data-mode="dark"] .beamProfile {
    page heading: the data and the plot, not three titles in a row */
 .visualizerLayout h2,
 .comparisonPanel h2 {
-  font-size: 1.1rem;
+  font-size: var(--step-1);
   font-weight: 700;
   line-height: 1.3;
 }
@@ -1255,7 +1275,7 @@ html[data-mode="dark"] .beamProfile {
 
 /* "Add title", "Add x label", "Add y label": blank text has nothing to click, so these stand in, shown on hover or focus */
 .chartAddText { position: absolute; right: 12px; top: 8px; z-index: 2; display: flex; gap: 6px; }
-.chartAddText button { padding: 3px 7px; border: 1px solid var(--interactive-chart-border, var(--border)); border-radius: 4px; background: var(--interactive-chart-stage-bg, var(--background)); color: inherit; font: inherit; font-size: 0.8rem; opacity: 0; cursor: pointer; }
+.chartAddText button { padding: 3px 7px; border: 1px solid var(--interactive-chart-border, var(--border)); border-radius: 4px; background: var(--interactive-chart-stage-bg, var(--background)); color: inherit; font: inherit; font-size: var(--step--1); opacity: 0; cursor: pointer; }
 :is(.interactiveChart__stage, .fitsImageFigure):hover .chartAddText button, .chartAddText button:focus-visible { opacity: 1; }
 @media (pointer: coarse) { .chartAddText button { opacity: 1; } }
 
@@ -1313,7 +1333,7 @@ html[data-mode="dark"] .beamProfile {
 .interactiveChart__featuresButton .signIcon { width: 34px; height: 34px; }
 .interactiveChart__iconButton .signIcon, .interactiveChart__segmented .signIcon { width: 2rem; height: 2rem; }
 /* the search box itself is the Tabletop's (.builderSpotlight); these are the chart's additions */
-.interactiveChart__featuresKey { margin-left: 4px; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font: inherit; font-size: 0.7rem; line-height: 1.5; }
+.interactiveChart__featuresKey { margin-left: 4px; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font: inherit; font-size: var(--step--2); line-height: 1.5; }
 .chartFeatures__title { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .chartFeatures__title .signIcon { flex: 0 0 1.9rem; width: 1.9rem; height: 1.9rem; }
 
@@ -1332,7 +1352,7 @@ html[data-mode="dark"] .beamProfile {
   border-radius: var(--radius);
   background: none;
   color: var(--muted);
-  font-size: 1rem;
+  font-size: var(--step-0);
   cursor: pointer;
   transition:
     color 120ms ease,
@@ -1432,7 +1452,7 @@ html[data-mode="dark"] .beamProfile {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--step--1);
   cursor: pointer;
 }
 
@@ -1519,7 +1539,7 @@ html[data-mode="dark"] .beamProfile {
   gap: 0.5em;
   padding: 0.3em 0.75em 0.3em 0.3em;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--step--1);
   font-weight: 800;
   cursor: pointer;
 }
@@ -1590,7 +1610,7 @@ html[data-mode="dark"] .beamProfile {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  font-size: 0.92rem;
+  font-size: var(--step-0);
   font-weight: 700;
 }
 
@@ -1752,7 +1772,7 @@ main:focus {
 }
 
 .fitsMetaCard__label {
-  font-size: 0.78rem;
+  font-size: var(--step--1);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1781,7 +1801,7 @@ main:focus {
 }
 
 .fitsHeaderChip__label {
-  font-size: 0.72rem;
+  font-size: var(--step--2);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1794,7 +1814,7 @@ main:focus {
   overflow-wrap: anywhere;
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   font-weight: 500;
 }
 
@@ -1818,7 +1838,7 @@ main:focus {
 
 .fitsFullHeader__count {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--step--1);
   font-weight: 600;
 }
 
@@ -1861,7 +1881,7 @@ main:focus {
 
 .fitsFullHeader__sectionHead h3 {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: var(--step--1);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1871,7 +1891,7 @@ main:focus {
 .fitsFullHeader__table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: var(--step--1);
 }
 
 .fitsFullHeader__table th,
@@ -1885,7 +1905,7 @@ main:focus {
 
 .fitsFullHeader__table thead th {
   border-top: 0;
-  font-size: 0.72rem;
+  font-size: var(--step--2);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1896,7 +1916,7 @@ main:focus {
 .fitsFullHeader__value {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   font-weight: 500;
 }
 
@@ -1918,7 +1938,7 @@ main:focus {
 .fitsFullHeader__copy {
   padding: 0.2rem 0.6rem;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
@@ -1926,7 +1946,7 @@ main:focus {
 
 .fitsFullHeader__empty {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--step--1);
 }
 
 @media (max-width: 640px) {
@@ -2005,7 +2025,7 @@ main:focus {
   border-radius: var(--radius);
   background: rgb(12 18 14 / 0.78);
   color: #d4fbd0;
-  font-size: 0.7rem;
+  font-size: var(--step--2);
   font-weight: 700;
   letter-spacing: 0.02em;
   pointer-events: none;
@@ -2091,7 +2111,7 @@ main:focus {
   color: #b9ffb3;
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 0.78rem;
+  font-size: var(--step--1);
   font-weight: 500;
   backdrop-filter: blur(8px);
 }
@@ -2136,7 +2156,7 @@ main:focus {
 
 .fitsColorControl span {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -2190,7 +2210,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 
 .fitsInspectorCard h3,
 .fitsSlicePanel h3 {
-  font-size: 1.05rem;
+  font-size: var(--step-0);
   line-height: 1.15;
 }
 
@@ -2662,7 +2682,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   align-items: center;
   gap: 0.45rem;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--step--1);
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2684,7 +2704,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 
 .xyPicker__axis {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--step--1);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2742,12 +2762,12 @@ html[data-mode="dark"] .fitsColorControl__select {
   width: 100%;
   padding: 0.35rem 0.5rem;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--step--1);
 }
 
 .xyPicker__count {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--step--1);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2758,7 +2778,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   background: transparent;
   color: var(--foreground);
   font: inherit;
-  font-size: 0.84rem;
+  font-size: var(--step--1);
   font-weight: 700;
   cursor: pointer;
 }
@@ -2813,7 +2833,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 .xyPicker__note {
   margin: 0.4rem 0 0;
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--step--1);
 }
 
 /* ===========================================================================
@@ -2851,7 +2871,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   position: relative;
   height: 100%;
   overflow: hidden;
-  font-size: 0.82rem;
+  font-size: var(--step--1);
   line-height: 1.35;
 }
 
@@ -2936,7 +2956,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   border-radius: var(--builder-radius);
   background: var(--surface-strong);
   color: var(--foreground);
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
@@ -3025,7 +3045,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 .builderReadout {
   color: var(--muted);
   font-family: var(--font-sans);
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3073,7 +3093,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 
 /* the wordmark: heavy and tracked, as the site's own */
 .builderBrand__mark {
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   font-weight: 800;
   letter-spacing: 0.14em;
 }
@@ -3192,7 +3212,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--step--1);
   cursor: text;
   transition:
     background-color 120ms ease,
@@ -3212,7 +3232,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 .builderSearchField__key {
   color: var(--muted);
   font-family: var(--font-sans);
-  font-size: 0.72rem;
+  font-size: var(--step--2);
   opacity: 0.8;
 }
 
@@ -3225,7 +3245,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   height: 2rem;
   margin: -0.45rem 0 0;
   color: var(--foreground);
-  font-size: 0.72rem;
+  font-size: var(--step--2);
   white-space: nowrap;
   pointer-events: none;
   text-shadow:
@@ -3265,7 +3285,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   background: var(--surface-strong);
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 0.64rem;
+  font-size: var(--step--2);
   text-shadow: none;
 }
 
@@ -3306,7 +3326,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   background: var(--background);
   color: var(--foreground);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--step--1);
 }
 
 .builderParts__views {
@@ -3361,7 +3381,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   background: transparent;
   color: var(--foreground);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   text-align: left;
   cursor: pointer;
 }
@@ -3387,7 +3407,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 .builderParts__groupName {
   margin: 0.45rem 0.45rem 0.2rem;
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: var(--step--2);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3396,7 +3416,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 .builderParts__empty {
   padding: 1rem 0.45rem;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--step--1);
 }
 
 .builderPart {
@@ -3469,12 +3489,12 @@ html[data-mode="dark"] .fitsColorControl__select {
 }
 
 .builderParts--gallery .builderPart__name {
-  font-size: 0.76rem;
+  font-size: var(--step--2);
   line-height: 1.2;
 }
 
 .builderPart__name {
-  font-size: 0.84rem;
+  font-size: var(--step--1);
   font-weight: 600;
 }
 
@@ -3488,7 +3508,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   color: var(--background);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 0.72rem;
+  font-size: var(--step--2);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -3525,14 +3545,14 @@ html[data-mode="dark"] .builderDraftNote.is-refused {
   margin: 0;
   /* clear of the close button */
   padding: 0.2rem 1.9rem 0 0;
-  font-size: 0.92rem;
+  font-size: var(--step-0);
   font-weight: 700;
   line-height: 1.2;
 }
 
 .builderAbout__description {
   margin: 0.45rem 0 0;
-  font-size: 0.82rem;
+  font-size: var(--step--1);
   line-height: 1.4;
 }
 
@@ -3568,7 +3588,7 @@ html[data-mode="dark"] .builderDraftNote.is-refused {
   background: transparent;
   color: var(--foreground);
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--step-0);
   outline: none;
 }
 
@@ -3617,7 +3637,7 @@ li[data-active] > .builderSpotlight__result {
 
 .builderSpotlight__where {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--step--2);
 }
 
 .builderSpotlight__title {
@@ -3628,7 +3648,7 @@ li[data-active] > .builderSpotlight__result {
   margin: 0;
   padding: 0.75rem 0.9rem;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--step--1);
 }
 
 .builderSheet {
@@ -3656,7 +3676,7 @@ li[data-active] > .builderSpotlight__result {
 .builderSheet__groupTitle {
   margin: 0 0 0.3rem;
   color: var(--muted);
-  font-size: 0.62rem;
+  font-size: var(--step--2);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3677,7 +3697,7 @@ li[data-active] > .builderSpotlight__result {
   grid-column: span 2;
   grid-template-columns: subgrid;
   align-items: center;
-  font-size: 0.74rem;
+  font-size: var(--step--2);
   line-height: 1.35;
   white-space: nowrap;
 }
@@ -3703,7 +3723,7 @@ li[data-active] > .builderSpotlight__result {
   background: var(--background);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 0.6rem;
+  font-size: var(--step--2);
   font-weight: 500;
 }
 
@@ -3760,7 +3780,7 @@ html[data-mode="dark"] .builderCoach {
   border-radius: var(--builder-radius);
   background: var(--accent);
   color: #fffaf1;
-  font-size: 0.72rem;
+  font-size: var(--step--2);
   font-weight: 700;
   line-height: 24px;
   white-space: nowrap;
@@ -3786,7 +3806,7 @@ html[data-mode="dark"] .builderCoach {
   border-radius: var(--builder-radius);
   background: #111;
   color: #d9e1ea;
-  font-size: 0.78rem;
+  font-size: var(--step--1);
   font-weight: 600;
   line-height: 1.5;
   /* its top is set where it clears the controls below it */
@@ -3796,7 +3816,7 @@ html[data-mode="dark"] .builderCoach {
 .builderCoach__title {
   margin: 0;
   color: #fff;
-  font-size: 0.68rem;
+  font-size: var(--step--2);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3818,7 +3838,7 @@ html[data-mode="dark"] .builderCoach {
   color: #fff;
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 0.62rem;
+  font-size: var(--step--2);
   font-weight: 500;
 }
 
@@ -3838,7 +3858,7 @@ html[data-mode="dark"] .builderCoach {
   background: transparent;
   color: #d9e1ea;
   font: inherit;
-  font-size: 0.74rem;
+  font-size: var(--step--2);
   font-weight: 700;
   cursor: pointer;
 }
@@ -3931,7 +3951,7 @@ html[data-mode="dark"] .builderCoach {
   text-overflow: ellipsis;
   white-space: nowrap;
   margin: 0;
-  font-size: 0.92rem;
+  font-size: var(--step-0);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -3949,7 +3969,7 @@ html[data-mode="dark"] .builderCoach {
 .builderInspector__hint {
   margin: 0;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: var(--step--2);
 }
 
 /* A Monitor's inspector is wide enough for its card, profiles and side view. */
@@ -3960,7 +3980,7 @@ html[data-mode="dark"] .builderCoach {
 .builderMonitor {
   display: grid;
   gap: 0.5rem;
-  font-size: 0.72rem;
+  font-size: var(--step--2);
 }
 
 .builderMonitor__top {
@@ -4123,7 +4143,7 @@ html[data-mode="dark"] .builderCoach {
   align-items: center;
   gap: 0.35rem;
   margin: 0;
-  font-size: 0.72rem;
+  font-size: var(--step--2);
 }
 
 .builderMonitor__swatch {
@@ -4181,7 +4201,7 @@ html[data-mode="dark"] .builderCoach {
 .builderInspectorSection__heading {
   margin: 0;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   font-weight: 600;
   line-height: 1.4;
 }
@@ -4261,7 +4281,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 
 .builderField__label {
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: var(--step--2);
   font-weight: 600;
 }
 
@@ -4337,7 +4357,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   visibility: hidden;
   margin-right: 0.3rem;
   color: var(--accent-text);
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   cursor: help;
 }
 
@@ -4347,7 +4367,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 
 .builderField__unit {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--step--2);
 }
 
 .builderSwatches {
@@ -4392,14 +4412,14 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 
 .builderMetrics dt {
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: var(--step--2);
   font-weight: 600;
 }
 
 .builderMetrics dd {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 0.95rem;
+  font-size: var(--step-0);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -4409,13 +4429,13 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   padding: 0 0 0 1.3rem;
   list-style: decimal;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--step--2);
 }
 
 .builderStops li::marker {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 0.66rem;
+  font-size: var(--step--2);
 }
 
 .builderStops--editable li {
@@ -4530,7 +4550,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--step--1);
 }
 
 /* the group a multi-selection is: its colour dot and name, beside Ungroup */
@@ -4670,7 +4690,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   align-items: center;
   gap: 0.4rem;
   margin: 0;
-  font-size: 0.76rem;
+  font-size: var(--step--2);
   font-weight: 600;
 }
 
@@ -4710,7 +4730,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.76rem;
+  font-size: var(--step--2);
   cursor: pointer;
 }
 
@@ -4741,7 +4761,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.76rem;
+  font-size: var(--step--2);
 }
 
 .builderLightList__beam .builderBeamRow__dot,
@@ -4755,7 +4775,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 
 .builderLightList__drawnRow small {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--step--2);
 }
 
 .builderLightList__readouts {
@@ -4779,7 +4799,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   background: var(--surface);
   color: var(--foreground);
   font: inherit;
-  font-size: 0.7rem;
+  font-size: var(--step--2);
   cursor: pointer;
   transition: background 160ms ease, border-color 160ms ease;
 }
@@ -4845,7 +4865,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   width: 100%;
   padding: 0.2rem 0.3rem;
   text-align: left;
-  font-size: 0.72rem;
+  font-size: var(--step--2);
 }
 
 .builderLightList__heading:hover,
@@ -4885,7 +4905,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   gap: 0.45rem;
   padding: 0.15rem 0.35rem 0.15rem 0.1rem;
   border-radius: var(--builder-radius, 4px);
-  font-size: 0.76rem;
+  font-size: var(--step--2);
 }
 
 .builderLightList__laserRow:hover {
@@ -4924,7 +4944,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.7rem;
+  font-size: var(--step--2);
   cursor: pointer;
 }
 
@@ -5036,7 +5056,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   font-weight: 500;
   text-align: left;
   white-space: nowrap;
@@ -5144,7 +5164,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   margin: 0;
   padding: 0.2rem 0.55rem 0.1rem;
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: var(--step--2);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -5249,7 +5269,7 @@ body[data-panel-gesture="se"] * {
 .builderPanelBar__title {
   overflow: hidden;
   margin: 0;
-  font-size: 0.72rem;
+  font-size: var(--step--2);
   font-weight: 700;
   letter-spacing: 0.02em;
   text-overflow: ellipsis;
@@ -5505,7 +5525,7 @@ body[data-panel-gesture="se"] * {
   background: var(--surface-strong);
   color: var(--foreground);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   font-weight: 600;
 }
 
@@ -5575,7 +5595,7 @@ body[data-panel-gesture="se"] * {
   background: none;
   color: var(--foreground);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   text-align: left;
   cursor: pointer;
 }
@@ -5676,7 +5696,7 @@ body[data-panel-gesture="se"] * {
   right: 1px;
   bottom: 1px;
   font-family: var(--font-sans);
-  font-size: 0.6rem;
+  font-size: var(--step--2);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -5716,7 +5736,7 @@ body[data-panel-gesture="se"] * {
   border-radius: var(--builder-radius);
   background: var(--background);
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: var(--step--2);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -5739,7 +5759,7 @@ body[data-panel-gesture="se"] * {
   resize: none;
   color: var(--foreground);
   font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: var(--step--2);
   line-height: 1.45;
   white-space: pre;
   tab-size: 2;
@@ -5757,7 +5777,7 @@ body[data-panel-gesture="se"] * {
 .builderJson__check {
   margin: 0.55rem 0 0;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--step--1);
   line-height: 1.4;
 }
 
@@ -5769,7 +5789,7 @@ body[data-panel-gesture="se"] * {
 .builderJson__note {
   margin: 0.3rem 0 0;
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: var(--step--2);
 }
 
 .builderJson__revert {
@@ -5780,7 +5800,7 @@ body[data-panel-gesture="se"] * {
   background: none;
   color: var(--accent-strong);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--step--1);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 0.18em;
@@ -5799,7 +5819,7 @@ body[data-panel-gesture="se"] * {
   border-top: 1px solid var(--builder-hairline);
   background: var(--surface-strong);
   color: var(--foreground);
-  font-size: 0.72rem;
+  font-size: var(--step--2);
   white-space: nowrap;
 }
 
@@ -5818,7 +5838,7 @@ body[data-panel-gesture="se"] * {
   background: var(--surface-strong);
   box-shadow: 0 12px 36px rgb(0 0 0 / 18%);
   color: var(--foreground);
-  font-size: 0.82rem;
+  font-size: var(--step--1);
   line-height: 1.5;
 }
 
@@ -5832,7 +5852,7 @@ body[data-panel-gesture="se"] * {
 
 .builderWhatsNew__heading {
   color: var(--accent-strong);
-  font-size: 0.72rem;
+  font-size: var(--step--2);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -5840,7 +5860,7 @@ body[data-panel-gesture="se"] * {
 
 .builderWhatsNew h2 {
   margin: 0.3rem 0 0.65rem;
-  font-size: 1.15rem;
+  font-size: var(--step-1);
   line-height: 1.2;
 }
 
@@ -5861,7 +5881,7 @@ body[data-panel-gesture="se"] * {
 .builderWhatsNew__heading button {
   padding: 0 0.3rem;
   border: 0;
-  font-size: 1.3rem;
+  font-size: var(--step-1);
   line-height: 1;
 }
 
@@ -5880,7 +5900,7 @@ body[data-panel-gesture="se"] * {
 }
 
 .builderStatusBar__mode strong {
-  font-size: 0.76rem;
+  font-size: var(--step--2);
 }
 
 .builderStatusBar__hints {
@@ -5893,7 +5913,7 @@ body[data-panel-gesture="se"] * {
   border-radius: var(--builder-radius);
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 0.64rem;
+  font-size: var(--step--2);
 }
 
 .builderStatusBar__checksWrap {
@@ -6006,7 +6026,7 @@ html[data-mode="dark"] .builderStatusBar__checks {
   flex: none;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--step--2);
 }
 
 .builderStatusBar__message {
@@ -6101,7 +6121,7 @@ html[data-mode="dark"] .builderStatusBar__checks {
   .builderStatusBar {
     gap: 0.2rem;
     padding: 0 0.35rem;
-    font-size: 0.66rem;
+    font-size: var(--step--2);
   }
 
   .builderStatusBar__mode {
@@ -6674,7 +6694,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
   max-width: 100%;
   aspect-ratio: 6 / 1;
   padding: 0 3.6em;
-  font-size: 1.15rem;
+  font-size: var(--step-1);
   line-height: 1.1;
   text-align: center;
   letter-spacing: 0.01em;
@@ -6704,7 +6724,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
 /* a real statement, so sentence case under the Case Rule, not a label */
 .chalkboard__credit {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--step--1);
   font-weight: 600;
 }
 
@@ -6815,7 +6835,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
 
 .chalkCard__name {
   margin: 0.25rem 0 0;
-  font-size: 1.15rem;
+  font-size: var(--step-1);
   font-weight: 700;
   letter-spacing: -0.015em;
 }
@@ -6823,7 +6843,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
 .chalkCard__tag {
   margin: 0;
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: var(--step-0);
   line-height: 1.5;
 }
 
@@ -6833,7 +6853,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
   color: var(--muted);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 0.72rem;
+  font-size: var(--step--2);
 }
 
 .chalkCard:hover .chalkCard__frame path {
@@ -6916,7 +6936,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
 }
 
 .chapter__status {
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   font-weight: 800;
   text-transform: uppercase;
   font-style: normal;
@@ -6926,7 +6946,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
 /* the homepage's chapters are the board's story, not a working sheet: light,
    like its Display heading */
 .chapter__heading {
-  font-size: clamp(1.9rem, 3.6vw, 3rem);
+  font-size: clamp(var(--step-4), 3.6vw, var(--step-6));
   font-weight: 400;
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -6934,7 +6954,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
 
 .chapter__body {
   color: var(--muted);
-  font-size: 1.05rem;
+  font-size: var(--step-0);
 }
 
 /* the hero's sign (see .heroTools), its lettering a step smaller so the
@@ -6942,7 +6962,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
    marks' clearances */
 .buttonLink.chapter__cta {
   margin-top: 0.5rem;
-  font-size: 1rem;
+  font-size: var(--step-0);
 }
 
 .chapter__links {
@@ -7051,7 +7071,7 @@ html[data-mode="dark"] .chapter__chalk .chapter__accentText {
 .chapter__readout {
   color: var(--muted);
   font-family: var(--font-sans);
-  font-size: 0.85rem;
+  font-size: var(--step--1);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -7101,7 +7121,7 @@ html[data-mode="dark"] .chapter__chalk .chapter__accentText {
 
 .homeIndex__label {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -7454,7 +7474,7 @@ html[data-mode="dark"] .chapter__chalk .chapter__accentText {
     transparent
   );
   color: var(--foreground);
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.01em;
@@ -7673,7 +7693,7 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   width: 13rem;
   margin: 0;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--step--2);
   line-height: 1.35;
   text-align: right;
   text-shadow:
@@ -7906,7 +7926,7 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
 
 .fitsColorbar .fitsColorControl {
   align-self: end;
-  font-size: 0.72rem;
+  font-size: var(--step--2);
 }
 
 .fitsColorbar .fitsColorControl__select {
@@ -7955,8 +7975,8 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
 }
 .interactiveChart__zoomMenu > button:hover, .interactiveChart__zoomMenu label:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
 .interactiveChart__zoomMenu fieldset { margin: 0.4rem 0 0; padding: 0.25rem 0; border: 0; border-top: 1px solid var(--border); }
-.interactiveChart__zoomMenu legend { font-size: 0.85rem; font-weight: 700; }
-.interactiveChart__zoomMenu p { margin: 0.25rem 0.5rem; font-size: 0.75rem; color: var(--muted); }
+.interactiveChart__zoomMenu legend { font-size: var(--step--1); font-weight: 700; }
+.interactiveChart__zoomMenu p { margin: 0.25rem 0.5rem; font-size: var(--step--2); color: var(--muted); }
 .interactiveChart__stage { touch-action: none; }
 @media (pointer: coarse) {
   .interactiveChart__zoomMenu > button, .interactiveChart__zoomMenu label { min-height: 44px; }
