@@ -148,6 +148,23 @@ export function GaussianBeamProfile({
   const rScale = DISTANCE_UNITS[waistUnit];
   const zTicks = ticks(view.z / zScale);
   const rTicks = ticks(view.r / rScale);
+  // Marks are named on the plot itself where the window leaves them room; a mark
+  // pushed to the plot's edge goes unnamed rather than crowded.
+  const labels: { text: string; className: string; x: number; y: number; anchor: "start" | "middle" | "end" }[] = [];
+  if (beam) {
+    const roomAbove = (labelY: number) => labelY > PLOT.top + 22 && labelY < PLOT.bottom - 8;
+    const outer = 0.6 * view.z;
+    if (roomAbove(y(radius(outer)) - 6)) {
+      labels.push({ text: "w(z)", className: "beamProfile__label beamProfile__label--envelope", x: x(outer), y: y(radius(outer)) - 6, anchor: "middle" });
+    }
+    const inner = -0.55 * view.z;
+    if (roomAbove(y(cone(inner)) + 16) && y(cone(inner)) + 16 < y(0) - 10) {
+      labels.push({ text: "far field ±θz", className: "beamProfile__label", x: x(inner), y: y(cone(inner)) + 16, anchor: "end" });
+    }
+    if (roomAbove(y(beam.waist) - 6)) {
+      labels.push({ text: "w₀", className: "beamProfile__label", x: x(0) + 5, y: y(beam.waist) - 6, anchor: "start" });
+    }
+  }
   const rayleighShown = beam !== null && beam.rayleigh < view.z;
   // the ±z_R names need room beside their lines, or they print over each other
   const rayleighNamed = rayleighShown && x(beam.rayleigh) - x(0) > 24;
@@ -263,6 +280,16 @@ export function GaussianBeamProfile({
             : null}
         </g>
 
+        {beam ? (
+          <g className="beamProfile__labels">
+            {labels.map((label) => (
+              <text key={label.text} className={label.className} x={label.x} y={label.y} textAnchor={label.anchor}>
+                {label.text}
+              </text>
+            ))}
+          </g>
+        ) : null}
+
         <g className="beamProfile__axis">
           <rect x={PLOT.left} y={PLOT.top} width={PLOT.right - PLOT.left} height={PLOT.bottom - PLOT.top} />
           {zTicks.map((tick) => (
@@ -289,6 +316,17 @@ export function GaussianBeamProfile({
         </g>
       </svg>
       </div>
+      <figcaption className="beamProfile__legend">
+        <span>
+          <i className="beamProfile__key beamProfile__key--intensity" aria-hidden="true" /> Intensity
+        </span>
+        <span>
+          <i className="beamProfile__key beamProfile__key--slice" aria-hidden="true" /> Cross-section slice
+        </span>
+        <span className="beamProfile__aside">
+          z and r are on different scales here; the cross-section is to scale.
+        </span>
+      </figcaption>
       </div>
       <svg
         className="beamProfile__section"
@@ -385,32 +423,6 @@ export function GaussianBeamProfile({
         </g>
       </svg>
       </div>
-      <figcaption className="beamProfile__legend">
-        <span>
-          <i className="beamProfile__key beamProfile__key--intensity" aria-hidden="true" /> Intensity
-        </span>
-        <span>
-          <i className="beamProfile__key beamProfile__key--envelope" aria-hidden="true" /> Beam radius ±w(z)
-        </span>
-        <span>
-          <i className="beamProfile__key beamProfile__key--cone" aria-hidden="true" /> Far-field cone ±θz
-        </span>
-        <span>
-          <i className="beamProfile__key beamProfile__key--rayleigh" aria-hidden="true" />
-          <span>
-            ±z<sub>R</sub>, where w = √2 w₀
-          </span>
-        </span>
-        <span>
-          <i className="beamProfile__key beamProfile__key--slice" aria-hidden="true" /> Cross-section slice
-        </span>
-        <span>
-          <i className="beamProfile__key beamProfile__key--waist" aria-hidden="true" /> Waist w₀
-        </span>
-        <span className="beamProfile__aside">
-          Side view: z and r on different scales. Cross-section: to scale.
-        </span>
-      </figcaption>
     </figure>
   );
 }

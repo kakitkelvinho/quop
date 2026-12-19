@@ -670,6 +670,11 @@ select.linkedField__unit {
   }
 }
 
+.beamProfile__sideColumn {
+  display: grid;
+  gap: 0.5rem;
+}
+
 /* the side view over the cross-section, in the plot column (rule 5) */
 .beamProfile__views {
   display: grid;
@@ -825,6 +830,19 @@ html[data-mode="dark"] .beamProfile {
   fill: var(--muted);
 }
 
+.beamProfile__label {
+  fill: var(--muted);
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.beamProfile__label--envelope {
+  fill: var(--foreground);
+}
+
 .beamProfile__envelope {
   fill: none;
   stroke: var(--foreground);
@@ -883,21 +901,10 @@ html[data-mode="dark"] .beamProfile {
   background: linear-gradient(transparent, var(--beam), transparent);
 }
 
-.beamProfile__key--cone {
-  border-top: 2px dashed var(--muted);
-}
-
-.beamProfile__key--rayleigh {
-  border-top: 2px dotted var(--muted);
-}
-
 .beamProfile__key--slice {
   border-top-color: var(--beam);
 }
 
-.beamProfile__key--waist {
-  border-top: 2px dashed var(--muted);
-}
 
 /* The Hairline Rule: a card is content grouped on the page, not a box. No
    border, no shadow, no fill; one hairline between two cards, nothing above
