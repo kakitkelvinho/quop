@@ -48,6 +48,51 @@ function ticks(half: number): number[] {
 const tickLabel = (value: number) => (Math.abs(value) < 1e-12 ? "0" : String(Number(value.toPrecision(4))));
 
 /**
+ * The plot's window and where the cross-section is cut. They live outside the
+ * plot so the calculator can show the slice's readout beside its other numbers.
+ */
+export function useBeamView(beam: Beam | null) {
+  const [view, setView] = useState<View>(() => fitView(beam ?? { waist: 100e-6, rayleigh: 30e-3 }));
+  // Where the cross-section is cut, in metres from the waist; kept inside the window.
+  const [sliceAt, setSliceAt] = useState(0);
+  const slice = Math.min(view.z, Math.max(-view.z, sliceAt));
+  const sliceRadius = beam ? beam.waist * Math.sqrt(1 + (slice / beam.rayleigh) ** 2) : 0;
+  return { view, setView, slice, setSliceAt, sliceRadius };
+}
+
+export type BeamView = ReturnType<typeof useBeamView>;
+
+/** Where the cross-section is cut, and the beam's radius there. */
+export function SliceReadout({
+  beam,
+  state,
+  rangeUnit,
+  waistUnit,
+}: {
+  beam: Beam | null;
+  state: BeamView;
+  rangeUnit: DistanceUnit;
+  waistUnit: DistanceUnit;
+}) {
+  return (
+    <p className="beamProfile__sliceReadout">
+      Cross-section at z ={" "}
+      <strong>
+        {tickLabel(state.slice / DISTANCE_UNITS[rangeUnit])} {unitLabel(rangeUnit)}
+      </strong>
+      {beam ? (
+        <>
+          {" "}· w(z) ={" "}
+          <strong>
+            {formatSignificant(state.sliceRadius / DISTANCE_UNITS[waistUnit], 3)} {unitLabel(waistUnit)}
+          </strong>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/**
  * The beam's side view in a fixed window: intensity shaded along z (across)
  * and r (up), the beam radius ±w(z), the far-field cone ±θz it tends to, and
  * ±z_R marked. The window holds still while the beam is edited, so a longer
@@ -56,24 +101,22 @@ const tickLabel = (value: number) => (Math.abs(value) < 1e-12 ? "0" : String(Num
  */
 export function GaussianBeamProfile({
   beam,
+  state,
   rangeUnit,
   waistUnit,
 }: {
   beam: Beam | null;
+  state: BeamView;
   rangeUnit: DistanceUnit;
   waistUnit: DistanceUnit;
 }) {
   const id = useId().replace(/:/g, "");
-  const [view, setView] = useState<View>(() => fitView(beam ?? { waist: 100e-6, rayleigh: 30e-3 }));
-  // Where the cross-section is cut, in metres from the waist; kept inside the window.
-  const [sliceAt, setSliceAt] = useState(0);
-  const slice = Math.min(view.z, Math.max(-view.z, sliceAt));
+  const { view, setView, slice, setSliceAt, sliceRadius } = state;
 
   const x = (z: number) => PLOT.left + ((z + view.z) / (2 * view.z)) * (PLOT.right - PLOT.left);
   const y = (r: number) => PLOT.top + ((view.r - r) / (2 * view.r)) * (PLOT.bottom - PLOT.top);
   const radius = (z: number) => (beam ? beam.waist * Math.sqrt(1 + (z / beam.rayleigh) ** 2) : 0);
 
-  const sliceRadius = radius(slice);
   const slicePeak = beam ? (beam.waist / sliceRadius) ** 2 : 0;
   // cross-section coordinates: centre of the square, and px per metre (same as the side view's r)
   const sectionCentre = { x: SECTION.left + SECTION.size / 2, y: SECTION.top + SECTION.size / 2 };
@@ -113,32 +156,17 @@ export function GaussianBeamProfile({
     <figure className="beamProfile">
       <div className="beamProfile__views">
       <div className="beamProfile__sideColumn">
-      <label className="beamProfile__sliceControl">
-        <span>
-          Cross-section at z ={" "}
-          <strong>
-            {tickLabel(slice / zScale)} {unitLabel(rangeUnit)}
-          </strong>
-          {beam ? (
-            <>
-              {" "}· w(z) ={" "}
-              <strong>
-                {formatSignificant(sliceRadius / rScale, 3)} {unitLabel(waistUnit)}
-              </strong>
-            </>
-          ) : null}
-        </span>
-        <span className="beamProfile__slider">
-          <input
-            type="range"
-            min={-view.z}
-            max={view.z}
-            step={view.z / 150}
-            value={slice}
-            onChange={(event) => setSliceAt(Number(event.target.value))}
-          />
-        </span>
-      </label>
+      <span className="beamProfile__slider">
+        <input
+          type="range"
+          aria-label="Cross-section position z"
+          min={-view.z}
+          max={view.z}
+          step={view.z / 150}
+          value={slice}
+          onChange={(event) => setSliceAt(Number(event.target.value))}
+        />
+      </span>
       <div className="beamProfile__sideFrame">
       <button
         type="button"

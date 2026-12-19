@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { DecimalNote } from "@/components/calculators/decimal-note";
 import { formatSignificant } from "@/components/calculators/format-quantity";
-import { GaussianBeamProfile } from "@/components/calculators/gaussian-beam-profile";
+import { GaussianBeamProfile, SliceReadout, useBeamView } from "@/components/calculators/gaussian-beam-profile";
 import { LinkedFields } from "@/components/calculators/linked-fields";
 import {
   changeUnit,
@@ -103,11 +103,16 @@ export function GaussianBeamCalculator({ children }: { children?: ReactNode }) {
   const divergence = waistMetres !== null && spread !== null ? spread / (Math.PI * waistMetres) : null;
   const rayleighMetres = waistMetres !== null && spread !== null ? (Math.PI * waistMetres ** 2) / spread : null;
 
+  const beam = waistMetres !== null && rayleighMetres !== null ? { waist: waistMetres, rayleigh: rayleighMetres } : null;
+  const beamView = useBeamView(beam);
+
   return (
     <section className="pageSection">
       <ToolIntro href="/calculators/gaussian-beam" />
 
-      <div className="calculatorSheet">
+      <div className="visualizerLayout calculatorLayout">
+      <div className="visualizerSidebar">
+      <div className="inputCard calculatorSheet">
         <section className="fieldGroup" aria-labelledby={`${id}-beam`}>
           <h2 className="fieldGroup__title" id={`${id}-beam`}>Beam</h2>
           <label className="field">
@@ -206,13 +211,15 @@ export function GaussianBeamCalculator({ children }: { children?: ReactNode }) {
             </select>
           </span>
         </div>
+
+        <SliceReadout beam={beam} state={beamView} rangeUnit={rangeUnit} waistUnit={waistUnit} />
+      </div>
       </div>
 
-      <GaussianBeamProfile
-        beam={waistMetres !== null && rayleighMetres !== null ? { waist: waistMetres, rayleigh: rayleighMetres } : null}
-        waistUnit={waistUnit}
-        rangeUnit={rangeUnit}
-      />
+      <section className="sectionCard visualizerChartCard" aria-label="Beam profile">
+        <GaussianBeamProfile beam={beam} state={beamView} waistUnit={waistUnit} rangeUnit={rangeUnit} />
+      </section>
+      </div>
 
       {children}
     </section>

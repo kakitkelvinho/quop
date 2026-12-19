@@ -651,26 +651,34 @@ select.linkedField__unit {
   --beam: var(--accent);
   display: grid;
   gap: 0.75rem;
-  max-width: 60rem;
+  max-width: 44rem;
   margin: 0;
 }
 
-/* the side view and the cross-section side by side, at one height; stacked on a phone */
-.beamProfile__views {
-  display: grid;
-  grid-template-columns: minmax(0, 520fr) minmax(0, 300fr);
-  gap: 1rem;
-  align-items: start;
+/* a calculator's controls are a little wider than a plotter's data sidebar, for the answer pair's large numbers */
+.visualizerLayout.calculatorLayout {
+  grid-template-columns: minmax(280px, 26rem) minmax(0, 1fr);
 }
 
-@media (max-width: 40rem) {
-  .beamProfile__views {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.calculatorLayout .calculatorSheet {
+  max-width: none;
+}
 
-  .beamProfile__section {
-    max-width: 22rem;
+@media (max-width: 900px) {
+  .visualizerLayout.calculatorLayout {
+    grid-template-columns: 1fr;
   }
+}
+
+/* the side view over the cross-section, in the plot column (rule 5) */
+.beamProfile__views {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.beamProfile__section {
+  max-width: 20rem;
 }
 
 /* on the black board the station blue sinks; the night ring's lighter blue holds */
@@ -678,16 +686,15 @@ html[data-mode="dark"] .beamProfile {
   --beam: #4f8dd6;
 }
 
-.beamProfile__sliceControl {
-  display: grid;
-  gap: 0.3rem;
+.beamProfile__sliceReadout {
+  margin: 0;
   color: var(--muted);
   font-size: var(--step--1);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.beamProfile__sliceControl strong {
+.beamProfile__sliceReadout strong {
   color: var(--foreground);
 }
 
@@ -914,7 +921,7 @@ html[data-mode="dark"] .beamProfile {
 }
 
 .sectionCard__kicker,
-.fieldGroup__title {
+.fieldGroup .fieldGroup__title {
   margin: 0;
   font-size: var(--step--1);
   font-weight: 800;
