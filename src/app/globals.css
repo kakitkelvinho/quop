@@ -4257,9 +4257,19 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 }
 
 .builderRotationField {
-  display: grid;
-  gap: 0.3rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
   min-width: 0;
+}
+
+.builderRotationField > .builderField {
+  flex: 1 1 auto;
+}
+
+/* the turn buttons beside the input take what they need, and Rotation gets the rest of the row */
+.builderFieldRow:has(> .builderRotationField) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
 }
 
 .builderInspectorSection .builderFieldRow {
