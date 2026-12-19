@@ -1037,18 +1037,18 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
       <div className="interactiveChart__footer">
         <div className="interactiveChart__footerStart">
           <ChartZoomMenu mode={zoomMode} onModeChange={(mode) => { setZoomMode(mode); setDragSelection(null); }} zoomOut={() => zoomStep(1.25)} zoomIn={() => zoomStep(0.8)} resetZoom={() => { setViewport(baseViewport); setDragSelection(null); }} zoomDisabled={isSurface} />
+          <ChartFeatures features={features} />
         </div>
-        <ChartFeatures features={features} />
         <div className="interactiveChart__footerEnd">
           <button
             type="button"
-            className={`interactiveChart__iconButton${saveControlsOpen ? " is-open" : ""}`}
-            aria-label="Save figure"
+            className={`interactiveChart__iconButton interactiveChart__labelledButton${saveControlsOpen ? " is-open" : ""}`}
+            aria-label="Export figure"
             title="Save as PNG, SVG or PDF"
             aria-expanded={saveControlsOpen}
             onClick={() => setSaveControlsOpen((current) => !current)}
           >
-            <SignIcon><SaveIcon /></SignIcon>
+            <SignIcon><SaveIcon /></SignIcon><span aria-hidden="true">Export</span>
           </button>
         </div>
       </div>

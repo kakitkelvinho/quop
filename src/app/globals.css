@@ -1379,19 +1379,18 @@ html[data-mode="dark"] .beamProfile {
   stroke-width: 2px;
 }
 
-/* the tools to the left, Search in the middle, Save to the right */
+/* Zoom, Fit and Search are one cluster at the left; Export stands alone at the right (rule 1) */
 .interactiveChart__footer {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
-  column-gap: 0.4rem;
+  column-gap: 8px;
   position: relative;
   min-width: 0;
   padding-top: 0;
 }
 
-.interactiveChart__footerStart, .interactiveChart__footerEnd { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.interactiveChart__footerEnd { justify-content: flex-end; }
+.interactiveChart__footerStart, .interactiveChart__footerEnd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.interactiveChart__footerEnd { margin-left: auto; justify-content: flex-end; }
 
 /* the corner of the figure's frame: drag it to resize, double-click to reset */
 .interactiveChart__resize {
@@ -7953,7 +7952,8 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   }
 }
 
-.interactiveChart__zoomButton { display: inline-flex; align-items: center; gap: 0.25rem; }
+.interactiveChart__zoomButton,
+.interactiveChart__labelledButton { display: inline-flex; align-items: center; gap: 0.25rem; }
 .interactiveChart__zoomMenu {
   position: fixed;
   inset: auto;
