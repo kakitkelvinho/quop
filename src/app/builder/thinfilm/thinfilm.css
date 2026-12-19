@@ -9,7 +9,7 @@
 
 .thinFilmReadout dt {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -17,19 +17,19 @@
 
 .thinFilmReadout dd {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--step-2);
   font-weight: 700;
 }
 
 .thinFilmReadout__main dd:first-of-type {
-  font-size: 2.4rem;
+  font-size: var(--step-5);
   line-height: 1.1;
 }
 
 .thinFilmReadout__unit,
 .thinFilmReadout__note {
   color: var(--muted);
-  font-size: 0.85rem !important;
+  font-size: var(--step--1) !important;
   font-weight: 500 !important;
 }
 
@@ -162,7 +162,7 @@
 
 .thinFilmEditor__side {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -177,7 +177,7 @@
 .thinFilmEditor__index {
   width: 2.2rem;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   font-variant-numeric: tabular-nums;
 }
 
@@ -199,7 +199,7 @@
 .thinFilmEditor__unit,
 .thinFilmEditor__repeatLabel {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--step--1);
 }
 
 .thinFilmEditor__actions {
@@ -338,7 +338,7 @@
 
 .thinFilmInspector {
   width: 28rem;
-  font-size: 0.95rem;
+  font-size: var(--step-0);
 }
 
 .thinFilmDrawer {
@@ -391,7 +391,7 @@
 
 .thinFilmInspector__fields h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--step-0);
 }
 
 .thinFilmStack {
@@ -440,7 +440,7 @@
 .thinFilmWindow__field {
   display: grid;
   gap: 0.25rem;
-  font-size: 0.9rem;
+  font-size: var(--step--1);
 }
 
 .thinFilmWindow__input {
@@ -474,7 +474,7 @@
 
 .thinFilmWindow__note {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--step--1);
   color: var(--muted);
 }
 
@@ -539,7 +539,7 @@
   border-radius: var(--radius);
   background: var(--surface-strong, Canvas);
   color: var(--foreground, CanvasText);
-  font-size: 0.8rem;
+  font-size: var(--step--1);
   line-height: 1.4;
   text-align: left;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
@@ -596,7 +596,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 0.25rem 0.35rem;
-  font-size: 0.9rem;
+  font-size: var(--step--1);
   text-align: center;
 }
 

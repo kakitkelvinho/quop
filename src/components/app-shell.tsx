@@ -34,7 +34,7 @@ function NavItem({
     <div className="group relative flex h-full">
       <Link
         aria-current={active ? "page" : undefined}
-        className={`navTab inline-flex h-full items-center justify-center px-4 text-xs font-bold uppercase tracking-[0.12em]${
+        className={`navTab inline-flex h-full items-center justify-center px-4 text-step--2 font-bold uppercase tracking-[0.12em]${
           active ? " is-current" : ""
         }`}
         href={href}
@@ -47,7 +47,7 @@ function NavItem({
             // out of the Tab order: the section page lists every tool, so the
             // header is four stops for a keyboard, not fourteen
             <Link
-              className="navFlyout__link block px-3 py-2 text-sm font-semibold"
+              className="navFlyout__link block px-3 py-2 text-step--1 font-semibold"
               href={link.href}
               key={link.href}
               tabIndex={-1}
@@ -118,7 +118,7 @@ function MobileNav() {
     >
       <div className="flex h-14 items-stretch justify-between px-2">
         <Link
-          className="navTab navTab--wordmark inline-flex h-full items-center px-3 text-sm font-bold uppercase tracking-[0.2em]"
+          className="navTab navTab--wordmark inline-flex h-full items-center px-3 text-step--1 font-bold uppercase tracking-[0.2em]"
           href="/"
           onClick={() => setOpen(false)}
         >
@@ -127,7 +127,7 @@ function MobileNav() {
         <div className="flex items-stretch">
           <ModeToggle />
           <button
-            className={`navTab inline-flex h-full items-center gap-2 px-3 text-xs font-bold uppercase tracking-[0.12em]${
+            className={`navTab inline-flex h-full items-center gap-2 px-3 text-step--2 font-bold uppercase tracking-[0.12em]${
               open ? " is-current" : ""
             }`}
             type="button"
@@ -154,7 +154,7 @@ function MobileNav() {
               <div className="border-t border-[var(--border)] py-1 first:border-t-0" key={item.href}>
                 <Link
                   aria-current={active ? "page" : undefined}
-                  className={`navTab navTab--wordmark block px-3 py-3 text-xs font-bold uppercase tracking-[0.12em]${
+                  className={`navTab navTab--wordmark block px-3 py-3 text-step--2 font-bold uppercase tracking-[0.12em]${
                     active ? " is-current" : ""
                   }`}
                   href={item.href}
@@ -165,7 +165,7 @@ function MobileNav() {
                 {links.map((link) => (
                   <Link
                     aria-current={pathname === link.href ? "page" : undefined}
-                    className={`navTab block px-3 py-2 pl-6 text-sm font-semibold${
+                    className={`navTab block px-3 py-2 pl-6 text-step--1 font-semibold${
                       pathname === link.href ? " is-current" : ""
                     }`}
                     href={link.href}
@@ -215,7 +215,7 @@ export function AppShell({
             </div>
 
             <Link
-              className="navTab navTab--wordmark inline-flex h-full items-center justify-center px-4 text-sm font-bold uppercase tracking-[0.2em]"
+              className="navTab navTab--wordmark inline-flex h-full items-center justify-center px-4 text-step--1 font-bold uppercase tracking-[0.2em]"
               href="/"
             >
               QUOP
