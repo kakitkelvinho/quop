@@ -229,9 +229,18 @@ Left off the scale on purpose: sizes relative to their parent (`code` at `0.92em
 
 The page is a single centered column: `max-w-6xl`, `px-4`/`sm:px-6`, `pt-8 pb-16`, sitting under a sticky, blurred nav bar (`backdrop-filter: blur(14px)`) that never scrolls away. The nav itself is a three-column grid (`1fr auto 1fr`) — left links, centered wordmark, right links — with hover-revealed dropdown panels beneath section labels.
 
-Content grids adapt per surface: `toolGrid` lists a section's tools on its index page (Calculators, Plotters) as rows, not a grid of tiles: a handful of tools of one kind, read down one line while hunting for a name, is a list, and an even grid of identical tiles is a parked domain's look. Each row is the sign with its sentence beside it from 720px (under it below), and there are no hairlines: the plates and the room between them separate the tools, as signs along a platform do; a calculator page is one flat column (`calculatorSheet`, up to `36rem`) at every width: its fields, then, where a tool has a separate answer, a hairline (`--border`) and the result. There is no grid of direction cards and no pace dual panel: converters are two linked fields stacked (see Inputs / Fields). The homepage is the chalkboard hero (`min-height: clamp(400px, 66vh, 640px)`, centered welcome copy) followed by the four chalk section cards, which run `1fr` / `2×` / `4×` at 0 / 640px / 1000px.
+Content grids adapt per surface: `toolGrid` lists a section's tools on its index page (Calculators, Plotters) as rows, not a grid of tiles: a handful of tools of one kind, read down one line while hunting for a name, is a list, and an even grid of identical tiles is a parked domain's look. Each row is the sign with its sentence beside it from 720px (under it below), and there are no hairlines: the plates and the room between them separate the tools, as signs along a platform do; a calculator page is one flat column (`calculatorSheet`, up to `36rem`) at every width: its fields, then, where a tool has a separate answer, a hairline (`--border`) and the result. A calculator that draws figures (the Gaussian beam) is the exception and follows the plotters: controls on the left, figures on the right, one column below 900px (rule 5, below). There is no grid of direction cards and no pace dual panel: converters are two linked fields stacked (see Inputs / Fields). The homepage is the chalkboard hero (`min-height: clamp(400px, 66vh, 640px)`, centered welcome copy) followed by the four chalk section cards, which run `1fr` / `2×` / `4×` at 0 / 640px / 1000px.
 
 Two custom breakpoints recur throughout (900px, 640px/720px) alongside Tailwind's `sm:` (640px) on newer Tailwind-authored components — both idioms are currently live in the codebase; match whichever a given file already uses rather than introducing a third.
+
+### Layout rules
+
+1. **Proximity.** A control sits closest to the thing it acts on. The gap inside a group is smaller than the gap between groups (between ≈ 1.5–2× within).
+2. **Weight follows consequence.** A filled button is reserved for a page's main action. A page that updates live has no filled button.
+3. **Size follows the question.** On a calculator, the largest numbers are the answer to the question the page exists for. Context inputs (set once, then forgotten) are small.
+4. **Align what maps.** When a control maps onto a plot axis, it spans exactly that axis.
+5. **Same kind of page, same layout.** Tools put controls on the left and figures on the right, as the plotters already do.
+6. **Say it once, next to the thing.** Label marks on a plot where there is room. A legend holds only what cannot be labelled in place.
 
 ## Elevation & Depth
 
