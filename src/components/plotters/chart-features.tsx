@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SignIcon } from "@/components/sign-icon";
-import { JoinDotsIcon, ZoomInIcon } from "./chart-icons";
+import { JoinDotsIcon, SearchIcon, ZoomInIcon } from "./chart-icons";
 import type { ZoomMode } from "./box-zoom";
 
 export type ChartFeature = {
@@ -82,13 +82,15 @@ export function ChartFeatures({ features }: { features: ChartFeature[] }) {
       <button
         ref={buttonRef}
         type="button"
-        className="interactiveChart__featuresButton interactiveChart__searchButton"
+        className="interactiveChart__iconButton interactiveChart__searchButton"
+        aria-label="Search"
+        title="Search every chart feature"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-keyshortcuts="Control+K Meta+K"
         onClick={() => setOpen(true)}
       >
-        Search
+        <SignIcon><SearchIcon /></SignIcon>
         <kbd aria-hidden="true" className="interactiveChart__featuresKey">{shortcut}</kbd>
       </button>
       <dialog

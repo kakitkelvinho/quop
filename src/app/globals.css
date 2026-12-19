@@ -7906,19 +7906,8 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   pointer-events: auto;
 }
 
-/* the search is the one tool with a box round it: it is a field to reach for,
-   not a glyph, and the box says so */
-.interactiveChart__featuresButton.interactiveChart__searchButton {
-  border-color: var(--muted);
-}
-
-/* twice the width the label and hint need, so it reads as the field it is; a phone has no room for it */
-@media (min-width: 521px) {
-  .interactiveChart__searchButton {
-    justify-content: space-between;
-    width: 15rem;
-  }
-}
+/* the search sits at Zoom's height and weight: glyph, then the key that opens it */
+.interactiveChart__searchButton { display: inline-flex; align-items: center; gap: 0.25rem; }
 
 .interactiveChart__formatChoice { display: flex; align-items: center; gap: 0.75rem; margin: 0; padding: 0; border: 0; }
 .interactiveChart__formatChoice legend { float: left; margin-right: 0.25rem; padding: 0; font-weight: 700; }
