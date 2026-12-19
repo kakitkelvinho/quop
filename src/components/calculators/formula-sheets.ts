@@ -84,6 +84,7 @@ export const FORMULA_SHEETS: Record<string, FormulaSheet> = {
       "E_\\mathrm{p} = \\frac{P}{f}",
       "F = \\frac{E_\\mathrm{p}}{\\pi w^2}",
       "F_\\mathrm{peak} = \\frac{2E_\\mathrm{p}}{\\pi w^2}",
+      "M = \\frac{F_\\mathrm{LIDT}}{F}",
     ],
     symbols: [
       { symbol: "P", meaning: "Average power", unit: "\\mathrm{W}" },
@@ -92,6 +93,8 @@ export const FORMULA_SHEETS: Record<string, FormulaSheet> = {
       { symbol: "E_\\mathrm{p}", meaning: "Pulse energy", unit: "\\mathrm{J}" },
       { symbol: "F", meaning: "Fluence, as LIDT specs quote it", unit: "\\mathrm{J/cm^2}" },
       { symbol: "F_\\mathrm{peak}", meaning: "Peak fluence on the axis of a Gaussian beam", unit: "\\mathrm{J/cm^2}" },
+      { symbol: "F_\\mathrm{LIDT}", meaning: "The optic's laser-induced damage threshold, from its datasheet", unit: "\\mathrm{J/cm^2}" },
+      { symbol: "M", meaning: "Damage margin: how many times the fluence sits below the threshold", unit: "\\text{a ratio}" },
     ],
   },
   "/calculators/pace": {

@@ -411,6 +411,13 @@ a.toolCard:focus-visible {
   cursor: pointer;
 }
 
+/* two answers at one size, side by side; stacked where they would not fit */
+.resultPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem 1.5rem;
+}
+
 /* the smaller answers under the main one, as one muted line */
 .readoutAside {
   color: var(--muted);
