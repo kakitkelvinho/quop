@@ -678,19 +678,9 @@ html[data-mode="dark"] .beamProfile {
   --beam: #4f8dd6;
 }
 
-.beamProfile__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-}
-
 .beamProfile__sliceControl {
   display: grid;
-  flex: 1 1 16rem;
   gap: 0.3rem;
-  max-width: 28rem;
   color: var(--muted);
   font-size: var(--step--1);
   font-weight: 600;
@@ -701,9 +691,58 @@ html[data-mode="dark"] .beamProfile {
   color: var(--foreground);
 }
 
-.beamProfile__sliceControl input {
-  width: 100%;
-  accent-color: var(--accent);
+/* Rule 4: the slider spans exactly the side view's z axis. The wrapper pads to
+   the plot's edges (x 56–508 of the 520-wide viewBox) and the input reaches half
+   a thumb past them, so the thumb's centre runs from the left edge to the right
+   one and sits over the blue slice line at every z. */
+.beamProfile__slider {
+  --thumb: 14px;
+  display: block;
+  padding: 0 calc(12 / 520 * 100%) 0 calc(56 / 520 * 100%);
+}
+
+.beamProfile__slider input {
+  display: block;
+  width: calc(100% + var(--thumb));
+  height: 1.25rem;
+  margin: 0 calc(var(--thumb) / -2);
+  padding: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.beamProfile__slider input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--muted);
+}
+
+.beamProfile__slider input::-moz-range-track {
+  height: 2px;
+  background: var(--muted);
+}
+
+.beamProfile__slider input::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: -6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--beam);
+  appearance: none;
+}
+
+.beamProfile__slider input::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--beam);
+}
+
+.beamProfile__slider input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* Fit to beam is a quiet tool in the plot's top-right corner, inside the frame

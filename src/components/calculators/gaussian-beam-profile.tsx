@@ -111,22 +111,24 @@ export function GaussianBeamProfile({
 
   return (
     <figure className="beamProfile">
-      <div className="beamProfile__bar">
-        <label className="beamProfile__sliceControl">
-          <span>
-            Cross-section at z ={" "}
-            <strong>
-              {tickLabel(slice / zScale)} {unitLabel(rangeUnit)}
-            </strong>
-            {beam ? (
-              <>
-                {" "}· w(z) ={" "}
-                <strong>
-                  {formatSignificant(sliceRadius / rScale, 3)} {unitLabel(waistUnit)}
-                </strong>
-              </>
-            ) : null}
-          </span>
+      <div className="beamProfile__views">
+      <div className="beamProfile__sideColumn">
+      <label className="beamProfile__sliceControl">
+        <span>
+          Cross-section at z ={" "}
+          <strong>
+            {tickLabel(slice / zScale)} {unitLabel(rangeUnit)}
+          </strong>
+          {beam ? (
+            <>
+              {" "}· w(z) ={" "}
+              <strong>
+                {formatSignificant(sliceRadius / rScale, 3)} {unitLabel(waistUnit)}
+              </strong>
+            </>
+          ) : null}
+        </span>
+        <span className="beamProfile__slider">
           <input
             type="range"
             min={-view.z}
@@ -135,9 +137,8 @@ export function GaussianBeamProfile({
             value={slice}
             onChange={(event) => setSliceAt(Number(event.target.value))}
           />
-        </label>
-      </div>
-      <div className="beamProfile__views">
+        </span>
+      </label>
       <div className="beamProfile__sideFrame">
       <button
         type="button"
@@ -259,6 +260,7 @@ export function GaussianBeamProfile({
           </text>
         </g>
       </svg>
+      </div>
       </div>
       <svg
         className="beamProfile__section"
