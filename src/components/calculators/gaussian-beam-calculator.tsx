@@ -75,6 +75,7 @@ const LENGTH_OPTIONS = Object.keys(DISTANCE_UNITS).map((unit) => ({ value: unit,
 
 /** `children`: the working under the fields, typeset on the server. */
 export function GaussianBeamCalculator({ children }: { children?: ReactNode }) {
+  const id = useId();
   const [wavelength, setWavelength] = useState("1064");
   const [mSquaredText, setMSquaredText] = useState("1");
   const [indexText, setIndexText] = useState("1");
@@ -107,45 +108,48 @@ export function GaussianBeamCalculator({ children }: { children?: ReactNode }) {
       <ToolIntro href="/calculators/gaussian-beam" />
 
       <div className="calculatorSheet">
-        <label className="field">
-          <span>Wavelength</span>
-          <div className="field__control">
-            <input
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              spellCheck={false}
-              value={wavelength}
-              onChange={(event) => setWavelength(event.target.value)}
-            />
-            <span>nm</span>
-          </div>
-          <DecimalNote reading={readFlexibleDecimal(wavelength)} />
-        </label>
+        <section className="fieldGroup" aria-labelledby={`${id}-beam`}>
+          <h2 className="fieldGroup__title" id={`${id}-beam`}>Beam</h2>
+          <label className="field">
+            <span>Wavelength</span>
+            <div className="field__control">
+              <input
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                spellCheck={false}
+                value={wavelength}
+                onChange={(event) => setWavelength(event.target.value)}
+              />
+              <span>nm</span>
+            </div>
+            <DecimalNote reading={readFlexibleDecimal(wavelength)} />
+          </label>
 
-        <details className="advancedSettings">
-          <summary>
-            Advanced
-            {mSquaredValid && mSquared !== 1 ? <span className="advancedSettings__state"> · M² = {mSquaredText.trim()}</span> : null}
-            {indexValid && index !== 1 ? <span className="advancedSettings__state"> · n = {indexText.trim()}</span> : null}
-          </summary>
-          <AdvancedField
-            label="Beam quality M²"
-            value={mSquaredText}
-            onChange={setMSquaredText}
-            valid={mSquaredValid}
-            invalidNote="M² is at least 1."
-            note="1 for an ideal Gaussian (TEM₀₀); real beams are above 1."
-          />
-          <AdvancedField
-            label="Refractive index n"
-            value={indexText}
-            onChange={setIndexText}
-            valid={indexValid}
-            invalidNote="n must be above 0."
-            note="Of the medium the focus is in: 1 for air, about 1.5 for glass, 1.66 for BBO."
-          />
-        </details>
+          <details className="advancedSettings">
+            <summary>
+              Medium and beam quality
+              {mSquaredValid && mSquared !== 1 ? <span className="advancedSettings__state"> · M² = {mSquaredText.trim()}</span> : null}
+              {indexValid && index !== 1 ? <span className="advancedSettings__state"> · n = {indexText.trim()}</span> : null}
+            </summary>
+            <AdvancedField
+              label="Beam quality M²"
+              value={mSquaredText}
+              onChange={setMSquaredText}
+              valid={mSquaredValid}
+              invalidNote="M² is at least 1."
+              note="1 for an ideal Gaussian (TEM₀₀); real beams are above 1."
+            />
+            <AdvancedField
+              label="Refractive index n"
+              value={indexText}
+              onChange={setIndexText}
+              valid={indexValid}
+              invalidNote="n must be above 0."
+              note="Of the medium the focus is in: 1 for air, about 1.5 for glass, 1.66 for BBO."
+            />
+          </details>
+        </section>
 
         <LinkedFields
           pair={pair}
@@ -182,14 +186,14 @@ export function GaussianBeamCalculator({ children }: { children?: ReactNode }) {
           ]}
         />
 
-        <p className="readoutAside">
-          <span className="readoutAside__item">
-            Divergence (half-angle) <span className="readout__formula">M²λ/(πnw₀)</span>{" "}
-            <span className="readoutAside__value">
-              {divergence === null ? "—" : formatSignificant(divergence / ANGLE_UNITS[angleUnit], 4)}
-            </span>{" "}
+        <div className="readout" aria-live="polite">
+          <span className="readout__label">
+            Divergence (half-angle) <span className="readout__formula">M²λ/(πnw₀)</span>
+          </span>
+          <span className="readout__value">
+            {divergence === null ? "—" : formatSignificant(divergence / ANGLE_UNITS[angleUnit], 4)}{" "}
             <select
-              className="readoutAside__unit"
+              className="readout__unitSelect"
               aria-label="Divergence unit"
               value={angleUnit}
               onChange={(event) => setAngleUnit(event.target.value as AngleUnit)}
@@ -201,7 +205,7 @@ export function GaussianBeamCalculator({ children }: { children?: ReactNode }) {
               ))}
             </select>
           </span>
-        </p>
+        </div>
       </div>
 
       <GaussianBeamProfile
