@@ -109,7 +109,7 @@ export default function ArrayPlotter() {
       }
     >
       <div className="visualizerChartSurface">
-        <InteractiveScatterChart series={chartSeries} xLabel="x" legend="boxes" />
+        <InteractiveScatterChart series={chartSeries} xLabel="x" legend="lines" />
         {activeError ? (
           <div className="visualizerEmptyState visualizerOverlayState">
             Invalid data.

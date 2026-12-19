@@ -81,10 +81,12 @@ export type Bounds = {
 };
 
 /**
- * How the legend marks each series: "points" with a dot, "boxes" with
- * Chart.js's coloured box. The matplotlib style always uses dots.
+ * How the legend marks each series: "lines" with a short line, as the series
+ * is drawn; "points" with a dot; "boxes" with Chart.js's coloured box. A
+ * "lines" legend falls back to dots while the figure draws no lines. The
+ * matplotlib style marks "points" and "boxes" with dots.
  */
-export type LegendMarker = "points" | "boxes";
+export type LegendMarker = "points" | "boxes" | "lines";
 
 /**
  * How the x axis writes its values, when not as plain numbers. "clock":
@@ -330,10 +332,12 @@ function axisOptions(
 /** The legend's swatches: matplotlib's dots, or the marker the chart asked for. */
 function legendLabels(state: FigureState, scale: number) {
   const matplotlib = state.style === "matplotlib";
-  const points = state.legend === "points";
+  const lines = state.legend === "lines" && state.joinedPoints;
+  const points = state.legend === "points" || (state.legend === "lines" && !lines);
   // swatch sizes scale with the text, or a point-style dot swamps its label
   return {
-    ...(points || matplotlib ? { usePointStyle: true } : {}),
+    ...(points || lines || matplotlib ? { usePointStyle: true } : {}),
+    ...(lines ? { pointStyle: "line" as const, boxWidth: 24 * scale, pointStyleWidth: 24 * scale } : {}),
     ...(points ? { boxWidth: 10 * scale } : {}),
     ...(matplotlib ? { boxHeight: 5 * scale } : {}),
   };
