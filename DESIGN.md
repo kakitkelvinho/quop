@@ -68,15 +68,22 @@ rounded:
   edge: "2px"
   meaning: "999px"
 spacing:
-  sm: "0.65rem"
-  md: "1rem"
-  lg: "1.3rem"
+  space-1: "0.25rem"
+  space-2: "0.5rem"
+  space-3: "0.75rem"
+  space-4: "1rem"
+  space-5: "1.5rem"
+  space-6: "2rem"
+  space-7: "3rem"
+  space-8: "4rem"
+  space-9: "6rem"
+  space-10: "8rem"
 components:
   sign-button:
     backgroundColor: "{colors.station-blue}"
     textColor: "{colors.sign-lettering}"
     rounded: "{rounded.edge}"
-    padding: "0.6rem 0.9rem"
+    padding: "0.6rem var(--space-4)"
   sign-button-hover:
     backgroundColor: "{colors.station-blue-deep}"
     textColor: "{colors.sign-lettering}"
@@ -90,22 +97,22 @@ components:
     backgroundColor: "transparent"
     textColor: "{colors.ink-foreground}"
     rounded: "{rounded.none}"
-    padding: "1.3rem 0"
+    padding: "var(--space-5) 0"
   input-field:
     backgroundColor: "{colors.paper-surface-strong}"
     textColor: "{colors.ink-foreground}"
     rounded: "{rounded.edge}"
-    padding: "0.8rem 0.9rem"
+    padding: "var(--space-3) var(--space-4)"
   nav-tab:
     backgroundColor: "transparent"
     textColor: "{colors.ink-foreground}"
     rounded: "{rounded.edge}"
-    padding: "0 0.75rem"
+    padding: "0 var(--space-3)"
   nav-tab-active:
     backgroundColor: "{colors.station-blue}"
     textColor: "{colors.sign-lettering}"
     rounded: "{rounded.edge}"
-    padding: "0 0.75rem"
+    padding: "0 var(--space-3)"
 ---
 
 # Design System: QUOP
@@ -241,6 +248,7 @@ Two custom breakpoints recur throughout (900px, 640px/720px) alongside Tailwind'
 4. **Align what maps.** When a control maps onto a plot axis, it spans exactly that axis.
 5. **Same kind of page, same layout.** Tools put controls on the left and figures on the right, as the plotters already do.
 6. **Say it once, next to the thing.** Label marks on a plot where there is room. A legend holds only what cannot be labelled in place.
+7. **One spacing scale.** Every padding, margin and gap is a `--space-*` token. Steps run about ×1.5; for more emphasis, skip a step rather than inventing a value. Inside a group, use the smaller step; between groups, use the larger one. Only sub-4px optical nudges and `em` offsets that must scale with type are exempt.
 
 ## Elevation & Depth
 
@@ -255,7 +263,7 @@ Two custom breakpoints recur throughout (900px, 640px/720px) alongside Tailwind'
 Inside the HUD the accent is spent only on what is live: the active tool is a solid `--accent` fill with a white icon, the selection keeps its `--focus-ring` border, and the mode badge carries a small square `--accent` marker. Hovers are a neutral wash (`--builder-hover`, `color-mix(in srgb, var(--foreground) 8%, transparent)`), never `--accent-soft`. A rail slot whose list is showing is pressed in with that neutral wash and a foreground bar along its foot, not the accent; it takes the accent only while the mode it started is live. A box that is on (a Show toggle, the camera's current view) is pressed in the same neutral way, wash and foot bar, never the accent. **The HUD is one of the Sign Rule's two exceptions** (the viewers' icon toolbars are the other, see The Quiet Toolbar Rule)**:** its buttons stay neutral plates at rest and become signs only when pressed or open, because a scene ringed with eleven blue plates would bury the table — see The Minimal HUD Rule. Its pictograms still follow the Pictogram Rule once a button is lit.
 
 ### The Hairline Rule
-A card is content grouped on the page, not a box. It has no border, no shadow, no fill and no radius; its padding runs top and bottom only (`1.3rem 0`), so its text lines up with the page column. Where two cards meet, **one** thin gray hairline (`1px`, `--border`: Hairline Border by day, Frost Border by night) runs between them, edge to edge of the column. Nothing runs above the first card or below the last: the page's own edges and headings close the group. In a two-column grid the hairline runs between rows, and a vertical hairline between the columns, never a box around each cell. The tool index is the exception: its cards are signs, which separate themselves, so it has no hairlines.
+A card is content grouped on the page, not a box. It has no border, no shadow, no fill and no radius; its padding runs top and bottom only (`var(--space-5) 0`), so its text lines up with the page column. Where two cards meet, **one** thin gray hairline (`1px`, `--border`: Hairline Border by day, Frost Border by night) runs between them, edge to edge of the column. Nothing runs above the first card or below the last: the page's own edges and headings close the group. In a two-column grid the hairline runs between rows, and a vertical hairline between the columns, never a box around each cell. The tool index is the exception: its cards are signs, which separate themselves, so it has no hairlines.
 
 This is the calculator sheet (#261) made general: `sectionCard`, `inputCard`, `infoPanel`, `toolCard` and the plotters' panels all follow it, the interactive chart included: the plot's own frame (`interactiveChart__stage`) is the only box, with no second border or fill around the plot and its toolbar. A card that needs to stand out does it with a heading or a sign, not a frame.
 
