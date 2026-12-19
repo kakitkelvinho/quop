@@ -181,7 +181,7 @@ export default function GenericCsvPlotter() {
         <InteractiveScatterChart
           series={chartSeries}
           xLabel={xLabel}
-          legend="points"
+          legend="lines"
           title={titleFromFileName(source.label)}
           xFormat={xFormat}
           pointSize={1.5}

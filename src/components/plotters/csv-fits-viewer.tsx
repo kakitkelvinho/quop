@@ -40,7 +40,7 @@ function CsvCompactPanel() {
         <InteractiveScatterChart
           series={parsed.series}
           xLabel={parsed.xLabel}
-          legend="points"
+          legend="lines"
           title={titleFromFileName(source.label)}
           pointSize={1.5}
         />

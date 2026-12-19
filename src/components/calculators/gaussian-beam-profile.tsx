@@ -3,6 +3,8 @@
 import { useId, useState } from "react";
 
 import { formatSignificant } from "@/components/calculators/format-quantity";
+import { FitFigureIcon } from "@/components/plotters/chart-icons";
+import { SignIcon } from "@/components/sign-icon";
 import { DISTANCE_UNITS, unitLabel, type DistanceUnit } from "@/components/calculators/linked-pair";
 
 /** A beam: its waist radius and Rayleigh range, in metres. */
@@ -46,6 +48,51 @@ function ticks(half: number): number[] {
 const tickLabel = (value: number) => (Math.abs(value) < 1e-12 ? "0" : String(Number(value.toPrecision(4))));
 
 /**
+ * The plot's window and where the cross-section is cut. They live outside the
+ * plot so the calculator can show the slice's readout beside its other numbers.
+ */
+export function useBeamView(beam: Beam | null) {
+  const [view, setView] = useState<View>(() => fitView(beam ?? { waist: 100e-6, rayleigh: 30e-3 }));
+  // Where the cross-section is cut, in metres from the waist; kept inside the window.
+  const [sliceAt, setSliceAt] = useState(0);
+  const slice = Math.min(view.z, Math.max(-view.z, sliceAt));
+  const sliceRadius = beam ? beam.waist * Math.sqrt(1 + (slice / beam.rayleigh) ** 2) : 0;
+  return { view, setView, slice, setSliceAt, sliceRadius };
+}
+
+export type BeamView = ReturnType<typeof useBeamView>;
+
+/** Where the cross-section is cut, and the beam's radius there. */
+export function SliceReadout({
+  beam,
+  state,
+  rangeUnit,
+  waistUnit,
+}: {
+  beam: Beam | null;
+  state: BeamView;
+  rangeUnit: DistanceUnit;
+  waistUnit: DistanceUnit;
+}) {
+  return (
+    <p className="beamProfile__sliceReadout">
+      Cross-section at z ={" "}
+      <strong>
+        {tickLabel(state.slice / DISTANCE_UNITS[rangeUnit])} {unitLabel(rangeUnit)}
+      </strong>
+      {beam ? (
+        <>
+          {" "}· w(z) ={" "}
+          <strong>
+            {formatSignificant(state.sliceRadius / DISTANCE_UNITS[waistUnit], 3)} {unitLabel(waistUnit)}
+          </strong>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/**
  * The beam's side view in a fixed window: intensity shaded along z (across)
  * and r (up), the beam radius ±w(z), the far-field cone ±θz it tends to, and
  * ±z_R marked. The window holds still while the beam is edited, so a longer
@@ -54,24 +101,22 @@ const tickLabel = (value: number) => (Math.abs(value) < 1e-12 ? "0" : String(Num
  */
 export function GaussianBeamProfile({
   beam,
+  state,
   rangeUnit,
   waistUnit,
 }: {
   beam: Beam | null;
+  state: BeamView;
   rangeUnit: DistanceUnit;
   waistUnit: DistanceUnit;
 }) {
   const id = useId().replace(/:/g, "");
-  const [view, setView] = useState<View>(() => fitView(beam ?? { waist: 100e-6, rayleigh: 30e-3 }));
-  // Where the cross-section is cut, in metres from the waist; kept inside the window.
-  const [sliceAt, setSliceAt] = useState(0);
-  const slice = Math.min(view.z, Math.max(-view.z, sliceAt));
+  const { view, setView, slice, setSliceAt, sliceRadius } = state;
 
   const x = (z: number) => PLOT.left + ((z + view.z) / (2 * view.z)) * (PLOT.right - PLOT.left);
   const y = (r: number) => PLOT.top + ((view.r - r) / (2 * view.r)) * (PLOT.bottom - PLOT.top);
   const radius = (z: number) => (beam ? beam.waist * Math.sqrt(1 + (z / beam.rayleigh) ** 2) : 0);
 
-  const sliceRadius = radius(slice);
   const slicePeak = beam ? (beam.waist / sliceRadius) ** 2 : 0;
   // cross-section coordinates: centre of the square, and px per metre (same as the side view's r)
   const sectionCentre = { x: SECTION.left + SECTION.size / 2, y: SECTION.top + SECTION.size / 2 };
@@ -103,47 +148,53 @@ export function GaussianBeamProfile({
   const rScale = DISTANCE_UNITS[waistUnit];
   const zTicks = ticks(view.z / zScale);
   const rTicks = ticks(view.r / rScale);
+  // Marks are named on the plot itself where the window leaves them room; a mark
+  // pushed to the plot's edge goes unnamed rather than crowded.
+  const labels: { text: string; className: string; x: number; y: number; anchor: "start" | "middle" | "end" }[] = [];
+  if (beam) {
+    const roomAbove = (labelY: number) => labelY > PLOT.top + 22 && labelY < PLOT.bottom - 8;
+    const outer = 0.6 * view.z;
+    if (roomAbove(y(radius(outer)) - 6)) {
+      labels.push({ text: "w(z)", className: "beamProfile__label beamProfile__label--envelope", x: x(outer), y: y(radius(outer)) - 6, anchor: "middle" });
+    }
+    const inner = -0.55 * view.z;
+    if (roomAbove(y(cone(inner)) + 16) && y(cone(inner)) + 16 < y(0) - 10) {
+      labels.push({ text: "far field ±θz", className: "beamProfile__label", x: x(inner), y: y(cone(inner)) + 16, anchor: "end" });
+    }
+    if (roomAbove(y(beam.waist) - 6)) {
+      labels.push({ text: "w₀", className: "beamProfile__label", x: x(0) + 5, y: y(beam.waist) - 6, anchor: "start" });
+    }
+  }
   const rayleighShown = beam !== null && beam.rayleigh < view.z;
   // the ±z_R names need room beside their lines, or they print over each other
   const rayleighNamed = rayleighShown && x(beam.rayleigh) - x(0) > 24;
 
   return (
     <figure className="beamProfile">
-      <div className="beamProfile__bar">
-        <label className="beamProfile__sliceControl">
-          <span>
-            Cross-section at z ={" "}
-            <strong>
-              {tickLabel(slice / zScale)} {unitLabel(rangeUnit)}
-            </strong>
-            {beam ? (
-              <>
-                {" "}· w(z) ={" "}
-                <strong>
-                  {formatSignificant(sliceRadius / rScale, 3)} {unitLabel(waistUnit)}
-                </strong>
-              </>
-            ) : null}
-          </span>
-          <input
-            type="range"
-            min={-view.z}
-            max={view.z}
-            step={view.z / 150}
-            value={slice}
-            onChange={(event) => setSliceAt(Number(event.target.value))}
-          />
-        </label>
-        <button
-          type="button"
-          className="buttonLink beamProfile__fit"
-          disabled={beam === null}
-          onClick={() => beam && setView(fitView(beam))}
-        >
-          Fit to beam
-        </button>
-      </div>
       <div className="beamProfile__views">
+      <div className="beamProfile__sideColumn">
+      <span className="beamProfile__slider">
+        <input
+          type="range"
+          aria-label="Cross-section position z"
+          min={-view.z}
+          max={view.z}
+          step={view.z / 150}
+          value={slice}
+          onChange={(event) => setSliceAt(Number(event.target.value))}
+        />
+      </span>
+      <div className="beamProfile__sideFrame">
+      <button
+        type="button"
+        className="beamProfile__fit"
+        aria-label="Fit to beam"
+        title="Fit to beam"
+        disabled={beam === null}
+        onClick={() => beam && setView(fitView(beam))}
+      >
+        <SignIcon><FitFigureIcon /></SignIcon>
+      </button>
       <svg
         className="beamProfile__side"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -229,6 +280,16 @@ export function GaussianBeamProfile({
             : null}
         </g>
 
+        {beam ? (
+          <g className="beamProfile__labels">
+            {labels.map((label) => (
+              <text key={label.text} className={label.className} x={label.x} y={label.y} textAnchor={label.anchor}>
+                {label.text}
+              </text>
+            ))}
+          </g>
+        ) : null}
+
         <g className="beamProfile__axis">
           <rect x={PLOT.left} y={PLOT.top} width={PLOT.right - PLOT.left} height={PLOT.bottom - PLOT.top} />
           {zTicks.map((tick) => (
@@ -254,6 +315,19 @@ export function GaussianBeamProfile({
           </text>
         </g>
       </svg>
+      </div>
+      <figcaption className="beamProfile__legend">
+        <span>
+          <i className="beamProfile__key beamProfile__key--intensity" aria-hidden="true" /> Intensity
+        </span>
+        <span>
+          <i className="beamProfile__key beamProfile__key--slice" aria-hidden="true" /> Cross-section slice
+        </span>
+        <span className="beamProfile__aside">
+          z and r are on different scales here; the cross-section is to scale.
+        </span>
+      </figcaption>
+      </div>
       <svg
         className="beamProfile__section"
         viewBox={`0 0 ${SECTION_WIDTH} ${HEIGHT}`}
@@ -349,32 +423,6 @@ export function GaussianBeamProfile({
         </g>
       </svg>
       </div>
-      <figcaption className="beamProfile__legend">
-        <span>
-          <i className="beamProfile__key beamProfile__key--intensity" aria-hidden="true" /> Intensity
-        </span>
-        <span>
-          <i className="beamProfile__key beamProfile__key--envelope" aria-hidden="true" /> Beam radius ±w(z)
-        </span>
-        <span>
-          <i className="beamProfile__key beamProfile__key--cone" aria-hidden="true" /> Far-field cone ±θz
-        </span>
-        <span>
-          <i className="beamProfile__key beamProfile__key--rayleigh" aria-hidden="true" />
-          <span>
-            ±z<sub>R</sub>, where w = √2 w₀
-          </span>
-        </span>
-        <span>
-          <i className="beamProfile__key beamProfile__key--slice" aria-hidden="true" /> Cross-section slice
-        </span>
-        <span>
-          <i className="beamProfile__key beamProfile__key--waist" aria-hidden="true" /> Waist w₀
-        </span>
-        <span className="beamProfile__aside">
-          Side view: z and r on different scales. Cross-section: to scale.
-        </span>
-      </figcaption>
     </figure>
   );
 }

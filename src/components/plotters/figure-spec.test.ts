@@ -197,6 +197,30 @@ describe("the legend", () => {
     });
   });
 
+  it("marks series drawn as lines with a short line", () => {
+    const lines = { ...state, style: "chartjs" as const, legend: "lines" as const, joinedPoints: true };
+
+    assert.deepEqual(figureOptions(lines, { kind: "screen", theme: "light" }).plugins?.legend?.labels, {
+      usePointStyle: true,
+      pointStyle: "line",
+      boxWidth: 24,
+      pointStyleWidth: 24,
+      color: CLASSIC_LIGHT.text,
+      font: { family: "serif", size: 12 },
+    });
+    const exported = figureOptions(lines, { kind: "export", scale: 3 }).plugins?.legend?.labels;
+    assert.equal(exported?.boxWidth, 72);
+    assert.equal(exported?.pointStyleWidth, 72);
+  });
+
+  it("falls back to dots when a lines legend has no lines to show", () => {
+    const dotsOnly = { ...state, style: "chartjs" as const, legend: "lines" as const, joinedPoints: false };
+    const labels = figureOptions(dotsOnly, { kind: "screen", theme: "light" }).plugins?.legend?.labels;
+
+    assert.equal(labels?.pointStyle, undefined);
+    assert.equal(labels?.boxWidth, 10);
+  });
+
   it("keeps Chart.js's boxes when asked, except in the matplotlib style", () => {
     const boxes = { ...state, legend: "boxes" as const };
 

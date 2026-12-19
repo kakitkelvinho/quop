@@ -22,7 +22,7 @@ test("autoscale follows the selected series and visible x range in the figure an
   await zoomAction(zoom, "Zoom in");
   await expect(picker).toHaveValue("0");
 
-  await chart.getByRole("button", { name: "Save figure", exact: true }).click();
+  await chart.getByRole("button", { name: "Export figure", exact: true }).click();
   const save = chart.getByRole("group", { name: "Save", exact: true });
   await save.getByRole("radio", { name: "SVG", exact: true }).check();
   async function exportedNumbers() {

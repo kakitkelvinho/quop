@@ -391,6 +391,33 @@ a.toolCard:focus-visible {
   border-top: 1px solid var(--border);
 }
 
+/* a set of fields that answer one question: close inside, with a wider gap to the next group (rule 1) */
+.fieldGroup {
+  display: grid;
+  gap: 0.8rem;
+}
+
+/* the divergence's unit, at the size of the number it follows */
+.readout__unitSelect {
+  padding: 0 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 0.6em;
+  font-weight: 700;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+/* two answers at one size, side by side; stacked where they would not fit */
+.resultPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem 1.5rem;
+}
+
 /* the smaller answers under the main one, as one muted line */
 .readoutAside {
   color: var(--muted);
@@ -406,18 +433,6 @@ a.toolCard:focus-visible {
 .readoutAside__value {
   color: var(--foreground);
   font-weight: 600;
-}
-
-/* a unit picker inside the line of smaller answers, as small as the words */
-.readoutAside__unit {
-  padding: 0.05rem 0.2rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--foreground);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .readoutAside .readout__formula {
@@ -643,26 +658,39 @@ select.linkedField__unit {
   --beam: var(--accent);
   display: grid;
   gap: 0.75rem;
-  max-width: 60rem;
+  max-width: 44rem;
   margin: 0;
 }
 
-/* the side view and the cross-section side by side, at one height; stacked on a phone */
-.beamProfile__views {
-  display: grid;
-  grid-template-columns: minmax(0, 520fr) minmax(0, 300fr);
-  gap: 1rem;
-  align-items: start;
+/* a calculator's controls are a little wider than a plotter's data sidebar, for the answer pair's large numbers */
+.visualizerLayout.calculatorLayout {
+  grid-template-columns: minmax(280px, 26rem) minmax(0, 1fr);
 }
 
-@media (max-width: 40rem) {
-  .beamProfile__views {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.calculatorLayout .calculatorSheet {
+  max-width: none;
+}
 
-  .beamProfile__section {
-    max-width: 22rem;
+@media (max-width: 900px) {
+  .visualizerLayout.calculatorLayout {
+    grid-template-columns: 1fr;
   }
+}
+
+.beamProfile__sideColumn {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* the side view over the cross-section, in the plot column (rule 5) */
+.beamProfile__views {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.beamProfile__section {
+  max-width: 20rem;
 }
 
 /* on the black board the station blue sinks; the night ring's lighter blue holds */
@@ -670,42 +698,115 @@ html[data-mode="dark"] .beamProfile {
   --beam: #4f8dd6;
 }
 
-.beamProfile__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-}
-
-.beamProfile__sliceControl {
-  display: grid;
-  flex: 1 1 16rem;
-  gap: 0.3rem;
-  max-width: 28rem;
+.beamProfile__sliceReadout {
+  margin: 0;
   color: var(--muted);
   font-size: var(--step--1);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.beamProfile__sliceControl strong {
+.beamProfile__sliceReadout strong {
   color: var(--foreground);
 }
 
-.beamProfile__sliceControl input {
-  width: 100%;
-  accent-color: var(--accent);
+/* Rule 4: the slider spans exactly the side view's z axis. The wrapper pads to
+   the plot's edges (x 56–508 of the 520-wide viewBox) and the input reaches half
+   a thumb past them, so the thumb's centre runs from the left edge to the right
+   one and sits over the blue slice line at every z. */
+.beamProfile__slider {
+  --thumb: 14px;
+  display: block;
+  padding: 0 calc(12 / 520 * 100%) 0 calc(56 / 520 * 100%);
 }
 
-.buttonLink.beamProfile__fit {
-  padding: 0.4rem 0.75rem;
-  font-size: var(--step--1);
+.beamProfile__slider input {
+  display: block;
+  width: calc(100% + var(--thumb));
+  height: 1.25rem;
+  margin: 0 calc(var(--thumb) / -2);
+  padding: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
 }
 
-.buttonLink.beamProfile__fit:disabled {
-  opacity: 0.5;
+.beamProfile__slider input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--muted);
+}
+
+.beamProfile__slider input::-moz-range-track {
+  height: 2px;
+  background: var(--muted);
+}
+
+.beamProfile__slider input::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: -6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--beam);
+  appearance: none;
+}
+
+.beamProfile__slider input::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--beam);
+}
+
+.beamProfile__slider input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Fit to beam is a quiet tool in the plot's top-right corner, inside the frame
+   (the plot spans x 56–508 and y 14–246 of the 520 × 290 viewBox) */
+.beamProfile__sideFrame {
+  position: relative;
+}
+
+.beamProfile__fit {
+  position: absolute;
+  top: calc(14 / 290 * 100% + 4px);
+  right: calc(12 / 520 * 100% + 4px);
+  z-index: 1;
+  display: inline-flex;
+  padding: 0.1em;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font-size: var(--step-0);
+  cursor: pointer;
+}
+
+.beamProfile__fit:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+
+.beamProfile__fit:disabled {
+  opacity: 0.4;
   cursor: default;
+}
+
+.beamProfile__fit:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.beamProfile__fit .signIcon {
+  border-color: transparent;
+}
+
+.beamProfile__fit .signIcon svg {
+  width: 100%;
+  height: 100%;
 }
 
 .beamProfile svg {
@@ -734,6 +835,19 @@ html[data-mode="dark"] .beamProfile {
 .beamProfile__axis text,
 .beamProfile__note {
   fill: var(--muted);
+}
+
+.beamProfile__label {
+  fill: var(--muted);
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.beamProfile__label--envelope {
+  fill: var(--foreground);
 }
 
 .beamProfile__envelope {
@@ -794,21 +908,10 @@ html[data-mode="dark"] .beamProfile {
   background: linear-gradient(transparent, var(--beam), transparent);
 }
 
-.beamProfile__key--cone {
-  border-top: 2px dashed var(--muted);
-}
-
-.beamProfile__key--rayleigh {
-  border-top: 2px dotted var(--muted);
-}
-
 .beamProfile__key--slice {
   border-top-color: var(--beam);
 }
 
-.beamProfile__key--waist {
-  border-top: 2px dashed var(--muted);
-}
 
 /* The Hairline Rule: a card is content grouped on the page, not a box. No
    border, no shadow, no fill; one hairline between two cards, nothing above
@@ -831,7 +934,9 @@ html[data-mode="dark"] .beamProfile {
   gap: 0.85rem;
 }
 
-.sectionCard__kicker {
+.sectionCard__kicker,
+.fieldGroup .fieldGroup__title {
+  margin: 0;
   font-size: var(--step--1);
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -840,7 +945,7 @@ html[data-mode="dark"] .beamProfile {
 
 /* Labels can't be pressed, so they wear no plate: muted, uppercase and
    tracked, behind a small square of ink */
-:is(.sectionCard__kicker, .buttonCluster__label, .builderSheet__groupTitle, .betaBadge, .chapter__status) {
+:is(.sectionCard__kicker, .buttonCluster__label, .builderSheet__groupTitle, .fieldGroup__title, .betaBadge, .chapter__status) {
   display: inline-flex;
   align-items: center;
   gap: 0.5em;
@@ -850,7 +955,7 @@ html[data-mode="dark"] .beamProfile {
   line-height: 1.3;
 }
 
-:is(.sectionCard__kicker, .buttonCluster__label, .builderSheet__groupTitle, .betaBadge, .chapter__status)::before {
+:is(.sectionCard__kicker, .buttonCluster__label, .builderSheet__groupTitle, .fieldGroup__title, .betaBadge, .chapter__status)::before {
   content: "";
   flex: none;
   width: 0.5em;
@@ -1379,19 +1484,18 @@ html[data-mode="dark"] .beamProfile {
   stroke-width: 2px;
 }
 
-/* the tools to the left, Search in the middle, Save to the right */
+/* Zoom, Fit and Search are one cluster at the left; Export stands alone at the right (rule 1) */
 .interactiveChart__footer {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
-  column-gap: 0.4rem;
+  column-gap: 8px;
   position: relative;
   min-width: 0;
   padding-top: 0;
 }
 
-.interactiveChart__footerStart, .interactiveChart__footerEnd { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.interactiveChart__footerEnd { justify-content: flex-end; }
+.interactiveChart__footerStart, .interactiveChart__footerEnd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.interactiveChart__footerEnd { margin-left: auto; justify-content: flex-end; }
 
 /* the corner of the figure's frame: drag it to resize, double-click to reset */
 .interactiveChart__resize {
@@ -4257,9 +4361,19 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 }
 
 .builderRotationField {
-  display: grid;
-  gap: 0.3rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
   min-width: 0;
+}
+
+.builderRotationField > .builderField {
+  flex: 1 1 auto;
+}
+
+/* the turn buttons beside the input take what they need, and Rotation gets the rest of the row */
+.builderFieldRow:has(> .builderRotationField) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
 }
 
 .builderInspectorSection .builderFieldRow {
@@ -7897,19 +8011,8 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   pointer-events: auto;
 }
 
-/* the search is the one tool with a box round it: it is a field to reach for,
-   not a glyph, and the box says so */
-.interactiveChart__featuresButton.interactiveChart__searchButton {
-  border-color: var(--muted);
-}
-
-/* twice the width the label and hint need, so it reads as the field it is; a phone has no room for it */
-@media (min-width: 521px) {
-  .interactiveChart__searchButton {
-    justify-content: space-between;
-    width: 15rem;
-  }
-}
+/* the search sits at Zoom's height and weight: glyph, then the key that opens it */
+.interactiveChart__searchButton { display: inline-flex; align-items: center; gap: 0.25rem; }
 
 .interactiveChart__formatChoice { display: flex; align-items: center; gap: 0.75rem; margin: 0; padding: 0; border: 0; }
 .interactiveChart__formatChoice legend { float: left; margin-right: 0.25rem; padding: 0; font-weight: 700; }
@@ -7943,7 +8046,8 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   }
 }
 
-.interactiveChart__zoomButton { display: inline-flex; align-items: center; gap: 0.25rem; }
+.interactiveChart__zoomButton,
+.interactiveChart__labelledButton { display: inline-flex; align-items: center; gap: 0.25rem; }
 .interactiveChart__zoomMenu {
   position: fixed;
   inset: auto;

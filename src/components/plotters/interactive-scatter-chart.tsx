@@ -1242,29 +1242,29 @@ function InteractiveScatterChartInner({
           >
             <SignIcon><JoinDotsIcon /></SignIcon>
           </button>
-        </div>
-        <ChartFeatures features={features} />
-        <div className="interactiveChart__footerEnd">
           {figureSize ? (
             <button
               type="button"
-              className="interactiveChart__iconButton"
-              aria-label="Reset figure size"
+              className="interactiveChart__iconButton interactiveChart__labelledButton"
+              aria-label="Fit, reset figure size"
               title="Back to the page's size"
               onClick={() => setFigureSize(null)}
             >
-              <SignIcon><FitFigureIcon /></SignIcon>
+              <SignIcon><FitFigureIcon /></SignIcon><span aria-hidden="true">Fit</span>
             </button>
           ) : null}
+          <ChartFeatures features={features} />
+        </div>
+        <div className="interactiveChart__footerEnd">
           <button
             type="button"
-            className={`interactiveChart__iconButton${saveControlsOpen ? " is-open" : ""}`}
-            aria-label="Save figure"
+            className={`interactiveChart__iconButton interactiveChart__labelledButton${saveControlsOpen ? " is-open" : ""}`}
+            aria-label="Export figure"
             title="Save as PNG, SVG or PDF"
             aria-expanded={saveControlsOpen}
             onClick={() => setSaveControlsOpen((current) => !current)}
           >
-            <SignIcon><SaveIcon /></SignIcon>
+            <SignIcon><SaveIcon /></SignIcon><span aria-hidden="true">Export</span>
           </button>
         </div>
       </div>
