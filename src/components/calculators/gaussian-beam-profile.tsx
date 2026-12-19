@@ -3,6 +3,8 @@
 import { useId, useState } from "react";
 
 import { formatSignificant } from "@/components/calculators/format-quantity";
+import { FitFigureIcon } from "@/components/plotters/chart-icons";
+import { SignIcon } from "@/components/sign-icon";
 import { DISTANCE_UNITS, unitLabel, type DistanceUnit } from "@/components/calculators/linked-pair";
 
 /** A beam: its waist radius and Rayleigh range, in metres. */
@@ -134,16 +136,19 @@ export function GaussianBeamProfile({
             onChange={(event) => setSliceAt(Number(event.target.value))}
           />
         </label>
-        <button
-          type="button"
-          className="buttonLink beamProfile__fit"
-          disabled={beam === null}
-          onClick={() => beam && setView(fitView(beam))}
-        >
-          Fit to beam
-        </button>
       </div>
       <div className="beamProfile__views">
+      <div className="beamProfile__sideFrame">
+      <button
+        type="button"
+        className="beamProfile__fit"
+        aria-label="Fit to beam"
+        title="Fit to beam"
+        disabled={beam === null}
+        onClick={() => beam && setView(fitView(beam))}
+      >
+        <SignIcon><FitFigureIcon /></SignIcon>
+      </button>
       <svg
         className="beamProfile__side"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -254,6 +259,7 @@ export function GaussianBeamProfile({
           </text>
         </g>
       </svg>
+      </div>
       <svg
         className="beamProfile__section"
         viewBox={`0 0 ${SECTION_WIDTH} ${HEIGHT}`}
