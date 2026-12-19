@@ -1246,7 +1246,7 @@ function InteractiveScatterChartInner({
             <button
               type="button"
               className="interactiveChart__iconButton interactiveChart__labelledButton"
-              aria-label="Reset figure size"
+              aria-label="Fit, reset figure size"
               title="Back to the page's size"
               onClick={() => setFigureSize(null)}
             >
