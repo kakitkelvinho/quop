@@ -90,7 +90,8 @@ test("PNG export includes the merged Space arrowhead", async ({ page }) => {
     localStorage.setItem("site-theme", "space");
     localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));
   }, setup);
-  await page.goto("builder/tabletop/");
+  // the quiet labels of the default view hide the plate and its arrowhead, so the PNG leaves them out too
+  await page.goto("builder/tabletop/?beams=1");
   await expect.poll(() => page.locator(".builderCallout__shape path").first().getAttribute("d")).toMatch(/^M/);
   const foot = await page.locator(".builderCallout").first().evaluate((element) => {
     const rect = element.getBoundingClientRect();
