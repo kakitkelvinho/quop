@@ -33,7 +33,7 @@ html[data-mode="dark"] .ho {
 .hoEq__line { align-self: center; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem var(--space-2); font-size: var(--step-2); padding: var(--space-2) 0; }
 .hoEq__op { color: var(--foreground); }
 .hoEq__op--off { opacity: 0.25; }
-.hoEq__derived { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) 1.2rem; font-size: var(--step-0); color: var(--foreground); }
+.hoEq__derived { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); font-size: var(--step-0); color: var(--foreground); }
 .hoEq__value { color: var(--muted); font-variant-numeric: tabular-nums; }
 .hoEq__hint { color: var(--muted); font-size: var(--step--1); }
 
@@ -43,11 +43,11 @@ html[data-mode="dark"] .ho {
 .hoTerm--off { opacity: 0.25; cursor: default; }
 .hoTerm--derived { color: var(--foreground); }
 
-.hoPop { position: absolute; z-index: 20; top: calc(100% + 0.4rem); left: 0; width: 17rem; display: grid; gap: 0.6rem; padding: var(--space-3); border: 1px solid var(--border); background: var(--surface-strong); color: var(--foreground); box-shadow: 0 6px 22px rgb(0 0 0 / 0.22); font-size: var(--step-0); line-height: 1.35; }
-.hoPop__row { display: grid; grid-template-columns: 1fr 4.5rem; gap: var(--space-1) 0.6rem; align-items: center; }
+.hoPop { position: absolute; z-index: 20; top: calc(100% + 0.4rem); left: 0; width: 17rem; display: grid; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); background: var(--surface-strong); color: var(--foreground); box-shadow: 0 6px 22px rgb(0 0 0 / 0.22); font-size: var(--step-0); line-height: 1.35; }
+.hoPop__row { display: grid; grid-template-columns: 1fr 4.5rem; gap: var(--space-1) var(--space-2); align-items: center; }
 .hoPop__row input[type="range"] { grid-column: 1 / -1; width: 100%; }
 .hoPop__name small { color: var(--muted); }
-.hoPop__number { width: 100%; text-align: right; border: 1px solid var(--border); background: var(--surface); color: inherit; padding: 0.15rem 0.35rem; font: inherit; font-variant-numeric: tabular-nums; }
+.hoPop__number { width: 100%; text-align: right; border: 1px solid var(--border); background: var(--surface); color: inherit; padding: 0.15rem var(--space-1); font: inherit; font-variant-numeric: tabular-nums; }
 .hoPop__note { color: var(--muted); font-size: var(--step--1); }
 
 /* spring */
@@ -75,10 +75,10 @@ html[data-mode="dark"] .ho {
 
 .hoDerivation { border: 1px solid var(--border); background: var(--surface); }
 .hoDerivation summary { cursor: pointer; padding: var(--space-3) var(--space-4); font-weight: 600; }
-.hoDerivation__body { padding: 0 var(--space-4) var(--space-4); display: grid; gap: 0.6rem; overflow-x: auto; max-width: 52rem; }
+.hoDerivation__body { padding: 0 var(--space-4) var(--space-4); display: grid; gap: var(--space-2); overflow-x: auto; max-width: 52rem; }
 .hoDerivation .katex-display { margin: 0.2rem 0; }
 
-.hoConsts { display: grid; gap: 0.6rem var(--space-4); grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); border: 1px solid var(--border); background: var(--surface); padding: 0.6rem var(--space-4) var(--space-3); }
+.hoConsts { display: grid; gap: var(--space-2) var(--space-4); grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); border: 1px solid var(--border); background: var(--surface); padding: var(--space-3) var(--space-4) var(--space-3); }
 .hoConsts__hint { grid-column: 1 / -1; }
 .hoConst { display: grid; grid-row: span 2; grid-template-rows: subgrid; gap: 0.15rem; font-size: var(--step--1); line-height: 1.35; padding: 0.2rem var(--space-1); border-radius: var(--radius); }
 .hoConst:hover:not(.hoConst--off) { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
@@ -89,6 +89,6 @@ html[data-mode="dark"] .ho {
 .hoConst__static { padding: 0.1rem var(--space-2); border: 1px dashed transparent; display: inline-block; }
 .hoConst--off { opacity: 0.35; }
 .ho__plots--off { opacity: 0.4; }
-.hoDerivation__body h3 { font-size: var(--step-0); font-weight: 600; margin: 0.6rem 0 0; }
+.hoDerivation__body h3 { font-size: var(--step-0); font-weight: 600; margin: var(--space-3) 0 0; }
 .hoDerivation__body h3:first-child { margin-top: 0.2rem; }
-.hoDerivation__body ul { margin: 0; padding-left: var(--space-5); list-style: disc; display: grid; gap: 0.35rem; }
+.hoDerivation__body ul { margin: 0; padding-left: var(--space-5); list-style: disc; display: grid; gap: var(--space-1); }
