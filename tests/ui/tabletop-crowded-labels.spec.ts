@@ -3,8 +3,9 @@ import { expect, test } from "./checks";
 
 // About 15 parts in 600 × 300 mm with 33–43 character names, a Beam folded by two mirrors and a fibre: the bench of #464.
 const setup = JSON.parse(readFileSync("tests/ui/fixtures/crowded-bench.json", "utf8"));
-// A colour nothing else on the table has, so the Beam's pixels can be told apart under a label.
-const BEAM_RGB = [255, 0, 255];
+// A colour nothing else on the table has, so the light's pixels can be told apart under a label.
+// Traced light takes its laser's colour (713d314); the Beam's colour still tints the branch it overrides.
+setup.components.find((part: { type: string }) => part.type === "laser-source").lightColor = "#ff00ff";
 setup.beams[0].color = "#ff00ff";
 
 for (const theme of ["space", "station", "blueprint"] as const) {
@@ -50,7 +51,7 @@ for (const theme of ["space", "station", "blueprint"] as const) {
     // Blueprint draws Beams and parts in one ink, so only Space's coloured Beam can be found by its pixels.
     if (theme !== "space") return;
     // The labels are HTML over the canvas, so the canvas still holds the Beam drawn under each of them.
-    const { covered, beamPixels, onParts } = await page.evaluate(({ rects, rgb, dark }) => {
+    const { covered, beamPixels, onParts } = await page.evaluate(({ rects, dark }) => {
       const source = document.querySelector<HTMLCanvasElement>(".builderCanvasHost canvas")!;
       const box = source.getBoundingClientRect();
       const scale = source.width / box.width;
@@ -63,7 +64,9 @@ for (const theme of ["space", "station", "blueprint"] as const) {
         let beam = 0, part = 0;
         for (let index = 0; index < data.length; index += 4) {
           const [r, g, b] = [data[index], data[index + 1], data[index + 2]];
-          if (Math.abs(r - rgb[0]) < 60 && g < 90 && Math.abs(b - rgb[2]) < 60) beam += 1;
+          // by day the light is pale on a white table, by night a dim glow round a white core
+          // (3e8efdc, 3bafbcf), so it is told apart by its magenta hue, not its brightness
+          if (r - g > 60 && b - g > 60) beam += 1;
           // the parts are grey and white; the Beam, fibres and lens glass are coloured
           else if (Math.max(r, g, b) > 70 && Math.max(r, g, b) - Math.min(r, g, b) < 40) part += 1;
         }
@@ -81,7 +84,7 @@ for (const theme of ["space", "station", "blueprint"] as const) {
         onParts: dark ? inside.filter((rect) => rect.part > 0.02 * rect.area).map((rect) => `${rect.name}: ${Math.round(100 * rect.part / rect.area)}%`) : [],
         beamPixels: pixelsIn(0, 0, copy.width, copy.height).beam,
       };
-    }, { rects, rgb: BEAM_RGB, dark: testInfo.project.name === "dark" });
+    }, { rects, dark: testInfo.project.name === "dark" });
     // the colour test finds the Beam at all, so an empty list below means something
     expect(beamPixels).toBeGreaterThan(500);
     expect(covered, "labels lying across the Beam").toEqual([]);
