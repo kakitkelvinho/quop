@@ -265,6 +265,12 @@ test("a touch drag shows the part's position above the finger", async ({ page, c
   }
   await expect(readout).toBeVisible();
   await expect(readout).toHaveAttribute("aria-hidden", "true");
+  // The badge appears at an early move; the last move reaches it a frame after CDP returns.
+  const readoutOfSaved = async () => {
+    const [x, , z] = (await savedPositions(page))[1];
+    return `X ${x} mm · Z ${z} mm`.replaceAll("-", "−");
+  };
+  await expect.poll(async () => (await readout.textContent()) === await readoutOfSaved()).toBe(true);
   const shown = (await readout.textContent())!;
   expect(shown).toMatch(/^X [−\d.]+ mm · Z [−\d.]+ mm$/);
   const box = (await readout.boundingBox())!;
@@ -277,8 +283,7 @@ test("a touch drag shows the part's position above the finger", async ({ page, c
   await touch(cdp, "touchEnd", []);
   await expect(readout).toHaveCount(0);
   await expect.poll(async () => (await savedPositions(page))[1]).not.toEqual([0, 100, 0]);
-  const [x, , z] = (await savedPositions(page))[1];
-  expect(shown).toBe(`X ${x} mm · Z ${z} mm`.replaceAll("-", "−"));
+  expect(shown).toBe(await readoutOfSaved());
 });
 
 test.describe("with a mouse", () => {
