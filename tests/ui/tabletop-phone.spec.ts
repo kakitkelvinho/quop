@@ -64,13 +64,14 @@ test("two fingers twisting turn the view, even when the first lands on a part", 
   const before = await savedPositions(page);
   const laser = await footOf(page, "Laser");
   const lens = await footOf(page, "L1");
-  // one finger on the laser's body (behind its output face, the label's foot), the other on bare
-  // table above it, turning 60° clockwise about their midpoint
+  // one finger on the laser's body at the label's foot, the middle of its plates, the other on
+  // bare table above it, turning 60° clockwise about their midpoint
   const radius = 60;
-  const centre = { x: laser.x - 50, y: laser.y - radius };
+  const centre = { x: laser.x, y: laser.y - radius };
   const startRad = -Math.PI / 2;
-  const bare = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, { x: centre.x, y: centre.y - radius });
-  expect(bare).toBe("CANVAS");
+  const tagAt = (point: Finger) => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, point);
+  expect(await tagAt(laser), "the first finger lands on the table's canvas").toBe("CANVAS");
+  expect(await tagAt({ x: centre.x, y: centre.y - radius })).toBe("CANVAS");
   const fingersAt = (rad: number): Finger[] => [
     { x: centre.x - radius * Math.cos(rad), y: centre.y - radius * Math.sin(rad) },
     { x: centre.x + radius * Math.cos(rad), y: centre.y + radius * Math.sin(rad) },
@@ -264,6 +265,12 @@ test("a touch drag shows the part's position above the finger", async ({ page, c
   }
   await expect(readout).toBeVisible();
   await expect(readout).toHaveAttribute("aria-hidden", "true");
+  // The badge appears at an early move; the last move reaches it a frame after CDP returns.
+  const readoutOfSaved = async () => {
+    const [x, , z] = (await savedPositions(page))[1];
+    return `X ${x} mm · Z ${z} mm`.replaceAll("-", "−");
+  };
+  await expect.poll(async () => (await readout.textContent()) === await readoutOfSaved()).toBe(true);
   const shown = (await readout.textContent())!;
   expect(shown).toMatch(/^X [−\d.]+ mm · Z [−\d.]+ mm$/);
   const box = (await readout.boundingBox())!;
@@ -276,8 +283,7 @@ test("a touch drag shows the part's position above the finger", async ({ page, c
   await touch(cdp, "touchEnd", []);
   await expect(readout).toHaveCount(0);
   await expect.poll(async () => (await savedPositions(page))[1]).not.toEqual([0, 100, 0]);
-  const [x, , z] = (await savedPositions(page))[1];
-  expect(shown).toBe(`X ${x} mm · Z ${z} mm`.replaceAll("-", "−"));
+  expect(shown).toBe(await readoutOfSaved());
 });
 
 test.describe("with a mouse", () => {

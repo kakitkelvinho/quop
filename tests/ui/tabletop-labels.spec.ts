@@ -10,7 +10,9 @@ for (const theme of ["station", "blueprint"] as const) {
       localStorage.setItem("site-theme", theme);
       localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));
     }, { setup, theme });
-    await page.goto("builder/tabletop/");
+    // Station's sign and Blueprint's underline are drawn only in the earlier view; the default
+    // view's quiet labels hide them (1a661de)
+    await page.goto("builder/tabletop/?beams=1");
     await page.getByRole("button", { name: "Got it", exact: true }).click();
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator(`.builderCallout[data-style=${theme}]`)).toHaveCount(6);

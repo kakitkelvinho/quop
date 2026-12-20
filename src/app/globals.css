@@ -6379,6 +6379,11 @@ html[data-mode="dark"] .builderStatusBar__checks {
     overflow: hidden;
   }
 
+  /* unfolded, the sheet ends between rows, never across one (use-whole-rows-sheet.ts) */
+  .builderHud__inspector[data-whole-rows] {
+    max-height: var(--sheet-whole-rows-height);
+  }
+
   .builderHud__inspector.is-folded .builderInspector > :not(.builderInspector__head) {
     display: none;
   }
@@ -6533,6 +6538,11 @@ html[data-theme="station"] .builderCallout__marker {
 
 html[data-theme="station"] .builderCallout__arrow {
   stroke-width: calc(1.5px * var(--label-size, 1));
+}
+
+/* Blueprint's underline already runs on to the foot in the earlier view */
+.builderCanvasHost:not(.is-targetLook) .builderCallout[data-style="blueprint"] .builderCallout__leader {
+  display: none;
 }
 
 /* The target look prototype (?look=target, #463): a label is quiet type beside

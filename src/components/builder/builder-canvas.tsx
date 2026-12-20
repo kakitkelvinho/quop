@@ -696,14 +696,16 @@ export default function BuilderCanvas({
 
       <OrbitControls
         makeDefault
-        enabled={!dragging}
-        enableRotate
+        // A drag stills the controls without disabling them: disabled, they ignore a finger that
+        // presses a part, so when a second finger turns the drag into a view gesture they track
+        // that finger alone, as a one-finger pan, and the view slides under a twist.
+        enableRotate={!dragging}
         // a turntable: it orbits all the way round, but never under the table
         maxPolarAngle={Math.PI / 2 - 0.05}
-        enableZoom
+        enableZoom={!dragging}
         // the wheel zooms toward the point under the cursor
         zoomToCursor
-        enablePan
+        enablePan={!dragging}
         zoomSpeed={0.9}
         minZoom={0.2}
         maxZoom={14}

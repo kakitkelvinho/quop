@@ -326,9 +326,10 @@ test("every saved Setup fixture opens with Light, including hand-drawn Beams", a
     await expect.poll(async () => JSON.parse(await json.inputValue()).components.length).toBe(expected);
     await expect(page.getByRole("region", { name: "Light", exact: true })).toBeVisible();
     if (version === 1) {
-      const legacy = page.getByRole("region", { name: "Legacy" });
-      await expect(legacy.getByRole("heading", { name: "Legacy" })).toBeVisible();
-      await expect(legacy.getByRole("listitem")).toHaveCount(3);
+      // the default view lists hand-drawn Beams under Drawn; Legacy is the earlier view's name (1a661de)
+      const drawn = page.getByRole("region", { name: "Drawn" });
+      await expect(drawn.getByRole("heading", { name: "Drawn" })).toBeVisible();
+      await expect(drawn.getByRole("listitem")).toHaveCount(3);
     }
   }
 });

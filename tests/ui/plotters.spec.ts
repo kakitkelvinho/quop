@@ -59,6 +59,11 @@ for (const plotterPath of [
   test(`${plotterPath} edits axis labels with one click`, async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto(plotterPath);
+    // The bundled sample replaces the demo data a moment after load, and new data remounts the
+    // chart, so the chart is only handled once the sample's status shows.
+    for (const text of plotters.find((plotter) => plotter.path === plotterPath)!.status) {
+      await expect(page.locator(".resultCard", { hasText: text })).toBeVisible();
+    }
     if (plotterPath === "plotters/fits-plotter/") {
       await page.getByRole("button", { name: "Search", exact: true }).click();
       await page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: "Slice tools" }).click();
