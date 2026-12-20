@@ -279,7 +279,7 @@ test("when parts cover every ring spot, the label goes out to free space beyond 
     const label = layoutLabels([{ ...a, obstacles: [parts] }], { width: 1200, height: 900 })[0];
     assert.equal(rectOverlap(label, parts), 0, style);
     if (style === "blueprint") assert.ok(label.path.includes("L"));
-    else assert.ok(label.leaderPath, `${style} draws a leader to the foot`);
+    assert.ok(label.leaderPath, `${style} draws a leader to the foot`);
   }
 });
 

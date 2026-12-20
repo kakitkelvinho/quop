@@ -198,8 +198,9 @@ function leaderStart(style: LabelStyle, width: number, height: number, corner: "
 }
 
 // Space's pointer and Station's sign only show the direction, so a label set back from its part needs a line in to it.
+// Blueprint's underline runs on to the foot by itself, but the quiet labels of the default view hide it and keep
+// only this hairline (e31943d), so Blueprint has one too; the earlier view's stylesheet hides it there.
 function leaderPath(style: LabelStyle, start: LabelPoint, foot: LabelPoint): string | undefined {
-  if (style === "blueprint") return undefined;
   const gapPx = 4;
   const dx = foot.x - start.x, dy = foot.y - start.y, distance = Math.hypot(dx, dy);
   if (distance <= 2 * gapPx) return undefined;

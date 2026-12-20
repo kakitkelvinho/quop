@@ -267,7 +267,7 @@ export function TabletopLabel({ id, style, geometryToken, selected, hovered, fad
               <path className="builderCallout__marker" d="" fill="none" />
               <path className="builderCallout__arrow" d="" fill="none" />
             </> : null}
-            {style === "blueprint" ? null : <path className="builderCallout__leader" d="" fill="none" />}
+            <path className="builderCallout__leader" d="" fill="none" />
           </svg>
           <span ref={setLabel} role="button" tabIndex={0} aria-label={`Move ${typeof children === "string" ? children : "Component"} label`}
             // the full name, as a long one is cut short after two lines
