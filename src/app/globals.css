@@ -138,7 +138,7 @@ html[data-mode="dark"] {
   }
 
   code {
-    padding: 0.1rem 0.35rem;
+    padding: 0.1rem var(--space-1);
     border-radius: var(--radius);
     background: var(--accent-soft);
     font-family: var(--font-mono);
@@ -187,7 +187,7 @@ html[data-mode="dark"] .modeToggle__iconWrap--sun {
 
 .pageSection {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 
 h1,
@@ -221,7 +221,7 @@ h2 {
 /* an abbreviated name spelled out, under the heading and quieter than it */
 .toolTitle__aside {
   display: block;
-  margin-top: 0.35rem;
+  margin-top: var(--space-1);
   color: var(--muted);
   font-size: var(--step-0);
   font-weight: 500;
@@ -261,8 +261,8 @@ html[data-mode="dark"] .chapter__links a:hover {
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
-  padding-top: 1.25rem;
-  padding-bottom: 1.75rem;
+  padding-top: var(--space-5);
+  padding-bottom: var(--space-6);
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: var(--step--1);
@@ -399,7 +399,7 @@ a.toolCard:focus-visible {
 
 .calculatorSheet__result {
   display: grid;
-  gap: 0.6rem;
+  gap: var(--space-2);
   padding-top: var(--space-5);
   border-top: 1px solid var(--border);
 }
@@ -462,7 +462,7 @@ a.toolCard:focus-visible {
 
 .linkedFields {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 
 .linkedField > label {
@@ -472,7 +472,7 @@ a.toolCard:focus-visible {
 }
 
 .linkedField__control {
-  padding: var(--space-2) var(--space-4) 0.6rem var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-4);
 }
 
 .linkedField__control input {
@@ -579,7 +579,7 @@ select.linkedField__unit {
 }
 
 .advancedSettings > .field {
-  margin-top: 0.6rem;
+  margin-top: var(--space-2);
 }
 
 .advancedSettings__note {
@@ -594,18 +594,18 @@ select.linkedField__unit {
   display: grid;
   /* minmax(0, …): a wide table scrolls in its fold, not the page */
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.6rem;
+  gap: var(--space-2);
   min-width: 0;
   max-width: 36rem;
   margin-top: var(--space-4);
-  padding-top: 1.2rem;
+  padding-top: var(--space-5);
   border-top: 1px solid var(--border);
 }
 
 .formulaSheet__equations {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) 2.5rem;
+  gap: var(--space-1) var(--space-6);
   font-size: var(--step-0);
 }
 
@@ -897,7 +897,7 @@ html[data-mode="dark"] .beamProfile {
 .beamProfile__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) 1.2rem;
+  gap: var(--space-1) var(--space-4);
   color: var(--muted);
   font-size: 0.84rem;
 }
@@ -944,7 +944,7 @@ html[data-mode="dark"] .beamProfile {
   display: grid;
   /* minmax(0, …): a long unbroken status line must not widen the sidebar */
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.85rem;
+  gap: var(--space-3);
 }
 
 .sectionCard__kicker,
@@ -996,7 +996,7 @@ html[data-mode="dark"] .beamProfile {
   justify-content: center;
   gap: 0.5em;
   width: fit-content;
-  padding: 0.6rem var(--space-4);
+  padding: var(--space-2) var(--space-4);
   font: inherit;
   font-weight: 800;
   text-decoration: none;
@@ -1075,7 +1075,7 @@ html[data-mode="dark"] .beamProfile {
   position: relative;
   display: grid;
   gap: var(--space-2);
-  padding: 0.85rem var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border: 1px dashed var(--border);
   border-radius: var(--radius);
   background: var(--surface-strong);
@@ -1153,7 +1153,7 @@ html[data-mode="dark"] .beamProfile {
 
 .buttonRow {
   display: grid;
-  gap: 0.85rem;
+  gap: var(--space-3);
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
@@ -1392,7 +1392,7 @@ html[data-mode="dark"] .beamProfile {
 .interactiveChart__inlineText input { display: block; min-width: 4rem; padding: 0 var(--space-1); border: 1px solid var(--accent); border-radius: 3px; background: var(--interactive-chart-stage-bg); color: inherit; text-align: center; }
 
 /* "Add title", "Add x label", "Add y label": blank text has nothing to click, so these stand in, shown on hover or focus */
-.chartAddText { position: absolute; right: 12px; top: 8px; z-index: 2; display: flex; gap: 6px; }
+.chartAddText { position: absolute; right: 12px; top: 8px; z-index: 2; display: flex; gap: var(--space-1); }
 .chartAddText button { padding: 3px var(--space-2); border: 1px solid var(--interactive-chart-border, var(--border)); border-radius: 4px; background: var(--interactive-chart-stage-bg, var(--background)); color: inherit; font: inherit; font-size: var(--step--1); opacity: 0; cursor: pointer; }
 :is(.interactiveChart__stage, .fitsImageFigure):hover .chartAddText button, .chartAddText button:focus-visible { opacity: 1; }
 @media (pointer: coarse) { .chartAddText button { opacity: 1; } }
@@ -1420,7 +1420,7 @@ html[data-mode="dark"] .beamProfile {
   position: absolute;
   z-index: 4;
   width: min(330px, calc(100% - 24px));
-  padding: 14px;
+  padding: var(--space-4);
   border: 1px solid var(--interactive-chart-border);
   border-radius: var(--radius);
   background: var(--background);
@@ -1436,16 +1436,16 @@ html[data-mode="dark"] .beamProfile {
 .interactiveChart__scaleHeading { cursor: move; touch-action: none; user-select: none; }
 .interactiveChart__scaleHeading button { cursor: pointer; }
 .interactiveChart__scaleHeading { justify-content: space-between; margin-bottom: var(--space-3); }
-.interactiveChart__scaleHeading button { padding: 0 6px; border: 0; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
+.interactiveChart__scaleHeading button { padding: 0 var(--space-1); border: 0; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
 .interactiveChart__scalePresets { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-1); margin-bottom: var(--space-3); }
 .interactiveChart__scalePresets button { border: 1px solid var(--interactive-chart-border); border-radius: 4px; padding: var(--space-1) var(--space-2); background: transparent; color: inherit; cursor: pointer; }
 .interactiveChart__scalePresets button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--background); }
 .interactiveChart__scaleField input { width: 70px; padding: var(--space-1) var(--space-2); border: 1px solid var(--interactive-chart-border); border-radius: 4px; background: transparent; color: inherit; font: inherit; }
 .interactiveChart__scaleField > span:last-child { opacity: 0.7; }
-.interactiveChart__scalePreview { display: block; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--interactive-chart-border); font-variant-numeric: tabular-nums; }
+.interactiveChart__scalePreview { display: block; margin-top: var(--space-4); padding-top: var(--space-2); border-top: 1px solid var(--interactive-chart-border); font-variant-numeric: tabular-nums; }
 .interactiveChart__scaleEditor p { margin: var(--space-2) 0 0; opacity: 0.7; font-size: 11px; }
 
-.interactiveChart__featuresButton { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 10px; border: 1px solid var(--interactive-chart-border); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.interactiveChart__featuresButton { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2); border: 1px solid var(--interactive-chart-border); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 /* with no square to sit in, a chart's glyph fills its space, and the tools are big enough to hit */
 :is(.interactiveChart, .fitsImageFrame) .signIcon svg { width: 100%; height: 100%; }
 .interactiveChart__featuresButton .signIcon { width: 34px; height: 34px; }
@@ -1577,7 +1577,7 @@ html[data-mode="dark"] .beamProfile {
 .interactiveChart__editorBar.interactiveChart__pointsBar {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .interactiveChart__editorBar.interactiveChart__pointsBar .interactiveChart__slider {
@@ -1636,7 +1636,7 @@ html[data-mode="dark"] .beamProfile {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  padding: var(--space-3) 0.85rem var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-3);
   overflow: hidden;
   border: 1px solid var(--interactive-chart-border);
   border-radius: var(--radius);
@@ -1647,7 +1647,7 @@ html[data-mode="dark"] .beamProfile {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding: 0.6rem var(--space-3);
+  padding: var(--space-3) var(--space-3);
 }
 
 .interactiveChart__customizeMenuItem {
@@ -1809,7 +1809,7 @@ main:focus {
   top: 0.6rem;
   left: 0.6rem;
   z-index: 60;
-  padding: 0.6rem var(--space-4);
+  padding: var(--space-2) var(--space-4);
   font-weight: 800;
   text-decoration: none;
   transform: translateY(-200%);
@@ -1961,7 +1961,7 @@ main:focus {
 
 .fitsFullHeader__body {
   display: grid;
-  gap: 0.85rem;
+  gap: var(--space-3);
   min-width: 0;
   padding: 0 0 var(--space-4);
 }
@@ -2053,7 +2053,7 @@ main:focus {
 }
 
 .fitsFullHeader__copy {
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem var(--space-2);
   font: inherit;
   font-size: var(--step--2);
   font-weight: 800;
@@ -2104,7 +2104,7 @@ main:focus {
 
 .fitsImageFrame {
   display: grid;
-  gap: 0.85rem;
+  gap: var(--space-3);
   height: 100%;
   align-content: start;
 }
@@ -2265,7 +2265,7 @@ main:focus {
 
 .fitsColorControl {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-1);
   width: fit-content;
   max-width: 100%;
   font-weight: 700;
@@ -2315,7 +2315,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 
 .fitsInspectorCard {
   display: grid;
-  gap: 0.85rem;
+  gap: var(--space-3);
   align-content: start;
 }
 
@@ -2341,7 +2341,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 
 .fitsSliceControls {
   display: grid;
-  gap: 0.85rem;
+  gap: var(--space-3);
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
 }
 
@@ -2351,7 +2351,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 
 .fitsSlicePanel {
   display: grid;
-  gap: 0.85rem;
+  gap: var(--space-3);
 }
 
 .fitsSlicePanel__chart {
@@ -2363,7 +2363,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   --interactive-chart-border: var(--border);
   --interactive-chart-text: var(--foreground);
   display: grid;
-  gap: 0.85rem;
+  gap: var(--space-3);
   height: 100%;
   min-width: 0;
   align-content: start;
@@ -2407,7 +2407,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 
 .fitsImageFigure__axis--x {
   min-height: 1.35rem;
-  padding: 0 0.35rem;
+  padding: 0 var(--space-1);
 }
 
 .fitsImageFigure__axis--y {
@@ -2712,7 +2712,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 /* the pixel numbers hang off the plot's left and bottom edges, and the last
    x tick half over its right edge, in room the viewport keeps for them */
 .fitsImageViewport--ticked {
-  padding: 0 var(--space-3) var(--space-4) 2.4rem;
+  padding: 0 var(--space-3) var(--space-4) var(--space-7);
 }
 
 .fitsImageTicks {
@@ -2735,7 +2735,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 
 .fitsImageTick--x {
   top: 100%;
-  margin-top: 0.35rem;
+  margin-top: var(--space-1);
   transform: translateX(-50%);
 }
 
@@ -2749,7 +2749,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem var(--space-4);
+  gap: var(--space-2) var(--space-4);
 }
 
 .fitsAspectControls__row .interactiveChart__textInput {
@@ -2816,7 +2816,7 @@ html[data-mode="dark"] .fitsColorControl__select {
    every Y hangs beneath it one indent in, on a hairline spine. */
 .xyPicker {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .xyPicker__axis {
@@ -2852,7 +2852,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   justify-self: start;
   min-width: 0;
   max-width: 100%;
-  padding: 0.35rem var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -2877,7 +2877,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 
 .xyPicker__filter input {
   width: 100%;
-  padding: 0.35rem var(--space-2);
+  padding: var(--space-1) var(--space-2);
   font: inherit;
   font-size: var(--step--1);
 }
@@ -3201,7 +3201,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   z-index: 5;
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .builderHud__topRight > .builderIsland {
@@ -3224,7 +3224,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   align-items: center;
   gap: var(--space-1);
   height: 2rem;
-  padding: 0 var(--space-2) 0 0.6rem;
+  padding: 0 var(--space-2) 0 var(--space-2);
   border: 0;
   border-radius: var(--builder-radius);
   background: transparent;
@@ -3257,7 +3257,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 .builderMenu__list button,
 .builderMenu__list label {
   display: block;
-  padding: var(--space-2) 0.6rem;
+  padding: var(--space-2) var(--space-2);
   border: 0;
   border-radius: var(--builder-radius);
   background: transparent;
@@ -3391,7 +3391,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 
 .builderModeBadge__hints {
   display: inline-flex;
-  gap: 0.6rem;
+  gap: var(--space-2);
   color: var(--muted);
 }
 
@@ -3425,7 +3425,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   display: flex;
   align-items: center;
   min-height: 2.9rem;
-  padding: var(--space-2) var(--space-7) var(--space-2) 0.6rem;
+  padding: var(--space-2) var(--space-7) var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
@@ -3437,7 +3437,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   flex: 1;
   min-width: 0;
   height: 1.9rem;
-  padding: 0 0.6rem;
+  padding: 0 var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--builder-radius);
   background: var(--background);
@@ -3450,7 +3450,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   position: relative;
   display: flex;
   justify-content: flex-end;
-  padding: var(--space-1) 0.6rem;
+  padding: var(--space-1) var(--space-3);
 }
 
 /* a small icon-and-chevron button, as the view menu in a macOS Finder window */
@@ -3492,7 +3492,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0.35rem var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--builder-radius);
   background: transparent;
@@ -3576,7 +3576,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 .builderParts--gallery .builderParts__group {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .builderParts--gallery .builderParts__groupName {
@@ -3654,7 +3654,7 @@ html[data-mode="dark"] .builderDraftNote.is-refused {
   width: clamp(16rem, 25vw, 24rem);
   max-height: calc(100% - 7.8rem);
   overflow-y: auto;
-  padding: var(--space-3) 0.85rem 0.85rem;
+  padding: var(--space-3) var(--space-4) var(--space-4);
   animation: builderSlideRight 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -3692,7 +3692,7 @@ html[data-mode="dark"] .builderDraftNote.is-refused {
 .builderSpotlight__field {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2);
   padding: 0 var(--space-4);
   color: var(--muted);
 }
@@ -3721,7 +3721,7 @@ html[data-mode="dark"] .builderDraftNote.is-refused {
 .builderSpotlight__results {
   max-height: min(24rem, 50dvh);
   margin: 0;
-  padding: 0.35rem;
+  padding: var(--space-2);
   border-top: 1px solid var(--builder-hairline);
   overflow: auto;
   list-style: none;
@@ -3731,9 +3731,9 @@ html[data-mode="dark"] .builderDraftNote.is-refused {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: baseline;
-  gap: 0.6rem;
+  gap: var(--space-2);
   width: 100%;
-  padding: var(--space-2) 0.6rem;
+  padding: var(--space-2) var(--space-2);
   border: 0;
   border-radius: var(--builder-radius);
   background: transparent;
@@ -3776,7 +3776,7 @@ li[data-active] > .builderSpotlight__result {
   gap: 0 var(--space-5);
   width: max-content;
   max-width: calc(100vw - 1.8rem);
-  padding: 0.6rem 2.4rem var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-7) var(--space-3) var(--space-4);
   animation: builderDrop 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -3893,7 +3893,7 @@ html[data-mode="dark"] .builderCoach {
 .builderCoach__tag {
   position: absolute;
   height: 24px;
-  padding: 0 0.6rem;
+  padding: 0 var(--space-2);
   border-radius: var(--builder-radius);
   background: var(--accent);
   color: #fffaf1;
@@ -3918,7 +3918,7 @@ html[data-mode="dark"] .builderCoach {
   gap: var(--space-2);
   width: max-content;
   max-width: calc(100vw - 2rem);
-  padding: 0.85rem var(--space-4);
+  padding: var(--space-4) var(--space-4);
   border: 1px solid rgb(255 255 255 / 0.22);
   border-radius: var(--builder-radius);
   background: #111;
@@ -4016,7 +4016,7 @@ html[data-mode="dark"] .builderCoach {
   width: 16.5rem;
   max-height: calc(100% - 9.5rem - var(--builder-status-height));
   overflow-y: auto;
-  padding: 0.35rem 0 0;
+  padding: var(--space-2) 0 0;
   animation: builderSlide 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -4047,8 +4047,8 @@ html[data-mode="dark"] .builderCoach {
 
 .builderInspector {
   display: grid;
-  gap: 0.6rem;
-  padding: 0 var(--space-3) 0.85rem;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-4);
 }
 
 .builderInspector__head {
@@ -4102,7 +4102,7 @@ html[data-mode="dark"] .builderCoach {
 
 .builderMonitor__top {
   display: flex;
-  gap: 0.6rem;
+  gap: var(--space-2);
   align-items: start;
 }
 
@@ -4258,7 +4258,7 @@ html[data-mode="dark"] .builderCoach {
 .builderMonitor__laser h4 {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   margin: 0;
   font-size: var(--step--2);
 }
@@ -4305,7 +4305,7 @@ html[data-mode="dark"] .builderCoach {
 .builderInspector__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .builderInspectorSection {
@@ -4369,7 +4369,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 
 .builderInspectorSection__body {
   display: grid;
-  gap: 0.6rem;
+  gap: var(--space-2);
   margin-top: var(--space-2);
 }
 
@@ -4664,7 +4664,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 .builderChoice {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .builderChoice--three {
@@ -4736,7 +4736,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   width: 100%;
   min-width: 0;
   gap: var(--space-1);
-  padding: 0.35rem var(--space-2);
+  padding: var(--space-2) var(--space-2);
 }
 
 .builderHud__lists:has(.builderLightList) {
@@ -4777,9 +4777,9 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 .builderLightList__monitor {
   display: flex;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: var(--space-2);
   width: 100%;
-  padding: var(--space-1) 0.35rem;
+  padding: var(--space-1) var(--space-1);
   border: 0;
   border-radius: var(--builder-radius, 4px);
   background: transparent;
@@ -4946,7 +4946,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 }
 
 .builderLightList__readout[aria-pressed="true"] {
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .builderLightList__readout[aria-pressed="true"] .builderLightList__readoutValue {
@@ -4957,7 +4957,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 .builderLightList__power {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   white-space: nowrap;
 }
 
@@ -5030,7 +5030,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0.15rem 0.35rem 0.15rem 0.1rem;
+  padding: 0.15rem var(--space-1) 0.15rem 0.1rem;
   border-radius: var(--builder-radius, 4px);
   font-size: var(--step--2);
 }
@@ -5127,7 +5127,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 
 /* the parts panel holds the left edge while it is open; the boxes step out beside it */
 .builderHud__lists.is-besideParts {
-  left: calc(0.9rem + clamp(16rem, 25vw, 24rem) + 0.6rem);
+  left: calc(var(--space-4) + clamp(16rem, 25vw, 24rem) + var(--space-2));
 }
 
 /* a row is the select button and the beam's own move and delete buttons; the
@@ -5177,7 +5177,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   gap: var(--space-2);
   min-width: 0;
   min-height: calc(1.9rem - 2px);
-  padding: 0 0.3rem 0 calc(0.55rem + min(var(--beam-branch-depth, 0), 4) * 0.85rem);
+  padding: 0 var(--space-1) 0 calc(var(--space-2) + min(var(--beam-branch-depth, 0), 4) * var(--space-3));
   border: 0;
   border-radius: var(--builder-radius);
   background: none;
@@ -5334,7 +5334,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 
 .builderPanels.is-on .builderHud__lists.is-besideParts {
   left: 0;
-  padding-left: calc(0.9rem + clamp(16rem, 25vw, 24rem) + 0.6rem);
+  padding-left: calc(var(--space-4) + clamp(16rem, 25vw, 24rem) + var(--space-2));
 }
 
 .builderPanels.is-on .builderHud__lists > .builderIsland {
@@ -5354,7 +5354,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   height: 30px;
   margin: 0 0 var(--space-1);
   padding: 0 var(--space-1) 0 var(--space-2);
@@ -5429,7 +5429,7 @@ body[data-panel-gesture="se"] * {
 /* A list's bar has no window chrome: its name, muted, and one small minimise
    (its rail slot brings it back). The whole bar drags, so no grip. */
 .builderHud__lists .builderPanelBar {
-  padding-left: 0.6rem;
+  padding-left: var(--space-2);
 }
 
 .builderHud__lists .builderPanelBar__title {
@@ -5455,11 +5455,11 @@ body[data-panel-gesture="se"] * {
 }
 
 .builderAbout.builderPanel .builderPanelBar {
-  margin: 0 -0.85rem 0.6rem;
+  margin: 0 calc(-1 * var(--space-4)) var(--space-2);
 }
 
 .builderHud__inspector.builderPanel .builderPanelBar {
-  margin-bottom: 0.35rem;
+  margin-bottom: var(--space-1);
 }
 
 /* the deselect button sits under the bar, where the inspector's head is */
@@ -5603,7 +5603,7 @@ body[data-panel-gesture="se"] * {
 .builderImportChoice {
   position: static;
   display: grid;
-  gap: 0.6rem;
+  gap: var(--space-2);
   width: min(26rem, 100%);
   padding: var(--space-4) var(--space-4);
 }
@@ -5646,7 +5646,7 @@ body[data-panel-gesture="se"] * {
   flex: 1;
   min-width: 0;
   margin: 0.15rem 0.2rem 0.15rem var(--space-2);
-  padding: 0.15rem 0.35rem;
+  padding: 0.15rem var(--space-1);
   border: 1px solid var(--focus-ring);
   border-radius: var(--builder-radius);
   background: var(--surface-strong);
@@ -5665,7 +5665,7 @@ body[data-panel-gesture="se"] * {
 /* a part's, frame's or selection's groups, and the Add to group menu under them */
 .builderGroupsMenu {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .builderGroupsMenu__summary {
@@ -5763,7 +5763,7 @@ body[data-panel-gesture="se"] * {
   bottom: calc(0.9rem + var(--builder-status-height));
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .builderHud__viewRow > .builderHud__view {
@@ -5857,7 +5857,7 @@ body[data-panel-gesture="se"] * {
   flex: 1 1 auto;
   min-height: 6rem;
   margin: var(--space-3) 0 0;
-  padding: 0.6rem var(--space-3);
+  padding: var(--space-2) var(--space-3);
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--builder-radius);
@@ -5921,7 +5921,7 @@ body[data-panel-gesture="se"] * {
 
 .builderJson__revert {
   align-self: flex-start;
-  margin-top: 0.35rem;
+  margin-top: var(--space-1);
   padding: 0;
   border: 0;
   background: none;
@@ -5959,7 +5959,7 @@ body[data-panel-gesture="se"] * {
   transform: translateX(-50%);
   max-height: calc(100% - var(--builder-status-height) - 2rem);
   overflow-y: auto;
-  padding: var(--space-4) 1.25rem;
+  padding: var(--space-4) var(--space-5);
   border: 1px solid var(--builder-hairline);
   border-radius: var(--builder-radius);
   background: var(--surface-strong);
@@ -5996,7 +5996,7 @@ body[data-panel-gesture="se"] * {
 }
 
 .builderWhatsNew button {
-  padding: 0.35rem var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--builder-hairline);
   border-radius: var(--builder-radius);
   background: transparent;
@@ -6049,7 +6049,7 @@ body[data-panel-gesture="se"] * {
 }
 
 .builderStatusBar__checks {
-  padding: var(--space-1) 0.35rem;
+  padding: var(--space-1) var(--space-1);
   border: 1px solid transparent;
   border-radius: var(--builder-radius);
   background: transparent;
@@ -6093,7 +6093,7 @@ html[data-mode="dark"] .builderStatusBar__checks {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1) 0.35rem;
+  padding: var(--space-1) var(--space-1);
   border: 0;
   border-radius: var(--builder-radius);
   background: transparent;
@@ -6234,7 +6234,7 @@ html[data-mode="dark"] .builderStatusBar__checks {
 @media (max-width: 1350px) {
   .builderSheet {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.6rem var(--space-4);
+    gap: var(--space-3) var(--space-4);
     max-height: 55vh;
     overflow-y: auto;
   }
@@ -6247,7 +6247,7 @@ html[data-mode="dark"] .builderStatusBar__checks {
 @media (max-width: 640px) {
   .builderStatusBar {
     gap: 0.2rem;
-    padding: 0 0.35rem;
+    padding: 0 var(--space-2);
     font-size: var(--step--2);
   }
 
@@ -6643,7 +6643,7 @@ html[data-theme] .builderCanvasHost.is-targetLook .builderCallout__leader {
   margin-inline: calc(50% - 50vw);
   margin-top: calc(-1 * var(--space-6));
   min-height: clamp(480px, 80vh, 780px);
-  padding: 3.5rem 1.25rem;
+  padding: var(--space-8) var(--space-5);
   overflow: hidden;
   isolation: isolate;
   background: var(--background);
@@ -6788,7 +6788,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
   position: relative;
   z-index: 3;
   display: grid;
-  gap: 0.875rem;
+  gap: var(--space-3);
   justify-items: center;
   max-width: 34rem;
   text-align: center;
@@ -6804,7 +6804,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 1.25rem 2.5rem;
+  gap: var(--space-4) var(--space-6);
   justify-self: start;
   width: var(--row);
   margin: var(--space-4) calc(50% - var(--row) / 2) 0;
@@ -6976,7 +6976,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
 
 .chalkCard__route {
   margin-top: auto;
-  padding-top: 0.625rem;
+  padding-top: var(--space-2);
   color: var(--muted);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
@@ -7015,7 +7015,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
   position: sticky;
   top: 4rem;
   display: grid;
-  gap: clamp(1.5rem, 4vw, 4rem);
+  gap: clamp(var(--space-5), 4vw, var(--space-8));
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: center;
   height: calc(100svh - 4rem);
@@ -7094,7 +7094,7 @@ html[data-mode="dark"] .chalkEq__ink--accent {
 
 .chapter__links {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -7627,7 +7627,7 @@ html[data-mode="dark"] .chapter__chalk .chapter__accentText {
 }
 
 /* --- Show's row ---------------------------------------------------------- */
-/* each box its own island, apart as the QUOP and + islands are (0.6rem); the
+/* each box its own island, apart as the QUOP and + islands are (var(--space-2)); the
    pitch, an island and a gap, is 3.2rem: room for a name under each */
 
 .showBoxes {
@@ -7639,7 +7639,7 @@ html[data-mode="dark"] .chapter__chalk .chapter__accentText {
   z-index: 50;
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
+  gap: var(--space-2);
   translate: -50% 0;
 }
 
@@ -7681,7 +7681,7 @@ html[data-mode="dark"] .chapter__chalk .chapter__accentText {
   top: calc(100% + 1.6rem);
   left: 50%;
   gap: var(--space-2);
-  padding: var(--space-1) 0.6rem;
+  padding: var(--space-1) var(--space-3);
   translate: -50% 0;
   animation: boxPop 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -7716,7 +7716,7 @@ html[data-mode="dark"] .chapter__chalk .chapter__accentText {
 }
 
 /* --- a corner fan's column --------------------------------------------- */
-/* each box its own island, 0.6rem apart, 3.2rem a step; the column unfolds
+/* each box its own island, var(--space-2) apart, 3.2rem a step; the column unfolds
    out of its trigger along the edge, the boxes sliding out one behind another */
 
 .fanBoxes {
@@ -7725,7 +7725,7 @@ html[data-mode="dark"] .chapter__chalk .chapter__accentText {
   z-index: 50;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .fanBoxes .fanBoxes__island {
@@ -7737,21 +7737,21 @@ html[data-mode="dark"] .chapter__chalk .chapter__accentText {
 /* the trigger sits in its own island, 0.25rem padding and a 1px hairline in: line up with that island */
 /* top left: under the trigger, down the edge; names on the right, towards the table */
 .fanBoxes--tl {
-  top: calc(100% + 0.25rem + 1px + 0.6rem);
+  top: calc(100% + 0.25rem + 1px + var(--space-2));
   left: calc(-0.25rem - 1px);
   --fan-axis: -1;
 }
 
 /* top right: under the trigger, down the edge; names on the left */
 .fanBoxes--tr {
-  top: calc(100% + 0.25rem + 1px + 0.6rem);
+  top: calc(100% + 0.25rem + 1px + var(--space-2));
   right: calc(-0.25rem - 1px);
   --fan-axis: -1;
 }
 
 /* bottom right: over the trigger, up the edge, the first item nearest it; names on the left */
 .fanBoxes--br {
-  bottom: calc(100% + 0.25rem + 1px + 0.6rem);
+  bottom: calc(100% + 0.25rem + 1px + var(--space-2));
   right: calc(-0.25rem - 1px);
   flex-direction: column-reverse;
   --fan-axis: 1;
@@ -7849,8 +7849,8 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   .showBoxes {
     flex-wrap: wrap;
     justify-content: center;
-    row-gap: 1.7rem;
-    width: calc(4 * (2.5rem + 2px) + 3 * 0.6rem);
+    row-gap: var(--space-6);
+    width: calc(4 * (2.5rem + 2px) + 3 * var(--space-2));
   }
 
   .showBoxes__cell.is-break {
@@ -8081,7 +8081,7 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
   gap: var(--space-2);
   width: 100%;
   min-height: 36px;
-  padding: 0.35rem var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: 3px;
   background: transparent;

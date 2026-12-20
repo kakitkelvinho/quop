@@ -65,7 +65,7 @@
   width: 1.2rem;
   height: 0;
   border-top: 2.5px dashed var(--tf-reflected);
-  margin-left: 0.6rem;
+  margin-left: var(--space-3);
 }
 
 .thinFilmPlot__key--t {
@@ -157,7 +157,7 @@
 
 .thinFilmEditor {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .thinFilmEditor__side {
@@ -183,7 +183,7 @@
 
 .thinFilmEditor select,
 .thinFilmEditor__number {
-  padding: 0.35rem var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-strong);
@@ -223,8 +223,8 @@
 
 .thinFilmEditor__repeat {
   display: grid;
-  gap: 0.35rem;
-  padding-left: 0.6rem;
+  gap: var(--space-1);
+  padding-left: var(--space-2);
   border-left: 2px solid var(--border);
 }
 
@@ -285,7 +285,7 @@
 
 .thinFilm__tools > div {
   display: flex;
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .thinFilmBeamLabel {
@@ -349,9 +349,9 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0.35rem;
+  gap: var(--space-1);
   height: 30%;
-  padding: 0.35rem var(--space-4) 0.6rem;
+  padding: var(--space-2) var(--space-4) var(--space-3);
   border-width: 1px 0 0;
   border-radius: 0;
 }
@@ -378,7 +378,7 @@
   display: grid;
   grid-template-columns: 9.5rem minmax(0, 1fr);
   gap: var(--space-4);
-  padding: 0 var(--space-3) 0.85rem;
+  padding: 0 var(--space-3) var(--space-4);
   align-items: start;
 }
 
@@ -452,7 +452,7 @@
 .thinFilmWindow__field select,
 .thinFilmWindow__field input {
   width: 100%;
-  padding: 0.35rem var(--space-2);
+  padding: var(--space-1) var(--space-2);
   font-size: inherit;
 }
 
@@ -595,7 +595,7 @@
 .thinFilmIndex__set input {
   width: 100%;
   box-sizing: border-box;
-  padding: var(--space-1) 0.35rem;
+  padding: var(--space-1) var(--space-1);
   font-size: var(--step--1);
   text-align: center;
 }

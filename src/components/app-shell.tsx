@@ -206,7 +206,7 @@ export function AppShell({
         <header className="sticky top-0 z-40">
           <MobileNav />
           <nav
-            className="hidden h-16 w-full grid-cols-[1fr_auto_1fr] items-stretch md:grid gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-10 backdrop-blur-[14px]"
+            className="hidden h-16 w-full grid-cols-[1fr_auto_1fr] items-stretch md:grid gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-12 backdrop-blur-[14px]"
             aria-label="Primary"
           >
             <div className="flex items-stretch gap-1">
