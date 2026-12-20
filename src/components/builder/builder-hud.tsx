@@ -9,6 +9,7 @@ import PartsPanel from "@/components/builder/builder-parts-panel";
 import { selectedGroup } from "@/components/builder/groups";
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
 import { usePanelsMove, usePanel, useRememberedPanels, PANEL_LAYER_CLASS } from "@/components/builder/use-panel-drag";
+import { useWholeRowsSheet } from "@/components/builder/use-whole-rows-sheet";
 import { keepPanelsInside, panelState, setPanelView } from "@/components/builder/panel-store";
 import { type CornerFanItem, CornerFan } from "@/components/builder/corner-fan";
 import { FileFan } from "@/components/builder/file-fan";
@@ -336,6 +337,7 @@ export default function BuilderHud(props: BuilderHudProps) {
   if (props.dragging && unfoldedKey !== null) setUnfoldedKey(null);
   const sheetFolds = !cancelDraft;
   const sheetUnfolded = !sheetFolds || (inspectorKey !== undefined && unfoldedKey === inspectorKey);
+  useWholeRowsSheet(panelLayerRef, Boolean(inspector) && sheetFolds && sheetUnfolded, inspectorKey);
 
   const aboutPanels = (
     <>

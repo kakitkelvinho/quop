@@ -6379,6 +6379,11 @@ html[data-mode="dark"] .builderStatusBar__checks {
     overflow: hidden;
   }
 
+  /* unfolded, the sheet ends between rows, never across one (use-whole-rows-sheet.ts) */
+  .builderHud__inspector[data-whole-rows] {
+    max-height: var(--sheet-whole-rows-height);
+  }
+
   .builderHud__inspector.is-folded .builderInspector > :not(.builderInspector__head) {
     display: none;
   }
