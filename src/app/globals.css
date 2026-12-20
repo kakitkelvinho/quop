@@ -6643,7 +6643,7 @@ html[data-theme] .builderCanvasHost.is-targetLook .builderCallout__leader {
   margin-inline: calc(50% - 50vw);
   margin-top: calc(-1 * var(--space-6));
   min-height: clamp(480px, 80vh, 780px);
-  padding: var(--space-8) var(--space-4);
+  padding: var(--space-8) var(--space-5);
   overflow: hidden;
   isolation: isolate;
   background: var(--background);
