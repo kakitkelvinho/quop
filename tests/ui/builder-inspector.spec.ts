@@ -85,6 +85,8 @@ test("placement edits preserve hidden 3D angles and advanced edits survive colla
 test("the inspector stays within a narrow viewport and its disclosures remain reachable", async ({ page }) => {
   const inspector = await openInspector(page);
   await page.setViewportSize({ width: 400, height: 900 });
+  // at phone width the selection's sheet is folded to its head (444f1e5)
+  await page.getByRole("button", { name: "Unfold the inspector" }).click();
   const disclosure = inspector.locator("summary").filter({ hasText: /^3D orientation$/ });
   await disclosure.click();
   await expect(inspector.getByRole("spinbutton", { name: /^Roll\b/ })).toBeVisible();
