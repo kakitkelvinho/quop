@@ -40,7 +40,9 @@ export function useThumbnails(): (key: string) => string | undefined {
   return (key) => cache.get(key);
 }
 
-function Photographer({ parts, palette, onDone }: { parts: ThumbnailPart[]; palette: ScenePalette; onDone: () => void }) {
+function Photographer({ parts: todo, palette, onDone }: { parts: ThumbnailPart[]; palette: ScenePalette; onDone: () => void }) {
+  // Each photo re-renders the panel with one part fewer to do; this works through the list it began with.
+  const [parts] = useState(todo);
   const [index, setIndex] = useState(0);
   const settled = useRef(0);
   const root = useRef<Group>(null);
@@ -109,12 +111,12 @@ function noop() {}
 export function PartThumbnailMaker({ parts, palette }: { parts: ThumbnailPart[]; palette: ScenePalette }) {
   const [, finish] = useState(0);
   const todo = parts.filter((part) => !cache.has(thumbnailKey(palette, part)));
-  const batch = todo.map((part) => thumbnailKey(palette, part)).join(",");
   if (!todo.length) return null;
   return (
     <div aria-hidden="true" style={{ position: "fixed", left: -9999, top: 0, width: THUMB_PX, height: THUMB_PX, pointerEvents: "none" }}>
       <Canvas
-        key={batch}
+        // keyed by the look alone: keyed by what is left to do, each photo would build a new WebGL context
+        key={`${palette.theme}/${palette.mode}`}
         orthographic
         frameloop="always"
         dpr={1}
