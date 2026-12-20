@@ -97,6 +97,8 @@ export function exportViewPng(canvas: HTMLCanvasElement): string {
         const d = outline.getAttribute("d");
         if (!d) continue;
         const outlineStyle = getComputedStyle(outline);
+        // what a look hides on screen (the quiet labels' plates and arrows) stays out of the picture too
+        if (outlineStyle.display === "none") continue;
         const path = new Path2D(d);
         if (outlineStyle.fill.startsWith("url(")) {
           const bounds = outline.getBBox();
