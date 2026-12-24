@@ -8152,7 +8152,12 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
     padding-block: calc((var(--touch-target) - 1lh) / 2);
   }
 
-  /* with every button a finger wide, the slider gives up width to keep the row inside a phone's plot */
+  /* with every button a finger wide, the slider and the name give up width to keep the rows inside a phone's plot */
+  .interactiveChart__legendEditor {
+    grid-template-columns: minmax(0, 1fr);
+    width: 20rem;
+  }
+
   .interactiveChart__legendEditorRow .interactiveChart__slider {
     flex: 1;
     width: auto;
