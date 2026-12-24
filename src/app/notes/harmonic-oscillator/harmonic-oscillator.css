@@ -92,3 +92,11 @@ html[data-mode="dark"] .ho {
 .hoDerivation__body h3 { font-size: var(--step-0); font-weight: 600; margin: var(--space-3) 0 0; }
 .hoDerivation__body h3:first-child { margin-top: 0.2rem; }
 .hoDerivation__body ul { margin: 0; padding-left: var(--space-5); list-style: disc; display: grid; gap: var(--space-1); }
+
+/* a finger's targets: see DESIGN.md, Touch targets */
+@media (pointer: coarse) {
+  /* the equation's tall math boxes would otherwise lie over the switches' feet */
+  .hoEq__switches { position: relative; z-index: 1; }
+  .hoSwitch, .hoTerm, .ho button { min-height: var(--touch-target); }
+  .hoDerivation summary { padding-block: calc((var(--touch-target) - 1lh) / 2); }
+}

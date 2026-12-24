@@ -51,6 +51,7 @@ import {
 import { titleFromFileName } from "@/components/plotters/figure-spec";
 import { ChartFeatures, ChartZoomMenu, type ChartFeature } from "./chart-features";
 import { boxZoomAxes, zoomAxes } from "./box-zoom";
+import { useCoarsePointer } from "@/components/use-coarse-pointer";
 import { useZoomMode } from "./use-zoom-mode";
 import { SignIcon } from "@/components/sign-icon";
 import { EditableFigureText } from "./inline-chart-text";
@@ -412,6 +413,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
   const colorbarBottomLabelRef = useRef<HTMLSpanElement | null>(null);
   const [hoverSample, setHoverSample] = useState<HoverSample | null>(null);
   const [dragSelection, setDragSelection] = useState<DragSelection | null>(null);
+  const touch = useCoarsePointer();
   const [zoomMode, setZoomMode] = useZoomMode();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -866,16 +868,18 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
     { label: "Save PNG", description: "Download the current image or surface", icon: <SaveIcon />, run: handleSave },
   ];
 
+  const addText = !chartTitle || !xAxisLabel || (!yAxisLabel && !isSurface) ? (
+    <div className="chartAddText">
+      {chartTitle || addingText === "title" ? null : <button type="button" aria-label="Add image title" onClick={() => setAddingText("title")}>Add title</button>}
+      {xAxisLabel || isSurface || addingText === "x" ? null : <button type="button" aria-label="Add image x-axis label" onClick={() => setAddingText("x")}>Add x label</button>}
+      {yAxisLabel || isSurface || addingText === "y" ? null : <button type="button" aria-label="Add image y-axis label" onClick={() => setAddingText("y")}>Add y label</button>}
+    </div>
+  ) : null;
+
   return (
     <div className="fitsImageFrame">
       <div className="fitsImageFigure" ref={figureRef}>
-        {!chartTitle || !xAxisLabel || (!yAxisLabel && !isSurface) ? (
-          <div className="chartAddText">
-            {chartTitle || addingText === "title" ? null : <button type="button" aria-label="Add image title" onClick={() => setAddingText("title")}>Add title</button>}
-            {xAxisLabel || isSurface || addingText === "x" ? null : <button type="button" aria-label="Add image x-axis label" onClick={() => setAddingText("x")}>Add x label</button>}
-            {yAxisLabel || isSurface || addingText === "y" ? null : <button type="button" aria-label="Add image y-axis label" onClick={() => setAddingText("y")}>Add y label</button>}
-          </div>
-        ) : null}
+        {touch ? null : addText}
         {chartTitle || addingText === "title" ? (
           <div
             className="fitsImageFigure__title"
@@ -1033,6 +1037,7 @@ function FitsImageViewerInner({ summary }: { summary: FitsImageSummary }) {
           </div>
         ) : null}
       </div>
+      {touch ? addText : null}
 
       <div className="interactiveChart__footer">
         <div className="interactiveChart__footerStart">

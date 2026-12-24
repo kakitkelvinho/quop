@@ -421,3 +421,32 @@ for (const plotterPath of ["plotters/generic-csv-plotter/", "plotters/csv-plotte
     expect(await canvas.getAttribute("data-paints")).toBe(paints);
   });
 }
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
+
+  test("a legend entry opens its editor, and nothing covers the legend or the title", async ({ page }) => {
+    await page.goto("plotters/generic-csv-plotter/");
+    const chart = page.locator(".interactiveChart").first();
+    const entry = chart.getByRole("button", { name: "Edit signal_a in the legend" });
+    await expect(entry).toHaveCount(1);
+    expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    await expect(chart.locator(".interactiveChart__legendPencil")).toHaveCount(0);
+
+    const stage = (await chart.locator(".interactiveChart__stage").boundingBox())!;
+    const addLabel = (await chart.getByRole("button", { name: "Add y-axis label" }).boundingBox())!;
+    expect(addLabel.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+
+    await entry.tap();
+    const editor = chart.locator(".interactiveChart__legendEditor");
+    await expect(editor.getByLabel("Legend label")).not.toBeFocused();
+    const reset = (await editor.getByRole("button", { name: "Reset this series" }).boundingBox())!;
+    expect(reset.x + reset.width).toBeLessThanOrEqual(stage.x + stage.width);
+    await editor.getByRole("button", { name: "Hide series" }).tap();
+    await expect(editor.getByRole("button", { name: "Show series" })).toBeVisible();
+
+    await chart.getByRole("button", { name: "Add y-axis label" }).tap();
+    await expect(editor).toHaveCount(0);
+    await expect(chart.locator(".interactiveChart__inlineText input")).toBeFocused();
+  });
+});
