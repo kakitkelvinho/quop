@@ -6449,6 +6449,14 @@ html[data-mode="dark"] .builderStatusBar__checks {
   touch-action: none;
 }
 
+/* a finger's swipe over the name of a part that isn't selected goes through to the table and pans */
+@media (pointer: coarse) {
+  .builderHtmlLayer .builderLabel.is-callout:not(.is-selected),
+  .builderHtmlLayer .builderLabel.is-callout:not(.is-selected) * {
+    pointer-events: none !important;
+  }
+}
+
 .builderHtmlLayer .builderLabel.is-callout[data-dragging],
 .builderHtmlLayer .builderLabel.is-callout[data-dragging] * {
   cursor: grabbing;

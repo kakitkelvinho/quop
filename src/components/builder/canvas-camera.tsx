@@ -24,26 +24,29 @@ type ControlsLike = { target: Vector3; update: () => void };
  * used to be bounded by, so a fresh scene looks the same as it always has.
  */
 export function layoutBox(components: BuilderComponent[], frames: Frame[] = []): Box3 {
+  return itemBoxes(components, frames).reduce((box, item) => box.union(item), new Box3());
+}
+
+/** The same, one box for each component and shown frame. */
+export function itemBoxes(components: BuilderComponent[], frames: Frame[] = []): Box3[] {
   const shown = frames.filter((frame) => !frame.hidden);
   if (components.length === 0 && shown.length === 0) {
-    return new Box3(
+    return [new Box3(
       new Vector3(-420, 0, -320),
       new Vector3(420, BEAM_HEIGHT_MM + 30, 320),
-    );
+    )];
   }
-  const box = new Box3();
-  for (const component of components) {
-    const [x, y, z] = bodyCentre(component);
-    const radius = componentRadius(component);
-    box.expandByPoint(new Vector3(x - radius, 0, z - radius));
-    box.expandByPoint(
-      new Vector3(x + radius, y + COMPONENT_SPECS[component.type].top, z + radius),
-    );
-  }
-  for (const frame of shown) {
-    for (const [x, z] of frame.corners) box.expandByPoint(new Vector3(x, 0, z));
-  }
-  return box;
+  return [
+    ...components.map((component) => {
+      const [x, y, z] = bodyCentre(component);
+      const radius = componentRadius(component);
+      return new Box3(
+        new Vector3(x - radius, 0, z - radius),
+        new Vector3(x + radius, y + COMPONENT_SPECS[component.type].top, z + radius),
+      );
+    }),
+    ...shown.map((frame) => new Box3().setFromPoints(frame.corners.map(([x, z]) => new Vector3(x, 0, z)))),
+  ];
 }
 
 /**
@@ -58,6 +61,12 @@ export function layoutBox(components: BuilderComponent[], frames: Frame[] = []):
 const FIT_INSET_X_PX = 24;
 const FIT_INSET_Y_PX = 64;
 const FIT_STATUS_BAR_PX = 40;
+/**
+ * On a screen narrower than this (an upright phone) the fit goes by each part's
+ * own box: seen at a slant, the whole layout's box has empty corners, which make
+ * the example about a fifth smaller. A wider screen keeps that room for the labels.
+ */
+const NARROW_SCREEN_PX = 640;
 /** the name tags stand above the parts in screen pixels, not millimetres */
 const FIT_LABEL_PX = 28;
 
@@ -141,14 +150,17 @@ export function CameraRig({
     let minY = Infinity;
     let maxY = -Infinity;
 
-    for (const x of [box.min.x - margin, box.max.x + margin]) {
-      for (const z of [box.min.z - margin, box.max.z + margin]) {
-        for (const y of [box.min.y, box.max.y]) {
-          const point = new Vector3(x, y, z).applyMatrix4(inverse);
-          minX = Math.min(minX, point.x);
-          maxX = Math.max(maxX, point.x);
-          minY = Math.min(minY, point.y);
-          maxY = Math.max(maxY, point.y);
+    const fitted = size.width < NARROW_SCREEN_PX ? itemBoxes(latest.current.components, latest.current.frames) : [box];
+    for (const { min, max } of fitted) {
+      for (const x of [min.x - margin, max.x + margin]) {
+        for (const z of [min.z - margin, max.z + margin]) {
+          for (const y of [min.y, max.y]) {
+            const point = new Vector3(x, y, z).applyMatrix4(inverse);
+            minX = Math.min(minX, point.x);
+            maxX = Math.max(maxX, point.x);
+            minY = Math.min(minY, point.y);
+            maxY = Math.max(maxY, point.y);
+          }
         }
       }
     }

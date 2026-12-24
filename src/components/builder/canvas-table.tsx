@@ -9,6 +9,8 @@ import { TABLE_GUARD_MM } from "@/components/builder/types";
 
 /** a press that travels further than this, in screen pixels, is a drag, not a click */
 export const CLICK_SLOP_PX = 4;
+/** the same for a fingertip on a part, which rolls a little as it lifts */
+export const TAP_SLOP_PX = 10;
 const TABLE_THICKNESS_MM = 14;
 /**
  * The surface reaches far past the guard: its edge must stay off-screen even
