@@ -72,6 +72,8 @@ import { EXPORT_FORMATS, exportOptions, type ExportFormat } from "./export-forma
 import { ChartFeatures, ChartZoomMenu, type ChartFeature } from "./chart-features";
 import { renderChartPdf } from "@/components/plotters/pdf-export";
 import { renderChartSvg } from "@/components/plotters/svg-export";
+import { useCoarsePointer } from "@/components/use-coarse-pointer";
+import { fingerSizedBoxes, TOUCH_TARGET_PX, type LegendBox } from "./legend-targets";
 import { useZoomMode } from "./use-zoom-mode";
 import { boxZoomAxes, zoomAxes } from "@/components/plotters/box-zoom";
 import { FontGrip } from "@/components/plotters/font-grip";
@@ -119,9 +121,6 @@ const BLANK_LABEL_BOUNDS = {
 const FIGURE_NUDGE_PX = 20;
 
 type FigureSize = { width: number; height: number };
-
-/** Where a legend entry is drawn, in the plot's CSS pixels. */
-type LegendBox = { left: number; top: number; width: number; height: number };
 
 function downloadUrl(href: string, fileName: string) {
   const link = document.createElement("a");
@@ -400,6 +399,7 @@ function InteractiveScatterChartInner({
   const [dragSelection, setDragSelection] = useState<DragSelection | null>(
     null,
   );
+  const touch = useCoarsePointer();
   const [zoomMode, setZoomMode] = useZoomMode();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -1038,6 +1038,14 @@ function InteractiveScatterChartInner({
     { label: "Save…", description: "Download as PNG, SVG or PDF", icon: <SaveIcon />, active: saveControlsOpen, run: () => setSaveControlsOpen((current) => !current) },
   ];
 
+  const addText = !chartTitle || !xAxisLabel || !yAxisLabel ? (
+    <div className="chartAddText" onPointerDown={(event) => event.stopPropagation()}>
+      {chartTitle ? null : <button type="button" aria-label="Add chart title" onClick={editTitle}>Add title</button>}
+      {xAxisLabel ? null : <button type="button" aria-label="Add x-axis label" onClick={() => editAxisLabel("x")}>Add x label</button>}
+      {yAxisLabel ? null : <button type="button" aria-label="Add y-axis label" onClick={() => editAxisLabel("y")}>Add y label</button>}
+    </div>
+  ) : null;
+
   return (
     <div
       className={`interactiveChart interactiveChart--${colorMode} interactiveChart--${chartStyle}${figureSize ? " interactiveChart--sized" : ""}`}
@@ -1065,13 +1073,7 @@ function InteractiveScatterChartInner({
         {chartTitle ? (
           <button type="button" aria-label="Edit chart title" className="interactiveChart__axisLabelTarget" style={titleArea ?? undefined} onPointerDown={(event) => event.stopPropagation()} onClick={editTitle} />
         ) : null}
-        {!chartTitle || !xAxisLabel || !yAxisLabel ? (
-          <div className="chartAddText" onPointerDown={(event) => event.stopPropagation()}>
-            {chartTitle ? null : <button type="button" aria-label="Add chart title" onClick={editTitle}>Add title</button>}
-            {xAxisLabel ? null : <button type="button" aria-label="Add x-axis label" onClick={() => editAxisLabel("x")}>Add x label</button>}
-            {yAxisLabel ? null : <button type="button" aria-label="Add y-axis label" onClick={() => editAxisLabel("y")}>Add y label</button>}
-          </div>
-        ) : null}
+        {touch ? null : addText}
         {(["x", "y"] as const).map((axis) => tickAreas[axis] && !(axis === "x" && xFormat?.kind === "clock") ? (
           <button
             key={`ticks-${axis}`}
@@ -1113,7 +1115,7 @@ function InteractiveScatterChartInner({
             onCancel={() => { if (inlineEditing.kind === "title") setChartTitle(inlineEditing.original); else if (inlineEditing.kind === "x") setXAxisLabel(inlineEditing.original); else setYAxisLabel(inlineEditing.yLabelOverride); setInlineEditing(null); }}
           />
         ) : null}
-        {legendBoxes.map((box, index) => styledSeries[index] ? (
+        {(touch ? fingerSizedBoxes(legendBoxes, TOUCH_TARGET_PX) : legendBoxes).map((box, index) => styledSeries[index] ? (
           // laid over where Chart.js drew the entry; none of it is in an exported figure
           <div
             key={`legend-${index}`}
@@ -1124,20 +1126,30 @@ function InteractiveScatterChartInner({
             <button
               type="button"
               className="interactiveChart__legendTarget"
-              aria-label={`${styledSeries[index].hidden ? "Show" : "Hide"} ${styledSeries[index].label}`}
-              aria-pressed={!styledSeries[index].hidden}
-              title="Click to hide or show this series"
-              onClick={() => setSeriesStyle(index, { hidden: !styledSeries[index].hidden })}
+              // a pencil has no room beside a name on a phone, so there the entry opens the editor, which can also hide the series
+              {...(touch
+                ? {
+                    "aria-label": `Edit ${styledSeries[index].label} in the legend`,
+                    onClick: () => setEditingSeries(index),
+                  }
+                : {
+                    "aria-label": `${styledSeries[index].hidden ? "Show" : "Hide"} ${styledSeries[index].label}`,
+                    "aria-pressed": !styledSeries[index].hidden,
+                    title: "Click to hide or show this series",
+                    onClick: () => setSeriesStyle(index, { hidden: !styledSeries[index].hidden }),
+                  })}
             />
-            <button
-              type="button"
-              className="interactiveChart__legendPencil"
-              aria-label={`Edit ${styledSeries[index].label} in the legend`}
-              title="Rename, recolour or restyle this series"
-              onClick={() => setEditingSeries(index)}
-            >
-              <SignIcon><PencilIcon /></SignIcon>
-            </button>
+            {touch ? null : (
+              <button
+                type="button"
+                className="interactiveChart__legendPencil"
+                aria-label={`Edit ${styledSeries[index].label} in the legend`}
+                title="Rename, recolour or restyle this series"
+                onClick={() => setEditingSeries(index)}
+              >
+                <SignIcon><PencilIcon /></SignIcon>
+              </button>
+            )}
           </div>
         ) : null)}
         {editingSeries !== null && legendBoxes[editingSeries] && series[editingSeries] ? (
@@ -1149,7 +1161,8 @@ function InteractiveScatterChartInner({
             return (
               <LegendEditor
                 key={editingSeries}
-                anchor={{ left: Math.max(4, box.left), top: box.top + box.height + 4 }}
+                // on a phone the editor is nearly as wide as the plot, so it starts at the plot's edge
+                anchor={{ left: touch ? 4 : Math.max(4, box.left), top: box.top + box.height + 4 }}
                 label={style?.label ?? entry.label}
                 color={style?.color ?? entry.color ?? palette[editingSeries % palette.length]}
                 showPoints={style?.showPoints ?? entry.showPoints ?? showPoints}
@@ -1228,6 +1241,7 @@ function InteractiveScatterChartInner({
           }}
         />
       </div>
+      {touch ? addText : null}
 
       <div className="interactiveChart__footer">
         <div className="interactiveChart__footerStart">

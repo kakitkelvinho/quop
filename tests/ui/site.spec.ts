@@ -46,3 +46,10 @@ test("an unknown address shows the 404 page", async ({ page }) => {
   });
   await expect(page).toHaveScreenshot();
 });
+
+test("a page preloads only the font every page is set in", async ({ page }) => {
+  await page.goto("calculators/pace/");
+  const fonts = page.locator('link[rel="preload"][as="font"]');
+  await expect(fonts).toHaveCount(1);
+  await expect(fonts).toHaveAttribute("href", /source_sans/);
+});
