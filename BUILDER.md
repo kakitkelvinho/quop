@@ -898,6 +898,13 @@ turntable (up stays up) but never dips below the table, and Iso / Top jump strai
 to the isometric or top-down view (no animation). Placing and dragging still
 work from any angle: they land on the table plane.
 
+**On a touch screen, select first, then drag.** A tap selects a part or a cable;
+only then does dragging it move it. A swipe that starts on anything not selected
+pans the table, so moving round the view never moves a part. A tap may roll up to
+10 px. A name is dragged only while its part is selected, and otherwise lets the
+finger through. A frame is still picked up by its edge at once, because dragging a
+selected frame's edge reshapes it. A mouse selects and drags in one press.
+
 **Dragging a part on a touch screen** shows its position above the finger, since
 the fingertip covers the part and the grid hole or beam line it has snapped to.
 From the first move that changes the part's position until the finger lifts (or a
@@ -935,7 +942,9 @@ print — posters, slides and paper figures are mostly white pages.
   does on the bench. Zoomed far out, the holes give way to the plate.
 - **Fit frames the parts.** Fit, a change of view and loading a scene frame the
   parts themselves, tall ones and their tags included, and the corners of every
-  shown frame; an empty table frames an 800 × 600 mm board. The key light's shadows follow the layout too.
+  shown frame; an empty table frames an 800 × 600 mm board. On a screen under 640 px
+  wide the fit goes by each part's own box, not one box round them all, so a
+  slanted view wastes no room on empty corners. The key light's shadows follow the layout too.
 - **Enamel, not anodised metal.** Mount plates and bodies are dielectric so
   their colour stays saturated; only screws, rods and mirrors are metal.
 - **Supports follow the theme.** Station keeps grey pillars, pedestals and

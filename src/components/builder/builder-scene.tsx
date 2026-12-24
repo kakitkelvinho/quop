@@ -7,7 +7,7 @@ import { useState, useMemo, useCallback, useRef, useEffect, type CSSProperties }
 import { flushSync } from "react-dom";
 import BuilderCanvas, { type CanvasApi } from "@/components/builder/builder-canvas";
 import { type CameraView, tablePoint } from "@/components/builder/canvas-camera";
-import { CLICK_SLOP_PX } from "@/components/builder/canvas-table";
+import { CLICK_SLOP_PX, TAP_SLOP_PX } from "@/components/builder/canvas-table";
 import BuilderHud from "@/components/builder/builder-hud";
 import {
   type DrawingStep, finishDrawing, clickDrawing, dragRectangle, type DrawingPreview, previewDrawing,
@@ -125,6 +125,8 @@ export default function BuilderScene() {
 
   const connectionDragRef = useRef<{ id: string; grab: Corner; origin: Corner; started: boolean } | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  // a finger on a part or cable that isn't selected: a tap selects it, a swipe pans the view
+  const tapRef = useRef<{ pressX: number; pressY: number; select: () => void } | null>(null);
   const turnRef = useRef<TurnState | null>(null);
   // the turn in flight, for drawing: its centre and how far it has gone
   const [turning, setTurning] = useState<{ centre: [number, number]; turned: number } | null>(null);
@@ -450,6 +452,20 @@ export default function BuilderScene() {
         return;
       }
 
+      if (event.nativeEvent.pointerType === "touch" && !selectedIds.includes(id)) {
+        tapRef.current = {
+          pressX: event.nativeEvent.clientX,
+          pressY: event.nativeEvent.clientY,
+          select: () => {
+            setSelection([id]);
+            setSelectedBeamId(null);
+            setSelectedFrameId(null);
+            setSelectedConnectionId(null);
+          },
+        };
+        return;
+      }
+
       setSelectedBeamId(null);
       setSelectedFrameId(null);
       setSelectedConnectionId(null);
@@ -534,9 +550,10 @@ export default function BuilderScene() {
     setSelectedConnectionId(null);
   }, []);
 
-  /** a part, frame, connection or handle drag has begun for the press now held, so it is not on bare table */
+  /** the press now held is on a part, frame, connection or handle, so it is not on bare table */
   const pressClaimed = useCallback(
     () => Boolean(
+      tapRef.current ||
       dragRef.current || turnRef.current || slideRef.current ||
       frameDragRef.current || frameReshapeRef.current || connectionDragRef.current,
     ),
@@ -754,6 +771,7 @@ export default function BuilderScene() {
       if (event.pointerType !== "touch") return;
       touchCountRef.current += 1;
       if (touchCountRef.current < 2) return;
+      tapRef.current = null;
       const started =
         dragRef.current?.started || turnRef.current?.started || slideRef.current?.started ||
         frameDragRef.current?.started || connectionDragRef.current?.started;
@@ -791,6 +809,13 @@ export default function BuilderScene() {
 
   useEffect(() => {
     const endDrag = (event: PointerEvent) => {
+      const tap = tapRef.current;
+      if (tap) {
+        tapRef.current = null;
+        const travelled = Math.hypot(event.clientX - tap.pressX, event.clientY - tap.pressY);
+        if (event.type === "pointerup" && travelled <= TAP_SLOP_PX) tap.select();
+        return;
+      }
       if (connectionDragRef.current) {
         connectionDragRef.current = null;
         setDragging(false);
@@ -843,19 +868,26 @@ export default function BuilderScene() {
       // while placing or picking parts, the click goes on to the part or the table behind
       if (event.nativeEvent.button !== 0 || (editMode.kind !== "idle" && editMode.kind !== "group-pick")) return;
       event.stopPropagation();
+      const select = () => {
+        setSelectedConnectionId(id);
+        setSelectedFrameId(null);
+        setSelection([]);
+        setSelectedBeamId(null);
+      };
+      if (event.nativeEvent.pointerType === "touch" && id !== selectedConnectionId) {
+        if (touchCountRef.current > 1) return;
+        tapRef.current = { pressX: event.nativeEvent.clientX, pressY: event.nativeEvent.clientY, select };
+        return;
+      }
       const connection = sceneRef.current.connections.find((entry) => entry.id === id);
       const grab = tablePoint(event.ray);
       if (connection && grab) {
         connectionDragRef.current = { id, grab, origin: connection.routeOffsetMm ?? [0, 0], started: false };
         setDragging(true);
       }
-      setSelectedConnectionId(id);
-      setSelectedFrameId(null);
-      setSelection([]);
-      setSelectedBeamId(null);
-      setSelectedFrameId(null);
+      select();
     },
-    [editMode.kind],
+    [editMode.kind, selectedConnectionId],
   );
 
   // ---- frames --------------------------------------------------------------

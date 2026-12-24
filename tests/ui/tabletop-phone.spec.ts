@@ -39,10 +39,11 @@ type Finger = { x: number; y: number };
 const touch = (cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", fingers: Finger[]) =>
   cdp.send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map((finger, index) => ({ ...finger, id: index + 1 })) });
 
-test("a tapped part opens a folded sheet, so it stays in view to drag", async ({ page, context }) => {
+test("a tapped part opens a folded sheet, so it stays in view, and then drags", async ({ page, context }) => {
   await openPhoneTable(page);
   const cdp = await context.newCDPSession(page);
   const foot = await footOf(page, "L1");
+  await tapAt(cdp, foot);
   await touch(cdp, "touchStart", [foot]);
   for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: foot.x + 8 * step, y: foot.y - 4 * step }]);
   await touch(cdp, "touchEnd", []);
@@ -87,8 +88,8 @@ test("two fingers twisting turn the view, even when the first lands on a part", 
   // looking straight down, the table turns with the fingers, less the 12° it takes to engage
   expect(turnedDeg).toBeGreaterThan(44);
   expect(turnedDeg).toBeLessThan(52);
-  // the first finger did land on the laser: it is selected, yet it hasn't moved
-  await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  // the first finger did land on the laser, but a twist neither selects nor moves it
+  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeHidden();
   expect(await savedPositions(page)).toEqual(before);
   await expect(page.getByRole("button", { name: /^Undo/ })).toBeDisabled();
 });
@@ -161,6 +162,7 @@ test.describe("a landscape phone", () => {
     const foot = await footOf(page, "L1");
     // the part stands where the wide inspector panel would cover it
     expect(foot.x).toBeGreaterThan(844 - 0.9 * 16 - 16.5 * 16);
+    await tapAt(cdp, foot);
     await touch(cdp, "touchStart", [foot]);
     for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: foot.x - 8 * step, y: foot.y - 2 * step }]);
     await touch(cdp, "touchEnd", []);
@@ -255,6 +257,7 @@ test("a touch drag shows the part's position above the finger", async ({ page, c
   const foot = await footOf(page, "L1");
   const readout = page.locator(".builderDragReadout");
   await expect(readout).toHaveCount(0);
+  await tapAt(cdp, foot);
   await touch(cdp, "touchStart", [foot]);
   // a press that hasn't moved the part shows nothing yet
   await expect(readout).toHaveCount(0);
@@ -509,4 +512,79 @@ test("two parts picked in a row don't share a spot", async ({ page }) => {
   const [first, second] = await savedParts(page, "lens");
   expect(second).not.toEqual(first);
   expect(Math.abs(first[0] - second[0]) >= 25 || Math.abs(first[2] - second[2]) >= 25).toBe(true);
+});
+
+test("a swipe across a part that isn't selected pans, and moves and selects nothing", async ({ page, context }) => {
+  const { cdp, lens, inspector } = await openTwoParts(page, context);
+  const before = await savedPositions(page);
+  const swipe = async (from: Finger, dx: number, dy: number) => {
+    await touch(cdp, "touchStart", [from]);
+    for (let step = 1; step <= 10; step++) await touch(cdp, "touchMove", [{ x: from.x + (dx * step) / 10, y: from.y + (dy * step) / 10 }]);
+    await touch(cdp, "touchEnd", []);
+  };
+  await swipe(lens, -20, 80);
+  // the table went with the finger, so the parts moved on screen and not on the table
+  await expect.poll(async () => (await footOf(page, "L1")).y).toBeGreaterThan(lens.y + 50);
+  await expect(inspector).toBeHidden();
+  expect(await savedPositions(page)).toEqual(before);
+  await expect(page.getByRole("button", { name: /^Undo/ })).toBeDisabled();
+
+  // with the laser selected, a swipe on the lens still pans, and the laser stays selected
+  await page.waitForTimeout(600);
+  await tapAt(cdp, await footOf(page, "Laser"));
+  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await swipe(await footOf(page, "L1"), 0, -60);
+  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  expect(await savedPositions(page)).toEqual(before);
+});
+
+test("the example fills a phone's width when it opens", async ({ page }) => {
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  const feet = await Promise.all(["Laser", "Mirror", "Spec"].map((name) => footOf(page, name)));
+  const xs = feet.map((foot) => foot.x);
+  // a fit to one box round the whole layout leaves about 190 px here
+  expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(220);
+});
+
+test("a cable is tapped to select it, and a swipe across it pans", async ({ page, context }) => {
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, JSON.stringify({
+      version: 23,
+      components: [
+        { id: "a", type: "block", position: [-300, 100, 0], orientation: [0, 0, 0, 1], label: "Start" },
+        { id: "b", type: "block", position: [300, 100, 0], orientation: [0, 0, 0, 1], label: "End" },
+      ],
+      beams: [], frames: [], groups: [],
+      connections: [{ id: "f", kind: "fiber", from: "a", to: "b", color: "#eab308", label: "Fibre", lengthM: 2, refractiveIndex: 1.468 }],
+    }));
+  }, SCENE_KEY);
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await page.getByRole("button", { name: "Camera", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+  const cdp = await context.newCDPSession(page);
+  const route = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).connections[0].routeOffsetMm, SCENE_KEY);
+  const label = page.locator(".builderLabel").filter({ hasText: /^Fibre$/ });
+  await expect(label).toBeVisible();
+  // the name stands `lift` px above the cable
+  const onCable = async () => {
+    const box = (await label.boundingBox())!;
+    const lift = await label.evaluate((element) => -Number(new DOMMatrix(getComputedStyle(element).transform).m42));
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 + lift };
+  };
+  const handle = page.locator('[data-connection-route-handle="f"]');
+
+  const from = await onCable();
+  await touch(cdp, "touchStart", [from]);
+  for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: from.x, y: from.y + 8 * step }]);
+  await touch(cdp, "touchEnd", []);
+  await expect.poll(async () => (await onCable()).y).toBeGreaterThan(from.y + 40);
+  await expect(handle).toHaveCount(0);
+  expect(await route()).toBeUndefined();
+
+  await page.waitForTimeout(600);
+  await tapAt(cdp, await onCable());
+  await expect(handle).toBeVisible();
+  expect(await route()).toBeUndefined();
 });
