@@ -250,6 +250,9 @@ Two custom breakpoints recur throughout (900px, 640px/720px) alongside Tailwind'
 6. **Say it once, next to the thing.** Label marks on a plot where there is room. A legend holds only what cannot be labelled in place.
 7. **One spacing scale.** Every padding, margin and gap is a `--space-*` token. Steps run about ×1.5; for more emphasis, skip a step rather than inventing a value. Inside a group, use the smaller step; between groups, use the larger one. Only sub-4px optical nudges and `em` offsets that must scale with type are exempt.
 
+### Touch targets
+On a touch screen (`pointer: coarse`) every control outside the Tabletop is at least `--touch-target` (`48px`, Google's figure) tall. The text and the plate keep their size; the room round them grows. The Tabletop keeps its own `44px` hit areas (see its Touch targets). Two things stay smaller: a plot's own text and numbers, which sit too close together to grow without covering each other, and legend entries on neighbouring rows, which grow only to halfway between the rows. On touch a legend entry has no pencil: a tap opens its editor, which can also hide the series, and "Add title" and "Add label" sit in a row under the plot instead of over it.
+
 ## Elevation & Depth
 
 **The Flat Sheet Rule.** The interface is flat. No card, button, input, panel or menu carries a `box-shadow` or a hover lift (`translateY`). This replaces the old Always-Lifted Rule: once cards lost their frames and buttons became signs, a soft floating shadow was the one thing left that looked like a generic SaaS card, and a sign on a station wall doesn't float. Hierarchy is carried by the hairline, the plate and type size, not by fake depth. Depth is reserved for the one place it is real: the Tabletop's lit 3D scene.
