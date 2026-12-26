@@ -5,6 +5,7 @@ import { useThree, type ThreeEvent, useFrame, Canvas } from "@react-three/fiber"
 import { EffectComposer, Bloom, N8AO, Vignette } from "@react-three/postprocessing";
 import { useRef, useLayoutEffect, useEffect, type ComponentProps, useCallback, useMemo, Fragment } from "react";
 import { Raycaster, Vector2, Vector3, NeutralToneMapping, MOUSE, TOUCH } from "three";
+import { useKeyHints } from "@/components/builder/use-key-hints";
 import { publishCameraOrientation } from "@/components/builder/camera-orientation";
 import { BeamDistances } from "@/components/builder/beam-distances";
 import { BLUEPRINT_STYLES, BlueprintPass } from "@/components/builder/blueprint-pass";
@@ -273,6 +274,7 @@ export default function BuilderCanvas({
   onFramePointerDown,
   onCanvasReady,
 }: BuilderCanvasProps) {
+  const keys = useKeyHints();
   // the orbit pivot: set when an orbit drag starts, cleared by a snap-back
   const pivotRef = useRef<Vector3 | null>(null);
   // The handlers above change with every scene; reading them through a ref
@@ -534,7 +536,7 @@ export default function BuilderCanvas({
             {shown ? (
               <Html position={[point[0] + componentRadius(part) + 66, point[1] + 8, point[2]]} center>
                 <button type="button" className="builderAimHint" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onFlipAim(part.id); }} aria-label={`Flip ${part.label || part.id}`}>
-                  <kbd>F</kbd><span>Flip</span>
+                  {keys ? <kbd>F</kbd> : null}<span>Flip</span>
                 </button>
               </Html>
             ) : null}

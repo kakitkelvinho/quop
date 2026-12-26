@@ -14,6 +14,7 @@ const state = (over: Partial<SpotlightState> = {}): SpotlightState => ({
   show: { grid: true, labels: true, posts: true, monitors: true, distances: false, shadows: true, "light-graphics": false },
   canUndo: true,
   canRedo: false,
+  keyHints: true,
   ...over,
 });
 const entries = spotlightEntries(state());
@@ -43,6 +44,12 @@ describe("spotlight", () => {
     assert.equal(first("shortcuts"), "command:keys");
     assert.equal(first("ruler"), "show:distances");
     assert.equal(search(entries, "grid holes")[0].title, "Hide grid holes");
+  });
+
+  it("offers the cheat sheet only where keys are named", () => {
+    const touch = spotlightEntries(state({ keyHints: false }));
+    assert.equal(touch.some((e) => e.id === "command:keys"), false);
+    assert.equal(entries.some((e) => e.id === "command:keys"), true);
   });
 
   it("greys out what cannot run now, and says why", () => {

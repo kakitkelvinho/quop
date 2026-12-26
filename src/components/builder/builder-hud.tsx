@@ -9,6 +9,7 @@ import PartsPanel from "@/components/builder/builder-parts-panel";
 import { selectedGroup } from "@/components/builder/groups";
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
 import { usePanelsMove, usePanel, useRememberedPanels, PANEL_LAYER_CLASS } from "@/components/builder/use-panel-drag";
+import { useKeyHints } from "@/components/builder/use-key-hints";
 import { useWholeRowsSheet } from "@/components/builder/use-whole-rows-sheet";
 import { keepPanelsInside, panelState, setPanelView } from "@/components/builder/panel-store";
 import { type CornerFanItem, CornerFan } from "@/components/builder/corner-fan";
@@ -69,7 +70,8 @@ export default function BuilderHud(props: BuilderHudProps) {
     groupMode,
     view,
   } = props;
-  const mode = modeHints(props);
+  const keyHints = useKeyHints();
+  const mode = modeHints(props, keyHints);
   // the brief and JSON panel open one at a time
   const [briefOpen, setBriefOpen] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
@@ -399,7 +401,9 @@ export default function BuilderHud(props: BuilderHudProps) {
         setCoachOpen(true);
       },
     },
-    { id: "keys", label: "Keys", hint: "The cheat sheet", icon: "more", on: sheetOpen, run: () => setSheetOpen((open) => !open) },
+    ...(keyHints
+      ? [{ id: "keys", label: "Keys", hint: "The cheat sheet", icon: "more", on: sheetOpen, run: () => setSheetOpen((open) => !open) } as const]
+      : []),
     { id: "brief", label: "AI brief", hint: "A brief for an AI assistant", icon: "copy", on: briefOpen, run: toggleBrief },
   ];
   const cameraItems: CornerFanItem[] = [
@@ -425,6 +429,7 @@ export default function BuilderHud(props: BuilderHudProps) {
         },
         canUndo: props.canUndo,
         canRedo: props.canRedo,
+        keyHints,
       })
     : [];
   const runSpotlight = (entry: SpotlightEntry) => {
@@ -763,7 +768,7 @@ export default function BuilderHud(props: BuilderHudProps) {
           <button type="button" aria-label="Dismiss what’s new" onClick={dismissWhatsNew}>×</button>
         </div>
         <h2 id="builder-whats-new-title">See the beam on a Monitor</h2>
-        <p>Drop a Monitor on the light to see its spot, waist, power and path length. Press ⌘K to search parts and commands. The Tabletop now works on a phone, and traced light is its only view.</p>
+        <p>Drop a Monitor on the light to see its spot, waist, power and path length. {keyHints ? "Press ⌘K" : "Tap the magnifier"} to search parts and commands. The Tabletop now works on a phone, and traced light is its only view.</p>
         <div className="builderWhatsNew__actions">
           <button type="button" className="is-primary" onClick={dismissWhatsNew}>Got it</button>
         </div>
@@ -817,7 +822,7 @@ export default function BuilderHud(props: BuilderHudProps) {
         >
           <Icon name="theme" />
         </button>
-        <StatusPicker id="builder-keys-menu" name="Keys" value={props.keyScheme} options={KEY_SCHEME_OPTIONS} onChange={props.onKeyScheme} />
+        {keyHints ? <StatusPicker id="builder-keys-menu" name="Keys" value={props.keyScheme} options={KEY_SCHEME_OPTIONS} onChange={props.onKeyScheme} /> : null}
         <ThemeMenu />
       </div>
     </>

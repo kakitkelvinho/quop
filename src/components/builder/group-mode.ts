@@ -16,8 +16,17 @@ export function finishGroupMode(picked: number): "group" | "stop" {
   return picked >= GROUP_MIN_PARTS ? "group" : "stop";
 }
 
-/** The badge's hints: Enter names how many it would group once there are enough. */
-export function groupModeHints(picked: number): ModeHint[] {
+/**
+ * The badge's hints: Enter names how many it would group once there are enough. Without `keys`, for
+ * a touch screen, the Groups slot does what Enter does.
+ */
+export function groupModeHints(picked: number, keys = true): ModeHint[] {
+  if (!keys)
+    return [
+      ["Tap", "pick"],
+      ["Hold, drag", "box"],
+      ["Groups", finishGroupMode(picked) === "group" ? `group ${picked}` : "stop"],
+    ];
   return [
     ["Click", "pick"],
     ["Drag", "box"],

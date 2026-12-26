@@ -3190,7 +3190,8 @@ html[data-mode="dark"] .fitsColorControl__select {
 }
 
 /* the row's z-index makes a stacking context, so lift it while a column is open to draw over the panels under it */
-.builderHud__topLeft:has(.fanBoxes) {
+.builderHud__topLeft:has(.fanBoxes),
+.builderHud__topRight:has(.fanBoxes) {
   z-index: 7;
 }
 
@@ -5263,6 +5264,10 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   font: 700 12px var(--font-source-sans), sans-serif;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.builderAimHint:not(:has(kbd)) {
+  padding-left: var(--space-2);
 }
 
 .builderAimHint kbd {
@@ -7910,6 +7915,23 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
 
   .builderHud__inspector.builderPanel:has(.builderHud__sheetGrip) > .builderHud__close {
     top: calc(30px + 0.55rem + 44px + 0.15rem);
+  }
+}
+
+/* On a tablet the folded head holds six buttons beside the name, too many for the panel to keep
+   room for the close button as well: the panel widens, and the close button goes up into the
+   grip's row, off Delete. */
+@media (pointer: coarse) and (min-width: 641px) {
+  .builderHud__inspector {
+    width: 19rem;
+  }
+
+  .builderHud__inspector:has(.builderHud__sheetGrip) > .builderHud__close {
+    top: calc((44px - 1.7rem) / 2);
+  }
+
+  .builderHud__inspector:has(.builderHud__sheetGrip) .builderInspector__head {
+    padding-right: 0;
   }
 }
 

@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useKeyHints } from "@/components/builder/use-key-hints";
 import { IconButton } from "@/components/builder/builder-icons";
 import { useScenePalette } from "@/components/builder/scene-theme";
 import { rotate, toYawPitchRollDeg, fromYawPitchRollDeg } from "@/components/builder/quaternion";
@@ -98,6 +99,7 @@ export function ComponentInspector({
 }) {
   const spec = COMPONENT_SPECS[component.type];
   const palette = useScenePalette();
+  const keys = useKeyHints();
   const [x, , z] = component.position;
   const host = component.host ? componentById(components, component.host) : undefined;
   const mountedPart = component.type === "translation-stage"
@@ -194,10 +196,10 @@ export function ComponentInspector({
           </label>
           <div className="builderInspector__actions">
             <button type="button" className="builderButton" aria-pressed={pickingAim} onClick={onPickAim}>
-              {pickingAim ? "Picking… (Esc to cancel)" : "Pick on table"}
+              {pickingAim ? (keys ? "Picking… (Esc to cancel)" : "Cancel picking") : "Pick on table"}
             </button>
             <button type="button" className="builderButton" onClick={onFlipAim}>
-              {component.type === "periscope" ? "Step turn (F)" : "Flip (F)"}
+              {component.type === "periscope" ? "Step turn" : "Flip"}{keys ? " (F)" : ""}
             </button>
             {component.free ? (
               <button type="button" className="builderButton" onClick={onSnapAim}>

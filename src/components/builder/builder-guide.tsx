@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 
 import { Icon, type IconName } from "@/components/builder/builder-icons";
 import type { KeyScheme } from "@/components/builder/keys-scheme";
+import { useKeyHints } from "@/components/builder/use-key-hints";
 
 /*
  * The quick guide comes in two sizes, both from the ? fan at the top right:
@@ -41,6 +42,13 @@ const TAGS: { key: string; text: string; sides: Side[] }[] = [
   { key: "view", text: "Camera: fit · top · iso", sides: ["above", "left"] },
   { key: "mode", text: "Day / night", sides: ["above", "left"] },
 ];
+
+/** The tags that name a key, or what only a keyboard's user is offered, as a touch screen shows them. */
+const TOUCH_TAGS: Record<string, string> = {
+  search: "Search: parts, beams, commands",
+  help: "Guide · AI brief",
+  groups: "Groups: tap to select, eye to fade or hide",
+};
 
 const GAP = 10;
 const TAG_HEIGHT = 24;
@@ -139,7 +147,7 @@ function placeCard(overlay: HTMLElement, card: HTMLElement, tags: Placed[]) {
  * a tag already placed. With no such spot the control goes untagged rather than
  * under another tag; its tooltip still names it.
  */
-function placeTags(overlay: HTMLElement, card: Box | null, measure: (text: string) => number): Placed[] {
+function placeTags(overlay: HTMLElement, card: Box | null, keys: boolean, measure: (text: string) => number): Placed[] {
   const found = visibleControls(overlay);
   // every control is an obstacle, a covered one too
   const obstacles = Array.from(document.querySelectorAll("[data-guide]"), (element) => ({
@@ -147,7 +155,8 @@ function placeTags(overlay: HTMLElement, card: Box | null, measure: (text: strin
     box: box(element.getBoundingClientRect()),
   })).concat(card ? [{ key: "card", box: card }] : []);
   const placed: Placed[] = [];
-  for (const { key, text, sides, ring } of found) {
+  for (const { key, text: named, sides, ring } of found) {
+    const text = keys ? named : (TOUCH_TAGS[key] ?? named);
     const w = measure(text);
     const clear = (tag: Box, line: Segment) =>
       !obstacles.some((other) => overlaps(tag, other.box) || (other.key !== key && crosses(line, other.box))) &&
@@ -171,6 +180,7 @@ function placeTags(overlay: HTMLElement, card: Box | null, measure: (text: strin
 
 /** The coach marks: the builder dimmed, each control ringed and tagged in place. */
 export function CoachMarks({ onClose, onShowCheatSheet }: { onClose: () => void; onShowCheatSheet: () => void }) {
+  const keys = useKeyHints();
   const [placed, setPlaced] = useState<Placed[]>([]);
   const overlayRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -190,13 +200,13 @@ export function CoachMarks({ onClose, onShowCheatSheet }: { onClose: () => void;
       };
       // the tags first, to find room for the card between them, then again round it
       const card = cardRef.current;
-      if (card) placeCard(overlay, card, placeTags(overlay, null, measure));
-      setPlaced(placeTags(overlay, card ? box(card.getBoundingClientRect()) : null, measure));
+      if (card) placeCard(overlay, card, placeTags(overlay, null, keys, measure));
+      setPlaced(placeTags(overlay, card ? box(card.getBoundingClientRect()) : null, keys, measure));
     };
     layout();
     window.addEventListener("resize", layout);
     return () => window.removeEventListener("resize", layout);
-  }, []);
+  }, [keys]);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -257,24 +267,39 @@ export function CoachMarks({ onClose, onShowCheatSheet }: { onClose: () => void;
         <h2 id="builder-coach-title" className="builderCoach__title">
           Quick guide
         </h2>
-        <p>
-          <kbd>drag</kbd> pan · <kbd>scroll</kbd> zoom · <kbd>⇧ drag</kbd> orbit
-        </p>
-        <p>
-          <kbd>⌘ click</kbd> <kbd>⌘ drag</kbd> <kbd>⌘A</kbd> select several
-        </p>
+        {keys ? (
+          <>
+            <p>
+              <kbd>drag</kbd> pan · <kbd>scroll</kbd> zoom · <kbd>⇧ drag</kbd> orbit
+            </p>
+            <p>
+              <kbd>⌘ click</kbd> <kbd>⌘ drag</kbd> <kbd>⌘A</kbd> select several
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              <kbd>drag</kbd> pan · <kbd>pinch</kbd> zoom · <kbd>twist</kbd> turn
+            </p>
+            <p>
+              <kbd>tap</kbd> select, then drag to move · <kbd>hold, drag</kbd> select several
+            </p>
+          </>
+        )}
         <div className="builderCoach__actions">
-          <button
-            type="button"
-            className="builderCoach__button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onClose();
-              onShowCheatSheet();
-            }}
-          >
-            Keys
-          </button>
+          {keys ? (
+            <button
+              type="button"
+              className="builderCoach__button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onClose();
+                onShowCheatSheet();
+              }}
+            >
+              Keys
+            </button>
+          ) : null}
           {/* closes like any other click on the overlay */}
           <button ref={closeRef} type="button" className="builderCoach__button is-primary">
             Got it
