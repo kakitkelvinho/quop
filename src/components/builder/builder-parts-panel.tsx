@@ -2,26 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Icon, PartIcon } from "@/components/builder/builder-icons";
+import { Icon, PartEntryIcon } from "@/components/builder/builder-icons";
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
-import {
-  PART_CATEGORIES,
-  COMPONENT_SPECS,
-  BLOCK_SYMBOLS,
-  BLOCK_SYMBOL_LABELS,
-  type BlockSymbol,
-  type ComponentType,
-} from "@/components/builder/types";
+import { PART_GROUPS, partMatches } from "@/components/builder/part-groups";
+import type { BlockSymbol, ComponentType } from "@/components/builder/types";
 import { PartThumbnailMaker, thumbnailKey, useThumbnails, type ThumbnailPart } from "@/components/builder/part-thumbnails";
 import { useScenePalette } from "@/components/builder/scene-theme";
 import { useBubbleDismiss } from "@/components/builder/use-bubble-dismiss";
 import { usePanel } from "@/components/builder/use-panel-drag";
-
-/** Name, tag and aliases. */
-function matches(type: ComponentType, query: string): boolean {
-  const spec = COMPONENT_SPECS[type];
-  return [spec.label, spec.tag, ...(spec.aliases ?? [])].some((text) => text.toLowerCase().includes(query));
-}
 
 const VIEW_KEY = "quop-builder-parts-view";
 
@@ -80,19 +68,13 @@ export default function PartsPanel({
   const panel = usePanel("parts", { keepHeight: true, opensRestored: true });
   const groups = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const standard = PART_CATEGORIES.map((group) => ({
-      ...group,
-      entries: group.types.filter((type) => !needle || matches(type, needle)).map((type) => ({ type, label: COMPONENT_SPECS[type].label, symbol: undefined as BlockSymbol | undefined })),
-    }));
-    const electronics = { name: "Electronics", entries: BLOCK_SYMBOLS.filter((symbol) => !needle || `${BLOCK_SYMBOL_LABELS[symbol]} ${symbol}`.toLowerCase().includes(needle)).map((symbol) => ({ type: "block" as ComponentType, label: BLOCK_SYMBOL_LABELS[symbol], symbol })) };
-    return [...standard.slice(0, -1), electronics, ...standard.slice(-1)].filter((group) => group.entries.length);
+    return PART_GROUPS
+      .map((group) => ({ ...group, entries: group.entries.filter((entry) => !needle || partMatches(entry, needle)) }))
+      .filter((group) => group.entries.length);
   }, [query]);
 
   const everyPart = useMemo<ThumbnailPart[]>(
-    () => [
-      ...PART_CATEGORIES.flatMap((group) => group.types.map((type) => ({ type }))),
-      ...BLOCK_SYMBOLS.map((symbol) => ({ type: "block" as ComponentType, symbol })),
-    ],
+    () => PART_GROUPS.flatMap((group) => group.entries.map(({ type, symbol }) => ({ type, symbol }))),
     [],
   );
 
@@ -210,7 +192,7 @@ export default function PartsPanel({
                   {gallery && thumbnail(thumbnailKey(palette, { type, symbol })) ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a data URL made just now, not a file to optimise
                     <img src={thumbnail(thumbnailKey(palette, { type, symbol }))} alt="" draggable={false} />
-                  ) : symbol ? <span aria-hidden="true">{symbol === "mixer" ? "×" : symbol === "phase-shifter" ? "φ" : symbol === "sum" ? "Σ" : symbol === "rf-source" ? "~" : symbol === "amplifier" ? "▷" : symbol === "scope" ? "▣" : symbol === "pid" ? "PID" : symbol === "driver" ? "DRV" : symbol === "splitter" ? "T" : symbol === "bias-tee" ? "⊥" : "≈"}</span> : <PartIcon type={type} />}
+                  ) : <PartEntryIcon type={type} symbol={symbol} />}
                 </span>
                 <span className="builderPart__name">{label}</span>
               </button>

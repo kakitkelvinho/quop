@@ -43,11 +43,24 @@ const TAGS: { key: string; text: string; sides: Side[] }[] = [
   { key: "mode", text: "Day / night", sides: ["above", "left"] },
 ];
 
+/** With a mouse and keys every tag stands as TAGS has it. */
+const KEY_TAGS: Record<string, string> = {};
+
 /** The tags that name a key, or what only a keyboard's user is offered, as a touch screen shows them. */
 const TOUCH_TAGS: Record<string, string> = {
   search: "Search: parts, beams, commands",
   help: "Guide · AI brief",
   groups: "Groups: tap to select, eye to fade or hide",
+};
+
+/** The phone's own controls (phone-hud.tsx). It shows only these. */
+const PHONE_TAGS: Record<string, string> = {
+  add: "Add a part",
+  file: "Search · draw · open · save · guide",
+  undo: "Undo · redo",
+  beams: "Lasers, detectors, checks",
+  view: "Fit · from above · labels",
+  inspector: "The selected part",
 };
 
 const GAP = 10;
@@ -147,7 +160,7 @@ function placeCard(overlay: HTMLElement, card: HTMLElement, tags: Placed[]) {
  * a tag already placed. With no such spot the control goes untagged rather than
  * under another tag; its tooltip still names it.
  */
-function placeTags(overlay: HTMLElement, card: Box | null, keys: boolean, measure: (text: string) => number): Placed[] {
+function placeTags(overlay: HTMLElement, card: Box | null, words: Record<string, string>, measure: (text: string) => number): Placed[] {
   const found = visibleControls(overlay);
   // every control is an obstacle, a covered one too
   const obstacles = Array.from(document.querySelectorAll("[data-guide]"), (element) => ({
@@ -155,8 +168,10 @@ function placeTags(overlay: HTMLElement, card: Box | null, keys: boolean, measur
     box: box(element.getBoundingClientRect()),
   })).concat(card ? [{ key: "card", box: card }] : []);
   const placed: Placed[] = [];
-  for (const { key, text: named, sides, ring } of found) {
-    const text = keys ? named : (TOUCH_TAGS[key] ?? named);
+  for (const { key, text: named, sides: usual, ring } of found) {
+    const text = words[key] ?? named;
+    // the phone's bar stands at the foot of the screen, with room only over it
+    const sides: Side[] = words === PHONE_TAGS && ring.y > window.innerHeight / 2 ? ["above"] : usual;
     const w = measure(text);
     const clear = (tag: Box, line: Segment) =>
       !obstacles.some((other) => overlaps(tag, other.box) || (other.key !== key && crosses(line, other.box))) &&
@@ -179,8 +194,9 @@ function placeTags(overlay: HTMLElement, card: Box | null, keys: boolean, measur
 }
 
 /** The coach marks: the builder dimmed, each control ringed and tagged in place. */
-export function CoachMarks({ onClose, onShowCheatSheet }: { onClose: () => void; onShowCheatSheet: () => void }) {
+export function CoachMarks({ phone, onClose, onShowCheatSheet }: { phone: boolean; onClose: () => void; onShowCheatSheet: () => void }) {
   const keys = useKeyHints();
+  const words = phone ? PHONE_TAGS : keys ? KEY_TAGS : TOUCH_TAGS;
   const [placed, setPlaced] = useState<Placed[]>([]);
   const overlayRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -200,13 +216,13 @@ export function CoachMarks({ onClose, onShowCheatSheet }: { onClose: () => void;
       };
       // the tags first, to find room for the card between them, then again round it
       const card = cardRef.current;
-      if (card) placeCard(overlay, card, placeTags(overlay, null, keys, measure));
-      setPlaced(placeTags(overlay, card ? box(card.getBoundingClientRect()) : null, keys, measure));
+      if (card) placeCard(overlay, card, placeTags(overlay, null, words, measure));
+      setPlaced(placeTags(overlay, card ? box(card.getBoundingClientRect()) : null, words, measure));
     };
     layout();
     window.addEventListener("resize", layout);
     return () => window.removeEventListener("resize", layout);
-  }, [keys]);
+  }, [words]);
 
   useEffect(() => {
     closeRef.current?.focus();

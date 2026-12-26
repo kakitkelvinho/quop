@@ -648,11 +648,12 @@ Keyboard shortcuts to open the menus are issue #347.
   preview a click: the part is added at once at the table point under the middle
   of the view, snapped to the grid and stepped along +X until it is clear of any
   part already there, and is selected, so its inspector opens folded and it drags
-  like any part. A small island with **Place** (✓) and **Cancel** (✗), each 44 px,
+  like any part. On a tablet a small island with **Place** (✓) and **Cancel** (✗), each 44 px,
   floats above it, and steps aside while the part is dragged. **Place** keeps the
   part and deselects it. **Cancel** deletes it, and Undo brings it back. Anything
   else keeps the part too: a tap on empty table, selecting another part, opening
-  the parts panel again, or another mode starting. The JSON panel
+  the parts panel again, or another mode starting. A phone has a shelf of parts in place of
+  this panel, described under the keys below. The JSON panel
   and the setup brief open in the same spot, so opening one
   closes the others.
 - **Top centre**: the search field, alone: a button dressed as a text field,
@@ -863,15 +864,38 @@ sheet, the search field's shortcut and the F on a part's Flip button are left ou
 badge names taps and the button that finishes (`Tap stop · Finish done`). A key pressed outside a
 text field means a keyboard is attached, and brings them all back until the page is reloaded.
 
-**The inspector on a phone** is a sheet over the lower table. Selecting a part
-opens it folded to its head, so the part stays in view and can be dragged: the
+**A phone has controls of its own** (`phone-hud.tsx`), over the same table and the same
+setup file. A phone is a touch screen up to 640 px wide, or up to 500 px high on its side
+(`use-phone-layout.ts`); a narrow window with a mouse keeps the computer's controls. **QUOP**
+and **Share** stand in the top corners, and everything else is one bar at the foot of the
+screen, whichever way the phone is held. The bar is one thing at a time:
+
+- *At rest*: **Undo**, **Redo**, **Add**, **Light** and **View**. Light carries a count while
+  there are checks.
+- *Something selected*: its name and position, **Select more**, **Edit** and close, over
+  **Turn** (+15°), **Flip** (a Mirror, Beam cube or Periscope), **Nudge**, **Copy** and
+  **Delete**. Nudge has an arrow for each way along X and Z, pointing where that step goes
+  in the view as it is turned, in 25 mm or 5 mm steps. Edit opens the inspector's fields.
+- *Add*: a tab for each category over a row of tiles. A tap adds the part mid-view, and the
+  bar holds **Cancel**, Turn, Flip and **Place** until one is pressed. A tile pulled up off the
+  shelf follows the finger, 40 px above it, and is placed where it is let go.
+- *Light*: a switch for each laser, each Monitor's readout, each detector's path length, and
+  the checks. *View*: Fit, From above, and everything Show holds on a computer.
+- *Drawing, aiming or grouping*: what to tap, and the button that ends it.
+
+QUOP's menu holds the rest: search, drawing a beam, frame or cable, grouping, the lists of
+frames and groups, the setup file, the picture, the look, the guide and the AI brief. When the
+bar grows over the selected part, the view slides just far enough to show it. On its side the
+bar is one row, 52 px high, with each name beside its icon, and the sheets have two columns.
+The Keys menu, key hints, status bar and axes are left out.
+
+**The inspector on a tablet** is the right-hand panel, wider than with a mouse. Selecting a
+part opens it folded to its head, so the part stays in view and can be dragged: the
 name, then **Rotate −15°**, **Rotate +15°** and, for a Mirror, Beam cube or
 Periscope, **Flip** (**Step turn** for a Periscope), then
-**Select** (**Done** while that mode is on; see below), duplicate and delete,
-with close at the right. On a tablet the inspector is the right-hand panel, wider than with a
-mouse, and close sits above the head, clear of Delete. A phone has no `R` or `F` key, so
-these are the same actions as the keys and as the buttons under **Placement** and
-**Reflection**. With several
+**Select** (**Done** while that mode is on; see below), duplicate and delete. Close sits
+above the head, clear of Delete. These are the same actions as the `R` and `F` keys and as
+the buttons under **Placement** and **Reflection**. With several
 parts selected the head has the two Rotate buttons, about their centre. The grip
 above the head unfolds the sheet to its fields, and the head's extra buttons
 give way to the ones inside. Starting a drag folds it again. A long name is cut
@@ -896,8 +920,8 @@ the view staying still, and letting go selects the parts whose optical centres a
 inside, **replacing** the selection. A finger that moves before 400 ms is an
 ordinary pan; a second finger, or a press that landed on a part, frame,
 connection or handle, ends the hold; letting go after the hold without moving
-changes nothing. *Select mode:* the folded inspector's head has a **Select**
-button (after the rotate and Flip buttons). Pressing it starts the mode, and the
+changes nothing. *Select mode:* the phone's bar, and on a tablet the folded inspector's head, has a
+**Select** button. Pressing it starts the mode, and on a tablet the
 mode badge shows `Tap pick · Hold, drag box · Done finish`. While it is on, a tap
 on a part adds it to the selection, and a tap on a selected part takes it out;
 pressing and dragging a selected part still drags the whole selection. A tap on
@@ -957,8 +981,8 @@ print — posters, slides and paper figures are mostly white pages.
   does on the bench. Zoomed far out, the holes give way to the plate.
 - **Fit frames the parts.** Fit, a change of view and loading a scene frame the
   parts themselves, tall ones and their tags included, and the corners of every
-  shown frame; an empty table frames an 800 × 600 mm board. On a screen under 640 px
-  wide the fit goes by each part's own box, not one box round them all, so a
+  shown frame; an empty table frames an 800 × 600 mm board. On a phone, or a window under 640 px
+  wide, the fit goes by each part's own box, not one box round them all, so a
   slanted view wastes no room on empty corners. The key light's shadows follow the layout too.
 - **Enamel, not anodised metal.** Mount plates and bodies are dielectric so
   their colour stays saturated; only screws, rods and mirrors are metal.
@@ -1040,6 +1064,9 @@ file in another wrapping.
 | `src/components/builder/connection-geometry.ts` | A fibre or cable's route and movable middle, keeping its connector leads attached |
 | `src/components/builder/connection-path.tsx` | A connection's tube, picking surface, label and selected route handle |
 | `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP and + menus, undo/redo, Share and the ? menu, the panel rail, the camera |
+| `src/components/builder/phone-hud.tsx`, `phone-parts-shelf.tsx` | The phone's controls: the bar and its sheets, the QUOP menu, the parts shelf (`src/app/builder/tabletop/phone.css`) |
+| `src/components/builder/part-groups.ts` | The parts by category, for the parts panel and the phone's shelf |
+| `src/components/builder/nudge-pad.ts` | The Nudge buttons and which way each arrow points |
 | `src/components/builder/builder-hud-props.ts` | What the scene hands the HUD |
 | `src/components/builder/hud-lists.tsx` | The rail's lists: light, frames, groups |
 | `src/components/builder/show-menu.tsx` | Show and its status strip |

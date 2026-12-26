@@ -17,6 +17,15 @@ import type {
 export type ConnectDraft = { kind: ConnectionKind; from: string | null };
 
 export type BuilderHudProps = {
+  /** the phone's controls (phone-hud.tsx) in place of the computer's */
+  phone: boolean;
+  /** how much of the screen's foot the phone's controls cover now, px */
+  onCover: (heightPx: number) => void;
+  /** a part added by a tap that still waits for Place or Cancel */
+  pendingPlace: { onPlace: () => void; onCancel: () => void } | null;
+  /** a tile was pulled off the phone's shelf: the part follows the finger until onDropPart */
+  onPullPart: (type: ComponentType, symbol?: BlockSymbol) => void;
+  onNudgeSelected: (dxMm: number, dzMm: number) => void;
   components: BuilderComponent[];
   beams: Beam[];
   trace: TraceResult;
