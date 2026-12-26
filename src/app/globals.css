@@ -28,6 +28,9 @@
   --space-8: 4rem; /*  64px */
   --space-9: 6rem; /*  96px */
   --space-10: 8rem; /* 128px */
+  /* The least a finger's target measures outside the Tabletop: Google's 48px.
+     In px, because a finger doesn't grow with the root font size. */
+  --touch-target: 48px;
   --background: #ffffff;
   --background-muted: #fafafa;
   --surface: #ffffff;
@@ -1395,7 +1398,11 @@ html[data-mode="dark"] .beamProfile {
 .chartAddText { position: absolute; right: 12px; top: 8px; z-index: 2; display: flex; gap: var(--space-1); }
 .chartAddText button { padding: 3px var(--space-2); border: 1px solid var(--interactive-chart-border, var(--border)); border-radius: 4px; background: var(--interactive-chart-stage-bg, var(--background)); color: inherit; font: inherit; font-size: var(--step--1); opacity: 0; cursor: pointer; }
 :is(.interactiveChart__stage, .fitsImageFigure):hover .chartAddText button, .chartAddText button:focus-visible { opacity: 1; }
-@media (pointer: coarse) { .chartAddText button { opacity: 1; } }
+/* a touch screen has no hover, so they are always out: in a row under the plot, clear of its title */
+@media (pointer: coarse) {
+  .chartAddText { position: static; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+  .chartAddText button { min-height: var(--touch-target); padding: 0 var(--space-3); opacity: 1; }
+}
 
 .interactiveChart__selection {
   position: absolute;
@@ -7973,11 +7980,6 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
 
 .interactiveChart__legendPencil:hover { color: var(--foreground); }
 
-/* a touch screen has no hover, so the pencil is always there */
-@media (pointer: coarse) {
-  .interactiveChart__legendPencil { opacity: 1; width: 1.75rem; height: 1.75rem; }
-}
-
 .interactiveChart__legendEditor {
   position: absolute;
   z-index: 4;
@@ -8050,7 +8052,7 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
 .interactiveChart__quickButtons { display: flex; align-items: center; gap: 2px; }
 .interactiveChart__quickButtons .interactiveChart__iconButton:disabled { opacity: 0.4; cursor: default; }
 @media (pointer: coarse) {
-  .interactiveChart__footer .interactiveChart__iconButton { min-width: 44px; min-height: 44px; }
+  :is(.interactiveChart__footer, .interactiveChart__legendEditor) .interactiveChart__iconButton { min-width: var(--touch-target); min-height: var(--touch-target); }
 }
 
 /* on a phone the footer's three groups need the room the shortcut hint takes, and a touch screen has no key to press */
@@ -8114,5 +8116,78 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
 .interactiveChart__zoomMenu p { margin: var(--space-1) var(--space-2); font-size: var(--step--2); color: var(--muted); }
 .interactiveChart__stage { touch-action: none; }
 @media (pointer: coarse) {
-  .interactiveChart__zoomMenu > button, .interactiveChart__zoomMenu label { min-height: 44px; }
+  .interactiveChart__zoomMenu > button, .interactiveChart__zoomMenu label { min-height: var(--touch-target); }
+}
+
+/* A finger's target outside the Tabletop (DESIGN.md, Touch targets). Text and
+   plates keep their size; only the room round them grows. A fold is padded, not
+   given a height, so its marker stays beside its words. */
+@media (pointer: coarse) {
+  .siteFooter {
+    align-items: center;
+  }
+
+  .siteFooter a,
+  .csvRoleToggle,
+  .xyPicker__check {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+  }
+
+  .linkedField__control input,
+  select.linkedField__unit,
+  .readout__unitSelect,
+  .xyPicker__select,
+  .xyPicker__quiet,
+  .xyPicker__filter input,
+  .fitsColorControl__select,
+  .beamProfile input[type="range"] {
+    min-height: var(--touch-target);
+  }
+
+  .linkedField__control {
+    padding-block: var(--space-1);
+  }
+
+  .xyPicker__spine li {
+    padding: 0;
+  }
+
+  .advancedSettings > summary,
+  .formulaSheet__symbols > summary,
+  .fitsFullHeader > summary {
+    padding-block: calc((var(--touch-target) - 1lh) / 2);
+  }
+
+  /* with every button a finger wide, the slider and the name give up width to keep the rows inside a phone's plot */
+  .interactiveChart__legendEditor {
+    grid-template-columns: minmax(0, 1fr);
+    width: 20rem;
+  }
+
+  .interactiveChart__legendEditorRow .interactiveChart__slider {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .interactiveChart__legendEditorRow .interactiveChart__textInput {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .beamProfile__fit::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--touch-target)) / 2));
+  }
+}
+
+/* the fold's strip grows about its hairline, up and down alike */
+@media (pointer: coarse) and (max-width: 900px) {
+  .sidebarFold {
+    bottom: calc(-1rem - 0.75rem - (var(--touch-target) - 1.5rem) / 2);
+    height: var(--touch-target);
+  }
 }

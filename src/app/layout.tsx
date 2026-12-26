@@ -8,6 +8,8 @@ import { SITE_VERSION } from "@/components/site-version";
 import "./globals.css";
 
 // The fonts live in ./fonts so the build never fetches from Google Fonts.
+// This layout is on every page, so only Source Sans is preloaded; the browser
+// fetches each of the others on the first page that sets text in it.
 // Source Sans 3: Adobe's open-source sibling of Myriad, a signage-family sans.
 // One variable file covers every weight the site sets, 200 to 900.
 const sourceSans = localFont({
@@ -24,6 +26,7 @@ const ebGaramond = localFont({
   ],
   variable: "--font-eb-garamond",
   adjustFontFallback: "Times New Roman",
+  preload: false,
 });
 
 // The Tabletop's Space and Blueprint themes: open stand-ins for the film's
@@ -35,10 +38,12 @@ const gillius = localFont({
     { path: "./fonts/gillius-adf-700-normal.woff2", weight: "700", style: "normal" },
   ],
   variable: "--font-gillius",
+  preload: false,
 });
 const archivoNarrow = localFont({
   src: [{ path: "./fonts/archivo-narrow-400-600-normal.woff2", weight: "400 600", style: "normal" }],
   variable: "--font-archivo-narrow",
+  preload: false,
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://kakitkelvinho.github.io/quop";
