@@ -56,6 +56,7 @@ import {
 import {
   downloadSetup, exportViewPng, groupFileName, groupName, setupFileName,
 } from "@/components/builder/setup-export";
+import { settleLabels } from "@/components/builder/tabletop-labels";
 
 export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
@@ -1276,6 +1277,7 @@ export default function BuilderScene() {
         }
       }
       const link = document.createElement("a");
+      settleLabels(canvas);
       link.href = exportViewPng(canvas);
       link.download = setupFileName("png");
       link.click();

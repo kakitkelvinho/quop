@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import fc from "fast-check";
-import { LABEL_RINGS_MM, LABEL_WEIGHTS, labelRings, labelShape, layoutLabels, placedLeader, segmentInRect, type CirclePoint, type LabelAnchor, type LabelFoot, type LabelRect, type LabelSegment } from "./label-layout.ts";
+import { LABEL_RINGS_MM, LABEL_WEIGHTS, labelRings, labelShape, layoutLabels, placedLeader, segmentInRect, spotOf, type CirclePoint, type LabelAnchor, type LabelFoot, type LabelRect, type LabelSegment } from "./label-layout.ts";
 
 const foot = { xMm: 0, zMm: 0, radiusMm: 14.5 };
 const anchor = (id: string, neighbours: LabelFoot[] = []): LabelAnchor => ({
@@ -360,7 +360,7 @@ test("a label takes a sliver of a part rather than strike its leader through a n
 });
 
 test("60 labels on a crowded bench with Beams lay out well within a frame", () => {
-  // A rough guard on the layout, which runs on every camera or drag frame. Test files run in parallel on
+  // A rough guard on the layout, which holds up the frame it runs in. Test files run in parallel on
   // shared CI machines, so a mean picks up other work; the fastest batch measures the layout itself.
   let seed = 1;
   const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -387,4 +387,54 @@ test("a part off the screen leaves its name unplaced, rather than pinned to the 
   const offTop = { ...anchor("off-top"), foot: { x: 200, y: -40 }, manual: { x: 210, y: 210 } };
   const placements = layoutLabels([inView, offRight, offTop], { width: 1000, height: 800 });
   assert.deepEqual(placements.map((placement) => placement.id), ["shown"]);
+});
+
+test("a label with a free spot keeps it, though another ranks first", () => {
+  const a = anchor("a", [{ xMm: 100, zMm: 0, radiusMm: 14.5 }]);
+  const viewport = { width: 800, height: 600 };
+  const fresh = layoutLabels([a], viewport)[0];
+  const held = { xPx: 0, yPx: 34.5, corner: "left", outside: false } as const;
+  const label = layoutLabels([{ ...a, held }], viewport)[0];
+  assert.notDeepEqual([fresh.x, fresh.y], [label.x, label.y]);
+  assert.deepEqual([label.x, label.y], [200, 234.5]);
+});
+
+test("a held label leaves a spot that covers a part, or that is far from its foot, when a free one is near", () => {
+  const a = anchor("a");
+  const viewport = { width: 800, height: 600 };
+  const fresh = layoutLabels([a], viewport)[0];
+  for (const held of [
+    { xPx: 0, yPx: -10, corner: "left", outside: false }, { xPx: 300, yPx: 200, corner: "left", outside: true },
+    { xPx: 700, yPx: 0, corner: "left", outside: true },
+  ] as const) {
+    const label = layoutLabels([{ ...a, held }], viewport)[0];
+    assert.deepEqual([label.x, label.y], [fresh.x, fresh.y]);
+  }
+});
+
+test("labels that cover nothing stay put when laid out again", () => {
+  const coordinate = fc.integer({ min: 200, max: 900 });
+  let checked = 0;
+  fc.assert(fc.property(
+    fc.uniqueArray(fc.record({ x: coordinate, y: coordinate }), { minLength: 1, maxLength: 8, selector: (point) => `${point.x},${point.y}` }),
+    (feet) => {
+      const anchors = feet.map((point, index) => ringAnchor(`p${index}`, point,
+        feet.filter((other) => other !== point).map((other) => ({ xMm: other.x, zMm: other.y, radiusMm: 10 })),
+        { width: 90, obstacles: [{ x: point.x - 10, y: point.y - 10, width: 20, height: 20 }] }));
+      const placed = layoutLabels(anchors, crowdedViewport);
+      const byId = new Map(anchors.map((anchor) => [anchor.id, anchor]));
+      const leaders = placed.map((label) => placedLeader(byId.get(label.id)!, label));
+      const clear = placed.every((label, index) => anchors.every((anchor) => rectOverlap(label, anchor.obstacles[0]) === 0) &&
+        placed.every((other, at) => at === index || (rectOverlap(label, other) === 0 && segmentInRect(leaders[at], label) === 0)));
+      // a crowded layout may still improve as its labels are placed in another order
+      fc.pre(clear && placed.every((label) => !label.outside));
+      checked += 1;
+      const again = layoutLabels(anchors.map((anchor) => ({ ...anchor, held: spotOf(placed.find((label) => label.id === anchor.id)!, anchor.foot) })), crowdedViewport);
+      for (const label of again) {
+        const before = placed.find((other) => other.id === label.id)!;
+        assert.ok(Math.hypot(label.x - before.x, label.y - before.y) < 1e-6, label.id);
+      }
+    },
+  ), { numRuns: 200 });
+  assert.ok(checked >= 200);
 });

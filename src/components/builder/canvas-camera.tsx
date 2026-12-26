@@ -172,6 +172,7 @@ export function CameraRig({
     const usableHeight = Math.max(size.height - 2 * FIT_INSET_Y_PX - FIT_LABEL_PX - FIT_STATUS_BAR_PX, 1);
     cam.zoom = Math.min(usableWidth / spanX, usableHeight / spanY) * 0.96;
     cam.userData.fitZoom = cam.zoom;
+    cam.userData.fits = (cam.userData.fits ?? 0) + 1;
     cam.updateProjectionMatrix();
 
     // Slide the view so the box sits mid-screen (a little low, leaving the
