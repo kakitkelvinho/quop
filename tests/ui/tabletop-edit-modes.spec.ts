@@ -335,6 +335,8 @@ test("every saved Setup fixture opens with Light, including hand-drawn Beams", a
 });
 
 test("A part dragged out of the gallery is placed where it is let go", async ({ page }) => {
+  // the gallery photographs its parts in software WebGL while the drag redraws the table
+  test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
