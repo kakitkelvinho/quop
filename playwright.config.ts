@@ -15,6 +15,9 @@ export default defineConfig({
   // The Tabletop draws in software WebGL (swiftshader), which takes whole
   // cores: two workers starve each other and the slower tests time out.
   workers: 1,
+  // Several Tabletop tests take 15 to 25 s in software WebGL, too close to
+  // Playwright's 30 s default on a slower machine.
+  timeout: 60_000,
   // progress in the terminal, and a report with screenshot diffs in playwright-report/
   reporter: [["list"], ["html", { open: "never" }]],
   expect: {
