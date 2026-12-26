@@ -50,6 +50,8 @@ export function LegendEditor({
   const labelRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    // on a touch screen focus would bring up the keyboard, over the plot being styled
+    if (!window.matchMedia("(pointer: fine)").matches) return;
     labelRef.current?.focus();
     labelRef.current?.select();
   }, []);

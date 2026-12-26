@@ -154,7 +154,7 @@ function MobileNav() {
               <div className="border-t border-[var(--border)] py-1 first:border-t-0" key={item.href}>
                 <Link
                   aria-current={active ? "page" : undefined}
-                  className={`navTab navTab--wordmark block px-3 py-3 text-step--2 font-bold uppercase tracking-[0.12em]${
+                  className={`navTab navTab--wordmark flex min-h-[var(--touch-target)] items-center px-3 text-step--2 font-bold uppercase tracking-[0.12em]${
                     active ? " is-current" : ""
                   }`}
                   href={item.href}
@@ -165,7 +165,7 @@ function MobileNav() {
                 {links.map((link) => (
                   <Link
                     aria-current={pathname === link.href ? "page" : undefined}
-                    className={`navTab block px-3 py-2 pl-6 text-step--1 font-semibold${
+                    className={`navTab flex min-h-[var(--touch-target)] items-center pl-6 pr-3 text-step--1 font-semibold${
                       pathname === link.href ? " is-current" : ""
                     }`}
                     href={link.href}
