@@ -5,6 +5,8 @@ export type LabelSegment = { from: LabelPoint; to: LabelPoint };
 export type LabelFoot = { xMm: number; zMm: number; radiusMm: number };
 export type RingPoint = { xMm: number; zMm: number; clearanceMm: number; ringMm: number };
 export type CirclePoint = LabelPoint & { clearanceMm: number; ringMm: number };
+/** Where a label sits: its near top corner from its foot, px. `outside` is a callout, whose line may leave any edge. */
+export type LabelSpot = { xPx: number; yPx: number; corner: "left" | "right"; outside: boolean };
 export type LabelAnchor = {
   id: string;
   foot: LabelPoint;
@@ -14,12 +16,15 @@ export type LabelAnchor = {
   style?: LabelStyle;
   candidates: CirclePoint[];
   manual?: LabelPoint;
+  /** The spot the label has now, which it keeps unless another is clearly better. */
+  held?: LabelSpot;
   obstacles: LabelRect[];
   priority: boolean;
 };
 export type LabelPlacement = LabelRect & {
   id: string;
   corner: "left" | "right";
+  outside: boolean;
   tip: LabelPoint;
   clearanceMm: number;
   path: string;
@@ -31,7 +36,7 @@ export type LabelPlacement = LabelRect & {
 /** Rings beyond the foot's outer radius, nearest first: a label moves out only when the nearer rings are more crowded. */
 export const LABEL_RINGS_MM = [20, 45, 80] as const;
 export const LABEL_FOOT_CLEARANCE_MM = LABEL_RINGS_MM[0];
-// Exact neighbour directions supplement the coarse circle without a dense search every drag frame.
+// Exact neighbour directions supplement the coarse circle without a dense search.
 const CIRCLE_SAMPLES = 32;
 // The outer rings are a fallback before the spots outside the cluster, so half as many directions do.
 const OUTER_CIRCLE_SAMPLES = 16;
@@ -51,11 +56,16 @@ const LEADER_CROSSING_WEIGHT = BEAM_CROSSING_WEIGHT;
 const OUTSIDE_TURNS_DEG = [0, 15, 30, 45, 70, 100];
 const OUTSIDE_MARGIN_PX = 14;
 const OUTSIDE_ROWS = 3;
+// A label that jumps is harder to follow than one a little worse placed, so it leaves its spot only for one that covers
+// this much less, or whose leader is this much shorter.
+const HELD_COVER_RATIO = 1.25;
+const HELD_LEADER_RATIO = 1.5;
+const HELD_LEADER_SLACK_PX = 24;
 
 /**
  * Each ring's candidates, with each point's nearest-neighbour clearance, so distant hardware cannot outweigh a close
  * neighbour. Only the nearest ring adds the exact directions away from each neighbour: the outer rings are a fallback
- * for crowded views, and their fewer even samples keep the search, every drag frame, about the size of the nearest ring's.
+ * for crowded views, and their fewer even samples keep the search about the size of the nearest ring's.
  */
 export function labelRings(foot: LabelFoot, neighbours: LabelFoot[], ringsMm: readonly number[] = LABEL_RINGS_MM): RingPoint[] {
   const even = Array.from({ length: CIRCLE_SAMPLES }, (_, index) => index * 2 * Math.PI / CIRCLE_SAMPLES);
@@ -84,7 +94,7 @@ export function labelRings(foot: LabelFoot, neighbours: LabelFoot[], ringsMm: re
   }).sort(byRank);
 }
 
-// Already in this order, the per-frame sort in layoutLabels is a single pass.
+// Already in this order, the sort in layoutLabels is a single pass.
 const byRank = (a: { ringMm: number; clearanceMm: number }, b: { ringMm: number; clearanceMm: number }) =>
   a.ringMm - b.ringMm || b.clearanceMm - a.clearanceMm;
 
@@ -209,9 +219,9 @@ function leaderPath(style: LabelStyle, start: LabelPoint, foot: LabelPoint): str
 
 type LabelShape = { tip: LabelPoint; path: string; markerPath?: string; arrowPath?: string };
 // Every placement built with one key order, so the hot overlap tests see one object shape and stay fast.
-function placement(id: string, x: number, y: number, width: number, height: number, corner: "left" | "right", clearanceMm: number,
+function placement(id: string, x: number, y: number, width: number, height: number, corner: "left" | "right", outside: boolean, clearanceMm: number,
   shape: LabelShape, leaderPath?: string): LabelPlacement {
-  return { x, y, width, height, id, corner, clearanceMm, tip: shape.tip, path: shape.path,
+  return { x, y, width, height, id, corner, outside, clearanceMm, tip: shape.tip, path: shape.path,
     markerPath: shape.markerPath, arrowPath: shape.arrowPath, leaderPath };
 }
 
@@ -240,11 +250,37 @@ function placeAt(anchor: LabelAnchor, x: number, y: number, dragged = false): La
     const gapPx = 5;
     const sideX = corner === "left" ? -gapPx : anchor.width + gapPx;
     const tip = { x: footX + (corner === "left" ? -gapPx : gapPx), y: footY };
-    return placement(anchor.id, x, y, anchor.width, anchor.height, corner, 0,
+    return placement(anchor.id, x, y, anchor.width, anchor.height, corner, true, 0,
       { tip, path: `M${anchor.width - cornerX},${anchor.height} H${cornerX} H${sideX} V${footY} H${tip.x}` });
   }
   const leader = leaderPath(style, leaderStart(style, anchor.width, anchor.height, corner, shape.tip, { x: footX, y: footY }), { x: footX, y: footY });
-  return placement(anchor.id, x, y, anchor.width, anchor.height, corner, 0, shape, leader);
+  return placement(anchor.id, x, y, anchor.width, anchor.height, corner, true, 0, shape, leader);
+}
+
+/** A label whose near top corner is on a ring round its foot. */
+function placeOnRing(anchor: LabelAnchor, x: number, y: number, corner: "left" | "right", clearanceMm: number): LabelPlacement {
+  const style = anchor.style ?? "space";
+  const foot = { x: anchor.foot.x - x, y: anchor.foot.y - y };
+  const shape = labelShape(anchor.width, anchor.height, corner, { x: foot.x - (corner === "left" ? 0 : anchor.width), y: foot.y }, anchor.arrowPx, style);
+  return placement(anchor.id, x, y, anchor.width, anchor.height, corner, false, clearanceMm, shape,
+    leaderPath(style, leaderStart(style, anchor.width, anchor.height, corner, shape.tip, foot), foot));
+}
+
+/** A label the person dragged, kept where it can be read and dragged back. */
+export function placeManual(anchor: LabelAnchor, manual: LabelPoint, viewport: { width: number; height: number }): LabelPlacement {
+  const corner = clampToViewport(anchor, manual, viewport);
+  return placeAt(anchor, corner.x, corner.y, true);
+}
+
+/** The label at a spot it already had, drawn at its present size. */
+export function placeHeld(anchor: LabelAnchor, held: LabelSpot): LabelPlacement {
+  const x = anchor.foot.x + held.xPx - (held.corner === "left" ? 0 : anchor.width), y = anchor.foot.y + held.yPx;
+  return held.outside ? placeAt(anchor, x, y) : placeOnRing(anchor, x, y, held.corner, 0);
+}
+
+export function spotOf(placement: LabelPlacement, foot: LabelPoint): LabelSpot {
+  const { x, y, width, corner, outside } = placement;
+  return { xPx: x + (corner === "left" ? 0 : width) - foot.x, yPx: y - foot.y, corner, outside };
 }
 
 // Blueprint's underline can only reach a foot above the name by framing the text on three sides, which reads as a box.
@@ -345,7 +381,8 @@ function untangleLeaders(placed: LabelPlacement[], leaders: LabelSegment[], beyo
  * collision, then ring (nearest first), then clearance, then the spots outside the cluster, so a label moves out only
  * when a farther spot is less crowded. Parts and other names weigh the same, Beams less and Panels more; a Beam
  * crossing costs its length times the label height, as if it hid that strip. Among spots that cover equally, the one
- * whose leader crosses fewer leaders wins.
+ * whose leader crosses fewer leaders wins. A label that already has a spot (`held`) keeps it unless the new one is
+ * clearly better, and those that keep a free spot are placed first, so one label moving does not push the rest around.
  */
 export function layoutLabels(allAnchors: LabelAnchor[], viewport: { width: number; height: number }, reserved: LabelRect[] = [], beams: LabelSegment[] = []): LabelPlacement[] {
   // A part off the screen keeps its name hidden: clamped to the edge it would point at nothing in view, and zoomed in,
@@ -364,24 +401,52 @@ export function layoutLabels(allAnchors: LabelAnchor[], viewport: { width: numbe
   const bounds = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
   const centre = { x: sumX / anchors.length, y: sumY / anchors.length };
   const ordered = [...anchors].sort((a, b) => Number(!!b.manual) - Number(!!a.manual) || Number(b.priority) - Number(a.priority) ||
-    // by code point: localeCompare costs more than the rest of the sort, every frame
+    // by code point: localeCompare costs more than the rest of the sort
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  for (const anchor of ordered) {
-    const style = anchor.style ?? "space";
-    if (anchor.manual) {
-      const corner = clampToViewport(anchor, anchor.manual, viewport);
-      const placement = placeAt(anchor, corner.x, corner.y, true);
-      placed.push(placement);
-      leaders.push(placedLeader(anchor, placement));
-      continue;
+  const add = (anchor: LabelAnchor, label: LabelPlacement) => {
+    placed.push(label);
+    leaders.push(placedLeader(anchor, label));
+    if (label.outside && !anchor.manual) beyond.add(anchor.id);
+  };
+  const covered = (label: LabelPlacement, leader: LabelSegment) => {
+    let sum = 0;
+    for (const obstacle of obstacles) sum += overlap(label, obstacle) * PART_OVERLAP_WEIGHT;
+    for (const obstacle of reserved) sum += overlap(label, obstacle) * RESERVED_OVERLAP_WEIGHT;
+    for (const segment of beams) sum += segmentInRect(segment, label) * label.height * BEAM_CROSSING_WEIGHT;
+    for (const [index, other] of placed.entries()) {
+      sum += overlap(label, other) * LABEL_OVERLAP_WEIGHT +
+        (segmentInRect(leaders[index], label) * label.height + segmentInRect(leader, other) * other.height) * LEADER_CROSSING_WEIGHT;
     }
+    return sum;
+  };
+  /** The held spot, if the label can still be read there and its line still leaves the near corner. */
+  const heldPlacement = (anchor: LabelAnchor) => {
+    if (!anchor.held) return undefined;
+    const label = placeHeld(anchor, anchor.held);
+    const reach = [label.x, label.x + label.width, label.x + label.tip.x], drop = [label.y, label.y + label.height, label.y + label.tip.y];
+    const inView = Math.min(...reach) >= 4 && Math.max(...reach) <= viewport.width - 4 && Math.min(...drop) >= 4 && Math.max(...drop) <= viewport.height - 4;
+    if (!inView) return undefined;
+    if (label.outside) return framesItsText(anchor, label) ? undefined : label;
+    return (label.corner === "left" ? anchor.held.xPx >= 0 : anchor.held.xPx <= 0) ? label : undefined;
+  };
+  const leaderLengthPx = ({ from, to }: LabelSegment) => Math.hypot(to.x - from.x, to.y - from.y);
+  /** The spot to use of the two, and whether it is a held one that covers nothing. */
+  const choose = (anchor: LabelAnchor, held: LabelPlacement | undefined, fresh: LabelPlacement | undefined) => {
+    if (!held || !fresh) return { label: held ?? fresh, keepsFree: false };
+    const heldLeader = placedLeader(anchor, held), freshLeader = placedLeader(anchor, fresh);
+    const heldCover = covered(held, heldLeader), freshCover = covered(fresh, freshLeader);
+    const near = leaderLengthPx(heldLeader) <= leaderLengthPx(freshLeader) * HELD_LEADER_RATIO + HELD_LEADER_SLACK_PX;
+    const keep = heldCover < freshCover || (near && heldCover <= freshCover * HELD_COVER_RATIO);
+    return { label: keep ? held : fresh, keepsFree: keep && heldCover === 0 };
+  };
+  const search = (anchor: LabelAnchor): LabelPlacement | undefined => {
+    const style = anchor.style ?? "space";
     let best: LabelPlacement | undefined;
-    let bestIsBeyond = false;
     let leastCollision = Infinity, leastLeaderCost = Infinity;
     // Rings first, each pass costing only what lies near its own candidates: the spots outside the cluster span
     // the whole bench, and a label needs them only when every ring spot covers something. A ring leader is short and
     // seldom crosses another, so the first free ring spot ends the search; outside, the long leaders are untangled.
-    const search = (candidates: CirclePoint[], beyondCluster: boolean) => {
+    const searchAmong = (candidates: CirclePoint[], beyondCluster: boolean) => {
       let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
       for (const point of candidates) {
         left = Math.min(left, point.x); right = Math.max(right, point.x);
@@ -458,8 +523,7 @@ export function layoutLabels(allAnchors: LabelAnchor[], viewport: { width: numbe
           const reachBottom = Math.max(rect.y + rect.height, rect.y + tip.y);
           if (reachLeft < 4 || reachRight > viewport.width - 4 || reachTop < 4 || reachBottom > viewport.height - 4) continue;
         }
-        best = placement(anchor.id, rect.x, rect.y, rect.width, rect.height, corner, point.clearanceMm, { tip: foot, path: "" });
-        bestIsBeyond = beyondCluster;
+        best = placement(anchor.id, rect.x, rect.y, rect.width, rect.height, corner, beyondCluster, point.clearanceMm, { tip: foot, path: "" });
         leastCollision = collision;
         leastLeaderCost = cost;
         if (collision === 0 && (cost === 0 || !beyondCluster)) return true;
@@ -467,22 +531,26 @@ export function layoutLabels(allAnchors: LabelAnchor[], viewport: { width: numbe
       return false;
     };
     // Outside, the spots just beyond the bounds first, then a row further out each time those are taken.
-    if (!search([...anchor.candidates].sort(byRank), false)) {
+    if (!searchAmong([...anchor.candidates].sort(byRank), false)) {
       for (let row = 0; row < OUTSIDE_ROWS && leastCollision > 0; row++) {
-        if (search(outsideCandidates(anchor, bounds, centre, viewport, row * 1.5 * anchor.height)
+        if (searchAmong(outsideCandidates(anchor, bounds, centre, viewport, row * 1.5 * anchor.height)
           .map((point) => ({ ...point, clearanceMm: 0, ringMm: Infinity })), true)) break;
       }
     }
-    if (best && bestIsBeyond) {
-      best = placeAt(anchor, best.x, best.y);
-      beyond.add(anchor.id);
-    } else if (best) {
-      const foot = { x: anchor.foot.x - best.x, y: anchor.foot.y - best.y };
-      const shape = labelShape(anchor.width, anchor.height, best.corner, { x: foot.x - (best.corner === "left" ? 0 : anchor.width), y: foot.y }, anchor.arrowPx, anchor.style);
-      const path = leaderPath(style, leaderStart(style, anchor.width, anchor.height, best.corner, shape.tip, foot), foot);
-      best = placement(anchor.id, best.x, best.y, best.width, best.height, best.corner, best.clearanceMm, shape, path);
-    }
-    if (best) { placed.push(best); leaders.push(placedLeader(anchor, best)); }
+    if (!best) return undefined;
+    return best.outside ? placeAt(anchor, best.x, best.y) : placeOnRing(anchor, best.x, best.y, best.corner, best.clearanceMm);
+  };
+  for (const anchor of ordered) if (anchor.manual) add(anchor, placeManual(anchor, anchor.manual, viewport));
+  const automatic = ordered.filter((anchor) => !anchor.manual);
+  const moving: LabelAnchor[] = [];
+  for (const anchor of automatic) {
+    const held = heldPlacement(anchor);
+    const { label, keepsFree } = held ? choose(anchor, held, search(anchor)) : { label: undefined, keepsFree: false };
+    if (label && keepsFree) add(anchor, label); else moving.push(anchor);
+  }
+  for (const anchor of moving) {
+    const { label } = choose(anchor, heldPlacement(anchor), search(anchor));
+    if (label) add(anchor, label);
   }
   untangleLeaders(placed, leaders, beyond, new Map(ordered.map((anchor) => [anchor.id, anchor])), viewport, centre, obstacles, reserved, beams);
   return placed;

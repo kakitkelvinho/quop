@@ -507,6 +507,15 @@ as a name stuck on the table would, but no more than 2.5×: larger, a close-up
 has no room left for its names. A part off the screen shows no name, rather
 than one pinned to the screen's edge over the names of the parts still shown.
 
+**Labels hold still while the view moves.** During a pan, pinch, orbit or part
+drag each automatic label keeps its place beside its part, moved out or in with
+the zoom. Once the view has been still, or nearly so, for 150 ms with no finger or button down
+on the table, they are laid out again, and a label that has to move fades in at
+its new spot. A label keeps the spot it has unless another covers clearly less
+or has a much shorter leader, so most stay put. Fit starts afresh, so it gives
+one setup the same labels each time. Saving a PNG runs a waiting layout first;
+the picture has the labels the view settles on.
+
 **Component labels keep off the parts in every Theme.** Automatic placement
 first puts the closest top corner of each label on one of three horizontal
 rings 20, 45 and 80 mm beyond the foot's outer radius. Round feet use their

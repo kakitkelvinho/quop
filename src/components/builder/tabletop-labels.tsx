@@ -1,10 +1,10 @@
 "use client";
 
 import { Html } from "@react-three/drei";
-import { useFrame, useThree } from "@react-three/fiber";
-import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useFrame, useThree, type RootState } from "@react-three/fiber";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Group, Plane, Raycaster, Vector2, Vector3, type Mesh } from "three";
-import { labelRings, layoutLabels, type LabelAnchor, type LabelRect, type LabelSegment, type LabelStyle } from "./label-layout";
+import { labelRings, layoutLabels, placeHeld, placeManual, spotOf, type LabelAnchor, type LabelPlacement, type LabelPoint, type LabelRect, type LabelSegment, type LabelSpot, type LabelStyle } from "./label-layout";
 import { measureLabelFoot } from "./label-foot";
 
 type Entry = {
@@ -16,7 +16,11 @@ type Entry = {
   meshes: Mesh[];
   priority: boolean;
   style: LabelStyle;
+  /** The camera zoom its label was last drawn at. */
+  drawnZoom?: number;
 };
+type HeldLabel = LabelSpot & { zoom: number; style: LabelStyle };
+type Foot = { id: string; xMm: number; yMm: number; zMm: number; radiusMm: number };
 type LabelRegistry = {
   entries: Map<string, Entry>;
   offsets: Map<string, { xMm: number; zMm: number }>;
@@ -26,6 +30,38 @@ type LabelRegistry = {
 };
 const Labels = createContext<LabelRegistry | null>(null);
 
+/** How long the view and the setup must be still before the labels are laid out again. */
+const SETTLE_MS = 150;
+/** A view gliding to a stop by less than this counts as still. */
+const STILL_PX = 3;
+
+const settlers = new WeakMap<HTMLCanvasElement, () => void>();
+/** Lays the labels out now if a layout is due, so a PNG saved mid-move has the same labels as the view once still. */
+export function settleLabels(canvas: HTMLCanvasElement) {
+  settlers.get(canvas)?.();
+}
+
+const footOnScreen = ({ x, y }: LabelPoint, size: { width: number; height: number }) => x >= 0 && x <= size.width && y >= 0 && y <= size.height;
+
+function drawLabel(entry: Entry, foot: LabelPoint, placement: LabelPlacement, manual: boolean) {
+  const transform = `translate(${placement.x - foot.x}px, ${placement.y - foot.y}px)`;
+  entry.label.parentElement!.style.visibility = "visible";
+  entry.label.dataset.placement = manual ? "manual" : "auto";
+  entry.label.style.width = `${placement.width}px`;
+  entry.label.style.transform = transform;
+  entry.shape.style.transform = transform;
+  entry.shape.setAttribute("width", String(placement.width));
+  entry.shape.setAttribute("height", String(placement.height));
+  entry.shape.dataset.corner = placement.corner;
+  entry.shape.dataset.tipX = String(placement.tip.x);
+  entry.shape.dataset.tipY = String(placement.tip.y);
+  entry.label.parentElement!.dataset.corner = placement.corner;
+  entry.path.setAttribute("d", placement.path);
+  entry.shape.querySelector(".builderCallout__marker")?.setAttribute("d", placement.markerPath ?? "");
+  entry.shape.querySelector(".builderCallout__arrow")?.setAttribute("d", placement.arrowPath ?? "");
+  entry.shape.querySelector(".builderCallout__leader")?.setAttribute("d", placement.leaderPath ?? "");
+}
+
 export function TabletopLabels({ children }: { children: ReactNode }) {
   const revision = useRef(0);
   const [registry] = useState<LabelRegistry>(() => ({ entries: new Map(), offsets: new Map(), paths: new Map(), markChanged: () => { revision.current++; } }));
@@ -33,7 +69,16 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
   const last = useRef("");
   const circles = useRef({ signature: "", points: new Map<string, ReturnType<typeof labelRings>>() });
   const point = useRef(new Vector3());
+  const held = useRef(new Map<string, HeldLabel>());
+  const fits = useRef<unknown>(undefined);
+  /** Set from the first change until the layout that answers it. */
+  const timer = useRef<number | undefined>(undefined);
+  const due = useRef(false);
+  const pressed = useRef(new Set<number>());
+  /** What the present wait began from. */
+  const waited = useRef<{ content: string; screen: LabelPoint[] }>({ content: "", screen: [] });
   const gl = useThree((state) => state.gl);
+  const get = useThree((state) => state.get);
   const invalidate = useThree((state) => state.invalidate);
   useLayoutEffect(() => {
     const workspace = gl.domElement.closest(".builderWorkspace");
@@ -48,28 +93,62 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
     observer.observe(workspace, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class"] });
     return () => observer.disconnect();
   }, [gl, invalidate, registry]);
-  useFrame(({ camera, size }) => {
-    if (!entries.size) { last.current = ""; return; }
-    const project = (x: number, y: number, z: number) => {
-      point.current.set(x, y, z).project(camera);
-      return { x: (point.current.x + 1) * size.width / 2, y: (1 - point.current.y) * size.height / 2 };
+  const projector = ({ camera, size }: RootState) => (x: number, y: number, z: number) => {
+    point.current.set(x, y, z).project(camera);
+    return { x: (point.current.x + 1) * size.width / 2, y: (1 - point.current.y) * size.height / 2 };
+  };
+  const readFeet = (): Foot[] => [...entries].map(([id, entry]) => {
+    entry.group.updateWorldMatrix(true, false);
+    point.current.setFromMatrixPosition(entry.group.matrixWorld);
+    return { id, xMm: point.current.x, yMm: point.current.y, zMm: point.current.z, radiusMm: entry.radiusMm };
+  }).sort((a, b) => a.id.localeCompare(b.id));
+  /** The label's foot and its size as the page draws it, without what only the layout needs. */
+  const measure = (foot: Foot, project: ReturnType<typeof projector>): LabelAnchor => {
+    const entry = entries.get(foot.id)!;
+    const style = getComputedStyle(entry.label);
+    const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const offset = offsets.get(foot.id);
+    return {
+      id: foot.id, foot: project(foot.xMm, foot.yMm, foot.zMm),
+      // The text box, not the plate, whose width the layout sets: wrapped text is at most its max-width.
+      width: Math.ceil(entry.label.firstElementChild!.getBoundingClientRect().width + padding),
+      height: Math.ceil(entry.label.getBoundingClientRect().height), arrowPx: Math.max(7, parseFloat(style.fontSize) * 0.85),
+      manual: offset ? project(foot.xMm + offset.xMm, foot.yMm, foot.zMm + offset.zMm) : undefined,
+      priority: entry.priority, style: entry.style, obstacles: [], candidates: [],
     };
-    const feet = [...entries].map(([id, entry]) => {
-      entry.group.updateWorldMatrix(true, false);
-      point.current.setFromMatrixPosition(entry.group.matrixWorld);
-      return { id, xMm: point.current.x, yMm: point.current.y, zMm: point.current.z, radiusMm: entry.radiusMm };
-    }).sort((a, b) => a.id.localeCompare(b.id));
-    const signature = JSON.stringify([revision.current, size.width, size.height,
-      camera.matrixWorld.elements, camera.projectionMatrix.elements,
-      feet.map((foot) => [foot, entries.get(foot.id)!.group.matrixWorld.elements]), [...offsets]]);
-    if (signature === last.current) return;
-    last.current = signature;
+  };
+  /** The spot a label has, moved out or in with the zoom as its part is. */
+  const heldSpot = (id: string, zoom: number): LabelSpot | undefined => {
+    const spot = held.current.get(id);
+    if (!spot || spot.style !== entries.get(id)!.style) return undefined;
+    return { xPx: spot.xPx * zoom / spot.zoom, yPx: spot.yPx * zoom / spot.zoom, corner: spot.corner, outside: spot.outside };
+  };
+  /** Carries every label along with its part. A pan or an orbit needs no drawing: Html moves the foot, and the label with it. */
+  const carry = (feet: Foot[], state: RootState) => {
+    const project = projector(state);
+    const { zoom } = state.camera;
+    const stale = feet.filter(({ id }) => offsets.has(id) || (entries.get(id)!.drawnZoom !== zoom && heldSpot(id, zoom)));
+    for (const anchor of stale.map((foot) => measure(foot, project))) {
+      const entry = entries.get(anchor.id)!;
+      if (anchor.manual && !footOnScreen(anchor.foot, state.size)) { entry.label.parentElement!.style.visibility = "hidden"; continue; }
+      drawLabel(entry, anchor.foot, anchor.manual ? placeManual(anchor, anchor.manual, state.size) : placeHeld(anchor, heldSpot(anchor.id, zoom)!), !!anchor.manual);
+      entry.drawnZoom = zoom;
+    }
+  };
+  const settle = (state: RootState) => {
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+    due.current = false;
+    const { camera, size } = state;
+    const project = projector(state);
+    // A fit starts the view afresh, so the same setup fitted twice gets the same labels whatever was done in between.
+    if (camera.userData.fits !== fits.current) { fits.current = camera.userData.fits; held.current.clear(); }
+    const feet = readFeet();
     const circleSignature = JSON.stringify(feet);
     if (circles.current.signature !== circleSignature) {
       circles.current = { signature: circleSignature, points: new Map(feet.map((foot) => [foot.id, labelRings(foot, feet.filter((other) => other.id !== foot.id))])) };
     }
-    const anchors: LabelAnchor[] = [];
-    for (const foot of feet) {
+    const anchors = feet.map((foot): LabelAnchor => {
       const entry = entries.get(foot.id)!;
       entry.group.parent!.updateWorldMatrix(true, true);
       const obstacles: LabelRect[] = [];
@@ -83,19 +162,11 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
         const top = Math.min(...corners.map((p) => p.y));
         obstacles.push({ x: left, y: top, width: Math.max(...corners.map((p) => p.x)) - left, height: Math.max(...corners.map((p) => p.y)) - top });
       }
-      const style = getComputedStyle(entry.label);
-      const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-      // The text box, not the plate, whose width the layout sets: wrapped text is at most its max-width.
-      const width = Math.ceil(entry.label.firstElementChild!.getBoundingClientRect().width + padding);
-      const offset = offsets.get(foot.id);
-      anchors.push({
-        id: foot.id, foot: project(foot.xMm, foot.yMm, foot.zMm), width,
-        height: Math.ceil(entry.label.getBoundingClientRect().height), arrowPx: Math.max(7, parseFloat(style.fontSize) * 0.85),
-        manual: offset ? project(foot.xMm + offset.xMm, foot.yMm, foot.zMm + offset.zMm) : undefined,
-        priority: entry.priority, style: entry.style, obstacles,
+      return {
+        ...measure(foot, project), obstacles, held: heldSpot(foot.id, camera.zoom),
         candidates: circles.current.points.get(foot.id)!.map((candidate) => ({ ...project(candidate.xMm, foot.yMm, candidate.zMm), clearanceMm: candidate.clearanceMm, ringMm: candidate.ringMm })),
-      });
-    }
+      };
+    });
     const canvasRect = gl.domElement.getBoundingClientRect();
     const reserved: LabelRect[] = [];
     const workspace = gl.domElement.closest(".builderWorkspace");
@@ -113,27 +184,68 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
       }
     }
     const placements = new Map(layoutLabels(anchors, size, reserved, beams).map((placement) => [placement.id, placement]));
+    const before = held.current;
+    held.current = new Map();
     for (const anchor of anchors) {
       const entry = entries.get(anchor.id)!;
       const placement = placements.get(anchor.id);
-      entry.label.parentElement!.style.visibility = placement ? "visible" : "hidden";
-      if (!placement) continue;
-      const transform = `translate(${placement.x - anchor.foot.x}px, ${placement.y - anchor.foot.y}px)`;
-      entry.label.dataset.placement = anchor.manual ? "manual" : "auto";
-      entry.label.style.width = `${placement.width}px`;
-      entry.label.style.transform = transform;
-      entry.shape.style.transform = transform;
-      entry.shape.setAttribute("width", String(placement.width));
-      entry.shape.setAttribute("height", String(placement.height));
-      entry.shape.dataset.corner = placement.corner;
-      entry.shape.dataset.tipX = String(placement.tip.x);
-      entry.shape.dataset.tipY = String(placement.tip.y);
-      entry.label.parentElement!.dataset.corner = placement.corner;
-      entry.path.setAttribute("d", placement.path);
-      entry.shape.querySelector(".builderCallout__marker")?.setAttribute("d", placement.markerPath ?? "");
-      entry.shape.querySelector(".builderCallout__arrow")?.setAttribute("d", placement.arrowPath ?? "");
-      entry.shape.querySelector(".builderCallout__leader")?.setAttribute("d", placement.leaderPath ?? "");
+      if (!placement) { entry.label.parentElement!.style.visibility = "hidden"; continue; }
+      drawLabel(entry, anchor.foot, placement, !!anchor.manual);
+      entry.drawnZoom = camera.zoom;
+      if (anchor.manual) continue;
+      const spot = spotOf(placement, anchor.foot);
+      held.current.set(anchor.id, { ...spot, zoom: camera.zoom, style: entry.style });
+      const moved = !before.has(anchor.id) || !anchor.held || Math.hypot(spot.xPx - anchor.held.xPx, spot.yPx - anchor.held.yPx) > STILL_PX;
+      if (moved) entry.label.parentElement!.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
     }
+  };
+  const settleSoon = useCallback(() => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      // a held finger or button may move again, so its release starts the wait over
+      if (pressed.current.size) return;
+      due.current = true;
+      invalidate();
+    }, SETTLE_MS);
+  }, [invalidate]);
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const down = (event: PointerEvent) => { pressed.current.add(event.pointerId); };
+    const up = (event: PointerEvent) => { if (pressed.current.delete(event.pointerId) && timer.current !== undefined) settleSoon(); };
+    canvas.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.clearTimeout(timer.current);
+      canvas.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, [gl, settleSoon]);
+  useEffect(() => {
+    settlers.set(gl.domElement, () => { if (timer.current !== undefined && entries.size) settle(get()); });
+  });
+  useFrame((state) => {
+    if (!entries.size) { last.current = ""; return; }
+    const { camera, size } = state;
+    const feet = readFeet();
+    const content = JSON.stringify([revision.current, size.width, size.height, camera.userData.fits,
+      feet.map((foot) => [foot, entries.get(foot.id)!.group.matrixWorld.elements]), [...offsets]]);
+    const signature = JSON.stringify([content, camera.matrixWorld.elements, camera.projectionMatrix.elements]);
+    if (signature !== last.current) {
+      last.current = signature;
+      carry(feet, state);
+      const project = projector(state);
+      const screen = feet.map((foot) => project(foot.xMm, foot.yMm, foot.zMm));
+      const { content: waitedContent, screen: waitedScreen } = waited.current;
+      if (content !== waitedContent || screen.some((foot, index) => Math.hypot(foot.x - waitedScreen[index].x, foot.y - waitedScreen[index].y) > STILL_PX)) {
+        waited.current = { content, screen };
+        // on a slow device a frame can take longer than the wait, with the view still moving
+        due.current = false;
+        settleSoon();
+      }
+    }
+    if (due.current) settle(state);
   });
   return <Labels.Provider value={registry}>{children}</Labels.Provider>;
 }
