@@ -827,6 +827,22 @@ test.describe("on a tablet", () => {
     await expect(panel("View")).toHaveCount(0);
   });
 
+  test("a Monitor's reading stands beside the panel while a part is selected", async ({ page, context }) => {
+    await openSceneOnPhone(page, [
+      LASER, { ...L1_PART, position: [-50, 100, 0] },
+      { id: "mon", type: "monitor", label: "Mon", position: [100, 100, 0], orientation: [0, 0, 0, 1] },
+    ], 28);
+    const readings = page.getByRole("list", { name: "Monitors" });
+    await expect(readings).toHaveCount(0);
+    await tapPart(page, context, "L1");
+    await expect(readings).toHaveText(/^Mon100% · r /);
+    const line = (await readings.boundingBox())!;
+    const panel = (await page.getByRole("complementary", { name: "Inspector" }).boundingBox())!;
+    const tray = (await page.getByRole("complementary", { name: "Parts" }).boundingBox())!;
+    expect(line.x).toBeGreaterThanOrEqual(tray.x + tray.width);
+    expect(line.x + line.width).toBeLessThanOrEqual(panel.x);
+  });
+
   test("a mode says what to tap at the foot of the table, and its button ends it", async ({ page }) => {
     await openPhoneTable(page);
     await page.getByRole("button", { name: "QUOP menu" }).tap();

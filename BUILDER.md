@@ -906,7 +906,8 @@ phone. It is held in two hands, so the controls stand at the left and right edge
   **Select more** and close, then **Left** and **Right** (15°), **Flip**, **Copy** and **Delete**,
   the Nudge arrows with their 25 mm and 5 mm steps, and the inspector's fields. With nothing
   selected it is closed, until **Light** or **View** opens it with what the phone's sheets hold.
-  A beam or cable being drawn has its Finish and Cancel there.
+  A beam or cable being drawn has its Finish and Cancel there. While parts are selected, the
+  first three Monitors' readouts stand at the foot of the table, as over the phone's bar.
 - *Along the top*: the QUOP menu, as on a phone, and **Light**, **View**, **Fit** and **Share**.
 - *At the foot of the table*, while drawing a frame, aiming or grouping: what to tap, and the
   button that ends it.

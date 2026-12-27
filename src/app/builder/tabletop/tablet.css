@@ -197,6 +197,14 @@
   border-bottom: 0;
 }
 
+/* the Monitors' readings, at the foot of the table between the tray and the panel */
+.is-tablet > .monitorReadings {
+  right: calc(var(--tablet-panel-width) + 2 * var(--tablet-panel-margin));
+  bottom: 12px;
+  left: var(--tablet-tray-width);
+  z-index: 5;
+}
+
 /* --- what the tablet shares with the computer --- */
 
 /* the panel has Flip; only a part that waits for Place, with no panel, needs it on the table */

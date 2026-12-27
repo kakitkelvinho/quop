@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { canAim } from "@/components/builder/aim-settling";
 import type { BuilderHudProps } from "@/components/builder/builder-hud-props";
 import { Icon, IconButton, type IconName } from "@/components/builder/builder-icons";
+import { MonitorReadings } from "@/components/builder/monitor-readings";
 import { PART_GROUPS } from "@/components/builder/part-groups";
 import { PartTile } from "@/components/builder/part-tile";
 import { ShareMenu } from "@/components/builder/share-menu";
@@ -229,6 +230,7 @@ export function TabletHud({
           {content}
         </aside>
       ) : null}
+      {selected.length && !mode && props.showMonitors ? <MonitorReadings components={props.components} trace={props.trace} /> : null}
       {mode ? (
         <aside className="tabletMode" aria-label="Controls">
           <Head title={mode.title} detail={mode.detail}><TextButton onClick={mode.onEnd}>{mode.end}</TextButton></Head>
