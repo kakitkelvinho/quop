@@ -3,6 +3,7 @@
 // The inspector for a fibre or cable, and for one being drawn.
 
 import { IconButton } from "@/components/builder/builder-icons";
+import { useKeyHints } from "@/components/builder/use-key-hints";
 import {
   type Connection, type ConnectionKind, CONNECTION_KIND_IDS, CONNECTION_KINDS, type BuilderComponent,
   componentById, componentDisplayName, connectionDelayPs, switchConnectionKind, clamp,
@@ -137,6 +138,7 @@ export function ConnectionDraftInspector({
   onKindChange: (kind: ConnectionKind) => void;
   onCancel: () => void;
 }) {
+  const keys = useKeyHints();
   return (
     <div className="builderInspector">
       <div className="builderInspector__head">
@@ -149,7 +151,7 @@ export function ConnectionDraftInspector({
             From <strong>{endName(components, from)}</strong>
           </>
         ) : (
-          "Click two parts."
+          `${keys ? "Click" : "Tap"} two parts.`
         )}
       </p>
       <div className="builderInspector__actions">

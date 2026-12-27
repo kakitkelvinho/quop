@@ -4,6 +4,7 @@ import BuilderSceneLoader from "@/components/builder/builder-scene-loader";
 
 import "./builder-theme-space.css";
 import "./builder-theme-blueprint.css";
+import "./phone.css";
 
 export const metadata: Metadata = {
   title: "Tabletop",

@@ -5,6 +5,18 @@ test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true
 
 const SCENE_KEY = "quop.builder.scene.v1";
 
+/** The top view, from the phone's View sheet or the computer's and tablet's camera menu. */
+async function lookFromAbove(page: Page) {
+  if (await page.locator(".builderWorkspace.is-phone").count()) {
+    await page.getByRole("button", { name: "View", exact: true }).tap();
+    await page.getByRole("switch", { name: "From above" }).tap();
+    await page.getByRole("button", { name: "Done", exact: true }).tap();
+    return;
+  }
+  await page.getByRole("button", { name: "Camera", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+}
+
 async function openPhoneTable(page: Page) {
   await page.addInitScript((key) => {
     localStorage.setItem(key, JSON.stringify({
@@ -18,8 +30,7 @@ async function openPhoneTable(page: Page) {
   }, SCENE_KEY);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Got it", exact: true }).click();
-  await page.getByRole("button", { name: "Camera", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+  await lookFromAbove(page);
 }
 
 /** Where a part stands on screen: its label's foot. */
@@ -39,7 +50,7 @@ type Finger = { x: number; y: number };
 const touch = (cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", fingers: Finger[]) =>
   cdp.send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map((finger, index) => ({ ...finger, id: index + 1 })) });
 
-test("a tapped part opens a folded sheet, so it stays in view, and then drags", async ({ page, context }) => {
+test("a tapped part turns the bar into its actions, stays in view, and then drags", async ({ page, context }) => {
   await openPhoneTable(page);
   const cdp = await context.newCDPSession(page);
   const foot = await footOf(page, "L1");
@@ -49,14 +60,20 @@ test("a tapped part opens a folded sheet, so it stays in view, and then drags", 
   await touch(cdp, "touchEnd", []);
 
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
-  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  await expect(inspector.getByRole("heading", { name: "L1", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toHaveCount(0);
   await expect.poll(async () => (await savedPositions(page))[1]).not.toEqual([0, 100, 0]);
+  const [x, , z] = (await savedPositions(page))[1];
+  await expect(inspector).toContainText(`X ${x} · Z ${z} mm`.replaceAll("-", "−"));
 
-  await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
+  await inspector.getByRole("button", { name: "Edit", exact: true }).tap();
   await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
-  await inspector.getByRole("button", { name: "Fold the inspector" }).tap();
-  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  // the sheet has risen over the lower table: the part is still above it
+  await expect.poll(async () => (await footOf(page, "L1")).y).toBeLessThan((await inspector.boundingBox())!.y);
+  await inspector.getByRole("button", { name: "Done", exact: true }).tap();
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toHaveCount(0);
+  await inspector.getByRole("button", { name: "Deselect" }).tap();
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
 });
 
 test("two fingers twisting turn the view, even when the first lands on a part", async ({ page, context }) => {
@@ -91,7 +108,7 @@ test("two fingers twisting turn the view, even when the first lands on a part", 
   // the first finger did land on the laser, but a twist neither selects nor moves it
   await expect(page.getByRole("complementary", { name: "Inspector" })).toBeHidden();
   expect(await savedPositions(page)).toEqual(before);
-  await expect(page.getByRole("button", { name: /^Undo/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
 });
 
 const BUTTONS = "button, [role=button], [role=menuitem]";
@@ -127,22 +144,30 @@ test("every Tabletop button has a 44 px hit area on a touch screen", async ({ pa
   await touch(cdp, "touchStart", [foot]);
   await touch(cdp, "touchEnd", []);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
-  expect(await smallTargets(page), "buttons with a hit area under 44 px").toEqual([]);
+  await expect(inspector.getByRole("heading", { name: "L1", exact: true })).toBeVisible();
+  expect(await smallTargets(page), "buttons with a hit area under 44 px, part selected").toEqual([]);
 
-  await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
-  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
-  expect(await smallTargets(page), "buttons with a hit area under 44 px, inspector unfolded").toEqual([]);
-
-  await page.getByRole("button", { name: "Add", exact: true }).tap();
-  await expect(page.getByRole("menuitem", { name: /Part: Open the parts panel/ })).toBeVisible();
-  expect(await smallTargets(page), "buttons with a hit area under 44 px, + menu open").toEqual([]);
+  for (const tool of ["Edit", "Nudge"]) {
+    await inspector.getByRole("button", { name: tool, exact: true }).tap();
+    await expect(inspector.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+    expect(await smallTargets(page), `buttons with a hit area under 44 px, ${tool}`).toEqual([]);
+    await inspector.getByRole("button", { name: "Done", exact: true }).tap();
+  }
+  await inspector.getByRole("button", { name: "Deselect" }).tap();
+  expect(await smallTargets(page), "buttons with a hit area under 44 px, at rest").toEqual([]);
+  for (const sheet of ["Add", "Light", "View"]) {
+    await page.getByRole("button", { name: sheet, exact: true }).tap();
+    expect(await smallTargets(page), `buttons with a hit area under 44 px, ${sheet}`).toEqual([]);
+    await page.getByRole("button", { name: "Done", exact: true }).tap();
+  }
+  await page.getByRole("button", { name: "QUOP menu" }).tap();
+  expect(await smallTargets(page), "buttons with a hit area under 44 px, QUOP menu").toEqual([]);
 });
 
 test.describe("a landscape phone", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-  test("a part on the right of the table opens a folded inspector, so it can still be dragged", async ({ page, context }) => {
+  test("the bar stays one row at the bottom, and a part on the right can be dragged", async ({ page, context }) => {
     await page.addInitScript((key) => {
       localStorage.setItem(key, JSON.stringify({
         version: 23,
@@ -155,25 +180,30 @@ test.describe("a landscape phone", () => {
     }, SCENE_KEY);
     await page.goto("builder/tabletop/");
     await page.getByRole("button", { name: "Got it", exact: true }).click();
-    await page.getByRole("button", { name: "Camera", exact: true }).click();
-    await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+    await lookFromAbove(page);
 
     const cdp = await context.newCDPSession(page);
     const foot = await footOf(page, "L1");
-    // the part stands where the wide inspector panel would cover it
-    expect(foot.x).toBeGreaterThan(844 - 0.9 * 16 - 16.5 * 16);
     await tapAt(cdp, foot);
     await touch(cdp, "touchStart", [foot]);
     for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: foot.x - 8 * step, y: foot.y - 2 * step }]);
     await touch(cdp, "touchEnd", []);
 
     const inspector = page.getByRole("complementary", { name: "Inspector" });
-    await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
-    await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+    await expect(inspector.getByRole("heading", { name: "L1", exact: true })).toBeVisible();
     await expect.poll(async () => (await savedPositions(page))[1]).not.toEqual([300, 100, 0]);
 
-    await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
-    await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
+    const bar = (await inspector.boundingBox())!;
+    expect(bar.height).toBeLessThanOrEqual(53);
+    expect(bar.y + bar.height).toBeCloseTo(390, 0);
+    const actions = await inspector.getByRole("button").evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect()).map(({ left, right }) => ({ left, right })));
+    expect(Math.min(...actions.map(({ left }) => left))).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...actions.map(({ right }) => right))).toBeLessThanOrEqual(844);
+    await inspector.getByRole("button", { name: "Deselect" }).tap();
+    const rest = (await page.getByRole("complementary", { name: "Controls" }).boundingBox())!;
+    expect(rest.height).toBeLessThanOrEqual(53);
+    expect(rest.y + rest.height).toBeCloseTo(390, 0);
   });
 });
 
@@ -185,8 +215,7 @@ async function openSceneOnPhone(page: Page, components: SceneComponent[]) {
   }, [SCENE_KEY, components] as const);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Got it", exact: true }).click();
-  await page.getByRole("button", { name: "Camera", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+  await lookFromAbove(page);
 }
 
 const savedOrientations = (page: Page) =>
@@ -199,55 +228,139 @@ async function tapPart(page: Page, context: import("@playwright/test").BrowserCo
   await touch(cdp, "touchEnd", []);
 }
 
+const L1_PART: SceneComponent = { id: "l1", type: "lens", label: "L1", position: [0, 100, 0], orientation: [0, 0, 0, 1] };
 const LASER: SceneComponent = { id: "laser", type: "laser-source", label: "Laser", position: [-150, 100, 0], orientation: [0, 0, 0, 1] };
 
-test("the folded head turns a part without unfolding", async ({ page, context }) => {
-  await openSceneOnPhone(page, [LASER, { id: "l1", type: "lens", label: "L1", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
+test("the bar turns and nudges a part, and Undo is one tap away", async ({ page, context }) => {
+  await openSceneOnPhone(page, [LASER, L1_PART]);
   const before = await savedOrientations(page);
   await tapPart(page, context, "L1");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
-  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
-  await inspector.getByRole("button", { name: /^Rotate \+15°/ }).tap();
+  // a lens can't be flipped
+  await expect(inspector.getByRole("button", { name: "Flip" })).toHaveCount(0);
+  await inspector.getByRole("button", { name: "Turn", exact: true }).tap();
   await expect.poll(async () => (await savedOrientations(page))[1]).not.toEqual(before[1]);
-  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
-  // a lens has no Reflection section, so no Flip
-  await expect(inspector.getByRole("button", { name: /^Flip|^Step turn/ })).toHaveCount(0);
 
-  // unfolded, the head's buttons give way to the ones in Placement: one Rotate +15° shows
-  await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
-  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
-  await expect(inspector.getByRole("button", { name: /^Rotate \+15°/ })).toHaveCount(1);
+  await inspector.getByRole("button", { name: "Nudge", exact: true }).tap();
+  await inspector.getByRole("button", { name: "Nudge +X" }).tap();
+  await expect.poll(async () => (await savedPositions(page))[1]).toEqual([25, 100, 0]);
+  await inspector.getByRole("button", { name: "5 mm", exact: true }).tap();
+  await inspector.getByRole("button", { name: "Nudge −Z" }).tap();
+  await expect.poll(async () => (await savedPositions(page))[1]).toEqual([25, 100, -5]);
+
+  await inspector.getByRole("button", { name: "Done", exact: true }).tap();
+  await inspector.getByRole("button", { name: "Deselect" }).tap();
+  await page.getByRole("button", { name: "Undo", exact: true }).tap();
+  await expect.poll(async () => (await savedPositions(page))[1]).toEqual([25, 100, 0]);
 });
 
-test("the folded head flips a mirror", async ({ page, context }) => {
+test("the table shows through the bar, and a sheet covers it", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const plate = (name: string) =>
+    page.getByRole("complementary", { name }).evaluate((element) => getComputedStyle(element).backgroundColor);
+  const clear = "rgba(0, 0, 0, 0)";
+  expect(await plate("Controls")).toBe(clear);
+  await tapPart(page, context, "L1");
+  await expect.poll(() => plate("Inspector")).toBe(clear);
+  await page.getByRole("button", { name: "Edit", exact: true }).tap();
+  await expect.poll(() => plate("Inspector")).not.toBe(clear);
+});
+
+test("the hint to turn the phone goes for good once dismissed, or once the phone is turned", async ({ page }) => {
+  const hint = page.getByText("Turn your phone for a wider table");
+  const open = async () => {
+    await page.goto("builder/tabletop/");
+    await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
+  };
+  await open();
+  // one card at a time
+  await expect(hint).toHaveCount(0);
+  await page.getByRole("button", { name: "Got it", exact: true }).tap();
+  await expect(hint).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss the turn hint" }).tap();
+  await expect(hint).toHaveCount(0);
+  await open();
+  await expect(hint).toHaveCount(0);
+
+  await page.evaluate(() => localStorage.removeItem("quop:builder:turn-hint"));
+  await open();
+  await expect(hint).toBeVisible();
+  await page.setViewportSize({ width: 740, height: 360 });
+  await expect(hint).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await expect(hint).toHaveCount(0);
+});
+
+test("turning the phone keeps the sheet open and the part clear of it", async ({ page, context }) => {
+  await openSceneOnPhone(page, [LASER, L1_PART, { ...L1_PART, id: "l2", label: "L2", position: [0, 100, 250] }]);
+  await tapPart(page, context, "L2");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("button", { name: "Edit", exact: true }).tap();
+  await page.setViewportSize({ width: 740, height: 360 });
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
+  await expect.poll(async () => (await inspector.boundingBox())!.width).toBe(740);
+  await expect.poll(async () => (await inspector.boundingBox())!.y - (await footOf(page, "L2")).y).toBeGreaterThan(0);
+});
+
+test("the bar flips a mirror, copies it and deletes the copy", async ({ page, context }) => {
   await openSceneOnPhone(page, [LASER, { id: "m1", type: "mirror-mount", label: "M1", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
   const before = await savedOrientations(page);
   await tapPart(page, context, "M1");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await expect(inspector.getByRole("heading", { name: "Mirror", exact: true })).toBeVisible();
-  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
-  await inspector.getByRole("button", { name: "Flip (F)" }).tap();
+  await inspector.getByRole("button", { name: "Flip", exact: true }).tap();
   await expect.poll(async () => (await savedOrientations(page))[1]).not.toEqual(before[1]);
-  await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  await inspector.getByRole("button", { name: "Copy", exact: true }).tap();
+  await expect.poll(async () => (await savedPositions(page)).length).toBe(3);
+  await inspector.getByRole("button", { name: "Delete", exact: true }).tap();
+  await expect.poll(async () => (await savedPositions(page)).length).toBe(2);
+});
+
+test("Light switches a laser off and names a detector with no light", async ({ page }) => {
+  await openSceneOnPhone(page, [LASER, { id: "pd", type: "photodiode", label: "PD", position: [150, 100, 0], orientation: [0, 0, 0, 1] }]);
+  await page.getByRole("button", { name: /^Light/ }).tap();
+  const detector = page.getByRole("region", { name: "Detectors" }).getByRole("button");
+  await expect(detector).toContainText(/PD\d+ mm/);
+  await page.getByRole("switch", { name: "Laser on" }).tap();
+  await expect(detector).toContainText("no light");
+  await detector.tap();
+  await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "PD" })).toBeVisible();
+});
+
+test("a tile pulled up off the shelf is placed where it is let go, and dropped on the bar adds nothing", async ({ page, context }) => {
+  await openEmptyTable(page);
+  const cdp = await context.newCDPSession(page);
+  await page.getByRole("button", { name: "Add", exact: true }).tap();
+  const tile = (await page.getByRole("button", { name: "Laser source" }).boundingBox())!;
+  const from = { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 };
+  const pull = async (to: Finger, back?: Finger) => {
+    await touch(cdp, "touchStart", [from]);
+    for (let step = 1; step <= 10; step++) await touch(cdp, "touchMove", [{ x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 }]);
+    if (back) await touch(cdp, "touchMove", [back]);
+    await touch(cdp, "touchEnd", []);
+  };
+  await pull({ x: 200, y: 300 }, from);
+  await expect(page.getByRole("complementary", { name: "Parts" })).toBeVisible();
+  expect(await savedParts(page, "laser-source")).toEqual([]);
+
+  await pull({ x: 200, y: 300 });
+  await expect.poll(async () => (await savedParts(page, "laser-source")).length).toBe(1);
+  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
+  // it is held clear above the finger
+  const foot = await page.locator(".builderLabel").first().evaluate((element) => element.closest(".builderCallout")!.getBoundingClientRect().top);
+  expect(foot).toBeLessThan(300);
 });
 
 test.describe("a 375 px phone", () => {
   test.use({ viewport: { width: 375, height: 664 } });
 
-  test("the folded head of a long-named part stays on one line", async ({ page, context }) => {
-    await openSceneOnPhone(page, [LASER, { id: "fc", type: "fiber-collimator", label: "FC", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
-    await tapPart(page, context, "FC");
+  test("the bar keeps a long-named part on one line, its buttons on screen", async ({ page, context }) => {
+    await openSceneOnPhone(page, [LASER, { id: "fc", type: "fiber-collimator", label: "Fibre collimator to the cavity", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
+    await tapPart(page, context, "Fibre collimator to the cavity");
     const inspector = page.getByRole("complementary", { name: "Inspector" });
-    await expect(inspector.getByRole("heading", { name: "Fibre collimator", exact: true })).toBeVisible();
-    await expect(inspector.getByRole("button", { name: /^Rotate \+15°/ })).toBeVisible();
-    const head = await inspector.locator(".builderInspector__head").evaluate((element) => ({
-      scrollWidth: element.scrollWidth,
-      clientWidth: element.clientWidth,
-      height: element.getBoundingClientRect().height,
-    }));
-    expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
-    expect(head.height).toBeLessThan(48);
+    await expect(inspector.getByRole("heading", { name: "Fibre collimator to the cavity" })).toBeVisible();
+    const close = (await inspector.getByRole("button", { name: "Deselect" }).boundingBox())!;
+    expect(close.x + close.width).toBeLessThanOrEqual(375);
+    expect((await inspector.boundingBox())!.height).toBeLessThan(120);
   });
 });
 
@@ -306,7 +419,6 @@ test.describe("with a mouse", () => {
 
 // ---- selecting several parts by touch (#486) ----
 
-const L1_PART: SceneComponent = { id: "l1", type: "lens", label: "L1", position: [0, 100, 0], orientation: [0, 0, 0, 1] };
 
 /** Hold a finger on bare table, then drag it to `to`: a box. Returns where the finger lifted. */
 async function holdBox(page: Page, cdp: CDPSession, from: Finger, to: Finger) {
@@ -339,7 +451,7 @@ test("holding the table, then dragging a box, replaces the selection", async ({ 
   const { cdp, laser, both, lensOnly, inspector } = await openTwoParts(page, context);
   const before = await savedPositions(page);
   await tapAt(cdp, laser);
-  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("heading", { name: "Laser", exact: true })).toBeVisible();
 
   await holdBox(page, cdp, both.from, both.to);
   await expect(inspector.getByRole("heading", { name: "2 parts selected", exact: true })).toBeVisible();
@@ -347,7 +459,7 @@ test("holding the table, then dragging a box, replaces the selection", async ({ 
 
   // a box round the lens alone replaces the two, it doesn't add to them
   await holdBox(page, cdp, lensOnly.from, lensOnly.to);
-  await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("heading", { name: "L1", exact: true })).toBeVisible();
   await expect(inspector.getByRole("heading", { name: "2 parts selected" })).toHaveCount(0);
   expect(await savedPositions(page)).toEqual(before);
 });
@@ -368,34 +480,32 @@ test("moving at once is a pan: no hold, no box", async ({ page, context }) => {
 test("a hold shows its ring, and letting go without moving changes nothing", async ({ page, context }) => {
   const { cdp, laser, both, inspector } = await openTwoParts(page, context);
   await tapAt(cdp, laser);
-  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("heading", { name: "Laser", exact: true })).toBeVisible();
   await touch(cdp, "touchStart", [both.from]);
   await expect(page.locator(".builderHoldRing")).toBeVisible();
   await touch(cdp, "touchEnd", []);
   await expect(page.locator(".builderHoldRing")).toHaveCount(0);
-  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("heading", { name: "Laser", exact: true })).toBeVisible();
 });
 
 test("Select mode: taps add and take out parts, the table does nothing, Done ends it", async ({ page, context }) => {
   const { cdp, laser, lens, inspector } = await openTwoParts(page, context);
   await tapAt(cdp, laser);
-  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("heading", { name: "Laser", exact: true })).toBeVisible();
   await inspector.getByRole("button", { name: "Select more parts" }).tap();
-  await expect(page.getByText("Hold, drag").first()).toBeVisible();
 
   await tapAt(cdp, lens);
   await expect(inspector.getByRole("heading", { name: "2 parts selected", exact: true })).toBeVisible();
   await tapAt(cdp, lens);
-  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("heading", { name: "Laser", exact: true })).toBeVisible();
 
   // bare table does nothing: no deselect
   await tapAt(cdp, { x: lens.x, y: lens.y - 150 });
-  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("heading", { name: "Laser", exact: true })).toBeVisible();
 
   const done = inspector.getByRole("button", { name: "Done selecting" });
   await expect(done).toHaveAttribute("aria-pressed", "true");
   await done.tap();
-  await expect(page.getByText("Hold, drag")).toHaveCount(0);
   await expect(inspector.getByRole("button", { name: "Select more parts" })).toHaveAttribute("aria-pressed", "false");
 });
 
@@ -409,10 +519,13 @@ test("in Select mode a held box adds to the selection", async ({ page, context }
 
 test("in group mode a tap picks a part, as a click does", async ({ page, context }) => {
   const { cdp, laser, lens, inspector } = await openTwoParts(page, context);
+  await page.getByRole("button", { name: "QUOP menu" }).tap();
   await page.getByRole("button", { name: "Group parts" }).tap();
   await tapAt(cdp, laser);
   await tapAt(cdp, lens);
+  await page.getByRole("button", { name: "Group 2 parts" }).tap();
   await expect(inspector.getByRole("heading", { name: "2 parts selected", exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).groups.length, SCENE_KEY)).toBe(1);
 });
 
 async function openEmptyTable(page: Page) {
@@ -421,15 +534,14 @@ async function openEmptyTable(page: Page) {
   }, SCENE_KEY);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Got it", exact: true }).click();
-  await page.getByRole("button", { name: "Camera", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+  await lookFromAbove(page);
 }
 
-async function pickPart(page: Page, name: RegExp) {
+async function pickPart(page: Page, category: string, name: string) {
   await page.getByRole("button", { name: "Add", exact: true }).tap();
-  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).tap();
   const parts = page.getByRole("complementary", { name: "Parts" });
-  await parts.getByRole("button", { name }).first().tap();
+  await parts.getByRole("button", { name: category, exact: true }).tap();
+  await parts.getByRole("button", { name, exact: true }).tap();
   await expect(parts).toBeHidden();
 }
 
@@ -437,9 +549,9 @@ const savedParts = (page: Page, type: string) =>
   page.evaluate(([key, kind]) => (JSON.parse(localStorage.getItem(key as string)!).components as { type: string; position: number[] }[])
     .filter((part) => part.type === kind).map((part) => part.position), [SCENE_KEY, type] as const);
 
-test("a picked part lands mid-view with Place and Cancel above it", async ({ page }) => {
+test("a picked part lands mid-view with Place and Cancel in the bar", async ({ page }) => {
   await openEmptyTable(page);
-  await pickPart(page, /Mirror/);
+  await pickPart(page, "Steering", "Mirror");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await expect(inspector.getByRole("heading", { name: "Mirror", exact: true })).toBeVisible();
   const place = page.getByRole("button", { name: "Place", exact: true });
@@ -448,7 +560,7 @@ test("a picked part lands mid-view with Place and Cancel above it", async ({ pag
   await expect(cancel).toBeVisible();
   await expect.poll(async () => (await savedParts(page, "mirror-mount")).length).toBe(1);
 
-  // near the middle of the view, and the island clears the part, each button a finger's size
+  // near the middle of the view, clear of the bar, each button a finger's size
   const centre = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
   const foot = await footOf(page, "Mirror");
   expect(Math.hypot(foot.x - centre.x, foot.y - centre.y)).toBeLessThan(120);
@@ -456,7 +568,7 @@ test("a picked part lands mid-view with Place and Cancel above it", async ({ pag
     const box = (await button.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.y + box.height).toBeLessThan(foot.y);
+    expect(box.y).toBeGreaterThan(foot.y);
   }
 
   await place.tap();
@@ -468,7 +580,7 @@ test("a picked part lands mid-view with Place and Cancel above it", async ({ pag
 
 test("a picked part can be dragged before Place keeps it where it was dropped", async ({ page, context }) => {
   await openEmptyTable(page);
-  await pickPart(page, /^Lens/);
+  await pickPart(page, "Shaping", "Lens");
   const place = page.getByRole("button", { name: "Place", exact: true });
   await expect(place).toBeVisible();
   const [landed] = await savedParts(page, "lens");
@@ -480,8 +592,6 @@ test("a picked part can be dragged before Place keeps it where it was dropped", 
   const start = foot;
   await touch(cdp, "touchStart", [start]);
   for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: start.x + 15 * step, y: start.y }]);
-  // the island steps aside while the part is dragged
-  await expect(place).toBeHidden();
   await touch(cdp, "touchEnd", []);
   await expect.poll(async () => (await savedParts(page, "lens"))[0]).not.toEqual(landed);
   const dragged = (await savedParts(page, "lens"))[0];
@@ -495,7 +605,7 @@ test("a picked part can be dragged before Place keeps it where it was dropped", 
 
 test("Cancel removes a picked part, and Undo brings it back", async ({ page }) => {
   await openEmptyTable(page);
-  await pickPart(page, /^Lens/);
+  await pickPart(page, "Shaping", "Lens");
   await expect.poll(async () => (await savedParts(page, "lens")).length).toBe(1);
   await page.getByRole("button", { name: "Cancel", exact: true }).tap();
   await expect.poll(async () => (await savedParts(page, "lens")).length).toBe(0);
@@ -506,8 +616,9 @@ test("Cancel removes a picked part, and Undo brings it back", async ({ page }) =
 
 test("two parts picked in a row don't share a spot", async ({ page }) => {
   await openEmptyTable(page);
-  await pickPart(page, /^Lens/);
-  await pickPart(page, /^Lens/);
+  await pickPart(page, "Shaping", "Lens");
+  await page.getByRole("button", { name: "Place", exact: true }).tap();
+  await pickPart(page, "Shaping", "Lens");
   await expect.poll(async () => (await savedParts(page, "lens")).length).toBe(2);
   const [first, second] = await savedParts(page, "lens");
   expect(second).not.toEqual(first);
@@ -527,14 +638,14 @@ test("a swipe across a part that isn't selected pans, and moves and selects noth
   await expect.poll(async () => (await footOf(page, "L1")).y).toBeGreaterThan(lens.y + 50);
   await expect(inspector).toBeHidden();
   expect(await savedPositions(page)).toEqual(before);
-  await expect(page.getByRole("button", { name: /^Undo/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
 
   // with the laser selected, a swipe on the lens still pans, and the laser stays selected
   await page.waitForTimeout(600);
   await tapAt(cdp, await footOf(page, "Laser"));
-  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("heading", { name: "Laser", exact: true })).toBeVisible();
   await swipe(await footOf(page, "L1"), 0, -60);
-  await expect(inspector.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
+  await expect(inspector.getByRole("heading", { name: "Laser", exact: true })).toBeVisible();
   expect(await savedPositions(page)).toEqual(before);
 });
 
@@ -561,8 +672,7 @@ test("a cable is tapped to select it, and a swipe across it pans", async ({ page
   }, SCENE_KEY);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Got it", exact: true }).click();
-  await page.getByRole("button", { name: "Camera", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
+  await lookFromAbove(page);
   const cdp = await context.newCDPSession(page);
   const route = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).connections[0].routeOffsetMm, SCENE_KEY);
   const label = page.locator(".builderLabel").filter({ hasText: /^Fibre$/ });
@@ -591,6 +701,37 @@ test("a cable is tapped to select it, and a swipe across it pans", async ({ page
 
 test.describe("on a tablet", () => {
   test.use({ viewport: { width: 820, height: 1180 } });
+
+  test("the folded head turns a part without unfolding", async ({ page, context }) => {
+    await openSceneOnPhone(page, [LASER, { id: "l1", type: "lens", label: "L1", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
+    const before = await savedOrientations(page);
+    await tapPart(page, context, "L1");
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    await expect(inspector.getByRole("heading", { name: "Lens", exact: true })).toBeVisible();
+    await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+    await inspector.getByRole("button", { name: /^Rotate \+15°/ }).tap();
+    await expect.poll(async () => (await savedOrientations(page))[1]).not.toEqual(before[1]);
+    await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+    // a lens has no Reflection section, so no Flip
+    await expect(inspector.getByRole("button", { name: /^Flip|^Step turn/ })).toHaveCount(0);
+
+    // unfolded, the head's buttons give way to the ones in Placement: one Rotate +15° shows
+    await inspector.getByRole("button", { name: "Unfold the inspector" }).tap();
+    await expect(inspector.getByRole("textbox", { name: "Label" })).toBeVisible();
+    await expect(inspector.getByRole("button", { name: /^Rotate \+15°/ })).toHaveCount(1);
+  });
+
+  test("the folded head flips a mirror", async ({ page, context }) => {
+    await openSceneOnPhone(page, [LASER, { id: "m1", type: "mirror-mount", label: "M1", position: [0, 100, 0], orientation: [0, 0, 0, 1] }]);
+    const before = await savedOrientations(page);
+    await tapPart(page, context, "M1");
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    await expect(inspector.getByRole("heading", { name: "Mirror", exact: true })).toBeVisible();
+    await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+    await inspector.getByRole("button", { name: "Flip (F)" }).tap();
+    await expect.poll(async () => (await savedOrientations(page))[1]).not.toEqual(before[1]);
+    await expect(inspector.getByRole("textbox", { name: "Label" })).toBeHidden();
+  });
 
   test("a tap on the folded head's Delete deletes the part", async ({ page, context }) => {
     await openPhoneTable(page);
@@ -636,15 +777,13 @@ test.describe("on a tablet", () => {
 test("a frame drawn by touch names taps, and a tap on its first corner finishes it", async ({ page, context }) => {
   await openPhoneTable(page);
   const cdp = await context.newCDPSession(page);
-  await page.getByRole("button", { name: "Add", exact: true }).tap();
-  await page.getByRole("menuitem", { name: /^Frame/ }).tap();
-  const badge = page.locator(".builderModeBadge");
-  await expect(badge).toContainText("Tap corner");
-  await expect(badge).not.toContainText(/Esc|Enter|Click/);
+  await page.getByRole("button", { name: "QUOP menu" }).tap();
+  await page.getByRole("button", { name: "Frame", exact: true }).tap();
+  const bar = page.getByRole("complementary", { name: "Controls" });
+  await expect(bar).toContainText("Drag a box, or tap corners");
   const corners = [{ x: 120, y: 400 }, { x: 260, y: 400 }, { x: 260, y: 460 }, { x: 120, y: 460 }];
   for (const corner of corners) await tapAt(cdp, corner);
-  await expect(badge).toContainText("First corner done");
+  await expect(bar).toContainText("Tap the first corner to finish");
   await tapAt(cdp, corners[0]);
-  await expect(badge).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Frame" })).toBeVisible();
 });

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Icon, IconButton } from "@/components/builder/builder-icons";
 import { CheatSheet, CoachMarks } from "@/components/builder/builder-guide";
 import type { KeyScheme } from "@/components/builder/keys-scheme";
+import { PhoneHud } from "@/components/builder/phone-hud";
 import PartsPanel from "@/components/builder/builder-parts-panel";
 import { selectedGroup } from "@/components/builder/groups";
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
@@ -339,7 +340,7 @@ export default function BuilderHud(props: BuilderHudProps) {
   if (props.dragging && unfoldedKey !== null) setUnfoldedKey(null);
   const sheetFolds = !cancelDraft;
   const sheetUnfolded = !sheetFolds || (inspectorKey !== undefined && unfoldedKey === inspectorKey);
-  useWholeRowsSheet(panelLayerRef, Boolean(inspector) && sheetFolds && sheetUnfolded, inspectorKey);
+  useWholeRowsSheet(panelLayerRef, Boolean(inspector) && sheetFolds && sheetUnfolded && !props.phone, inspectorKey);
 
   const aboutPanels = (
     <>
@@ -457,6 +458,8 @@ export default function BuilderHud(props: BuilderHudProps) {
           case "parts-panel":
             setBriefOpen(false);
             setJsonOpen(false);
+            // the phone's bar holds the selected part or the shelf, not both
+            if (props.phone) props.onDeselect();
             if (!trayOpen) props.onToggleTray();
             return;
           case "draw-beam": return props.onStartBeam();
@@ -552,6 +555,112 @@ export default function BuilderHud(props: BuilderHudProps) {
   const anyList =
     listOn("beams", beams.length + 1) || listOn("frames", props.frames.length) || listOn("groups", props.groups.length);
 
+  const lightList = props.beamsV2 ? (
+    <LaserLightList
+      components={components}
+      beams={beams}
+      trace={props.trace}
+      selectedBeamId={selectedBeam?.id ?? null}
+      besideParts={besideParts}
+      onToggleLaser={props.onToggleLaser}
+      onSelectComponent={props.onSelectComponent}
+      onSelectBeam={props.onSelectBeam}
+      onHoverLaser={props.onHoverLaser}
+      onSetHidden={props.onSetBeamHidden}
+      onDeleteBeam={props.onDeleteBeam}
+    />
+  ) : (
+    <LightList
+      components={components}
+      beams={beams}
+      trace={props.trace}
+      selectedId={selectedBeam?.id ?? null}
+      besideParts={besideParts}
+      onSelect={props.onSelectBeam}
+      onPin={props.onPinRoute}
+      onUnpin={props.onUnpinRoute}
+      onHover={props.onHoverRoute}
+      onSetHidden={props.onSetBeamHidden}
+      onSelectComponent={props.onSelectComponent}
+    />
+  );
+  const frameList = props.frames.length ? (
+    <FrameList
+      frames={props.frames}
+      selectedId={props.selectedFrame?.id ?? null}
+      onSelect={props.onSelectFrame}
+      onMove={props.onMoveFrame}
+      onSetHidden={props.onSetFrameHidden}
+      onDelete={props.onDeleteFrame}
+    />
+  ) : null;
+  const groupList = props.groups.length ? (
+    <GroupList
+      groups={props.groups}
+      renamingId={props.renamingGroupId}
+      onSelect={props.onSelectGroup}
+      onHover={props.onHoverGroup}
+      onRename={props.onRenameGroup}
+      onRenameStart={props.onRenameGroupStart}
+      onSetColor={props.onSetGroupColor}
+      onCheckpoint={props.onCheckpoint}
+      onSetHidden={props.onSetGroupHidden}
+      onExport={props.onExportGroup}
+      onDelete={props.onDeleteGroup}
+    />
+  ) : null;
+
+  const searchDialog = <SpotlightDialog open={searching} entries={spotlight} onGo={runSpotlight} onClose={() => setSearching(false)} />;
+  const choiceDialogs = (
+    <>
+      {props.shareChoice ? <ShareChoiceDialog onChoose={props.onShareChoice} /> : null}
+      {props.importChoice ? (
+        <ImportChoiceDialog names={props.importChoice.names} onChoose={props.onImportChoice} />
+      ) : null}
+    </>
+  );
+  const coachMarks = coachOpen ? <CoachMarks phone={props.phone} onClose={closeCoach} onShowCheatSheet={showSheet} /> : null;
+  const whatsNew = whatsNewOpen ? (
+    <section className="builderWhatsNew" aria-labelledby="builder-whats-new-title">
+      <div className="builderWhatsNew__heading">
+        <span>New in 1.3.0</span>
+        <button type="button" aria-label="Dismiss what’s new" onClick={dismissWhatsNew}>×</button>
+      </div>
+      <h2 id="builder-whats-new-title">See the beam on a Monitor</h2>
+      <p>Drop a Monitor on the light to see its spot, waist, power and path length. {keyHints ? "Press ⌘K" : props.phone ? "Tap QUOP, then Search," : "Tap the magnifier"} to search parts and commands. The Tabletop now works on a phone, and traced light is its only view.</p>
+      <div className="builderWhatsNew__actions">
+        <button type="button" className="is-primary" onClick={dismissWhatsNew}>Got it</button>
+      </div>
+    </section>
+  ) : null;
+
+  if (props.phone)
+    return (
+      <>
+        <PhoneHud
+          {...props}
+          inspector={inspector}
+          inspectorKey={inspectorKey}
+          drafting={cancelDraft !== null}
+          covered={whatsNewOpen || briefOpen || jsonOpen}
+          lightList={lightList}
+          frameList={frameList}
+          groupList={groupList}
+          onSearch={() => setSearching(true)}
+          onShowJson={showJson}
+          onShowBrief={() => {
+            if (!briefOpen) toggleBrief();
+          }}
+          onShowGuide={() => setCoachOpen(true)}
+        />
+        {aboutPanels}
+        {searchDialog}
+        {choiceDialogs}
+        {coachMarks}
+        {whatsNew}
+      </>
+    );
+
   return (
     <>
       {/* top left: the QUOP mark is the file menu, the + beside it adds, then undo and redo; both menus drop down, as at the top right, so they never cover undo */}
@@ -596,7 +705,7 @@ export default function BuilderHud(props: BuilderHudProps) {
           </CornerFan>
         </div>
       </div>
-      <SpotlightDialog open={searching} entries={spotlight} onGo={runSpotlight} onClose={() => setSearching(false)} />
+      {searchDialog}
 
       {/* top centre: the search field, and under it Show's strip, or the mode badge in its place */}
       <div className="builderHud__center">
@@ -679,68 +788,14 @@ export default function BuilderHud(props: BuilderHudProps) {
         {/* the lists stack up from the rail, like windows over a taskbar */}
         {anyList ? (
           <div className={`builderHud__lists${besideParts ? " is-besideParts" : ""}`}>
-            {listOn("beams", beams.length + 1) && props.beamsV2 ? (
-              <LaserLightList
-                components={components}
-                beams={beams}
-                trace={props.trace}
-                selectedBeamId={selectedBeam?.id ?? null}
-                besideParts={besideParts}
-                onToggleLaser={props.onToggleLaser}
-                onSelectComponent={props.onSelectComponent}
-                onSelectBeam={props.onSelectBeam}
-                onHoverLaser={props.onHoverLaser}
-                onSetHidden={props.onSetBeamHidden}
-                onDeleteBeam={props.onDeleteBeam}
-              />
-            ) : listOn("beams", beams.length + 1) ? (
-              <LightList
-                components={components}
-                beams={beams}
-                trace={props.trace}
-                selectedId={selectedBeam?.id ?? null}
-                besideParts={besideParts}
-                onSelect={props.onSelectBeam}
-                onPin={props.onPinRoute}
-                onUnpin={props.onUnpinRoute}
-                onHover={props.onHoverRoute}
-                onSetHidden={props.onSetBeamHidden}
-                onSelectComponent={props.onSelectComponent}
-              />
-            ) : null}
-            {listOn("frames", props.frames.length) ? (
-              <FrameList
-                frames={props.frames}
-                selectedId={props.selectedFrame?.id ?? null}
-                onSelect={props.onSelectFrame}
-                onMove={props.onMoveFrame}
-                onSetHidden={props.onSetFrameHidden}
-                onDelete={props.onDeleteFrame}
-              />
-            ) : null}
-            {listOn("groups", props.groups.length) ? (
-              <GroupList
-                groups={props.groups}
-                renamingId={props.renamingGroupId}
-                onSelect={props.onSelectGroup}
-                onHover={props.onHoverGroup}
-                onRename={props.onRenameGroup}
-                onRenameStart={props.onRenameGroupStart}
-                onSetColor={props.onSetGroupColor}
-                onCheckpoint={props.onCheckpoint}
-                onSetHidden={props.onSetGroupHidden}
-                onExport={props.onExportGroup}
-                onDelete={props.onDeleteGroup}
-              />
-            ) : null}
+            {listOn("beams", beams.length + 1) ? lightList : null}
+            {listOn("frames", props.frames.length) ? frameList : null}
+            {listOn("groups", props.groups.length) ? groupList : null}
           </div>
         ) : null}
       </div>
 
-      {props.shareChoice ? <ShareChoiceDialog onChoose={props.onShareChoice} /> : null}
-      {props.importChoice ? (
-        <ImportChoiceDialog names={props.importChoice.names} onChoose={props.onImportChoice} />
-      ) : null}
+      {choiceDialogs}
 
       {/* bottom left: the panel rail, the same three slots every time */}
       <PanelRail slots={railSlots} />
@@ -760,19 +815,9 @@ export default function BuilderHud(props: BuilderHudProps) {
           </CornerFan>
         </div>
       </div>
-      {coachOpen ? <CoachMarks onClose={closeCoach} onShowCheatSheet={showSheet} /> : null}
+      {coachMarks}
 
-      {whatsNewOpen ? <section className="builderWhatsNew" aria-labelledby="builder-whats-new-title">
-        <div className="builderWhatsNew__heading">
-          <span>New in 1.3.0</span>
-          <button type="button" aria-label="Dismiss what’s new" onClick={dismissWhatsNew}>×</button>
-        </div>
-        <h2 id="builder-whats-new-title">See the beam on a Monitor</h2>
-        <p>Drop a Monitor on the light to see its spot, waist, power and path length. {keyHints ? "Press ⌘K" : "Tap the magnifier"} to search parts and commands. The Tabletop now works on a phone, and traced light is its only view.</p>
-        <div className="builderWhatsNew__actions">
-          <button type="button" className="is-primary" onClick={dismissWhatsNew}>Got it</button>
-        </div>
-      </section> : null}
+      {whatsNew}
 
       <div className="builderStatusBar" role="toolbar" aria-label="Tabletop status">
         <div className="builderStatusBar__mode">

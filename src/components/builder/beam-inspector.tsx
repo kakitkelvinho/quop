@@ -5,6 +5,7 @@
 import { useRef, useEffect, useState } from "react";
 import { IconButton } from "@/components/builder/builder-icons";
 import { measureBeam } from "@/components/builder/beam-measurement";
+import { useKeyHints } from "@/components/builder/use-key-hints";
 import { useRowDrag } from "@/components/builder/use-row-drag";
 import type { LightRoute } from "@/components/builder/trace-routes";
 import {
@@ -301,6 +302,7 @@ export function BeamDraftInspector({
   onUndoStep: () => void;
   onCancel: () => void;
 }) {
+  const keys = useKeyHints();
   return (
     <div className="builderInspector">
       <div className="builderInspector__head">
@@ -313,7 +315,7 @@ export function BeamDraftInspector({
       {draft.length ? (
         <StopList components={components} path={draft} />
       ) : (
-        <p className="builderInspector__hint">Click parts in order.</p>
+        <p className="builderInspector__hint">{keys ? "Click" : "Tap"} parts in order.</p>
       )}
       <div className="builderInspector__actions">
         <button type="button" className="builderButton builderButton--primary" onClick={onFinish} disabled={draft.length < 2}>

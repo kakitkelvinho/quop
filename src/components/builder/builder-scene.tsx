@@ -6,7 +6,7 @@ import { connectionRouteOffset } from "@/components/builder/connection-geometry"
 import { useState, useMemo, useCallback, useRef, useEffect, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import BuilderCanvas, { type CanvasApi } from "@/components/builder/builder-canvas";
-import { type CameraView, tablePoint } from "@/components/builder/canvas-camera";
+import { type CameraView, type FitInsets, tablePoint } from "@/components/builder/canvas-camera";
 import { CLICK_SLOP_PX, TAP_SLOP_PX } from "@/components/builder/canvas-table";
 import BuilderHud from "@/components/builder/builder-hud";
 import {
@@ -19,6 +19,8 @@ import { BoxSelect } from "@/components/builder/box-select";
 import { DragReadoutBadge } from "@/components/builder/drag-readout-badge";
 import type { DragReadout } from "@/components/builder/drag-readout";
 import { clearSpot } from "@/components/builder/clear-spot";
+import { FINGER_LIFT_PX } from "@/components/builder/finger-lift";
+import { usePhoneLayout } from "@/components/builder/use-phone-layout";
 import type { ScreenBox } from "@/components/builder/use-box-select";
 import { visibility, groupSubset, leftOutNotice, type GroupShow } from "@/components/builder/groups";
 import { type OnExisting, mergeSetup, existingGroups } from "@/components/builder/merge-setup";
@@ -57,6 +59,9 @@ import {
   downloadSetup, exportViewPng, groupFileName, groupName, setupFileName,
 } from "@/components/builder/setup-export";
 import { settleLabels } from "@/components/builder/tabletop-labels";
+
+/** What the phone's controls cover at rest: the QUOP and Share buttons, and the bar (phone.css). */
+const PHONE_FIT_INSETS: FitInsets = { topPx: 62, bottomPx: 64 };
 
 export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
@@ -116,6 +121,9 @@ export default function BuilderScene() {
   const [fitToken, setFitToken] = useState(0);
   const [dragging, setDragging] = useState(false);
   /** the part just picked on a touch screen, which Place keeps and Cancel removes (#485) */
+  const phone = usePhoneLayout();
+  const [coverPx, setCoverPx] = useState(0);
+  const phoneCover = useMemo(() => (phone ? { ...PHONE_FIT_INSETS, coverPx } : null), [phone, coverPx]);
   const [pendingPlaceId, setPendingPlaceId] = useState<string | null>(null);
   // the straight line a dragged part is locked onto, while it is
   const [snapGuide, setSnapGuide] = useState<[Vec3, Vec3] | null>(null);
@@ -302,13 +310,17 @@ export default function BuilderScene() {
     [placePart],
   );
 
-  // While a part is being placed with a mouse, a ghost of it follows the pointer over the table.
+  // While a part is being placed with a mouse, or pulled off the phone's shelf, a ghost of it follows the pointer over the table.
   const [ghostSpot, setGhostSpot] = useState<[number, number] | null>(null);
   const placing = editMode.kind === "place";
   useEffect(() => {
     if (!placing) return;
     const follow = (event: PointerEvent) => {
-      const spot = event.target === canvasRef.current ? tableAtRef.current?.(event.clientX, event.clientY) : null;
+      // a touch belongs to the tile it began on wherever it goes, so what lies under it is looked up
+      const touch = event.pointerType === "touch";
+      const y = touch ? event.clientY - FINGER_LIFT_PX : event.clientY;
+      const over = touch ? document.elementFromPoint(event.clientX, y) : event.target;
+      const spot = over === canvasRef.current ? tableAtRef.current?.(event.clientX, y) : null;
       setGhostSpot((previous) => {
         const next: [number, number] | null = spot ? [snapToGrid(spot[0]), snapToGrid(spot[1])] : null;
         return previous?.[0] === next?.[0] && previous?.[1] === next?.[1] ? previous : next;
@@ -330,10 +342,13 @@ export default function BuilderScene() {
     (clientX: number, clientY: number) => {
       const onTable = document.elementFromPoint(clientX, clientY) === canvasRef.current;
       const spot = onTable ? tableAtRef.current?.(clientX, clientY) : null;
-      if (spot && editMode.kind === "place") placePart(editMode.type, editMode.symbol, spot[0], spot[1]);
+      if (spot && editMode.kind === "place") {
+        placePart(editMode.type, editMode.symbol, spot[0], spot[1]);
+        if (phone) setTrayOpen(false);
+      }
       endMode();
     },
-    [editMode, endMode, placePart],
+    [editMode, endMode, phone, placePart],
   );
 
   const handleSurfaceClick = useCallback(
@@ -1318,6 +1333,15 @@ export default function BuilderScene() {
     [api, selectedIds],
   );
 
+  /** The phone's Nudge: the selected parts, or else the selected frame, by this far along the table. */
+  const nudgeSelected = useCallback(
+    (dxMm: number, dzMm: number) => {
+      if (selectedIds.length) api.nudgeComponents(selectedIds, dxMm, dzMm);
+      else if (selectedFrame) api.updateFrame(selectedFrame.id, { corners: translateCorners(selectedFrame.corners, dxMm, dzMm) });
+    },
+    [api, selectedFrame, selectedIds],
+  );
+
   const duplicateSelected = useCallback(() => {
     const copies = api.duplicateComponents(selectedIds);
     if (copies.length) setSelection(copies);
@@ -1666,7 +1690,7 @@ export default function BuilderScene() {
   }, [api, announce, editMode, endMode]);
 
   return (
-    <div className="builderWorkspace">
+    <div className={`builderWorkspace${phone ? " is-phone" : ""}`}>
       <div
         ref={hostRef}
         className={`builderCanvasHost${targetLook ? " is-targetLook" : ""}${editMode.kind !== "idle" && editMode.kind !== "group-pick" ? " is-picking" : ""}`}
@@ -1711,6 +1735,7 @@ export default function BuilderScene() {
           beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
           view={view}
           fitToken={fitToken}
+          phone={phoneCover}
           dragging={dragging}
           snapGuide={snapGuide}
           onSurfaceClick={handleSurfaceClick}
@@ -1747,6 +1772,11 @@ export default function BuilderScene() {
       <DragReadoutBadge readout={dragReadout} />
 
       <BuilderHud
+        phone={phone}
+        onCover={setCoverPx}
+        pendingPlace={pendingPlaceId !== null ? { onPlace: placePending, onCancel: cancelPending } : null}
+        onPullPart={(type, symbol) => enterMode({ kind: "place", type, symbol: symbol ?? null })}
+        onNudgeSelected={nudgeSelected}
         components={scene.components}
         dragging={dragging}
         beams={shownBeams}

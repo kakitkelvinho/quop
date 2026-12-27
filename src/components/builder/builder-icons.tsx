@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
 
 import type { PolarizationState } from "@/components/builder/polarization";
-import type { ComponentType } from "@/components/builder/types";
+import type { BlockSymbol, ComponentType } from "@/components/builder/types";
 
 /** One stroke family for every builder control: 24-unit box, 1.7 stroke, round joins. */
 const ICONS = {
@@ -22,6 +22,17 @@ const ICONS = {
       <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
     </>
   ),
+  // the four ways a part can be nudged
+  nudge: <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />,
+  // a phone upright, and the way it turns
+  turnPhone: (
+    <>
+      <rect x="3.5" y="3.5" width="9" height="16" rx="1.5" />
+      <path d="M7 17h2" />
+      <path d="M16 5a7 7 0 0 1 4.5 6.5M22.5 9.5l-2 2.5-2.5-2" />
+    </>
+  ),
+  arrow: <path d="M4 12h15M13 6l6 6-6 6" />,
   select: <path d="m5 3 14 7-6 2-2 6-6-15Z" />,
   add: <path d="M12 5v14M5 12h14" />,
   // a laser spot: a starburst of rays round a bright dot, the beam coming in
@@ -619,4 +630,15 @@ export function PartIcon({ type, size = 20 }: { type: ComponentType; size?: numb
       {PART_ICONS[type]}
     </svg>
   );
+}
+
+const SYMBOL_GLYPHS: Partial<Record<BlockSymbol, string>> = {
+  mixer: "×", "phase-shifter": "φ", sum: "Σ", "rf-source": "~", amplifier: "▷", scope: "▣", pid: "PID",
+  driver: "DRV", splitter: "T", "bias-tee": "⊥",
+};
+
+/** A part's icon in the parts panel and the phone's shelf: a block symbol shows its glyph. */
+export function PartEntryIcon({ type, symbol, size }: { type: ComponentType; symbol?: BlockSymbol; size?: number }) {
+  if (symbol) return <span aria-hidden="true">{SYMBOL_GLYPHS[symbol] ?? "≈"}</span>;
+  return <PartIcon type={type} size={size} />;
 }
