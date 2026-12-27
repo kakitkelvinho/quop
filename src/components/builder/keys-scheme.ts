@@ -5,6 +5,11 @@
 
 export type KeyScheme = "default" | "vim";
 
+export const KEY_SCHEME_OPTIONS: { value: KeyScheme; label: string }[] = [
+  { value: "default", label: "Normal" },
+  { value: "vim", label: "Vim" },
+];
+
 const KEY_SCHEME_KEY = "quop:builder:key-scheme";
 
 export function resolveKeyScheme(search: string, stored: string | null = null): KeyScheme {

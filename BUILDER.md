@@ -642,18 +642,18 @@ Keyboard shortcuts to open the menus are issue #347.
   nothing to undo or redo.
 - **Left**: the parts panel, shown from + → Part: every part with its
   icon and name, grouped as a bench walk-through, with a search box
-  on top. With a mouse it stays open while placing, so a run of parts goes down
-  without reopening it. On a touch screen (`pointer: coarse`) it closes when you
-  pick a part, since it would cover the table you tap and there is no hover to
-  preview a click: the part is added at once at the table point under the middle
-  of the view, snapped to the grid and stepped along +X until it is clear of any
-  part already there, and is selected, so its inspector opens folded and it drags
-  like any part. On a tablet a small island with **Place** (✓) and **Cancel** (✗), each 44 px,
-  floats above it, and steps aside while the part is dragged. **Place** keeps the
+  on top. It stays open while placing, so a run of parts goes down
+  without reopening it. A touch screen has a list of parts of its own in place of
+  this panel, a phone's shelf or a tablet's tray, described under the keys below.
+  Tapping a part there adds it at once, since there is no hover to preview a tap: it
+  lands at the table point under the middle of the free part of the view, snapped to
+  the grid and stepped along +X until it is clear of any part already there, and is
+  selected, so it drags like any part. On a tablet a small island with **Place** (✓) and
+  **Cancel** (✗), each 44 px, floats above it, and steps aside while the part is dragged;
+  a phone has the two in its bar. **Place** keeps the
   part and deselects it. **Cancel** deletes it, and Undo brings it back. Anything
   else keeps the part too: a tap on empty table, selecting another part, opening
-  the parts panel again, or another mode starting. A phone has a shelf of parts in place of
-  this panel, described under the keys below. The JSON panel
+  the parts again, or another mode starting. The JSON panel
   and the setup brief open in the same spot, so opening one
   closes the others.
 - **Top centre**: the search field, alone: a button dressed as a text field,
@@ -859,14 +859,13 @@ and stay put. The geometry is `panel-geometry.ts`, the arrangement
 Shortcuts live in button tooltips and in the mode badge; the cheat sheet
 gathers the ones worth learning, and stays shut until asked for.
 
-**A touch screen names no keys** (`use-key-hints.ts`). There the status bar's Keys menu, the cheat
-sheet, the search field's shortcut and the F on a part's Flip button are left out, and the mode
-badge names taps and the button that finishes (`Tap stop · Finish done`). A key pressed outside a
-text field means a keyboard is attached, and brings them all back until the page is reloaded.
+**A touch screen names no keys** (`use-key-hints.ts`). There the cheat sheet and the F on a part's
+Flip button are left out. A key pressed outside a text field means a keyboard is attached: until
+the page is reloaded, a tablet's QUOP menu then has the Keys choice and the cheat sheet.
 
 **A phone has controls of its own** (`phone-hud.tsx`), over the same table and the same
 setup file. A phone is a touch screen up to 640 px wide, or up to 500 px high on its side
-(`use-phone-layout.ts`); a narrow window with a mouse keeps the computer's controls. **QUOP**
+(`use-controls-layout.ts`); a narrow window with a mouse keeps the computer's controls. **QUOP**
 and **Share** stand in the top corners, and everything else is one bar at the foot of the
 screen, whichever way the phone is held. The bar is one thing at a time:
 
@@ -895,18 +894,30 @@ part. The sheets keep a plate. Held upright, the bar at rest has a hint over it,
 phone for a wider table* (`use-turn-hint.ts`). Its ✕, or turning the phone once, ends it for
 good. It is a hint and not a button because Safari on an iPhone lets no page turn the screen.
 
-**The inspector on a tablet** is the right-hand panel, wider than with a mouse. Selecting a
-part opens it folded to its head, so the part stays in view and can be dragged: the
-name, then **Rotate −15°**, **Rotate +15°** and, for a Mirror, Beam cube or
-Periscope, **Flip** (**Step turn** for a Periscope), then
-**Select** (**Done** while that mode is on; see below), duplicate and delete. Close sits
-above the head, clear of Delete. These are the same actions as the `R` and `F` keys and as
-the buttons under **Placement** and **Reflection**. With several
-parts selected the head has the two Rotate buttons, about their centre. The grip
-above the head unfolds the sheet to its fields, and the head's extra buttons
-give way to the ones inside. Starting a drag folds it again. A long name is cut
-short with an ellipsis so the head stays on one line. On a desktop the
-inspector never folds, and none of these buttons are in its head.
+**A tablet has controls of its own** too (`tablet-hud.tsx`): any touch screen larger than a
+phone. It is held in two hands, so the controls stand at the left and right edges:
+
+- *The parts tray*, always open at the left: every part by category, two to a row, over **Undo**
+  and **Redo**. A tap adds the part mid-view. A tile pulled off to the right follows the finger,
+  40 px above it, and is placed where it is let go. A swipe up or down scrolls the tray.
+- *The panel* at the right holds one thing at a time. With something selected it has
+  **Select more** and close, then **Left** and **Right** (15°), **Flip**, **Copy** and **Delete**,
+  the Nudge arrows with their 25 mm and 5 mm steps, and the inspector's fields. With nothing
+  selected it is closed, until **Light** or **View** opens it with what the phone's sheets hold.
+  A beam or cable being drawn has its Finish and Cancel there.
+- *Along the top*: the QUOP menu, as on a phone, and **Light**, **View**, **Fit** and **Share**.
+- *At the foot of the table*, while drawing a frame, aiming or grouping: what to tap, and the
+  button that ends it.
+
+The view is fitted into what the tray leaves. When the panel opens over the selected part, the
+view slides just far enough to show it. The tray has no plate, like the phone's bar: a fade of the
+page colour and an outline keep its words legible. The tray's and the panel's widths are in
+`tablet-sizes.ts`, for the camera and the CSS alike. The status bar, the axes, the panel rail and
+the search field are left out; their contents are in the menu and the panel.
+
+In a mouse's window narrower than 640 px the inspector is a sheet over the lower table. It opens
+folded to its head, with turn and Flip buttons, and the grip above unfolds it to its fields.
+Starting a drag folds it again.
 
 Left-drag pans the table and the wheel zooms toward the cursor; a press that
 travels more than a few pixels is a pan, not a click, so panning never drops a
@@ -926,9 +937,8 @@ the view staying still, and letting go selects the parts whose optical centres a
 inside, **replacing** the selection. A finger that moves before 400 ms is an
 ordinary pan; a second finger, or a press that landed on a part, frame,
 connection or handle, ends the hold; letting go after the hold without moving
-changes nothing. *Select mode:* the phone's bar, and on a tablet the folded inspector's head, has a
-**Select** button. Pressing it starts the mode, and on a tablet the
-mode badge shows `Tap pick · Hold, drag box · Done finish`. While it is on, a tap
+changes nothing. *Select mode:* the phone's bar and the tablet's panel have a
+**Select more** button. Pressing it starts the mode. While it is on, a tap
 on a part adds it to the selection, and a tap on a selected part takes it out;
 pressing and dragging a selected part still drags the whole selection. A tap on
 bare table does nothing, so nothing is deselected by accident, and a held box
@@ -1070,8 +1080,10 @@ file in another wrapping.
 | `src/components/builder/connection-geometry.ts` | A fibre or cable's route and movable middle, keeping its connector leads attached |
 | `src/components/builder/connection-path.tsx` | A connection's tube, picking surface, label and selected route handle |
 | `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP and + menus, undo/redo, Share and the ? menu, the panel rail, the camera |
-| `src/components/builder/phone-hud.tsx`, `phone-parts-shelf.tsx` | The phone's controls: the bar and its sheets, the QUOP menu, the parts shelf (`src/app/builder/tabletop/phone.css`) |
-| `src/components/builder/part-groups.ts` | The parts by category, for the parts panel and the phone's shelf |
+| `src/components/builder/phone-hud.tsx`, `phone-parts-shelf.tsx` | The phone's controls: the bar and its sheets, the QUOP menu, the parts shelf (`src/app/builder/tabletop/touch.css`) |
+| `src/components/builder/tablet-hud.tsx`, `tablet-sizes.ts` | The tablet's controls: the parts tray, the panel, the buttons along the top (`src/app/builder/tabletop/tablet.css`) |
+| `src/components/builder/touch-controls.tsx`, `part-tile.tsx`, `use-pull-part.ts` | What the phone's and the tablet's controls share: buttons, rows, the QUOP menu, Nudge, a part's tile and pulling it onto the table |
+| `src/components/builder/part-groups.ts` | The parts by category, for the parts panel, the phone's shelf and the tablet's tray |
 | `src/components/builder/nudge-pad.ts` | The Nudge buttons and which way each arrow points |
 | `src/components/builder/builder-hud-props.ts` | What the scene hands the HUD |
 | `src/components/builder/hud-lists.tsx` | The rail's lists: light, frames, groups |

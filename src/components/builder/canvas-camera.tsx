@@ -67,9 +67,14 @@ const FIT_STATUS_BAR_PX = 40;
  * the example about a fifth smaller. A wider screen keeps that room for the labels.
  */
 const NARROW_SCREEN_PX = 640;
-/** The screen's top and bottom edges the HUD covers, px. */
-export type FitInsets = { topPx: number; bottomPx: number };
-const FIT_INSETS: FitInsets = { topPx: FIT_INSET_Y_PX, bottomPx: FIT_INSET_Y_PX + FIT_STATUS_BAR_PX };
+/** How far in from each edge of the screen the HUD reaches, px. */
+export type Insets = { topPx: number; rightPx: number; bottomPx: number; leftPx: number };
+const FIT_INSETS: Insets = {
+  topPx: FIT_INSET_Y_PX,
+  rightPx: FIT_INSET_X_PX,
+  bottomPx: FIT_INSET_Y_PX + FIT_STATUS_BAR_PX,
+  leftPx: FIT_INSET_X_PX,
+};
 /** the name tags stand above the parts in screen pixels, not millimetres */
 const FIT_LABEL_PX = 28;
 
@@ -111,22 +116,22 @@ export function CameraRig({
   components,
   frames,
   pivotRef,
-  phoneInsets,
+  touchInsets,
 }: {
   view: CameraView;
   fitToken: number;
   components: BuilderComponent[];
   frames: Frame[];
   pivotRef: RefObject<Vector3 | null>;
-  /** what the phone's controls cover, on a phone, where the fit goes by each part's own box whichever way it is held */
-  phoneInsets?: FitInsets;
+  /** what a touch screen's controls leave to fit into; there the fit goes by each part's own box whichever way it is held */
+  touchInsets?: Insets;
 }) {
-  const { topPx, bottomPx } = phoneInsets ?? FIT_INSETS;
+  const { topPx, rightPx, bottomPx, leftPx } = touchInsets ?? FIT_INSETS;
   // `get()` reaches the live camera imperatively; the size selector is here so
   // the fit re-runs when the panel is resized.
   const get = useThree((state) => state.get);
   const size = useThree((state) => state.size);
-  const byPart = phoneInsets !== undefined || size.width < NARROW_SCREEN_PX;
+  const byPart = touchInsets !== undefined || size.width < NARROW_SCREEN_PX;
   // read at fit time, not a dependency: a drag must not reframe the view
   const latest = useRef({ components, frames });
   useLayoutEffect(() => {
@@ -176,7 +181,7 @@ export function CameraRig({
     const spanX = Math.max(maxX - minX, 1);
     const spanY = Math.max(maxY - minY, 1);
     // The HUD islands float over the canvas edges; fit into what they leave.
-    const usableWidth = Math.max(size.width - 2 * FIT_INSET_X_PX, 1);
+    const usableWidth = Math.max(size.width - leftPx - rightPx, 1);
     const usableHeight = Math.max(size.height - topPx - bottomPx - FIT_LABEL_PX, 1);
     cam.zoom = Math.min(usableWidth / spanX, usableHeight / spanY) * 0.96;
     cam.userData.fitZoom = cam.zoom;
@@ -191,7 +196,7 @@ export function CameraRig({
     const forward = cam.getWorldDirection(new Vector3());
     const target = centre
       .clone()
-      .addScaledVector(right, (minX + maxX) / 2)
+      .addScaledVector(right, (minX + maxX) / 2 + (rightPx - leftPx) / 2 / cam.zoom)
       .addScaledVector(up, (minY + maxY) / 2 + (FIT_LABEL_PX + topPx - bottomPx) / 2 / cam.zoom);
     target.addScaledVector(forward, -target.y / forward.y);
     cam.position.add(target).sub(centre);
@@ -204,7 +209,7 @@ export function CameraRig({
       controls.target.copy(target);
       controls.update();
     }
-  }, [get, pivotRef, size.width, size.height, view, fitToken, topPx, bottomPx, byPart]);
+  }, [get, pivotRef, size.width, size.height, view, fitToken, topPx, rightPx, bottomPx, leftPx, byPart]);
 
   return null;
 }
@@ -215,23 +220,26 @@ const CLEAR_BOTTOM_PX = 48;
 const CLEAR_SIDE_PX = 48;
 
 /**
- * On a phone the controls rise over the lower table. Whenever they change height, or the selected
- * part moves, this slides the view just far enough to keep the part on what they leave of the screen.
+ * On a phone the controls rise over the lower table, and on a tablet a panel opens over its right.
+ * Whenever they change size, or the selected part moves, this slides the view just far enough to
+ * keep the part on what they leave of the screen.
  */
 export function KeepSelectedClear({
   position,
-  coverPx,
-  topPx,
+  radiusMm,
+  cover,
   dragging,
 }: {
   position: Vec3 | null;
-  /** how much of the screen's foot the controls cover now */
-  coverPx: number;
-  topPx: number;
+  /** how far the part reaches from its position */
+  radiusMm: number;
+  /** what the controls cover now */
+  cover: Insets;
   dragging: boolean;
 }) {
   const get = useThree((state) => state.get);
-  // turning the phone refits the view, which can put the part back under a sheet
+  const { topPx, rightPx, bottomPx, leftPx } = cover;
+  // turning the screen refits the view, which can put the part back under a sheet
   const size = useThree((state) => state.size);
   const [x, y, z] = position ?? [];
   useEffect(() => {
@@ -242,10 +250,12 @@ export function KeepSelectedClear({
     const seen = new Vector3(x, y, z).project(camera);
     const screenX = ((seen.x + 1) / 2) * size.width;
     const screenY = ((1 - seen.y) / 2) * size.height;
-    const bottom = size.height - coverPx - CLEAR_BOTTOM_PX;
+    const bottom = size.height - bottomPx - CLEAR_BOTTOM_PX;
     // a sheet can leave less than both margins ask for: then the part sits in the middle of what is left
-    const top = Math.min(topPx + CLEAR_TOP_PX, (topPx + size.height - coverPx) / 2);
-    const byX = Math.min(Math.max(screenX, CLEAR_SIDE_PX), size.width - CLEAR_SIDE_PX) - screenX;
+    const top = Math.min(topPx + CLEAR_TOP_PX, (topPx + size.height - bottomPx) / 2);
+    // a panel at the side would hide half of a wide part that only had its middle clear
+    const sidePx = Math.min(Math.max(CLEAR_SIDE_PX, radiusMm * camera.zoom), (size.width - leftPx - rightPx) / 2);
+    const byX = Math.min(Math.max(screenX, leftPx + sidePx), size.width - rightPx - sidePx) - screenX;
     const byY = Math.max(Math.min(screenY, bottom), top) - screenY;
     if (Math.abs(byX) < 0.5 && Math.abs(byY) < 0.5) return;
     const shift = new Vector3()
@@ -258,7 +268,7 @@ export function KeepSelectedClear({
       orbit.target.add(shift);
       orbit.update();
     }
-  }, [get, x, y, z, coverPx, topPx, dragging, size]);
+  }, [get, x, y, z, radiusMm, topPx, rightPx, bottomPx, leftPx, dragging, size]);
   return null;
 }
 

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 
 import { Icon, type IconName } from "@/components/builder/builder-icons";
 import type { KeyScheme } from "@/components/builder/keys-scheme";
+import type { ControlsLayout } from "@/components/builder/use-controls-layout";
 import { useKeyHints } from "@/components/builder/use-key-hints";
 
 /*
@@ -46,11 +47,14 @@ const TAGS: { key: string; text: string; sides: Side[] }[] = [
 /** With a mouse and keys every tag stands as TAGS has it. */
 const KEY_TAGS: Record<string, string> = {};
 
-/** The tags that name a key, or what only a keyboard's user is offered, as a touch screen shows them. */
-const TOUCH_TAGS: Record<string, string> = {
-  search: "Search: parts, beams, commands",
-  help: "Guide · AI brief",
-  groups: "Groups: tap to select, eye to fade or hide",
+/** The tablet's own controls (tablet-hud.tsx). It shows only these. */
+const TABLET_TAGS: Record<string, string> = {
+  add: "Tap a part, or drag it onto the table",
+  file: "Search · draw · open · save",
+  undo: "Undo · redo",
+  beams: "Lasers, checks",
+  view: "From above · labels · shadows",
+  inspector: "The selected part",
 };
 
 /** The phone's own controls (phone-hud.tsx). It shows only these. */
@@ -62,6 +66,25 @@ const PHONE_TAGS: Record<string, string> = {
   view: "Fit · from above · labels",
   inspector: "The selected part",
 };
+
+const TABLET_SIDES: Record<string, Side[]> = {
+  add: ["right"],
+  file: ["right"],
+  undo: ["right"],
+  beams: ["left", "below"],
+  view: ["below"],
+  inspector: ["left"],
+};
+
+const LAYOUT_TAGS: Record<ControlsLayout, Record<string, string>> = { computer: KEY_TAGS, tablet: TABLET_TAGS, phone: PHONE_TAGS };
+
+/** Which sides a control's tag may stand on, by where the layout puts the control. */
+function sidesFor(layout: ControlsLayout, key: string, ring: Box, usual: Side[]): Side[] {
+  // the phone's bar stands at the foot of the screen, with room only over it
+  if (layout === "phone" && ring.y > window.innerHeight / 2) return ["above"];
+  if (layout === "tablet") return TABLET_SIDES[key] ?? usual;
+  return usual;
+}
 
 const GAP = 10;
 const TAG_HEIGHT = 24;
@@ -160,7 +183,7 @@ function placeCard(overlay: HTMLElement, card: HTMLElement, tags: Placed[]) {
  * a tag already placed. With no such spot the control goes untagged rather than
  * under another tag; its tooltip still names it.
  */
-function placeTags(overlay: HTMLElement, card: Box | null, words: Record<string, string>, measure: (text: string) => number): Placed[] {
+function placeTags(overlay: HTMLElement, card: Box | null, layout: ControlsLayout, measure: (text: string) => number): Placed[] {
   const found = visibleControls(overlay);
   // every control is an obstacle, a covered one too
   const obstacles = Array.from(document.querySelectorAll("[data-guide]"), (element) => ({
@@ -169,9 +192,8 @@ function placeTags(overlay: HTMLElement, card: Box | null, words: Record<string,
   })).concat(card ? [{ key: "card", box: card }] : []);
   const placed: Placed[] = [];
   for (const { key, text: named, sides: usual, ring } of found) {
-    const text = words[key] ?? named;
-    // the phone's bar stands at the foot of the screen, with room only over it
-    const sides: Side[] = words === PHONE_TAGS && ring.y > window.innerHeight / 2 ? ["above"] : usual;
+    const text = LAYOUT_TAGS[layout][key] ?? named;
+    const sides = sidesFor(layout, key, ring, usual);
     const w = measure(text);
     const clear = (tag: Box, line: Segment) =>
       !obstacles.some((other) => overlaps(tag, other.box) || (other.key !== key && crosses(line, other.box))) &&
@@ -194,9 +216,8 @@ function placeTags(overlay: HTMLElement, card: Box | null, words: Record<string,
 }
 
 /** The coach marks: the builder dimmed, each control ringed and tagged in place. */
-export function CoachMarks({ phone, onClose, onShowCheatSheet }: { phone: boolean; onClose: () => void; onShowCheatSheet: () => void }) {
+export function CoachMarks({ layout, onClose, onShowCheatSheet }: { layout: ControlsLayout; onClose: () => void; onShowCheatSheet: () => void }) {
   const keys = useKeyHints();
-  const words = phone ? PHONE_TAGS : keys ? KEY_TAGS : TOUCH_TAGS;
   const [placed, setPlaced] = useState<Placed[]>([]);
   const overlayRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -206,7 +227,7 @@ export function CoachMarks({ phone, onClose, onShowCheatSheet }: { phone: boolea
   const [opener] = useState(() => document.activeElement);
 
   useLayoutEffect(() => {
-    const layout = () => {
+    const layOut = () => {
       const probe = probeRef.current;
       const overlay = overlayRef.current;
       if (!probe || !overlay) return;
@@ -216,13 +237,13 @@ export function CoachMarks({ phone, onClose, onShowCheatSheet }: { phone: boolea
       };
       // the tags first, to find room for the card between them, then again round it
       const card = cardRef.current;
-      if (card) placeCard(overlay, card, placeTags(overlay, null, words, measure));
-      setPlaced(placeTags(overlay, card ? box(card.getBoundingClientRect()) : null, words, measure));
+      if (card) placeCard(overlay, card, placeTags(overlay, null, layout, measure));
+      setPlaced(placeTags(overlay, card ? box(card.getBoundingClientRect()) : null, layout, measure));
     };
-    layout();
-    window.addEventListener("resize", layout);
-    return () => window.removeEventListener("resize", layout);
-  }, [words]);
+    layOut();
+    window.addEventListener("resize", layOut);
+    return () => window.removeEventListener("resize", layOut);
+  }, [layout]);
 
   useEffect(() => {
     closeRef.current?.focus();

@@ -1,4 +1,5 @@
-/* The Tabletop's phone controls (phone-hud.tsx): everything here shows only inside `.is-phone`. */
+/* The Tabletop's controls on a touch screen. The touch… classes are what the phone (phone-hud.tsx) and the tablet
+   (tablet-hud.tsx, tablet.css) share; the phone… classes and `.is-phone` are the phone's alone. */
 
 .builderWorkspace.is-phone {
   --phone-bar-height: 64px;
@@ -7,8 +8,8 @@
 }
 
 .phoneBar,
-.phoneTop,
-.phoneMenu {
+.touchTop,
+.touchMenu {
   position: absolute;
   z-index: 6;
   border: 1px solid var(--builder-hairline);
@@ -20,7 +21,7 @@
 /* At rest, and with a part selected, the controls have no plate: the table runs on under them to the
    edge of the screen. A fade of the page colour at the foot and an outline of it round each word and
    icon keep them legible over a part. A sheet, which holds text to read, keeps its plate. */
-.phoneTop,
+.touchTop,
 .phoneTurn,
 .phoneBar:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--mode) {
   border-color: transparent;
@@ -33,18 +34,18 @@
     0 0 5px var(--background);
 }
 
-.phoneMenu {
+.touchMenu {
   text-shadow: none;
 }
 
 /* the muted ink is too faint with no plate behind it */
-.phoneTop .builderShare > .builderIconBtn:not(.is-active),
-:is(.phoneBar--actions, .phoneBar--mode) :is(.phoneHead__detail, .phoneHead .builderIconBtn:not(.is-active)),
+.touchTop .builderShare > .builderIconBtn:not(.is-active),
+:is(.phoneBar--actions, .phoneBar--mode) :is(.touchHead__detail, .touchHead .builderIconBtn:not(.is-active)),
 .phoneTurn .builderIconBtn {
   color: var(--foreground);
 }
 
-:is(.phoneTop > button, .phoneTop .builderShare > .builderIconBtn:not(.is-active), .phoneTurn, .phoneBar--rest, .phoneBar--actions, .phoneBar--mode) svg {
+:is(.touchTop > button, .touchTop .builderShare > .builderIconBtn:not(.is-active), .phoneTurn, .phoneBar--rest, .phoneBar--actions, .phoneBar--mode) svg {
   filter: drop-shadow(0 0 1px var(--background)) drop-shadow(0 0 2px var(--background));
 }
 
@@ -76,33 +77,33 @@
   height: 44px;
 }
 
-.is-phone :is(.phoneBar, .phoneTop, .phoneMenu) button {
+.is-touch :is(.phoneBar, .touchTop, .touchMenu, .tabletTray, .tabletPanel, .tabletMode) button {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
 /* --- the top corners --- */
 
-.phoneTop {
+.touchTop {
   top: 8px;
   display: flex;
   z-index: 7;
 }
 
-.phoneTop--left {
+.touchTop--left {
   left: 8px;
 }
 
-.phoneTop--right {
+.touchTop--right {
   right: 8px;
 }
 
-.phoneTop--right .builderShare > .builderIconBtn {
+.touchTop--right .builderShare > .builderIconBtn {
   width: 46px;
   height: 46px;
 }
 
-.phoneBrand {
+.touchBrand {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -113,7 +114,7 @@
   color: inherit;
 }
 
-.phoneMenu {
+.touchMenu {
   top: calc(100% + 6px);
   left: -1px;
   width: 17rem;
@@ -124,14 +125,14 @@
   padding: 0 16px 8px;
 }
 
-.is-phone :is(.phoneMenu, .phoneList) h3 {
+.is-touch :is(.touchMenu, .touchList) h3 {
   margin: 12px 0 0;
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
 }
 
-.phoneToast {
+.touchToast {
   position: absolute;
   top: 66px;
   left: 50%;
@@ -151,7 +152,7 @@
 }
 
 /* unseen, not hidden: a screen reader only follows a live region that stays in the page */
-.phoneToast:empty {
+.touchToast:empty {
   opacity: 0;
 }
 
@@ -172,14 +173,14 @@
   font-size: 16px;
 }
 
-.phoneActs {
+.touchActs {
   display: grid;
   flex: none;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
 }
 
-.phoneAct {
+.touchAct {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -196,22 +197,22 @@
   font-weight: 600;
 }
 
-.phoneAct:active:not(:disabled),
-.phoneTile:active,
-.phonePad button:active {
+.touchAct:active:not(:disabled),
+.touchTile:active,
+.touchPad button:active {
   background: var(--builder-hover);
 }
 
-.phoneAct:disabled {
+.touchAct:disabled {
   opacity: 0.35;
 }
 
-.phoneAct svg {
+.touchAct svg {
   margin: 4px 0;
 }
 
 /* the one accent in the bar is the icon's own square, not the whole cell */
-.phoneAct.is-main svg {
+.touchAct.is-main svg {
   box-sizing: content-box;
   margin: 0;
   padding: 4px 12px;
@@ -221,15 +222,15 @@
   filter: none;
 }
 
-.phoneAct.is-danger {
+.touchAct.is-danger {
   color: #c2410c;
 }
 
-html[data-mode="dark"] .phoneAct.is-danger {
+html[data-mode="dark"] .touchAct.is-danger {
   color: #fb8c4a;
 }
 
-.phoneAct__badge {
+.touchAct__badge {
   position: absolute;
   top: 6px;
   left: calc(50% + 8px);
@@ -244,7 +245,7 @@ html[data-mode="dark"] .phoneAct.is-danger {
   text-align: center;
 }
 
-.phoneHead {
+.touchHead {
   display: flex;
   flex: none;
   align-items: center;
@@ -254,16 +255,16 @@ html[data-mode="dark"] .phoneAct.is-danger {
   border-bottom: 1px solid var(--builder-hairline);
 }
 
-.phoneBar--actions .phoneHead,
-.phoneBar--mode .phoneHead {
+.phoneBar--actions .touchHead,
+.phoneBar--mode .touchHead {
   border-bottom: 0;
 }
 
-.phoneBar--mode .phoneHead {
+.phoneBar--mode .touchHead {
   height: calc(var(--phone-bar-height) - 1px);
 }
 
-.phoneHead h2 {
+.touchHead h2 {
   flex: 0 1 auto;
   min-width: 4rem;
   margin: 0;
@@ -274,7 +275,7 @@ html[data-mode="dark"] .phoneAct.is-danger {
   white-space: nowrap;
 }
 
-.phoneHead__detail {
+.touchHead__detail {
   flex: 0 1000 auto;
   min-width: 0;
   overflow: hidden;
@@ -285,24 +286,24 @@ html[data-mode="dark"] .phoneAct.is-danger {
   white-space: nowrap;
 }
 
-.phoneHead__buttons {
+.touchHead__buttons {
   display: flex;
   flex: none;
   align-items: center;
   margin-left: auto;
 }
 
-.phoneHead__buttons .builderIconBtn {
+.touchHead__buttons .builderIconBtn {
   width: 48px;
   height: 48px;
 }
 
-.phoneHead__buttons .builderIconBtn svg {
+.touchHead__buttons .builderIconBtn svg {
   width: 22px;
   height: 22px;
 }
 
-.phoneText {
+.touchText {
   height: 48px;
   padding: 0 14px;
   border: 0;
@@ -348,7 +349,7 @@ html[data-mode="dark"] .phoneAct.is-danger {
   padding: 12px 16px;
 }
 
-.phoneTile {
+.touchTile {
   display: flex;
   flex: none;
   flex-direction: column;
@@ -373,11 +374,11 @@ html[data-mode="dark"] .phoneAct.is-danger {
 }
 
 /* a pull up leaves the shelf, so only the sideways movement is the browser's to scroll */
-.is-phone .phoneBar .phoneTile {
+.is-phone .phoneBar .touchTile {
   touch-action: pan-x;
 }
 
-.phoneTile__icon {
+.touchTile__icon {
   display: grid;
   place-items: center;
   height: 32px;
@@ -386,7 +387,7 @@ html[data-mode="dark"] .phoneAct.is-danger {
 
 /* --- nudge --- */
 
-.phonePad {
+.touchPad {
   display: grid;
   flex: none;
   grid-template-columns: 1fr 1fr 1.3fr;
@@ -394,7 +395,7 @@ html[data-mode="dark"] .phoneAct.is-danger {
   padding: 12px 16px;
 }
 
-.phonePad button {
+.touchPad button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -408,36 +409,36 @@ html[data-mode="dark"] .phoneAct.is-danger {
   font-weight: 600;
 }
 
-.phonePad button > span {
+.touchPad button > span {
   display: grid;
 }
 
-.phonePad__steps {
+.touchPad__steps {
   display: grid;
   grid-row: 1 / 3;
   grid-column: 3;
   gap: 8px;
 }
 
-.phonePad button[aria-pressed="true"] {
+.touchPad button[aria-pressed="true"] {
   background: var(--builder-hover);
   box-shadow: inset 0 -3px var(--foreground);
 }
 
 /* --- sheets of rows --- */
 
-.phoneList,
-.phoneFields {
+.touchList,
+.touchFields {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.phoneList {
+.touchList {
   padding: 4px 16px 12px;
 }
 
-.phoneRow {
+.touchRow {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -453,16 +454,16 @@ html[data-mode="dark"] .phoneAct.is-danger {
   text-align: left;
 }
 
-.phoneRow:disabled {
+.touchRow:disabled {
   opacity: 0.35;
 }
 
-.phoneRow select,
-.phoneRow__value {
+.touchRow select,
+.touchRow__value {
   margin-left: auto;
 }
 
-.phoneRow select {
+.touchRow select {
   height: 40px;
   border: 1px solid var(--builder-hairline);
   border-radius: var(--builder-radius);
@@ -471,12 +472,12 @@ html[data-mode="dark"] .phoneAct.is-danger {
   font: inherit;
 }
 
-.phoneRow__value {
+.touchRow__value {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.phoneSwitch {
+.touchSwitch {
   position: relative;
   flex: none;
   width: 52px;
@@ -486,7 +487,7 @@ html[data-mode="dark"] .phoneAct.is-danger {
   border-radius: 99px;
 }
 
-.phoneSwitch::after {
+.touchSwitch::after {
   position: absolute;
   top: 3px;
   left: 3px;
@@ -497,22 +498,22 @@ html[data-mode="dark"] .phoneAct.is-danger {
   content: "";
 }
 
-[aria-checked="true"] > .phoneSwitch {
+[aria-checked="true"] > .touchSwitch {
   border-color: var(--accent);
   background: var(--accent);
 }
 
-[aria-checked="true"] > .phoneSwitch::after {
+[aria-checked="true"] > .touchSwitch::after {
   left: 25px;
   background: #fff;
 }
 
-.phoneList .builderField {
+.touchList .builderField {
   padding: 10px 0;
 }
 
 /* the lists the computer's panel rail holds, laid flat in the sheet */
-.phoneList .builderIsland {
+.touchList .builderIsland {
   position: static;
   display: block;
   width: auto;
@@ -524,7 +525,7 @@ html[data-mode="dark"] .phoneAct.is-danger {
   animation: none;
 }
 
-.phoneList .builderHud__beams {
+.touchList .builderHud__beams {
   max-width: none;
   max-height: none;
   padding: 0;
@@ -532,41 +533,41 @@ html[data-mode="dark"] .phoneAct.is-danger {
   font-size: 16px;
 }
 
-.phoneList .builderLightList__laserRow {
+.touchList .builderLightList__laserRow {
   min-height: 48px;
   border-bottom: 1px solid var(--builder-hairline);
 }
 
-.phoneList .builderLightList :is(button, span) {
+.touchList .builderLightList :is(button, span) {
   font-size: 16px;
 }
 
-.phoneList .builderLightList__switch {
+.touchList .builderLightList__switch {
   width: 52px;
   height: 30px;
 }
 
-.phoneList .builderLightList__switch > span {
+.touchList .builderLightList__switch > span {
   width: 20px;
   height: 20px;
 }
 
-.phoneList .builderLightList__switch[aria-checked="true"] > span {
+.touchList .builderLightList__switch[aria-checked="true"] > span {
   left: calc(100% - 23px);
 }
 
-/* the bar's own head names what the fields are for, and its actions turn, copy and delete */
-.phoneBar--edit .builderInspector__head {
+/* the bar's or the panel's own head names what the fields are for, and its actions turn, copy and delete */
+.touchFields--headed .builderInspector__head {
   display: none;
 }
 
 /* under 16px, iOS zooms the page into a field as it takes focus */
-.phoneFields :is(input:not([type="range"], [type="color"], [type="checkbox"]), select, textarea) {
+.touchFields :is(input:not([type="range"], [type="color"], [type="checkbox"]), select, textarea) {
   min-height: 44px;
   font-size: 16px;
 }
 
-.phoneFields .builderInspector {
+.touchFields .builderInspector {
   padding: 12px 16px 16px;
 }
 
@@ -592,100 +593,100 @@ html[data-mode="dark"] .phoneAct.is-danger {
     --phone-bar-height: 52px;
   }
 
-  .phoneAct {
+  .is-phone .touchAct {
     flex-direction: row;
     gap: 8px;
     font-size: 15px;
   }
 
-  .phoneBar--rest .phoneAct__badge {
+  .is-phone .phoneBar--rest .touchAct__badge {
     position: static;
   }
 
-  .phoneBar--actions {
+  .is-phone .phoneBar--actions {
     flex-direction: row;
   }
 
-  .phoneBar--actions .phoneHead {
+  .is-phone .phoneBar--actions .touchHead {
     height: calc(var(--phone-bar-height) - 1px);
   }
 
-  .phoneBar--actions .phoneActs {
+  .is-phone .phoneBar--actions .touchActs {
     flex: 1;
   }
 
-  .phoneBar--actions .phoneAct {
+  .is-phone .phoneBar--actions .touchAct {
     gap: 6px;
     font-size: 14px;
   }
 
-  .phoneBar--actions .phoneAct svg {
+  .is-phone .phoneBar--actions .touchAct svg {
     width: 20px;
     height: 20px;
   }
 
   /* the tabs share the head's row, before it */
-  .phoneBar--shelf {
+  .is-phone .phoneBar--shelf {
     flex-flow: row wrap;
   }
 
-  .phoneBar--shelf .phoneTabs {
+  .is-phone .phoneBar--shelf .phoneTabs {
     flex: 1 1 0;
     order: -1;
     min-width: 0;
   }
 
-  .phoneBar--shelf .phoneTabs button {
+  .is-phone .phoneBar--shelf .phoneTabs button {
     height: 51px;
   }
 
-  .phoneBar--shelf .phoneHead {
+  .is-phone .phoneBar--shelf .touchHead {
     padding-left: 0;
   }
 
-  .phoneBar--shelf :is(.phoneHead h2, .phoneHead__detail) {
+  .is-phone .phoneBar--shelf :is(.touchHead h2, .touchHead__detail) {
     display: none;
   }
 
-  .phoneShelf {
+  .is-phone .phoneShelf {
     flex: 1 0 100%;
     padding-block: 8px;
   }
 
-  .phoneTile {
+  .is-phone .touchTile {
     width: 104px;
     height: 76px;
   }
 
-  .phonePad {
+  .is-phone .touchPad {
     grid-template-columns: repeat(4, 1fr) 1.3fr 1.3fr;
   }
 
-  .phonePad__steps {
+  .is-phone .touchPad__steps {
     display: contents;
   }
 
-  .phoneMenu {
+  .is-phone .touchMenu {
     width: 30rem;
   }
 
-  .phoneColumns {
+  .is-phone .touchColumns {
     column-gap: 32px;
     columns: 2;
   }
 
-  .phoneRow,
-  .phoneList :is(section, .builderField) {
+  .is-phone .touchRow,
+  .is-phone .touchList :is(section, .builderField) {
     break-inside: avoid;
   }
 
-  .phoneColumns h3 {
+  .is-phone .touchColumns h3 {
     break-after: avoid;
   }
 }
 
 @media (orientation: landscape) and (max-width: 780px) {
-  .phoneBar--actions .phoneHead__detail {
+  .is-phone .phoneBar--actions .touchHead__detail {
     display: none;
   }
 }

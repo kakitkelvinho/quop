@@ -38,8 +38,6 @@ export default function PartsPanel({
   onCancelPlace: () => void;
 }) {
   const [query, setQuery] = useState("");
-  // A touch screen keeps the plain list: it places a part at once, with no hover or drag to preview.
-  const [mouse] = useState(() => !window.matchMedia("(pointer: coarse)").matches);
   const [view, setView] = useState<"gallery" | "list">(() => {
     try {
       return window.localStorage.getItem(VIEW_KEY) === "list" ? "list" : "gallery";
@@ -49,7 +47,7 @@ export default function PartsPanel({
   });
   const [viewsOpen, setViewsOpen] = useState(false);
   const viewsRef = useBubbleDismiss(viewsOpen, () => setViewsOpen(false));
-  const gallery = mouse && view === "gallery";
+  const gallery = view === "gallery";
   const chooseView = (next: "gallery" | "list") => {
     setView(next);
     try {
@@ -80,7 +78,7 @@ export default function PartsPanel({
 
   /** A press that travels becomes a drag: the part follows the pointer and is placed where it is let go. */
   const startDrag = (event: React.PointerEvent, type: ComponentType, symbol?: BlockSymbol) => {
-    if (!mouse || event.button !== 0) return;
+    if (event.button !== 0) return;
     const [startX, startY] = [event.clientX, event.clientY];
     let moved = false;
     const move = (at: PointerEvent) => {
@@ -138,41 +136,39 @@ export default function PartsPanel({
           <Icon name="close" size={16} />
         </button>
       </header>
-      {mouse ? (
-        <div className="builderParts__views" ref={viewsRef}>
-          <button
-            type="button"
-            className="builderParts__viewButton"
-            aria-label="Parts view"
-            aria-haspopup="menu"
-            aria-expanded={viewsOpen}
-            onClick={() => setViewsOpen((open) => !open)}
-          >
-            <Icon name={view === "gallery" ? "viewGallery" : "viewList"} size={16} />
-            <Icon name="chevron" size={12} />
-          </button>
-          {viewsOpen ? (
-            <div className="builderParts__viewMenu" role="menu" aria-label="Parts view">
-              {(["gallery", "list"] as const).map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={view === name}
-                  className={`builderParts__viewItem${view === name ? " is-on" : ""}`}
-                  onClick={() => {
-                    chooseView(name);
-                    setViewsOpen(false);
-                  }}
-                >
-                  <Icon name={name === "gallery" ? "viewGallery" : "viewList"} size={16} />
-                  {name === "gallery" ? "Gallery" : "List"}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="builderParts__views" ref={viewsRef}>
+        <button
+          type="button"
+          className="builderParts__viewButton"
+          aria-label="Parts view"
+          aria-haspopup="menu"
+          aria-expanded={viewsOpen}
+          onClick={() => setViewsOpen((open) => !open)}
+        >
+          <Icon name={view === "gallery" ? "viewGallery" : "viewList"} size={16} />
+          <Icon name="chevron" size={12} />
+        </button>
+        {viewsOpen ? (
+          <div className="builderParts__viewMenu" role="menu" aria-label="Parts view">
+            {(["gallery", "list"] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="menuitemradio"
+                aria-checked={view === name}
+                className={`builderParts__viewItem${view === name ? " is-on" : ""}`}
+                onClick={() => {
+                  chooseView(name);
+                  setViewsOpen(false);
+                }}
+              >
+                <Icon name={name === "gallery" ? "viewGallery" : "viewList"} size={16} />
+                {name === "gallery" ? "Gallery" : "List"}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
       <div className="builderParts__list">
         {groups.map((group) => (
           <section key={group.name} className="builderParts__group">

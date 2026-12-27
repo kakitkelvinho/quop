@@ -1,0 +1,215 @@
+/* The Tabletop's controls on a tablet (tablet-hud.tsx), beside what touch.css shares with the phone. */
+
+.builderWorkspace.is-tablet {
+  /* the --tablet-… sizes come from tablet-sizes.ts, since the camera needs them too */
+  --phone-bar-height: 64px;
+  --builder-status-height: 0px;
+}
+
+.is-tablet .touchTop--left {
+  left: calc(var(--tablet-tray-width) + 8px);
+}
+
+.is-tablet .touchToast {
+  left: calc((100% + var(--tablet-tray-width)) / 2);
+  max-width: calc(100% - var(--tablet-tray-width) - 32px);
+}
+
+.is-tablet .touchTop--right .builderShare > .builderIconBtn,
+.tabletTool {
+  width: 48px;
+  height: 46px;
+}
+
+.is-tablet .touchTop--right .builderShare > .builderIconBtn svg {
+  width: 24px;
+  height: 24px;
+}
+
+.tabletTool {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.tabletTool[aria-pressed="true"] {
+  box-shadow: inset 0 -3px var(--foreground);
+}
+
+.tabletTool:disabled {
+  opacity: 0.35;
+}
+
+.tabletTool .touchAct__badge {
+  top: 2px;
+  left: 28px;
+  text-shadow: none;
+}
+
+/* --- the parts, at the left edge --- */
+
+/* No plate, as the phone's bar has none: the table runs on under the tray, behind a fade of the page colour. */
+.tabletTray {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: var(--tablet-tray-width);
+  color: var(--foreground);
+  text-shadow:
+    1px 0 0 var(--background),
+    -1px 0 0 var(--background),
+    0 1px 0 var(--background),
+    0 -1px 0 var(--background),
+    0 0 5px var(--background);
+}
+
+.tabletTray svg {
+  filter: drop-shadow(0 0 1px var(--background)) drop-shadow(0 0 2px var(--background));
+}
+
+.tabletTray::before {
+  position: absolute;
+  inset: 0 -32px 0 0;
+  z-index: -1;
+  background: linear-gradient(to right, color-mix(in srgb, var(--background) 72%, transparent) 55%, transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.tabletTray__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 62px;
+  padding: 0 8px 0 16px;
+}
+
+.tabletTray__head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tabletTray__head .builderIconBtn {
+  width: 48px;
+  height: 48px;
+  color: var(--foreground);
+}
+
+.tabletTray__head .builderIconBtn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.tabletTray__parts {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 0 8px 16px;
+  /* a tile cut by the edge fades, which shows that there is more to scroll to */
+  mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 32px), transparent);
+}
+
+.tabletTray__parts h3 {
+  margin: 12px 8px 4px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tabletTray__tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* a pull to the right leaves the tray, so only the movement up and down is the browser's to scroll */
+.is-touch .tabletTray .touchTile {
+  touch-action: pan-y;
+}
+
+.tabletTray .touchTile {
+  width: auto;
+  height: 80px;
+  border-color: transparent;
+}
+
+/* --- one thing at a time, at the right --- */
+
+.tabletPanel {
+  position: absolute;
+  top: 62px;
+  right: var(--tablet-panel-margin);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: var(--tablet-panel-width);
+  max-height: calc(100% - 70px);
+  border: 1px solid var(--builder-hairline);
+  border-radius: var(--builder-radius);
+  background: var(--surface-strong);
+  color: var(--foreground);
+  font-size: 16px;
+}
+
+.tabletPanel .touchActs {
+  border-bottom: 1px solid var(--builder-hairline);
+}
+
+/* two of the four arrows a row, over the two step sizes: the panel is narrower than a phone */
+.tabletPanel .touchPad {
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--builder-hairline);
+}
+
+.tabletPanel .touchPad button {
+  height: 48px;
+}
+
+.tabletPanel .touchPad__steps {
+  display: contents;
+}
+
+/* --- a mode that waits for taps on the table --- */
+
+.tabletMode {
+  position: absolute;
+  bottom: 16px;
+  left: calc((100% + var(--tablet-tray-width)) / 2);
+  z-index: 5;
+  transform: translateX(-50%);
+  border: 1px solid var(--builder-hairline);
+  border-radius: var(--builder-radius);
+  background: var(--surface-strong);
+  color: var(--foreground);
+  font-size: 16px;
+}
+
+.tabletMode .touchHead {
+  border-bottom: 0;
+}
+
+/* --- what the tablet shares with the computer --- */
+
+/* the panel has Flip; only a part that waits for Place, with no panel, needs it on the table */
+.is-tablet:not(:has(.builderPlaceIsland)) .builderAimHint {
+  display: none;
+}
+
+.is-tablet .builderAbout {
+  top: 62px;
+  left: calc(var(--tablet-tray-width) + 8px);
+  max-height: calc(100% - 70px);
+}
+
+.is-tablet .builderHud__center {
+  top: 62px;
+}

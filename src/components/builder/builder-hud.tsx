@@ -4,8 +4,9 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Icon, IconButton } from "@/components/builder/builder-icons";
 import { CheatSheet, CoachMarks } from "@/components/builder/builder-guide";
-import type { KeyScheme } from "@/components/builder/keys-scheme";
+import { KEY_SCHEME_OPTIONS } from "@/components/builder/keys-scheme";
 import { PhoneHud } from "@/components/builder/phone-hud";
+import { TabletHud } from "@/components/builder/tablet-hud";
 import PartsPanel from "@/components/builder/builder-parts-panel";
 import { selectedGroup } from "@/components/builder/groups";
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
@@ -52,11 +53,6 @@ function readWhatsNew(): boolean {
 /** The lists the panel rail holds. */
 type ListId = "beams" | "frames" | "groups";
 
-const KEY_SCHEME_OPTIONS: { value: KeyScheme; label: string }[] = [
-  { value: "default", label: "Normal" },
-  { value: "vim", label: "Vim" },
-];
-
 export default function BuilderHud(props: BuilderHudProps) {
   const {
     components,
@@ -70,6 +66,7 @@ export default function BuilderHud(props: BuilderHudProps) {
     connectDraft,
     groupMode,
     view,
+    layout,
   } = props;
   const keyHints = useKeyHints();
   const mode = modeHints(props, keyHints);
@@ -329,18 +326,18 @@ export default function BuilderHud(props: BuilderHudProps) {
     : connectDraft
       ? { label: "Cancel connection", run: props.onCancelConnect }
       : null;
-  // On a phone the inspector is a sheet over the lower table, and on any touch
-  // screen it can fold. A selection opens it folded to its head (name,
+  // In a window as narrow as a phone the inspector is a sheet over the lower
+  // table, and it can fold. A selection opens it folded to its head (name,
   // duplicate, delete, close), so the part stays in view and can be dragged;
-  // the author unfolds it for the fields. The CSS applies the fold to phone
-  // widths and to coarse pointers; a mouse never folds it.
+  // the author unfolds it for the fields. The CSS applies the fold to those
+  // widths alone.
   // It folds again for each new selection and whenever a drag starts. A draft
   // stays unfolded: its head alone has no way to finish it.
   const [unfoldedKey, setUnfoldedKey] = useState<string | null>(null);
   if (props.dragging && unfoldedKey !== null) setUnfoldedKey(null);
   const sheetFolds = !cancelDraft;
   const sheetUnfolded = !sheetFolds || (inspectorKey !== undefined && unfoldedKey === inspectorKey);
-  useWholeRowsSheet(panelLayerRef, Boolean(inspector) && sheetFolds && sheetUnfolded && !props.phone, inspectorKey);
+  useWholeRowsSheet(panelLayerRef, Boolean(inspector) && sheetFolds && sheetUnfolded && layout === "computer", inspectorKey);
 
   const aboutPanels = (
     <>
@@ -431,6 +428,7 @@ export default function BuilderHud(props: BuilderHudProps) {
         canUndo: props.canUndo,
         canRedo: props.canRedo,
         keyHints,
+        layout,
       })
     : [];
   const runSpotlight = (entry: SpotlightEntry) => {
@@ -459,7 +457,7 @@ export default function BuilderHud(props: BuilderHudProps) {
             setBriefOpen(false);
             setJsonOpen(false);
             // the phone's bar holds the selected part or the shelf, not both
-            if (props.phone) props.onDeselect();
+            if (layout === "phone") props.onDeselect();
             if (!trayOpen) props.onToggleTray();
             return;
           case "draw-beam": return props.onStartBeam();
@@ -619,7 +617,8 @@ export default function BuilderHud(props: BuilderHudProps) {
       ) : null}
     </>
   );
-  const coachMarks = coachOpen ? <CoachMarks phone={props.phone} onClose={closeCoach} onShowCheatSheet={showSheet} /> : null;
+  const cheatSheet = sheetOpen ? <CheatSheet id="builder-cheat-sheet" scheme={props.keyScheme} onClose={() => setSheetOpen(false)} /> : null;
+  const coachMarks = coachOpen ? <CoachMarks layout={layout} onClose={closeCoach} onShowCheatSheet={showSheet} /> : null;
   const whatsNew = whatsNewOpen ? (
     <section className="builderWhatsNew" aria-labelledby="builder-whats-new-title">
       <div className="builderWhatsNew__heading">
@@ -627,39 +626,42 @@ export default function BuilderHud(props: BuilderHudProps) {
         <button type="button" aria-label="Dismiss what’s new" onClick={dismissWhatsNew}>×</button>
       </div>
       <h2 id="builder-whats-new-title">See the beam on a Monitor</h2>
-      <p>Drop a Monitor on the light to see its spot, waist, power and path length. {keyHints ? "Press ⌘K" : props.phone ? "Tap QUOP, then Search," : "Tap the magnifier"} to search parts and commands. The Tabletop now works on a phone, and traced light is its only view.</p>
+      <p>Drop a Monitor on the light to see its spot, waist, power and path length. {keyHints ? "Press ⌘K" : "Tap QUOP, then Search,"} to search parts and commands. The Tabletop now works on a phone, and traced light is its only view.</p>
       <div className="builderWhatsNew__actions">
         <button type="button" className="is-primary" onClick={dismissWhatsNew}>Got it</button>
       </div>
     </section>
   ) : null;
 
-  if (props.phone)
+  if (layout !== "computer") {
+    const touch = {
+      ...props,
+      inspector,
+      inspectorKey,
+      drafting: cancelDraft !== null,
+      lightList,
+      frameList,
+      groupList,
+      onSearch: () => setSearching(true),
+      onShowJson: showJson,
+      onShowBrief: () => {
+        if (!briefOpen) toggleBrief();
+      },
+      onShowGuide: () => setCoachOpen(true),
+      onShowKeys: keyHints && layout === "tablet" ? () => setSheetOpen(true) : null,
+    };
     return (
       <>
-        <PhoneHud
-          {...props}
-          inspector={inspector}
-          inspectorKey={inspectorKey}
-          drafting={cancelDraft !== null}
-          covered={whatsNewOpen || briefOpen || jsonOpen}
-          lightList={lightList}
-          frameList={frameList}
-          groupList={groupList}
-          onSearch={() => setSearching(true)}
-          onShowJson={showJson}
-          onShowBrief={() => {
-            if (!briefOpen) toggleBrief();
-          }}
-          onShowGuide={() => setCoachOpen(true)}
-        />
+        {layout === "phone" ? <PhoneHud {...touch} covered={whatsNewOpen || briefOpen || jsonOpen} /> : <TabletHud {...touch} />}
         {aboutPanels}
+        {cheatSheet ? <div className="builderHud__center">{cheatSheet}</div> : null}
         {searchDialog}
         {choiceDialogs}
         {coachMarks}
         {whatsNew}
       </>
     );
+  }
 
   return (
     <>
@@ -737,8 +739,7 @@ export default function BuilderHud(props: BuilderHudProps) {
           />
         )}
 
-        {sheetOpen ? <CheatSheet id="builder-cheat-sheet" scheme={props.keyScheme} onClose={() => setSheetOpen(false)} /> : null}
-
+        {cheatSheet}
       </div>
 
       {/* Every panel, in one layer under the toolbars. Where panels stay put
