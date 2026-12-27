@@ -17,6 +17,65 @@
   color: var(--foreground);
 }
 
+/* At rest, and with a part selected, the controls have no plate: the table runs on under them to the
+   edge of the screen. A fade of the page colour at the foot and an outline of it round each word and
+   icon keep them legible over a part. A sheet, which holds text to read, keeps its plate. */
+.phoneTop,
+.phoneTurn,
+.phoneBar:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--mode) {
+  border-color: transparent;
+  background: none;
+  text-shadow:
+    1px 0 0 var(--background),
+    -1px 0 0 var(--background),
+    0 1px 0 var(--background),
+    0 -1px 0 var(--background),
+    0 0 5px var(--background);
+}
+
+.phoneMenu {
+  text-shadow: none;
+}
+
+/* the muted ink is too faint with no plate behind it */
+.phoneTop .builderShare > .builderIconBtn:not(.is-active),
+:is(.phoneBar--actions, .phoneBar--mode) :is(.phoneHead__detail, .phoneHead .builderIconBtn:not(.is-active)),
+.phoneTurn .builderIconBtn {
+  color: var(--foreground);
+}
+
+:is(.phoneTop > button, .phoneTop .builderShare > .builderIconBtn:not(.is-active), .phoneTurn, .phoneBar--rest, .phoneBar--actions, .phoneBar--mode) svg {
+  filter: drop-shadow(0 0 1px var(--background)) drop-shadow(0 0 2px var(--background));
+}
+
+.phoneBar:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--mode)::before {
+  position: absolute;
+  inset: -24px 0 0;
+  z-index: -1;
+  background: linear-gradient(to top, color-mix(in srgb, var(--background) 72%, transparent), transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.phoneTurn {
+  position: absolute;
+  bottom: calc(var(--phone-bar-height) + 8px);
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.phoneTurn .builderIconBtn {
+  width: 44px;
+  height: 44px;
+}
+
 .is-phone :is(.phoneBar, .phoneTop, .phoneMenu) button {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -147,10 +206,19 @@
   opacity: 0.35;
 }
 
-.phoneAct.is-main,
-.phoneAct.is-main:active {
+.phoneAct svg {
+  margin: 4px 0;
+}
+
+/* the one accent in the bar is the icon's own square, not the whole cell */
+.phoneAct.is-main svg {
+  box-sizing: content-box;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: var(--builder-radius);
   background: var(--accent);
   color: #fff;
+  filter: none;
 }
 
 .phoneAct.is-danger {
@@ -186,9 +254,13 @@ html[data-mode="dark"] .phoneAct.is-danger {
   border-bottom: 1px solid var(--builder-hairline);
 }
 
+.phoneBar--actions .phoneHead,
+.phoneBar--mode .phoneHead {
+  border-bottom: 0;
+}
+
 .phoneBar--mode .phoneHead {
   height: calc(var(--phone-bar-height) - 1px);
-  border-bottom: 0;
 }
 
 .phoneHead h2 {
@@ -536,8 +608,6 @@ html[data-mode="dark"] .phoneAct.is-danger {
 
   .phoneBar--actions .phoneHead {
     height: calc(var(--phone-bar-height) - 1px);
-    border-right: 1px solid var(--builder-hairline);
-    border-bottom: 0;
   }
 
   .phoneBar--actions .phoneActs {

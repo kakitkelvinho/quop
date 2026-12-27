@@ -254,6 +254,43 @@ test("the bar turns and nudges a part, and Undo is one tap away", async ({ page,
   await expect.poll(async () => (await savedPositions(page))[1]).toEqual([25, 100, 0]);
 });
 
+test("the table shows through the bar, and a sheet covers it", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const plate = (name: string) =>
+    page.getByRole("complementary", { name }).evaluate((element) => getComputedStyle(element).backgroundColor);
+  const clear = "rgba(0, 0, 0, 0)";
+  expect(await plate("Controls")).toBe(clear);
+  await tapPart(page, context, "L1");
+  await expect.poll(() => plate("Inspector")).toBe(clear);
+  await page.getByRole("button", { name: "Edit", exact: true }).tap();
+  await expect.poll(() => plate("Inspector")).not.toBe(clear);
+});
+
+test("the hint to turn the phone goes for good once dismissed, or once the phone is turned", async ({ page }) => {
+  const hint = page.getByText("Turn your phone for a wider table");
+  const open = async () => {
+    await page.goto("builder/tabletop/");
+    await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
+  };
+  await open();
+  // one card at a time
+  await expect(hint).toHaveCount(0);
+  await page.getByRole("button", { name: "Got it", exact: true }).tap();
+  await expect(hint).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss the turn hint" }).tap();
+  await expect(hint).toHaveCount(0);
+  await open();
+  await expect(hint).toHaveCount(0);
+
+  await page.evaluate(() => localStorage.removeItem("quop:builder:turn-hint"));
+  await open();
+  await expect(hint).toBeVisible();
+  await page.setViewportSize({ width: 740, height: 360 });
+  await expect(hint).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await expect(hint).toHaveCount(0);
+});
+
 test("turning the phone keeps the sheet open and the part clear of it", async ({ page, context }) => {
   await openSceneOnPhone(page, [LASER, L1_PART, { ...L1_PART, id: "l2", label: "L2", position: [0, 100, 250] }]);
   await tapPart(page, context, "L2");

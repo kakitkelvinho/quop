@@ -24,6 +24,14 @@ const ICONS = {
   ),
   // the four ways a part can be nudged
   nudge: <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />,
+  // a phone upright, and the way it turns
+  turnPhone: (
+    <>
+      <rect x="3.5" y="3.5" width="9" height="16" rx="1.5" />
+      <path d="M7 17h2" />
+      <path d="M16 5a7 7 0 0 1 4.5 6.5M22.5 9.5l-2 2.5-2.5-2" />
+    </>
+  ),
   arrow: <path d="M4 12h15M13 6l6 6-6 6" />,
   select: <path d="m5 3 14 7-6 2-2 6-6-15Z" />,
   add: <path d="M12 5v14M5 12h14" />,

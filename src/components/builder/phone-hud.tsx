@@ -20,6 +20,7 @@ import {
   LABEL_SCALE_RANGE,
 } from "@/components/builder/types";
 import { useBubbleDismiss } from "@/components/builder/use-bubble-dismiss";
+import { useTurnHint } from "@/components/builder/use-turn-hint";
 import { SliderField } from "@/components/builder/inspector-fields";
 import { SITE_THEME_NAMES, SITE_THEMES, useTheme, type SiteTheme } from "@/components/site-theme";
 
@@ -351,6 +352,7 @@ export function PhoneHud({
   inspector,
   inspectorKey,
   drafting,
+  covered,
   lightList,
   frameList,
   groupList,
@@ -362,6 +364,8 @@ export function PhoneHud({
     inspectorKey: string | undefined;
     /** a beam or cable is being drawn: the inspector holds its Finish and Cancel */
     drafting: boolean;
+    /** a panel or card lies over the table */
+    covered: boolean;
     lightList: ReactNode;
     frameList: ReactNode;
     groupList: ReactNode;
@@ -391,6 +395,8 @@ export function PhoneHud({
     shelfClicks.current = emptyClicks;
     if (trayOpen && (busy || tapped)) onCloseTray();
   }, [busy, emptyClicks, trayOpen, onCloseTray]);
+
+  const [turnHint, dismissTurnHint] = useTurnHint();
 
   const barRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -554,6 +560,13 @@ export function PhoneHud({
       <p className="phoneToast" role="status">
         {(props.status ?? "").replace("⌘Z undoes.", "Undo reverts it.")}
       </p>
+      {turnHint && kind === "rest" && !covered ? (
+        <div className="phoneTurn">
+          <Icon name="turnPhone" size={24} />
+          <span>Turn your phone for a wider table</span>
+          <IconButton icon="close" label="Dismiss the turn hint" onClick={dismissTurnHint} />
+        </div>
+      ) : null}
       <aside
         ref={barRef}
         className={`phoneBar phoneBar--${kind}`}

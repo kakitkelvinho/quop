@@ -889,6 +889,12 @@ bar grows over the selected part, the view slides just far enough to show it. On
 bar is one row, 52 px high, with each name beside its icon, and the sheets have two columns.
 The Keys menu, key hints, status bar and axes are left out.
 
+At rest and with something selected the controls have no plate, so the table shows through to
+the edge of the screen; a fade of the page colour and an outline keep the words legible over a
+part. The sheets keep a plate. Held upright, the bar at rest has a hint over it, *Turn your
+phone for a wider table* (`use-turn-hint.ts`). Its ✕, or turning the phone once, ends it for
+good. It is a hint and not a button because Safari on an iPhone lets no page turn the screen.
+
 **The inspector on a tablet** is the right-hand panel, wider than with a mouse. Selecting a
 part opens it folded to its head, so the part stays in view and can be dragged: the
 name, then **Rotate −15°**, **Rotate +15°** and, for a Mirror, Beam cube or

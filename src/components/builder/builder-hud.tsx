@@ -642,6 +642,7 @@ export default function BuilderHud(props: BuilderHudProps) {
           inspector={inspector}
           inspectorKey={inspectorKey}
           drafting={cancelDraft !== null}
+          covered={whatsNewOpen || briefOpen || jsonOpen}
           lightList={lightList}
           frameList={frameList}
           groupList={groupList}
