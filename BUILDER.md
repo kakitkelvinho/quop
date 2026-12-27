@@ -875,6 +875,8 @@ screen, whichever way the phone is held. The bar is one thing at a time:
   **Turn** (+15°), **Flip** (a Mirror, Beam cube or Periscope), **Nudge**, **Copy** and
   **Delete**. Nudge has an arrow for each way along X and Z, pointing where that step goes
   in the view as it is turned, in 25 mm or 5 mm steps. Edit opens the inspector's fields.
+  While parts are selected, the first three Monitors' readouts stand over the bar and follow
+  every move. Show → Monitors hides them.
 - *Add*: a tab for each category over a row of tiles. A tap adds the part mid-view, and the
   bar holds **Cancel**, Turn, Flip and **Place** until one is pressed. A tile pulled up off the
   shelf follows the finger, 40 px above it, and is placed where it is let go.

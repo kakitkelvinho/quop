@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canAim } from "@/components/builder/aim-settling";
 import type { BuilderHudProps } from "@/components/builder/builder-hud-props";
 import { Icon, IconButton } from "@/components/builder/builder-icons";
+import { MonitorReadings } from "@/components/builder/monitor-readings";
 import { PhonePartsShelf } from "@/components/builder/phone-parts-shelf";
 import { ShareMenu } from "@/components/builder/share-menu";
 import {
@@ -78,7 +79,10 @@ export function PhoneHud({
   useEffect(() => {
     const bar = barRef.current;
     if (!bar) return;
-    const report = () => onCover({ rightPx: 0, bottomPx: bar.offsetHeight });
+    const report = () => {
+      const top = (bar.querySelector(".monitorReadings") ?? bar).getBoundingClientRect().top;
+      onCover({ rightPx: 0, bottomPx: Math.round(bar.getBoundingClientRect().bottom - top) });
+    };
     const observer = new ResizeObserver(report);
     observer.observe(bar);
     return () => observer.disconnect();
@@ -223,6 +227,7 @@ export function PhoneHud({
     );
   }
 
+  const moving = selected.length > 0 && (kind === "actions" || kind === "nudge");
   const inspecting = drafting || (Boolean(selection) && !mode);
   return (
     <>
@@ -244,6 +249,7 @@ export function PhoneHud({
         aria-label={inspecting ? "Inspector" : trayOpen ? "Parts" : "Controls"}
         data-guide={inspecting ? "inspector" : undefined}
       >
+        {moving && props.showMonitors ? <MonitorReadings components={props.components} trace={props.trace} /> : null}
         {content}
       </aside>
     </>
