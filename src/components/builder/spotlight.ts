@@ -79,6 +79,8 @@ export type SpotlightState = {
   show: Record<ShowToggle, boolean>;
   canUndo: boolean;
   canRedo: boolean;
+  /** whether keys are worth naming (useKeyHints): without them there is no cheat sheet to open */
+  keyHints: boolean;
 };
 
 const COMMANDS: { command: Command; title: string; where: string; words: string[]; needsTwoParts?: boolean }[] = [
@@ -160,6 +162,7 @@ export function spotlightEntries(state: SpotlightState): Entry[] {
     out.push({ id: `add:block:${symbol}`, title: `Add ${BLOCK_SYMBOL_LABELS[symbol]}`, kind: "add", where: "Electronics", words: [BLOCK_SYMBOL_LABELS[symbol], symbol, "electronics"], go: { kind: "place", type: "block", symbol } });
 
   for (const { command, title, where, words, needsTwoParts } of COMMANDS) {
+    if (command === "keys" && !state.keyHints) continue;
     const off = (needsTwoParts && !twoParts) || (command === "undo" && !state.canUndo) || (command === "redo" && !state.canRedo);
     out.push({
       id: `command:${command}`,

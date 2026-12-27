@@ -858,12 +858,18 @@ and stay put. The geometry is `panel-geometry.ts`, the arrangement
 Shortcuts live in button tooltips and in the mode badge; the cheat sheet
 gathers the ones worth learning, and stays shut until asked for.
 
+**A touch screen names no keys** (`use-key-hints.ts`). There the status bar's Keys menu, the cheat
+sheet, the search field's shortcut and the F on a part's Flip button are left out, and the mode
+badge names taps and the button that finishes (`Tap stop · Finish done`). A key pressed outside a
+text field means a keyboard is attached, and brings them all back until the page is reloaded.
+
 **The inspector on a phone** is a sheet over the lower table. Selecting a part
 opens it folded to its head, so the part stays in view and can be dragged: the
 name, then **Rotate −15°**, **Rotate +15°** and, for a Mirror, Beam cube or
 Periscope, **Flip** (**Step turn** for a Periscope), then
 **Select** (**Done** while that mode is on; see below), duplicate and delete,
-with close at the right. A phone has no `R` or `F` key, so
+with close at the right. On a tablet the inspector is the right-hand panel, wider than with a
+mouse, and close sits above the head, clear of Delete. A phone has no `R` or `F` key, so
 these are the same actions as the keys and as the buttons under **Placement** and
 **Reflection**. With several
 parts selected the head has the two Rotate buttons, about their centre. The grip

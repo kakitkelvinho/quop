@@ -588,3 +588,63 @@ test("a cable is tapped to select it, and a swipe across it pans", async ({ page
   await expect(handle).toBeVisible();
   expect(await route()).toBeUndefined();
 });
+
+test.describe("on a tablet", () => {
+  test.use({ viewport: { width: 820, height: 1180 } });
+
+  test("a tap on the folded head's Delete deletes the part", async ({ page, context }) => {
+    await openPhoneTable(page);
+    const cdp = await context.newCDPSession(page);
+    await tapAt(cdp, await footOf(page, "L1"));
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    const remove = (await inspector.getByRole("button", { name: "Delete (Delete)" }).boundingBox())!;
+    const close = (await inspector.getByRole("button", { name: "Deselect (Esc)" }).boundingBox())!;
+    expect(close.y + close.height, "the close button is clear above Delete").toBeLessThanOrEqual(remove.y);
+    await tapAt(cdp, { x: remove.x + remove.width / 2, y: remove.y + remove.height / 2 });
+    await expect.poll(async () => (await savedPositions(page)).length).toBe(1);
+  });
+
+  test("Help opens over the inspector", async ({ page, context }) => {
+    await openPhoneTable(page);
+    await tapAt(await context.newCDPSession(page), await footOf(page, "L1"));
+    await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
+    await page.getByRole("button", { name: "Help", exact: true }).tap();
+    await page.getByRole("menuitem", { name: /^Guide/ }).tap();
+    await expect(page.getByRole("heading", { name: "Quick guide" })).toBeVisible();
+  });
+
+  test("no key is named until a keyboard is used", async ({ page }) => {
+    await openPhoneTable(page);
+    const keysMenu = page.getByRole("button", { name: /^Keys:/ });
+    await expect(keysMenu).toHaveCount(0);
+    await expect(page.locator(".builderSearchField__key")).toHaveCount(0);
+
+    // typing in a text field may be the on-screen keyboard
+    await page.getByRole("button", { name: "Search", exact: true }).tap();
+    await page.getByRole("combobox").pressSequentially("lens");
+    // the first Esc clears the field, the second closes the search
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Search" })).toBeHidden();
+    await expect(keysMenu).toHaveCount(0);
+
+    await page.keyboard.press("Shift");
+    await expect(keysMenu).toBeVisible();
+  });
+});
+
+test("a frame drawn by touch names taps, and a tap on its first corner finishes it", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const cdp = await context.newCDPSession(page);
+  await page.getByRole("button", { name: "Add", exact: true }).tap();
+  await page.getByRole("menuitem", { name: /^Frame/ }).tap();
+  const badge = page.locator(".builderModeBadge");
+  await expect(badge).toContainText("Tap corner");
+  await expect(badge).not.toContainText(/Esc|Enter|Click/);
+  const corners = [{ x: 120, y: 400 }, { x: 260, y: 400 }, { x: 260, y: 460 }, { x: 120, y: 460 }];
+  for (const corner of corners) await tapAt(cdp, corner);
+  await expect(badge).toContainText("First corner done");
+  await tapAt(cdp, corners[0]);
+  await expect(badge).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Frame" })).toBeVisible();
+});
