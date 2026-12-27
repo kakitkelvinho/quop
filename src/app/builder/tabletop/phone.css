@@ -91,8 +91,9 @@
   pointer-events: none;
 }
 
+/* unseen, not hidden: a screen reader only follows a live region that stays in the page */
 .phoneToast:empty {
-  visibility: hidden;
+  opacity: 0;
 }
 
 /* --- the bar --- */
