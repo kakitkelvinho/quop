@@ -119,6 +119,9 @@ export type BuilderHudProps = {
   onSetBeamHidden: (id: string, hidden: boolean) => void;
   onStartFrame: () => void;
   onCancelFrame: () => void;
+  onFinishFrame: () => void;
+  /** takes the frame's last corner back */
+  onUndoFrameCorner: () => void;
   /** the selected frame was just drawn: its label field takes focus */
   focusFrameLabel: boolean;
   onFrameLabelFocused: () => void;

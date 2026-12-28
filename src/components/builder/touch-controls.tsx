@@ -8,6 +8,7 @@ import type { BuilderHudProps } from "@/components/builder/builder-hud-props";
 import { Icon, type IconName } from "@/components/builder/builder-icons";
 import { FINE_GRID_MM, GRID_SIZE_MM } from "@/components/builder/builder-constants";
 import { cameraOrientation, subscribeCameraOrientation } from "@/components/builder/camera-orientation";
+import { FRAME_MIN_CORNERS } from "@/components/builder/frame-drawing";
 import { GROUP_MIN_PARTS } from "@/components/builder/group-mode";
 import { SliderField } from "@/components/builder/inspector-fields";
 import { KEY_SCHEME_OPTIONS, type KeyScheme } from "@/components/builder/keys-scheme";
@@ -15,8 +16,8 @@ import { nudgeButtons } from "@/components/builder/nudge-pad";
 import { BRIGHTNESS_RANGE } from "@/components/builder/scene-theme";
 import { traceRoutes } from "@/components/builder/trace-routes";
 import {
-  AIMED_DETECTORS, beamDisplayName, componentById, componentDisplayName, CONNECTION_KINDS, frameDisplayName,
-  LABEL_SCALE_RANGE,
+  AIMED_DETECTORS, beamDisplayName, componentById, componentDisplayName, CONNECTION_KIND_IDS, CONNECTION_KINDS, type ConnectionKind,
+  frameDisplayName, LABEL_SCALE_RANGE,
 } from "@/components/builder/types";
 import { useBubbleDismiss } from "@/components/builder/use-bubble-dismiss";
 import { SITE_THEME_NAMES, SITE_THEMES, useTheme, type SiteTheme } from "@/components/site-theme";
@@ -344,16 +345,77 @@ export function modeBar(props: BuilderHudProps): { title: string; detail: string
       end: picked >= GROUP_MIN_PARTS ? `Group ${picked} parts` : "Cancel",
       onEnd: props.onFinishGroupMode,
     };
-  if (props.drawingFrame)
-    return {
-      title: "Frame",
-      detail: props.frameCorners === 0 ? "Drag a box, or tap corners" : "Tap the first corner to finish",
-      end: "Cancel",
-      onEnd: props.onCancelFrame,
-    };
   if (props.addingStops)
     return { title: "Stops", detail: "Tap parts to add them", end: "Done", onEnd: props.onToggleAddStops };
   return null;
+}
+
+type Drawing = {
+  title: string;
+  detail: string;
+  onCancel: () => void;
+  /** takes back the last tap, null when there is none */
+  onBack?: (() => void) | null;
+  /** null until there is enough to finish */
+  onDone?: (() => void) | null;
+  kinds?: { value: ConnectionKind; onChange: (kind: ConnectionKind) => void };
+};
+
+/** The beam, frame or cable being drawn: what to tap next, and what its buttons do. */
+export function drawingOf(props: BuilderHudProps): Drawing | null {
+  const { beamDraft, frameCorners, connectDraft, components } = props;
+  if (props.beamMode) {
+    const last = componentById(components, beamDraft.at(-1) ?? "");
+    return {
+      title: "Beam",
+      detail: last ? `${beamDraft.length === 1 ? "From" : `${beamDraft.length} stops, to`} ${componentDisplayName(last)}` : "Tap parts in order",
+      onCancel: props.onCancelBeam,
+      onBack: beamDraft.length ? props.onUndoBeamStep : null,
+      onDone: beamDraft.length >= 2 ? props.onFinishBeam : null,
+    };
+  }
+  if (props.drawingFrame)
+    return {
+      title: "Frame",
+      detail: frameCorners === 0 ? "Drag a box, or tap corners" : `${frameCorners} corner${frameCorners === 1 ? "" : "s"}`,
+      onCancel: props.onCancelFrame,
+      onBack: frameCorners ? props.onUndoFrameCorner : null,
+      onDone: frameCorners >= FRAME_MIN_CORNERS ? props.onFinishFrame : null,
+    };
+  if (connectDraft) {
+    const from = componentById(components, connectDraft.from ?? "");
+    return {
+      title: "Connect",
+      detail: from ? `From ${componentDisplayName(from)}, to…` : "Tap two parts",
+      onCancel: props.onCancelConnect,
+      kinds: { value: connectDraft.kind, onChange: props.onConnectKindChange },
+    };
+  }
+  return null;
+}
+
+/** The buttons of a drawing. A cable is finished by its second tap, so it has its kinds in place of Back and Done. */
+export function DrawingBar({ title, detail, onCancel, onBack, onDone, kinds }: Drawing) {
+  return (
+    <>
+      <Head title={title} detail={detail} />
+      <div className="touchActs">
+        <Act icon="close" label="Cancel" onClick={onCancel} />
+        {kinds ? (
+          CONNECTION_KIND_IDS.map((kind) => (
+            <button key={kind} type="button" className="touchAct" aria-pressed={kinds.value === kind} onClick={() => kinds.onChange(kind)}>
+              {CONNECTION_KINDS[kind].label}
+            </button>
+          ))
+        ) : (
+          <>
+            <Act icon="undo" label="Back" disabled={!onBack} onClick={() => onBack?.()} />
+            <Act icon="check" label="Done" tone="main" disabled={!onDone} onClick={() => onDone?.()} />
+          </>
+        )}
+      </div>
+    </>
+  );
 }
 
 /** The selection's name and place, whatever kind of thing it is, and how to delete it. */

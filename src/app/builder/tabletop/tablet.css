@@ -146,6 +146,10 @@
   border-bottom: 0;
 }
 
+.tabletMode .touchActs {
+  width: 24rem;
+}
+
 /* the Monitors' readings, at the foot of the table, clear of the panel */
 .is-tablet > .monitorReadings {
   right: calc(var(--tablet-panel-width) + 2 * var(--tablet-panel-margin));

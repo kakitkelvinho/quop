@@ -896,7 +896,11 @@ screen, whichever way the phone is held. The bar is one thing at a time:
   shelf follows the finger, 40 px above it, and is placed where it is let go.
 - *Light*: a switch for each laser, each Monitor's readout, each detector's path length, and
   the checks. *View*: Fit, From above, and everything Show holds on a computer.
-- *Drawing, aiming or grouping*: what to tap, and the button that ends it.
+- *Drawing*: what is drawn so far, over **Cancel**, **Back** (the last stop or corner) and
+  **Done**. A cable ends at its second tap, so it has **Fibre** and **Cable** to choose from
+  instead. A part is picked when the finger lifts, so a swipe or pinch that starts on one moves
+  the view. A frame also closes with a tap within 24 px of its first corner.
+- *Aiming or grouping*: what to tap, and the button that ends it.
 
 QUOP's menu holds the rest: search, drawing a beam, frame or cable, grouping, the lists of
 frames and groups, the setup file, the picture, the look, the guide and the AI brief. When the
@@ -924,10 +928,10 @@ phone. At rest only a row along the top is there, and the rest opens at the left
   **Select more** and close, then **Left** and **Right** (15°), **Flip**, **Copy** and **Delete**,
   the Nudge arrows with their 25 mm and 5 mm steps, and the inspector's fields. With nothing
   selected it is closed, until **Light** or **View** opens it with what the phone's sheets hold.
-  A beam or cable being drawn has its Finish and Cancel there. While parts are selected, the
-  first three Monitors' readouts stand at the foot of the table, as over the phone's bar.
-- *At the foot of the table*, while drawing a frame, aiming or grouping: what to tap, and the
-  button that ends it.
+  While parts are selected, the first three Monitors' readouts stand at the foot of the table, as
+  over the phone's bar.
+- *At the foot of the table*, while drawing, aiming or grouping: what the phone's bar shows then.
+  Undo and Redo wait until a drawing ends; Back takes back its last tap.
 
 When the panel opens over the selected part, the view slides just far enough to show it. The top
 row has no plate, like the phone's bar; the tray and the panel, which hold words to read, have
