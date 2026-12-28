@@ -1,8 +1,12 @@
-# Pull-request checks. This is the status check the branch ruleset requires,
-# so it must pass before anything (including an agent's PR) can merge to main.
+# This is the status check the branch ruleset requires, so it must pass before
+# anything (including an agent's PR) can merge to main. It also runs on main: a
+# pull request can merge without the latest main in it, so two that each pass
+# alone could still break together.
 name: CI
 
 on:
+  push:
+    branches: ["main"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -32,7 +36,7 @@ jobs:
   # One runner takes far too long over the whole suite: the Tabletop draws in
   # software WebGL, so playwright.config.ts allows one worker per machine.
   browser-tests:
-    name: browser tests (${{ matrix.shard }}/8)
+    name: browser tests (${{ matrix.shard }}/16)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The saved screenshots were made in this image, and text renders slightly
@@ -42,7 +46,7 @@ jobs:
       # Let every part finish, so one run reports every failure.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v7
@@ -51,7 +55,7 @@ jobs:
           cache: npm
       - run: npm ci
       # --fully-parallel splits by test; without it, whole files go to one part.
-      - run: npm run test:ui -- --fully-parallel --shard=${{ matrix.shard }}/8
+      - run: npm run test:ui -- --fully-parallel --shard=${{ matrix.shard }}/16
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
