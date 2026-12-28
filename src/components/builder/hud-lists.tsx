@@ -54,6 +54,23 @@ function monitorHeadline({ spots, pairs, totalPower }: MonitorReading, laserPowe
   return `${power} · ${spots.length} spots${pairs.length ? ` · Δt ${timeLabel(widest)}` : ""}`;
 }
 
+/** Every Monitor's name and headline, in the order they were added. */
+export function monitorHeadlines(components: BuilderComponent[], trace: TraceResult): { id: string; name: string; headline: string }[] {
+  const partOf = (id: string) => components.find((part) => part.id === id);
+  const nameOf = (id: string) => {
+    const part = partOf(id);
+    return part ? componentDisplayName(part) : id;
+  };
+  return components.filter((part) => part.type === "monitor").map((monitor) => ({
+    id: monitor.id,
+    name: componentDisplayName(monitor),
+    headline: monitorHeadline(
+      readMonitor(trace, monitor.position, rotate(monitor.orientation, [1, 0, 0]), nameOf),
+      (id) => partOf(id)?.powerMw,
+    ),
+  }));
+}
+
 export function LightList({
   components, beams, trace, selectedId, besideParts, onSelect, onPin, onUnpin, onHover,
   onSetHidden, onSelectComponent,
@@ -224,13 +241,9 @@ export function LaserLightList({
   const routed = new Set(routes.flatMap((route) => route.beam ? [route.beam.id] : []));
   const handDrawn = beams.filter((beam) => !routed.has(beam.id) && !trace.darkBeamIds?.includes(beam.id));
   const lasers = components.filter((part) => part.type === "laser-source");
-  const monitors = components.filter((part) => part.type === "monitor");
+  const monitors = monitorHeadlines(components, trace);
   const checks = [...new Map([...routes.flatMap((route) => route.checks), ...looseTraceChecks(trace, routes)]
     .map((check) => [`${check.kind}-${check.componentId}`, check])).values()];
-  const nameOf = (id: string) => {
-    const component = components.find((part) => part.id === id);
-    return component ? componentDisplayName(component) : id;
-  };
   const hover = (id: string | null) => ({
     onMouseEnter: () => onHoverLaser(id),
     onMouseLeave: () => onHoverLaser(null),
@@ -272,8 +285,8 @@ export function LaserLightList({
       })}</section> : null}
       {monitors.length ? <section className="builderLightList__monitors" aria-label="Monitors"><h3>Monitors</h3>{monitors.map((monitor) => (
         <button key={monitor.id} type="button" className="builderLightList__monitor" onClick={() => onSelectComponent(monitor.id)}>
-          <span className="builderLightList__monitorName">{componentDisplayName(monitor)}</span>
-          <span className="builderLightList__monitorValue">{monitorHeadline(readMonitor(trace, monitor.position, rotate(monitor.orientation, [1, 0, 0]), nameOf), (id) => lasers.find((laser) => laser.id === id)?.powerMw)}</span>
+          <span className="builderLightList__monitorName">{monitor.name}</span>
+          <span className="builderLightList__monitorValue">{monitor.headline}</span>
         </button>
       ))}</section> : null}
       {handDrawn.length ? <section className="builderLightList__legacy" aria-label="Drawn"><h3>Drawn</h3><div className="builderLightList__drawn" role="list">{handDrawn.map((beam) => (
