@@ -281,8 +281,9 @@ list is used, and dragging a group of parts skips the lock.
 **A mirror aims at a Component.** Its reflected light follows its saved aim,
 and its orientation settles from the incoming direction and that target.
 Without an aim it folds 45°; F, or Flip at the top of its inspector, flips
-the side. A free Mirror keeps its
-hand-turned orientation. Beam cubes use the same rule for their reflected
+the side. A free Mirror keeps the
+angle it was turned to by hand, but light on its back turns it half round, so
+its glass faces the light. The reflected light stays as it was. Beam cubes use the same rule for their reflected
 branch and also transmit light. If two aimed Components send light to the
 same Mirror, the first saved Beam path chooses its incoming direction.
 
