@@ -2,10 +2,11 @@
 
 import { Html } from "@react-three/drei";
 import { useFrame, useThree, type RootState } from "@react-three/fiber";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Group, Plane, Raycaster, Vector2, Vector3, type Mesh } from "three";
 import { labelRings, layoutLabels, placeHeld, placeManual, spotOf, type LabelAnchor, type LabelPlacement, type LabelPoint, type LabelRect, type LabelSegment, type LabelSpot, type LabelStyle } from "./label-layout";
 import { measureLabelFoot } from "./label-foot";
+import type { SiteTheme } from "@/components/site-theme";
 
 type Entry = {
   group: Group;
@@ -27,6 +28,8 @@ type LabelRegistry = {
   /** polylines in world mm that automatic labels keep off: drawn and traced Beams, fibres and cables */
   paths: Map<string, readonly Vector3[]>;
   markChanged: () => void;
+  /** The default view draws every Theme's labels as callouts. */
+  callouts: boolean;
 };
 const Labels = createContext<LabelRegistry | null>(null);
 
@@ -53,6 +56,7 @@ function drawLabel(entry: Entry, foot: LabelPoint, placement: LabelPlacement, ma
   entry.shape.setAttribute("width", String(placement.width));
   entry.shape.setAttribute("height", String(placement.height));
   entry.shape.dataset.corner = placement.corner;
+  entry.shape.dataset.longLeader = String(placement.longLeader);
   entry.shape.dataset.tipX = String(placement.tip.x);
   entry.shape.dataset.tipY = String(placement.tip.y);
   entry.label.parentElement!.dataset.corner = placement.corner;
@@ -62,10 +66,18 @@ function drawLabel(entry: Entry, foot: LabelPoint, placement: LabelPlacement, ma
   entry.shape.querySelector(".builderCallout__leader")?.setAttribute("d", placement.leaderPath ?? "");
 }
 
-export function TabletopLabels({ children }: { children: ReactNode }) {
+/** The words' own width: text that wraps leaves its box wider than its longest line, and an underline that long looks loose. */
+function wordsWidth(label: HTMLElement) {
+  const range = document.createRange();
+  range.selectNodeContents(label.firstElementChild!);
+  return Math.min(range.getBoundingClientRect().width, label.firstElementChild!.getBoundingClientRect().width);
+}
+
+export function TabletopLabels({ callouts, children }: { callouts: boolean; children: ReactNode }) {
   const revision = useRef(0);
-  const [registry] = useState<LabelRegistry>(() => ({ entries: new Map(), offsets: new Map(), paths: new Map(), markChanged: () => { revision.current++; } }));
+  const [registry] = useState<Omit<LabelRegistry, "callouts">>(() => ({ entries: new Map(), offsets: new Map(), paths: new Map(), markChanged: () => { revision.current++; } }));
   const { entries, offsets, paths } = registry;
+  const shared = useMemo(() => ({ ...registry, callouts }), [registry, callouts]);
   const last = useRef("");
   const circles = useRef({ signature: "", points: new Map<string, ReturnType<typeof labelRings>>() });
   const point = useRef(new Vector3());
@@ -111,7 +123,7 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
     return {
       id: foot.id, foot: project(foot.xMm, foot.yMm, foot.zMm),
       // The text box, not the plate, whose width the layout sets: wrapped text is at most its max-width.
-      width: Math.ceil(entry.label.firstElementChild!.getBoundingClientRect().width + padding),
+      width: Math.ceil((entry.style === "callout" ? wordsWidth(entry.label) : entry.label.firstElementChild!.getBoundingClientRect().width) + padding),
       height: Math.ceil(entry.label.getBoundingClientRect().height), arrowPx: Math.max(7, parseFloat(style.fontSize) * 0.85),
       manual: offset ? project(foot.xMm + offset.xMm, foot.yMm, foot.zMm + offset.zMm) : undefined,
       priority: entry.priority, style: entry.style, obstacles: [], candidates: [],
@@ -247,7 +259,7 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
     }
     if (due.current) settle(state);
   });
-  return <Labels.Provider value={registry}>{children}</Labels.Provider>;
+  return <Labels.Provider value={shared}>{children}</Labels.Provider>;
 }
 
 /** Keeps automatic labels off a Beam or cable; `points` in world mm, or null while it should not count. */
@@ -269,11 +281,12 @@ export function useLabelObstaclePath(points: readonly Vector3[] | null) {
   }, [registry, key, signature, invalidate]);
 }
 
-export function TabletopLabel({ id, style, geometryToken, selected, hovered, faded, children }: {
-  id: string; style: LabelStyle; geometryToken: string; selected: boolean; hovered: boolean; faded: boolean; children: ReactNode;
+export function TabletopLabel({ id, theme, geometryToken, selected, hovered, faded, children }: {
+  id: string; theme: SiteTheme; geometryToken: string; selected: boolean; hovered: boolean; faded: boolean; children: ReactNode;
 }) {
   const registry = useContext(Labels);
   const entries = registry?.entries;
+  const style: LabelStyle = registry?.callouts ? "callout" : theme;
   const group = useRef<Group>(null);
   const [label, setLabel] = useState<HTMLSpanElement | null>(null);
   const shape = useRef<SVGSVGElement>(null);
@@ -354,7 +367,8 @@ export function TabletopLabel({ id, style, geometryToken, selected, hovered, fad
     observer.observe(label.firstElementChild!);
     invalidate();
     return () => { observer.disconnect(); entries.delete(id); registry.markChanged(); invalidate(); };
-  }, [registry, entries, id, style, geometryToken, invalidate, label]);
+    // a Theme draws its parts from its own meshes, so the foot is measured again though the label's style stays a callout
+  }, [registry, entries, id, theme, style, geometryToken, invalidate, label]);
   useLayoutEffect(() => {
     const entry = entries?.get(id);
     if (!entry || !registry) return;

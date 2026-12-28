@@ -173,7 +173,7 @@ test("Blueprint underlines continue from their near end and stop short of the fo
 });
 
 test("all Themes retain the physical clearance and avoid a reserved Panel", () => {
-  for (const style of ["space", "station", "blueprint"] as const) {
+  for (const style of ["space", "station", "blueprint", "callout"] as const) {
     const a = { ...anchor("a", [{ xMm: 100, zMm: 0, radiusMm: 14.5 }]), style };
     const panel = { x: 60, y: 185, width: 120, height: 70 };
     const label = layoutLabels([a], { width: 800, height: 600 }, [panel])[0];
@@ -184,7 +184,7 @@ test("all Themes retain the physical clearance and avoid a reserved Panel", () =
 });
 
 test("manually moved labels keep their position while automatic labels avoid them", () => {
-  for (const style of ["station", "blueprint", "space"] as const) {
+  for (const style of ["station", "blueprint", "space", "callout"] as const) {
     const manual = { ...anchor("z"), style, manual: { x: 120, y: 200 } };
     const automatic = { ...anchor("a"), priority: true };
     const placed = layoutLabels([automatic, manual], { width: 800, height: 600 });
@@ -231,6 +231,27 @@ test("a Blueprint label below its Component routes the leader around its own tex
   }
 });
 
+test("a callout is a level underline whose near end runs on to the foot, stopping short of it", () => {
+  fc.assert(fc.property(fc.integer({ min: 20, max: 780 }), fc.integer({ min: 20, max: 580 }), (x, y) => {
+    const a = { ...anchor("a"), style: "callout" as const, manual: { x: 300, y: 250 }, foot: { x, y } };
+    const placed = layoutLabels([a], { width: 800, height: 600 })[0];
+    const nearX = placed.corner === "left" ? 0 : placed.width;
+    assert.equal(placed.path, `M${placed.width - nearX},${placed.height} H${nearX}`);
+    if (!placed.leaderPath) return;
+    assert.ok(placed.leaderPath.startsWith(`M${nearX},${placed.height} `));
+    const foot = { x: x - placed.x, y: y - placed.y };
+    if (!placed.leaderPath.includes("L")) return assert.ok(foot.y < 0 && foot.x >= 0 && foot.x <= placed.width, "only a foot above the words is reached round their side");
+    const [endX, endY] = placed.leaderPath.split("L")[1].split(",").map(Number);
+    assert.ok(Math.abs(Math.hypot(foot.x - endX, foot.y - endY) - 4) < 1e-6);
+  }));
+});
+
+test("only a callout far from its part has a long leader", () => {
+  const at = (x: number) => layoutLabels([{ ...anchor("a"), style: "callout", manual: { x: 300, y: 250 }, foot: { x, y: 290 } }], { width: 800, height: 600 })[0];
+  assert.equal(at(270).longLeader, false);
+  assert.equal(at(100).longLeader, true);
+});
+
 // Screen space equals table millimetres here: one px per mm, foot at (200, 200).
 const ringAnchor = (id: string, footPx: { x: number; y: number }, neighbours: LabelFoot[] = [], extra: Partial<LabelAnchor> = {}): LabelAnchor => ({
   id, foot: footPx, width: 80, height: 20, arrowPx: 8, priority: false, style: "station", obstacles: [],
@@ -268,7 +289,7 @@ test("when the 20 mm ring is blocked and a farther ring is clear, the label move
 });
 
 test("when parts cover every ring spot, the label goes out to free space beyond them with a leader in to its foot", () => {
-  for (const style of ["space", "station", "blueprint"] as const) {
+  for (const style of ["space", "station", "blueprint", "callout"] as const) {
     const a = ringAnchor("a", { x: 500, y: 350 }, [], { style });
     const outerReachPx = 10 + Math.max(...LABEL_RINGS_MM) + a.width;
     const parts = { x: 500 - outerReachPx, y: 350 - outerReachPx, width: 2 * outerReachPx, height: 2 * outerReachPx };
@@ -279,7 +300,8 @@ test("when parts cover every ring spot, the label goes out to free space beyond 
     const label = layoutLabels([{ ...a, obstacles: [parts] }], { width: 1200, height: 900 })[0];
     assert.equal(rectOverlap(label, parts), 0, style);
     if (style === "blueprint") assert.ok(label.path.includes("L"));
-    assert.ok(label.leaderPath, `${style} draws a leader to the foot`);
+    else assert.ok(label.leaderPath, `${style} draws a leader to the foot`);
+    assert.ok(label.longLeader, `${style} marks the leader as long`);
   }
 });
 

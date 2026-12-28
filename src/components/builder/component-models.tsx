@@ -349,7 +349,7 @@ export const ComponentMesh = memo(function ComponentMesh({
         {showLabel && !component.host ? (
           <TabletopLabel
             id={component.id}
-            style={palette.theme}
+            theme={palette.theme}
             geometryToken={JSON.stringify([signature, component.orientation])}
             selected={selected}
             hovered={hovered}

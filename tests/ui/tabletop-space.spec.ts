@@ -38,7 +38,8 @@ test("Space labels have a merged arrow at the nearest top corner through camera 
     localStorage.setItem("site-theme", "space");
     localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));
   }, setup);
-  await page.goto("builder/tabletop/");
+  // only the earlier view draws the plate and its arrow; the default view draws a callout in every Theme
+  await page.goto("builder/tabletop/?beams=1");
   await page.getByRole("button", { name: "Got it", exact: true }).click();
   await expect(page.locator(".builderLabel.is-callout")).toHaveCount(6);
   await expect(page.locator(".builderCallout__line")).toHaveCount(0);
@@ -90,7 +91,7 @@ test("PNG export includes the merged Space arrowhead", async ({ page }) => {
     localStorage.setItem("site-theme", "space");
     localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));
   }, setup);
-  // the quiet labels of the default view hide the plate and its arrowhead, so the PNG leaves them out too
+  // only the earlier view draws the plate and its arrowhead
   await page.goto("builder/tabletop/?beams=1");
   await expect.poll(() => page.locator(".builderCallout__shape path").first().getAttribute("d")).toMatch(/^M/);
   const foot = await page.locator(".builderCallout").first().evaluate((element) => {
