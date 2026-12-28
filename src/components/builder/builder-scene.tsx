@@ -52,7 +52,7 @@ import {
 import { arrive, useShareLinks } from "@/components/builder/use-share-links";
 import { useSceneKeys } from "@/components/builder/use-scene-keys";
 import {
-  angleAbout, clampXZ, type DragState, type EditMode, FIRST_CORNER_PX, type FrameDragState,
+  angleAbout, clampXZ, type DragState, type EditMode, FIRST_CORNER_PX, FIRST_CORNER_TOUCH_PX, picksParts, type FrameDragState,
   type FrameReshapeState, IDLE, NEW_DRAWING, positionsOf, type SlideState, type TurnState,
 } from "@/components/builder/scene-edit-state";
 import {
@@ -397,6 +397,70 @@ export default function BuilderScene() {
     setSelection([]);
   }, [api, pendingPlaceId]);
 
+  /** A click or tap on a part while aiming, drawing a beam or cable, or adding stops. */
+  const pickPart = useCallback(
+    (pressed: BuilderComponent) => {
+      if (editMode.kind === "aim-pick") {
+        if (pressed.id === editMode.aimerId) {
+          announce("Pick another Component to aim at.");
+          return;
+        }
+        if (pressed.type === "monitor") {
+          announce("A Monitor reads the light without changing it; aim at the part after it.");
+          return;
+        }
+        api.setAim(editMode.aimerId, pressed.id);
+        endMode();
+        announce(`Aimed at ${componentDisplayName(pressed)}.`);
+        return;
+      }
+      if (editMode.kind === "beam") {
+        if (pressed.type === "translation-stage") {
+          announce("A translation stage is a mount, not a beam stop.");
+          return;
+        }
+        if (pressed.type === "monitor") {
+          announce("A Monitor reads the light without changing it, so it is not a beam stop.");
+          return;
+        }
+        setEditMode((current) => current.kind !== "beam" || current.stops.at(-1) === pressed.id
+          ? current : { ...current, stops: [...current.stops, pressed.id] });
+        return;
+      }
+
+      if (editMode.kind === "connection") {
+        const { draft } = editMode;
+        // an undo may have taken away the part clicked first; then this click starts over
+        const from = draft.from && componentById(sceneRef.current.components, draft.from);
+        if (!from) {
+          setEditMode({ kind: "connection", draft: { ...draft, from: pressed.id } });
+        } else if (from.id === pressed.id) {
+          announce(`Can't connect ${componentDisplayName(pressed)} to itself.`);
+        } else {
+          setSelectedConnectionId(api.addConnection(draft.kind, from.id, pressed.id));
+          endMode();
+          announce(`${CONNECTION_KINDS[draft.kind].label} added.`);
+        }
+        return;
+      }
+
+      if (editMode.kind === "add-stops") {
+        if (pressed.type === "translation-stage") {
+          announce("A translation stage is a mount, not a beam stop.");
+          return;
+        }
+        // onto the end, in click order, one undo step per stop
+        const beam = sceneRef.current.beams.find((entry) => entry.id === editMode.beamId);
+        if (!beam) return;
+        const edit = appendStop(beam.path, pressed.id);
+        if (edit.ok) api.updateBeam(beam.id, { path: edit.path });
+        else announce(`Can't add ${componentDisplayName(pressed)}: ${edit.reason}.`);
+        return;
+      }
+    },
+    [announce, api, editMode, endMode],
+  );
+
   const handleComponentPointerDown = useCallback(
     (id: string, event: ThreeEvent<PointerEvent>) => {
       // middle and right drags orbit the camera, even when they start on a part;
@@ -418,61 +482,11 @@ export default function BuilderScene() {
         setSelectedConnectionId(null);
         return;
       }
-      if (editMode.kind === "aim-pick") {
-        if (id === editMode.aimerId) {
-          announce("Pick another Component to aim at.");
-          return;
-        }
-        if (pressed.type === "monitor") {
-          announce("A Monitor reads the light without changing it; aim at the part after it.");
-          return;
-        }
-        api.setAim(editMode.aimerId, id);
-        endMode();
-        announce(`Aimed at ${componentDisplayName(pressed)}.`);
-        return;
-      }
-      if (editMode.kind === "beam") {
-        if (pressed.type === "translation-stage") {
-          announce("A translation stage is a mount, not a beam stop.");
-          return;
-        }
-        if (pressed.type === "monitor") {
-          announce("A Monitor reads the light without changing it, so it is not a beam stop.");
-          return;
-        }
-        setEditMode((current) => current.kind !== "beam" || current.stops.at(-1) === id
-          ? current : { ...current, stops: [...current.stops, id] });
-        return;
-      }
-
-      if (editMode.kind === "connection") {
-        const { draft } = editMode;
-        // an undo may have taken away the part clicked first; then this click starts over
-        const from = draft.from && componentById(sceneRef.current.components, draft.from);
-        if (!from) {
-          setEditMode({ kind: "connection", draft: { ...draft, from: id } });
-        } else if (from.id === id) {
-          announce(`Can't connect ${componentDisplayName(pressed)} to itself.`);
-        } else {
-          setSelectedConnectionId(api.addConnection(draft.kind, from.id, id));
-          endMode();
-          announce(`${CONNECTION_KINDS[draft.kind].label} added.`);
-        }
-        return;
-      }
-
-      if (editMode.kind === "add-stops") {
-        if (pressed.type === "translation-stage") {
-          announce("A translation stage is a mount, not a beam stop.");
-          return;
-        }
-        // onto the end, in click order, one undo step per stop
-        const beam = sceneRef.current.beams.find((entry) => entry.id === editMode.beamId);
-        if (!beam) return;
-        const edit = appendStop(beam.path, id);
-        if (edit.ok) api.updateBeam(beam.id, { path: edit.path });
-        else announce(`Can't add ${componentDisplayName(pressed)}: ${edit.reason}.`);
+      if (picksParts(editMode)) {
+        // a finger that lands on a part may be about to pan or pinch, so its pick waits for the tap to end
+        if (event.nativeEvent.pointerType === "touch")
+          tapRef.current = { pressX: event.nativeEvent.clientX, pressY: event.nativeEvent.clientY, select: () => pickPart(pressed) };
+        else pickPart(pressed);
         return;
       }
 
@@ -512,7 +526,7 @@ export default function BuilderScene() {
       };
       setDragging(true);
     },
-    [announce, api, editMode, endMode, selectedIds],
+    [editMode, pickPart, selectedIds],
   );
 
   // ---- the rotation handle --------------------------------------------------
@@ -1000,11 +1014,22 @@ export default function BuilderScene() {
     [announce, api, endMode],
   );
 
+  const finishFrame = useCallback(() => {
+    if (drawing) applyDrawing(finishDrawing(drawing.corners));
+  }, [applyDrawing, drawing]);
+
+  const undoFrameCorner = useCallback(
+    () => setEditMode((current) => current.kind === "frame"
+      ? { ...current, drawing: { ...current.drawing, corners: current.drawing.corners.slice(0, -1), refused: false } }
+      : current),
+    [],
+  );
+
   const isOnFirstCorner = useCallback((corners: Corner[], event: PointerEvent): boolean => {
     const project = projectRef.current;
     if (!project || corners.length < 3) return false;
     const [x, y] = project([corners[0][0], 0, corners[0][1]]);
-    return Math.hypot(event.clientX - x, event.clientY - y) <= FIRST_CORNER_PX;
+    return Math.hypot(event.clientX - x, event.clientY - y) <= (event.pointerType === "touch" ? FIRST_CORNER_TOUCH_PX : FIRST_CORNER_PX);
   }, []);
 
   useFrameDrawing(hostRef, {
@@ -1023,6 +1048,8 @@ export default function BuilderScene() {
           },
         },
       } : current),
+    onAbandon: () =>
+      setEditMode((current) => current.kind === "frame" ? { ...current, drawing: { ...current.drawing, rectangle: null, pointer: null } } : current),
     onClick: (point, event, second) => {
       if (!drawing) return false;
       if (second) return drawing.refused ? false : applyDrawing(finishDrawing(drawing.corners));
@@ -1602,7 +1629,8 @@ export default function BuilderScene() {
     groupSelected,
     finishGrouping,
     finishBeam,
-    applyDrawing,
+    finishFrame,
+    undoFrameCorner,
     handleDeleteFrame,
     resetAllPanels,
     rotateSelected,
@@ -1909,6 +1937,8 @@ export default function BuilderScene() {
         onSetBeamHidden={handleSetBeamHidden}
         onStartFrame={startFrame}
         onCancelFrame={cancelFrame}
+        onFinishFrame={finishFrame}
+        onUndoFrameCorner={undoFrameCorner}
         onSelectFrame={handleSelectFrame}
         onUpdateFrame={api.updateFrame}
         onDeleteFrame={handleDeleteFrame}

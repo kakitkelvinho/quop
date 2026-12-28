@@ -101,8 +101,14 @@ export type EditMode =
 
 export const IDLE: EditMode = { kind: "idle" };
 
+/** The modes in which a click on a part picks it for the mode instead of selecting it. */
+export const picksParts = ({ kind }: EditMode) =>
+  kind === "aim-pick" || kind === "beam" || kind === "connection" || kind === "add-stops";
+
 /** How near the first corner, client px, a click closes the outline. */
 export const FIRST_CORNER_PX = 10;
+/** The same for a fingertip, which hides what it taps. */
+export const FIRST_CORNER_TOUCH_PX = 24;
 
 export function clampXZ(x: number, y: number, z: number): [number, number, number] {
   const [clampedX, clampedZ] = clampToTable(x, z);

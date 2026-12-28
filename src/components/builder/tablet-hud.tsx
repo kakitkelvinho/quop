@@ -10,7 +10,7 @@ import { PART_GROUPS } from "@/components/builder/part-groups";
 import { PartTile } from "@/components/builder/part-tile";
 import { ShareMenu } from "@/components/builder/share-menu";
 import {
-  Act, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, useClosingTray, ViewRows,
+  Act, DrawingBar, drawingOf, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, useClosingTray, ViewRows,
   type MenuActions,
 } from "@/components/builder/touch-controls";
 import { PANEL_COVER_PX } from "@/components/builder/tablet-sizes";
@@ -83,25 +83,22 @@ function PartsTray(props: BuilderHudProps & Pick<MenuActions, "onSearch">) {
 /**
  * The Tabletop's controls on a tablet. At rest only the row along the top is there: QUOP, +, Undo
  * and Redo at the left, and the view's buttons and Share at the right. The + opens the parts at the
- * left edge. At the right a panel holds one thing at a time, which is what is selected or being
- * drawn, or else Light, View or the lists. The modes that wait for taps on the table say so at its
- * foot.
+ * left edge. At the right a panel holds one thing at a time, which is what is selected, or
+ * else Light, View or the lists. Drawing, and the modes that wait for taps on the table, have their
+ * buttons at its foot.
  */
 export function TabletHud({
   inspector,
   inspectorKey,
-  drafting,
   lightList,
   frameList,
   groupList,
   ...props
 }: BuilderHudProps &
   MenuActions & {
-    /** the fields of what is selected, or of the beam or cable being drawn */
+    /** the fields of what is selected */
     inspector: ReactNode;
     inspectorKey: string | undefined;
-    /** a beam or cable is being drawn: the inspector holds its Finish and Cancel */
-    drafting: boolean;
     lightList: ReactNode;
     frameList: ReactNode;
     groupList: ReactNode;
@@ -110,7 +107,9 @@ export function TabletHud({
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const mode = modeBar(props);
   const selection = selectionOf(props);
-  const busy = Boolean(mode) || drafting || Boolean(selection);
+  const drawing = drawingOf(props);
+  const waiting = Boolean(mode) || Boolean(drawing);
+  const busy = waiting || Boolean(selection);
   if (busy && sheet) setSheet(null);
   useClosingTray(props, busy);
   const [seenClicks, setSeenClicks] = useState(emptyClicks);
@@ -128,10 +127,8 @@ export function TabletHud({
   const one = selected.length === 1 ? selected[0] : null;
   let label = "Inspector";
   let content: ReactNode = null;
-  if (mode || props.placingType || props.pendingPlace) {
+  if (waiting || props.placingType || props.pendingPlace) {
     // the table is what matters now; a part waiting for Place has its buttons beside it
-  } else if (drafting) {
-    content = <div className="touchFields">{inspector}</div>;
   } else if (selection) {
     content = (
       <>
@@ -198,7 +195,6 @@ export function TabletHud({
   const open = content !== null;
   useEffect(() => onCover({ rightPx: open ? PANEL_COVER_PX : 0, bottomPx: 0 }), [open, onCover]);
 
-  const waiting = Boolean(mode) || drafting;
   return (
     <>
       <TouchMenu {...props} onShowLists={() => toggleSheet("lists")} />
@@ -215,8 +211,8 @@ export function TabletHud({
           }}
         />
         <div className="tabletEdit__history" data-guide="undo">
-          <Tool icon="undo" label="Undo" disabled={!props.canUndo} onClick={props.onUndo} />
-          <Tool icon="redo" label="Redo" disabled={!props.canRedo} onClick={props.onRedo} />
+          <Tool icon="undo" label="Undo" disabled={!props.canUndo || Boolean(drawing)} onClick={props.onUndo} />
+          <Tool icon="redo" label="Redo" disabled={!props.canRedo || Boolean(drawing)} onClick={props.onRedo} />
         </div>
       </div>
       {props.trayOpen ? <PartsTray {...props} /> : null}
@@ -238,7 +234,7 @@ export function TabletHud({
       {open ? (
         // a new selection starts at the top of its own fields
         <aside
-          key={selection || drafting ? inspectorKey : sheet}
+          key={selection ? inspectorKey : sheet}
           className="tabletPanel"
           aria-label={label}
           data-guide={label === "Inspector" ? "inspector" : undefined}
@@ -246,10 +242,11 @@ export function TabletHud({
           {content}
         </aside>
       ) : null}
-      {selected.length && !mode && props.showMonitors ? <MonitorReadings components={props.components} trace={props.trace} /> : null}
-      {mode ? (
+      {selected.length && !waiting && props.showMonitors ? <MonitorReadings components={props.components} trace={props.trace} /> : null}
+      {mode || drawing ? (
         <aside className="tabletMode" aria-label="Controls">
-          <Head title={mode.title} detail={mode.detail}><TextButton onClick={mode.onEnd}>{mode.end}</TextButton></Head>
+          {drawing ? <DrawingBar {...drawing} /> : null}
+          {mode ? <Head title={mode.title} detail={mode.detail}><TextButton onClick={mode.onEnd}>{mode.end}</TextButton></Head> : null}
         </aside>
       ) : null}
     </>

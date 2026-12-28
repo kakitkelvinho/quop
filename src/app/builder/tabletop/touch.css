@@ -23,7 +23,7 @@
    icon keep them legible over a part. A sheet, which holds text to read, keeps its plate. */
 .touchTop,
 .phoneTurn,
-.phoneBar:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--mode) {
+.phoneBar:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode) {
   border-color: transparent;
   background: none;
   text-shadow:
@@ -40,16 +40,16 @@
 
 /* the muted ink is too faint with no plate behind it */
 .touchTop .builderShare > .builderIconBtn:not(.is-active),
-:is(.phoneBar--actions, .phoneBar--mode) :is(.touchHead__detail, .touchHead .builderIconBtn:not(.is-active)),
+:is(.phoneBar--actions, .phoneBar--draw, .phoneBar--mode) :is(.touchHead__detail, .touchHead .builderIconBtn:not(.is-active)),
 .phoneTurn .builderIconBtn {
   color: var(--foreground);
 }
 
-:is(.touchTop > button, .touchTop .builderShare > .builderIconBtn:not(.is-active), .phoneTurn, .phoneBar--rest, .phoneBar--actions, .phoneBar--mode) svg {
+:is(.touchTop > button, .touchTop .builderShare > .builderIconBtn:not(.is-active), .phoneTurn, .phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode) svg {
   filter: drop-shadow(0 0 1px var(--background)) drop-shadow(0 0 2px var(--background));
 }
 
-.phoneBar:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--mode)::before {
+.phoneBar:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode)::before {
   position: absolute;
   inset: -24px 0 0;
   z-index: -1;
@@ -203,6 +203,10 @@
   background: var(--builder-hover);
 }
 
+.touchAct[aria-pressed="true"] {
+  box-shadow: inset 0 -3px var(--foreground);
+}
+
 .touchAct:disabled {
   opacity: 0.35;
 }
@@ -256,6 +260,7 @@ html[data-mode="dark"] .touchAct.is-danger {
 }
 
 .phoneBar--actions .touchHead,
+.phoneBar--draw .touchHead,
 .phoneBar--mode .touchHead {
   border-bottom: 0;
 }
@@ -646,24 +651,24 @@ html[data-mode="dark"] .touchAct.is-danger {
     position: static;
   }
 
-  .is-phone .phoneBar--actions {
+  .is-phone :is(.phoneBar--actions, .phoneBar--draw) {
     flex-direction: row;
   }
 
-  .is-phone .phoneBar--actions .touchHead {
+  .is-phone :is(.phoneBar--actions, .phoneBar--draw) .touchHead {
     height: calc(var(--phone-bar-height) - 1px);
   }
 
-  .is-phone .phoneBar--actions .touchActs {
+  .is-phone :is(.phoneBar--actions, .phoneBar--draw) .touchActs {
     flex: 1;
   }
 
-  .is-phone .phoneBar--actions .touchAct {
+  .is-phone :is(.phoneBar--actions, .phoneBar--draw) .touchAct {
     gap: 6px;
     font-size: 14px;
   }
 
-  .is-phone .phoneBar--actions .touchAct svg {
+  .is-phone :is(.phoneBar--actions, .phoneBar--draw) .touchAct svg {
     width: 20px;
     height: 20px;
   }

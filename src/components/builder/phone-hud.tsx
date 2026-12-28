@@ -9,7 +9,7 @@ import { MonitorReadings } from "@/components/builder/monitor-readings";
 import { PhonePartsShelf } from "@/components/builder/phone-parts-shelf";
 import { ShareMenu } from "@/components/builder/share-menu";
 import {
-  Act, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, useClosingTray, ViewRows,
+  Act, DrawingBar, drawingOf, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, useClosingTray, ViewRows,
   type MenuActions,
 } from "@/components/builder/touch-controls";
 import { useTurnHint } from "@/components/builder/use-turn-hint";
@@ -28,7 +28,6 @@ type Tool = "edit" | "nudge";
 export function PhoneHud({
   inspector,
   inspectorKey,
-  drafting,
   covered,
   lightList,
   frameList,
@@ -36,11 +35,9 @@ export function PhoneHud({
   ...props
 }: BuilderHudProps &
   MenuActions & {
-    /** the fields of what is selected, or of the beam or cable being drawn */
+    /** the fields of what is selected */
     inspector: ReactNode;
     inspectorKey: string | undefined;
-    /** a beam or cable is being drawn: the inspector holds its Finish and Cancel */
-    drafting: boolean;
     /** a panel or card lies over the table */
     covered: boolean;
     lightList: ReactNode;
@@ -56,7 +53,8 @@ export function PhoneHud({
 
   const mode = modeBar(props);
   const selection = selectionOf(props);
-  const busy = Boolean(mode) || drafting || Boolean(selection);
+  const drawing = drawingOf(props);
+  const busy = Boolean(mode) || Boolean(drawing) || Boolean(selection);
   if (busy && sheet) setSheet(null);
   // a drag needs the table in view; the nudge pad is low enough to stay
   if (dragging && tool?.name === "edit") setTool(null);
@@ -97,9 +95,9 @@ export function PhoneHud({
   if (mode) {
     kind = "mode";
     content = <Head title={mode.title} detail={mode.detail}><TextButton onClick={mode.onEnd}>{mode.end}</TextButton></Head>;
-  } else if (drafting) {
-    kind = "draft";
-    content = <div className="touchFields">{inspector}</div>;
+  } else if (drawing) {
+    kind = "draw";
+    content = <DrawingBar {...drawing} />;
   } else if (selection && pendingPlace) {
     kind = "actions";
     content = (
@@ -222,7 +220,7 @@ export function PhoneHud({
   }
 
   const moving = selected.length > 0 && (kind === "actions" || kind === "nudge");
-  const inspecting = drafting || (Boolean(selection) && !mode);
+  const inspecting = Boolean(selection) && !mode && !drawing;
   return (
     <>
       <TouchMenu {...props} onShowLists={() => setSheet("lists")} />
