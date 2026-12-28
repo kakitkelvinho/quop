@@ -15,9 +15,9 @@ export default defineConfig({
   // The Tabletop draws in software WebGL (swiftshader), which takes whole
   // cores: two workers starve each other and the slower tests time out.
   workers: 1,
-  // Several Tabletop tests take 15 to 25 s in software WebGL, too close to
-  // Playwright's 30 s default on a slower machine.
-  timeout: 60_000,
+  // One limit for every test. Software WebGL runs up to three times slower on
+  // some CI runners than on others: the slowest test has taken 32 s and 96 s.
+  timeout: 180_000,
   // progress in the terminal, and a report with screenshot diffs in playwright-report/
   reporter: [["list"], ["html", { open: "never" }]],
   expect: {
@@ -36,6 +36,9 @@ export default defineConfig({
         // Draw WebGL (the Builder's 3D table) in software. Without this, every
         // screenshot taken in the same browser after the Builder test fails.
         "--use-angle=swiftshader",
+        // Draw everything but WebGL on the CPU: the software GPU garbles
+        // masked icons, such as the Tabletop's switched-off Show icons.
+        "--disable-gpu-rasterization",
         // Draw text the same whatever the machine's font settings, so the
         // screenshots made on one Linux match those made on another.
         "--font-render-hinting=none",

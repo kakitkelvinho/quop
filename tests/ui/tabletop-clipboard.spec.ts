@@ -1,4 +1,4 @@
-import { expect, test } from "./checks";
+import { expect, shownMessage, test } from "./checks";
 import type { Page } from "@playwright/test";
 
 async function open(page: Page, query = "") {
@@ -9,15 +9,14 @@ async function open(page: Page, query = "") {
 }
 
 test("⌘A, ⌘C, ⌘V paste copies of the parts one step over, and ⌘Z takes them back", async ({ page }) => {
-  test.setTimeout(90_000);
   await open(page);
   const before = await page.locator(".builderLabel").count();
 
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("ControlOrMeta+c");
-  await expect(page.getByText(/^Copied \d+ parts?\./)).toBeVisible();
+  await shownMessage(page, /^Copied \d+ parts?\./m);
   await page.keyboard.press("ControlOrMeta+v");
-  await expect(page.getByText(/^Pasted \d+ parts?/)).toBeVisible();
+  await shownMessage(page, /^Pasted \d+ parts?/m);
   await expect.poll(() => page.locator(".builderLabel").count()).toBe(before * 2);
 
   // a second paste is a second set, not a repeat of the first
@@ -37,19 +36,18 @@ test("a paste that isn't a setup says so and changes nothing", async ({ page }) 
     data.setData("text/plain", "just some words");
     document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
   });
-  await expect(page.getByText("Couldn't paste. The clipboard doesn't hold a setup.")).toBeVisible();
+  await shownMessage(page, /^Couldn't paste\. The clipboard doesn't hold a setup\.$/m);
   expect(await page.locator(".builderLabel").count()).toBe(before);
 });
 
 test("Vim keys, when asked for: yy, p, u", async ({ page }) => {
-  test.setTimeout(90_000);
   await open(page, "?keys=vim");
   const before = await page.locator(".builderLabel").count();
 
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("y");
   await page.keyboard.press("y");
-  await expect(page.getByText(/^Copied \d+ parts?\./)).toBeVisible();
+  await shownMessage(page, /^Copied \d+ parts?\./m);
   await page.keyboard.press("p");
   await expect.poll(() => page.locator(".builderLabel").count()).toBe(before * 2);
   await page.keyboard.press("u");
@@ -59,7 +57,6 @@ test("Vim keys, when asked for: yy, p, u", async ({ page }) => {
 });
 
 test("without ?keys=vim, p and u do nothing, and D still duplicates", async ({ page }) => {
-  test.setTimeout(90_000);
   await open(page);
   const before = await page.locator(".builderLabel").count();
   await page.keyboard.press("ControlOrMeta+a");
@@ -71,7 +68,6 @@ test("without ?keys=vim, p and u do nothing, and D still duplicates", async ({ p
 });
 
 test("the status bar's Keys menu switches to Vim and back, and a reload keeps the choice", async ({ page }) => {
-  test.setTimeout(90_000);
   await open(page);
   const before = await page.locator(".builderLabel").count();
   const keys = page.getByRole("button", { name: /^Keys:/ });
@@ -80,7 +76,7 @@ test("the status bar's Keys menu switches to Vim and back, and a reload keeps th
   await keys.click();
   await page.getByRole("menuitemradio", { name: "Vim" }).click();
   await expect(keys).toHaveText(/Keys: Vim/);
-  await expect(page.getByText("Vim keys.")).toBeVisible();
+  await shownMessage(page, /^Vim keys\.$/m);
 
   await page.reload();
   await expect(page.locator(".builderLabel").first()).toBeVisible();
@@ -94,9 +90,7 @@ test("the status bar's Keys menu switches to Vim and back, and a reload keeps th
   await page.keyboard.press("y");
   await page.keyboard.press("y");
   await page.keyboard.press("p");
-  const pasted = page.getByText(/^Pasted \d+ parts?/);
-  await expect(pasted).toBeVisible();
-  await expect(pasted).not.toContainText("⌘Z");
+  expect(await shownMessage(page, /^Pasted \d+ parts?/m)).not.toContain("⌘Z");
   await expect.poll(() => page.locator(".builderLabel").count()).toBe(before * 2);
 
   await page.getByRole("button", { name: /^Keys:/ }).click();
@@ -106,7 +100,6 @@ test("the status bar's Keys menu switches to Vim and back, and a reload keeps th
 });
 
 test("Vim: 3j moves the parts three grid steps, J one fine step, and k one step back", async ({ page }) => {
-  test.setTimeout(90_000);
   await open(page, "?keys=vim");
   // the autosave is half a second behind the table
   const zs = async () => {

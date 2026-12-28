@@ -3,7 +3,6 @@ import fs from "node:fs/promises";
 import { expect, test } from "./checks";
 
 test("autoscale follows the selected series and visible x range in the figure and export", async ({ page }) => {
-  test.setTimeout(90_000);
   await page.goto("plotters/generic-csv-plotter/");
   await page.getByLabel("Choose a CSV, TSV or TXT file").setInputFiles({
     name: "autoscale.csv", mimeType: "text/csv",

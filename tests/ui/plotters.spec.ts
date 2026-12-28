@@ -57,7 +57,6 @@ for (const plotterPath of [
   "plotters/fits-plotter/",
 ]) {
   test(`${plotterPath} edits axis labels with one click`, async ({ page }) => {
-    test.setTimeout(60_000);
     await page.goto(plotterPath);
     // The bundled sample replaces the demo data a moment after load, and new data remounts the
     // chart, so the chart is only handled once the sample's status shows.
