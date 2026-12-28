@@ -209,10 +209,10 @@ test.describe("a landscape phone", () => {
 
 type SceneComponent = { id: string; type: string; label: string; position: number[]; orientation: number[] };
 
-async function openSceneOnPhone(page: Page, components: SceneComponent[]) {
-  await page.addInitScript(([key, parts]) => {
-    localStorage.setItem(key as string, JSON.stringify({ version: 23, components: parts, beams: [], connections: [], frames: [], groups: [] }));
-  }, [SCENE_KEY, components] as const);
+async function openSceneOnPhone(page: Page, components: SceneComponent[], version = 23) {
+  await page.addInitScript(([key, parts, version]) => {
+    localStorage.setItem(key as string, JSON.stringify({ version, components: parts, beams: [], connections: [], frames: [], groups: [] }));
+  }, [SCENE_KEY, components, version] as const);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Got it", exact: true }).click();
   await lookFromAbove(page);
@@ -362,6 +362,40 @@ test.describe("a 375 px phone", () => {
     expect(close.x + close.width).toBeLessThanOrEqual(375);
     expect((await inspector.boundingBox())!.height).toBeLessThan(120);
   });
+});
+
+test("a Monitor's reading stays in view and changes while a lens is dragged", async ({ page, context }) => {
+  await openSceneOnPhone(page, [
+    { ...LASER, position: [-150, 100, 0] },
+    { ...L1_PART, position: [-50, 100, 0] },
+    { id: "mon", type: "monitor", label: "Mon", position: [100, 100, 0], orientation: [0, 0, 0, 1] },
+  ], 28);
+  const readings = page.getByRole("list", { name: "Monitors" });
+  await expect(readings).toHaveCount(0);
+  const cdp = await context.newCDPSession(page);
+  const foot = await footOf(page, "L1");
+  await tapAt(cdp, foot);
+  await expect(readings).toHaveText(/^Mon100% · r /);
+  const before = await readings.textContent();
+  const bar = (await page.getByRole("complementary", { name: "Inspector" }).boundingBox())!;
+  const line = (await readings.boundingBox())!;
+  expect(line.y + line.height).toBeLessThanOrEqual(bar.y + 1);
+
+  await touch(cdp, "touchStart", [foot]);
+  for (let step = 1; step <= 6; step++) await touch(cdp, "touchMove", [{ x: foot.x - 8 * step, y: foot.y }]);
+  // the finger is still down
+  await expect(readings).not.toHaveText(before!);
+  await expect(readings).toHaveText(/^Mon100% · r /);
+  await touch(cdp, "touchEnd", []);
+
+  await page.getByRole("button", { name: "Deselect" }).tap();
+  await expect(readings).toHaveCount(0);
+  await page.getByRole("button", { name: "View", exact: true }).tap();
+  await page.getByRole("switch", { name: "Monitors" }).tap();
+  await page.getByRole("button", { name: "Done", exact: true }).tap();
+  await tapAt(cdp, await footOf(page, "L1"));
+  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
+  await expect(readings).toHaveCount(0);
 });
 
 test("a touch drag shows the part's position above the finger", async ({ page, context }) => {
