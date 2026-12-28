@@ -413,14 +413,19 @@ test("a touch drag shows the part's position above the finger", async ({ page, c
   await touch(cdp, "touchStart", [foot]);
   // a press that hasn't moved the part shows nothing yet
   await expect(readout).toHaveCount(0);
-  let finger = foot;
-  for (let step = 1; step <= 8; step++) {
-    finger = { x: foot.x + 8 * step, y: foot.y - 4 * step };
-    await touch(cdp, "touchMove", [finger]);
-  }
+  const along = (step: number) => ({ x: foot.x + 8 * step, y: foot.y - 4 * step });
+  const finger = along(8);
+  // CDP returns before a slow page has seen every move, and the badge follows the moves it has seen
+  const lastMove = await page.evaluateHandle((endX) => {
+    const seen = new Promise<void>((resolve) => window.addEventListener("pointermove", (event) => {
+      if (Math.abs(event.clientX - endX) < 0.5) requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }, true));
+    return { seen };
+  }, finger.x);
+  for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [along(step)]);
+  await lastMove.evaluate(({ seen }) => seen);
   await expect(readout).toBeVisible();
   await expect(readout).toHaveAttribute("aria-hidden", "true");
-  // The badge appears at an early move; the last move reaches it a frame after CDP returns.
   const readoutOfSaved = async () => {
     const [x, , z] = (await savedPositions(page))[1];
     return `X ${x} mm · Z ${z} mm`.replaceAll("-", "−");
