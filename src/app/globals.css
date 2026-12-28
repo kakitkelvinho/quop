@@ -7684,15 +7684,9 @@ html[data-mode="dark"] .chapter__chalk .chapter__accentText {
   pointer-events: none;
 }
 
-/* a box that's on is pressed in, neutral, as a rail slot whose list shows: the accent is for what's live */
-.showBoxes__box.is-shown,
-.fanBoxes__box.is-shown {
-  background: var(--builder-hover);
+/* a box that's on is lit (tabletop/glass.css), but its name stands on the table, not on the lamp */
+.is-shown > :is(.showBoxes__name, .fanBoxes__name) {
   color: var(--foreground);
-  background-image: linear-gradient(var(--foreground), var(--foreground));
-  background-position: bottom;
-  background-repeat: no-repeat;
-  background-size: 100% 2px;
 }
 
 /* --- Show's row ---------------------------------------------------------- */

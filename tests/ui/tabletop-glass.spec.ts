@@ -4,6 +4,9 @@ import { expect, test } from "./checks";
 
 const GRAPHICS_KEY = "quop-builder-graphics";
 
+// enough to tell two plates apart without colour
+const CONTRAST = 1.5;
+
 const open = async (page: Page) => {
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Got it", exact: true }).click();
@@ -51,6 +54,57 @@ test("light graphics and Blueprint draw the same squares without the blur", asyn
   await expect(page.locator("html")).toHaveAttribute("data-theme", "blueprint");
   await expect.poll(() => blurOf(undo)).toBe("none");
 });
+
+/** How far the lamp behind a plate is lit: by a press, and by being on. */
+const lampOf = (plate: Locator, layer?: "::before") =>
+  plate.evaluate((element, pseudo) => {
+    const style = getComputedStyle(element, pseudo);
+    return { press: Number(style.getPropertyValue("--lamp-press")), on: Number(style.getPropertyValue("--lamp-on")) };
+  }, layer);
+
+test("a press lights the lamp behind that button only, and it goes out on release", async ({ page }) => {
+  await open(page);
+  const add = page.locator(".builderHud__add");
+  const share = page.locator(".builderHud__topRight > :has(> .builderShare)");
+  const [beams, frames, groups] = await page.locator(".builderRail__slot").all();
+  const keys = page.locator(".builderStatusBar__theme").first();
+  const cases = [[add, "::before"], [share, "::before"], [frames, undefined], [keys, undefined]] as const;
+  for (const [plate, layer] of cases) {
+    await plate.hover();
+    await page.mouse.down();
+    await expect.poll(async () => (await lampOf(plate, layer)).press).toBe(1);
+    for (const other of [beams, groups]) expect((await lampOf(other)).press).toBe(0);
+    // let go on the empty table, so that nothing opens
+    await page.mouse.move(640, 200);
+    await page.mouse.up();
+    await expect.poll(async () => (await lampOf(plate, layer)).press).toBe(0);
+  }
+});
+
+for (const theme of ["station", "space", "blueprint"]) {
+  test(`a button that is on differs from one at rest in lightness, in ${theme}`, async ({ page }) => {
+    await page.addInitScript((name) => localStorage.setItem("site-theme", name), theme);
+    await open(page);
+    const [beams, frames] = await page.locator(".builderRail__slot").all();
+    await expect.poll(() => lampOf(beams)).toEqual({ press: 0, on: 1 });
+    expect(await lampOf(frames)).toEqual({ press: 0, on: 0 });
+    await page.mouse.move(640, 200);
+    // the plate's own colour, sampled from the screen in a corner clear of the icon and the count
+    const lightness = async (plate: Locator) => {
+      const box = (await plate.boundingBox())!;
+      const shot = await page.screenshot({ clip: { x: box.x + 6, y: box.y + 6, width: 4, height: 4 } });
+      return page.evaluate(async (base64) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+        const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+        context.drawImage(image, 0, 0, 1, 1);
+        const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((value) => (value / 255) ** 2.2);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }, shot.toString("base64"));
+    };
+    const [on, rest] = [await lightness(beams), await lightness(frames)];
+    expect((Math.max(on, rest) + 0.05) / (Math.min(on, rest) + 0.05)).toBeGreaterThan(CONTRAST);
+  });
+}
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });

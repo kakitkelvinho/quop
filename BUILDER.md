@@ -629,8 +629,7 @@ button each, in the spirit of a game's minimal HUD.
 buttons, each in its own island (`builderIsland`), 0.6 rem apart as the top
 right's islands are, each name floating beside its box with no plate, over the
 table (a scrim, a soft oval of the page colour fading to nothing, and a 1 px outline keep it legible on any part). A box
-that is on is pressed in, neutral, with a bar along its foot, as a rail slot
-whose list shows; the accent stays for what is live. The corner menus
+that is on stays lit from behind, as a rail slot whose list shows. The corner menus
 (`corner-fan.tsx`, `CornerFan` and `FanBoxes`) are columns that unfold from
 their trigger along the workspace's edge, the boxes sliding out one behind
 another: down from QUOP, Share and the ?, up from
@@ -722,7 +721,7 @@ Keyboard shortcuts to open the menus are issue #347.
   small mono type in its corner (`panel-rail.tsx`, `rail-slots.ts`). A slot
   with items shows or hides its list, which stacks up from the rail like a
   window over a taskbar; a slot whose list is minimised brings it back. A
-  shown list's slot is pressed in, in a neutral tint. An empty slot creates
+  shown list's slot stays lit. An empty slot creates
   instead: it shows a small + for its count, sits dimmed until pointed at,
   and its tooltip names the action. Beams starts beam mode (two parts or
   more), Frames starts drawing a frame, and Groups starts *group mode*:
@@ -772,7 +771,7 @@ Keyboard shortcuts to open the menus are issue #347.
   them; the selection and the inspector still show them.
 - **Bottom right**: the camera, a button showing the current view's icon (iso
   cube or top). Its column: **Fit**, **Top** and **Iso**, the current view's
-  box pressed in. Left of it, the axis gizmo. There is no readout: the
+  box lit. Left of it, the axis gizmo. There is no readout: the
   inspector and the beams box already carry every number worth reading.
 - **Quick guide**, in two sizes, both from the ? menu. **Guide** opens *coach
   marks*: the builder dims and each control on screen is ringed and tagged in
