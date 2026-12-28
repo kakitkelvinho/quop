@@ -1,4 +1,25 @@
-import { expect, test as base, type Locator } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
+
+type NotedMessages = { messages?: string[] };
+
+/** Runs in the page: notes every message the Tabletop's status bar shows. */
+function noteMessages() {
+  const messages: string[] = ((window as NotedMessages).messages = []);
+  new MutationObserver(() => {
+    const message = document.querySelector(".builderStatusBar__message")?.textContent;
+    if (message && message !== messages.at(-1)) messages.push(message);
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+}
+
+/**
+ * The status bar's message that matches, once it has shown. A message goes after
+ * 4 s, so on a slow machine it can be gone before a test looks at the bar itself.
+ */
+export async function shownMessage(page: Page, message: RegExp): Promise<string> {
+  const noted = () => page.evaluate(() => (window as NotedMessages).messages ?? []);
+  await expect.poll(async () => (await noted()).join("\n"), "the status bar's messages").toMatch(message);
+  return (await noted()).findLast((text) => message.test(text))!;
+}
 
 /**
  * Playwright's `test`, with two checks added to every test: the page shows
@@ -10,6 +31,7 @@ export const test = base.extend<{ pageChecks: void }>({
     async ({ page }, use, testInfo) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
+      await page.addInitScript(noteMessages);
       await use();
       await expect(page.locator("html")).toHaveAttribute("data-mode", testInfo.project.name);
       expect(errors, "errors thrown on the page").toEqual([]);

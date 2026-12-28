@@ -1,4 +1,4 @@
-import { expect, test } from "./checks";
+import { expect, shownMessage, test } from "./checks";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -123,7 +123,7 @@ test("Pick on table re-aims a Mirror and Esc cancels without changing it", async
   await clickLabeledPart(page, "PD");
   await expect(aim).toHaveValue("pd-ref");
   await expect(page.getByRole("heading", { name: "Mirror" })).toBeVisible();
-  await expect(page.getByRole("toolbar", { name: "Tabletop status" })).toContainText("Aimed at PD.");
+  await shownMessage(page, /^Aimed at PD\.$/m);
 });
 
 test("switching drawing tools discards the previous draft", async ({ page }) => {
@@ -149,7 +149,7 @@ test("switching drawing tools discards the previous draft", async ({ page }) => 
   await expect(page.getByText(/From /)).toBeVisible();
   await clickPart(page, 1);
   await expect(page.getByRole("heading", { name: "New fibre" })).toBeHidden();
-  await expect(page.getByText("Fibre added.")).toBeVisible();
+  await shownMessage(page, /^Fibre added\.$/m);
 });
 
 test("Escape cancels Place before closing Parts", async ({ page }) => {
@@ -194,7 +194,7 @@ test("clearing the setup cancels a drawing tool", async ({ page }) => {
   await page.getByRole("button", { name: "QUOP" }).click();
   await page.getByRole("menuitem", { name: /Clear: Empty the table/ }).click();
   await expect(page.getByRole("button", { name: "Stop drawing the frame" })).toBeHidden();
-  await expect(page.getByText("Table cleared. ⌘Z undoes.")).toBeVisible();
+  await shownMessage(page, /^Table cleared\. ⌘Z undoes\.$/m);
 });
 
 test("replacing the setup clears Place", async ({ page }) => {
