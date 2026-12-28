@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Icon, PartEntryIcon } from "@/components/builder/builder-icons";
+import { Icon, PartEntryIcon, type IconName } from "@/components/builder/builder-icons";
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
 import { PART_GROUPS, partMatches } from "@/components/builder/part-groups";
 import type { BlockSymbol, ComponentType } from "@/components/builder/types";
@@ -16,12 +16,16 @@ const VIEW_KEY = "quop-builder-parts-view";
 /** how far a press on a part must travel before it is a drag out of the panel, not a click, px */
 const DRAG_SLOP_PX = 6;
 
+/** Something drawn on the table instead of placed on it: a beam, frame or cable. */
+export type DrawTool = { label: string; hint: string; icon: IconName; run: () => void; disabled?: boolean };
+
 /**
- * The parts panel: opened from the + in the top-left island, it lists every
- * part by group with its icon and name. It stays open while placing,
+ * The one tray everything is added from, opened by the + in the top-left
+ * island: what can be drawn, then every part by group with its icon and name. It stays open while placing,
  * so a run of parts can go down without reopening it.
  */
 export default function PartsPanel({
+  drawTools,
   placingType,
   placingSymbol,
   onPick,
@@ -29,6 +33,7 @@ export default function PartsPanel({
   onClose,
   onCancelPlace,
 }: {
+  drawTools: DrawTool[];
   placingType: ComponentType | null;
   placingSymbol?: BlockSymbol | null;
   onPick: (type: ComponentType, symbol?: BlockSymbol) => void;
@@ -70,6 +75,8 @@ export default function PartsPanel({
       .map((group) => ({ ...group, entries: group.entries.filter((entry) => !needle || partMatches(entry, needle)) }))
       .filter((group) => group.entries.length);
   }, [query]);
+
+  const tools = drawTools.filter(({ label }) => label.toLowerCase().includes(query.trim().toLowerCase()));
 
   const everyPart = useMemo<ThumbnailPart[]>(
     () => PART_GROUPS.flatMap((group) => group.entries.map(({ type, symbol }) => ({ type, symbol }))),
@@ -119,8 +126,11 @@ export default function PartsPanel({
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             // Enter picks the only match, so "trap ⏎" is enough
-            const only = groups.length === 1 && groups[0].entries.length === 1;
-            if (event.key === "Enter" && only) onPick(groups[0].entries[0].type, groups[0].entries[0].symbol);
+            const parts = groups.flatMap((group) => group.entries);
+            if (event.key === "Enter" && parts.length + tools.length === 1) {
+              if (parts.length) onPick(parts[0].type, parts[0].symbol);
+              else if (!tools[0].disabled) tools[0].run();
+            }
             // The builder's own keys skip text fields. Cancel Place before
             // closing Parts, even when the kind was picked from a search.
             if (event.key === "Escape") {
@@ -132,44 +142,55 @@ export default function PartsPanel({
             }
           }}
         />
+        <div className="builderParts__views" ref={viewsRef}>
+          <button
+            type="button"
+            className="builderParts__viewButton"
+            aria-label="Parts view"
+            aria-haspopup="menu"
+            aria-expanded={viewsOpen}
+            onClick={() => setViewsOpen((open) => !open)}
+          >
+            <Icon name={view === "gallery" ? "viewGallery" : "viewList"} size={16} />
+            <Icon name="chevron" size={12} />
+          </button>
+          {viewsOpen ? (
+            <div className="builderParts__viewMenu" role="menu" aria-label="Parts view">
+              {(["gallery", "list"] as const).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={view === name}
+                  className={`builderParts__viewItem${view === name ? " is-on" : ""}`}
+                  onClick={() => {
+                    chooseView(name);
+                    setViewsOpen(false);
+                  }}
+                >
+                  <Icon name={name === "gallery" ? "viewGallery" : "viewList"} size={16} />
+                  {name === "gallery" ? "Gallery" : "List"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         <button type="button" className="builderHud__close" aria-label="Close parts" onClick={onClose}>
           <Icon name="close" size={16} />
         </button>
       </header>
-      <div className="builderParts__views" ref={viewsRef}>
-        <button
-          type="button"
-          className="builderParts__viewButton"
-          aria-label="Parts view"
-          aria-haspopup="menu"
-          aria-expanded={viewsOpen}
-          onClick={() => setViewsOpen((open) => !open)}
-        >
-          <Icon name={view === "gallery" ? "viewGallery" : "viewList"} size={16} />
-          <Icon name="chevron" size={12} />
-        </button>
-        {viewsOpen ? (
-          <div className="builderParts__viewMenu" role="menu" aria-label="Parts view">
-            {(["gallery", "list"] as const).map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="menuitemradio"
-                aria-checked={view === name}
-                className={`builderParts__viewItem${view === name ? " is-on" : ""}`}
-                onClick={() => {
-                  chooseView(name);
-                  setViewsOpen(false);
-                }}
-              >
-                <Icon name={name === "gallery" ? "viewGallery" : "viewList"} size={16} />
-                {name === "gallery" ? "Gallery" : "List"}
+      <div className="builderParts__list">
+        {tools.length ? (
+          <section className="builderParts__group builderParts__group--draw">
+            <p className="builderParts__groupName">Draw</p>
+            {tools.map(({ label, hint, icon, run, disabled }) => (
+              <button key={label} type="button" className="builderPart" title={hint} disabled={disabled} onClick={run}>
+                <span className="builderPart__icon"><Icon name={icon} /></span>
+                <span className="builderPart__name">{label}</span>
               </button>
             ))}
-          </div>
+          </section>
         ) : null}
-      </div>
-      <div className="builderParts__list">
         {groups.map((group) => (
           <section key={group.name} className="builderParts__group">
             <p className="builderParts__groupName">{group.name}</p>
@@ -195,7 +216,7 @@ export default function PartsPanel({
             ))}
           </section>
         ))}
-        {groups.length ? null : (
+        {groups.length || tools.length ? null : (
           <p className="builderParts__empty">No match.</p>
         )}
       </div>
