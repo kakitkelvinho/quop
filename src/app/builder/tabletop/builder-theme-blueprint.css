@@ -104,6 +104,8 @@ html[data-theme="blueprint"][data-mode="dark"] .builderLabel {
 
 html[data-theme="blueprint"] .builderCallout {
   --callout-edge: var(--bp-ink);
+  --foreground: var(--bp-ink);
+  --accent: var(--bp-ink);
 }
 
 html[data-theme="blueprint"] .builderCallout .builderLabel.is-callout {

@@ -109,7 +109,7 @@ test("the default view draws every Theme's labels as callouts, on through a chan
       const line = underline.getBoundingClientRect();
       const foot = callout.getBoundingClientRect(), origin = svg.getBoundingClientRect();
       const end = leader.getPointAtLength(leader.getTotalLength());
-      return getComputedStyle(callout).visibility === "visible" && getComputedStyle(underline).stroke !== "none" &&
+      return getComputedStyle(callout).visibility === "visible" && getComputedStyle(underline).stroke === getComputedStyle(callout.querySelector(".builderLabel")!).color &&
         line.left <= words.left && line.right >= words.right && line.bottom >= words.bottom &&
         Math.abs(Math.hypot(origin.left + end.x - foot.left, origin.top + end.y - foot.top) - 4) < 0.5;
     }))).toBe(true);
