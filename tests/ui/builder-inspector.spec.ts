@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { fromYawPitchRollDeg, toYawPitchRollDeg } from "../../src/components/builder/quaternion";
-import { expect, test } from "./checks";
+import { expect, footOnceStill, test } from "./checks";
 
 async function openInspector(page: Page, type = "laser-source", heading = "Laser source") {
   await page.addInitScript(({ orientation, type }) => {
@@ -17,10 +17,7 @@ async function openInspector(page: Page, type = "laser-source", heading = "Laser
   await page.getByRole("button", { name: "Minimise Light" }).click();
   const label = page.locator(".builderLabel").filter({ hasText: /^Source$/ });
   await expect(label).toBeVisible();
-  const foot = await label.evaluate((element) => {
-    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
-    return { x: rect.left, y: rect.top };
-  });
+  const foot = await footOnceStill(label);
   await page.mouse.click(foot.x, foot.y);
   await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   const inspector = page.locator(".builderInspector");

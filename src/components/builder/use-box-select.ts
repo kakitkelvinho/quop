@@ -94,9 +94,18 @@ export function useBoxSelect(
         latest.current.onHold?.(true);
       }, TOUCH_HOLD_MS);
 
+      // A page busy drawing can run the timer before it hears that the finger had already
+      // lifted or moved on. The event's own time says so: it was a tap or a pan, not a hold.
+      const undoLateHold = (event: PointerEvent) => {
+        if (!holding || event.timeStamp - down.timeStamp >= TOUCH_HOLD_MS) return;
+        holding = false;
+        latest.current.onHold?.(false);
+      };
+
       // in the capture phase, ahead of the camera controls' own listeners
       const onMove = (event: PointerEvent) => {
         if (event.pointerId !== down.pointerId) return;
+        if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > CLICK_SLOP_PX) undoLateHold(event);
         if (!holding) {
           // moved before the hold took: an ordinary pan
           if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > CLICK_SLOP_PX) end();
@@ -114,6 +123,10 @@ export function useBoxSelect(
           bottom: box.bottom - origin.top,
         });
       };
+      // in the capture phase, ahead of the table, which ignores a release that ends a hold
+      const beforeUp = (event: PointerEvent) => {
+        if (event.pointerId === down.pointerId) undoLateHold(event);
+      };
       const onUp = (event: PointerEvent) => {
         if (event.pointerId !== down.pointerId) return;
         const box = holding && travelled ? boxTo(event) : null;
@@ -123,6 +136,7 @@ export function useBoxSelect(
       const end = () => {
         window.clearTimeout(timer);
         window.removeEventListener("pointermove", onMove, true);
+        window.removeEventListener("pointerup", beforeUp, true);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onUp);
         setDrawn(null);
@@ -133,6 +147,7 @@ export function useBoxSelect(
       };
 
       window.addEventListener("pointermove", onMove, true);
+      window.addEventListener("pointerup", beforeUp, true);
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);
       release = end;

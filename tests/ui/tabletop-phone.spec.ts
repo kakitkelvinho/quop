@@ -1,5 +1,5 @@
-import type { CDPSession, Page } from "@playwright/test";
-import { expect, test } from "./checks";
+import type { CDPSession, Locator, Page } from "@playwright/test";
+import { expect, footOnceStill, test } from "./checks";
 
 test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
 
@@ -37,18 +37,26 @@ async function openPhoneTable(page: Page) {
 async function footOf(page: Page, name: string) {
   const label = page.locator(".builderLabel").filter({ hasText: new RegExp(`^${name}$`) });
   await expect(label).toBeVisible();
-  return label.evaluate((element) => {
-    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
-    return { x: rect.left, y: rect.top };
-  });
+  return footOnceStill(label);
 }
 
 const savedPositions = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).components.map((part: { position: number[] }) => part.position), SCENE_KEY);
 
+/** A swiped table glides on for about 70 drawn frames: up to 30 s on a loaded machine with no graphics card. */
+const GLIDE_MS = 90_000;
+
 type Finger = { x: number; y: number };
-const touch = (cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", fingers: Finger[]) =>
-  cdp.send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map((finger, index) => ({ ...finger, id: index + 1 })) });
+const swiping = new WeakSet<CDPSession>();
+async function touch(cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", fingers: Finger[]) {
+  await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map((finger, index) => ({ ...finger, id: index + 1 })) });
+  if (type === "touchMove") swiping.add(cdp);
+  if (type !== "touchEnd" || !swiping.delete(cdp)) return;
+  // Let a slow page catch up with the swipe, then pause as a person would:
+  // Chromium sends no click for a tap about 150 ms after a swipe.
+  await cdp.send("Runtime.evaluate", { expression: "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))", awaitPromise: true });
+  await new Promise((resume) => setTimeout(resume, 500));
+}
 
 test("a tapped part turns the bar into its actions, stays in view, and then drags", async ({ page, context }) => {
   await openPhoneTable(page);
@@ -407,14 +415,19 @@ test("a touch drag shows the part's position above the finger", async ({ page, c
   await touch(cdp, "touchStart", [foot]);
   // a press that hasn't moved the part shows nothing yet
   await expect(readout).toHaveCount(0);
-  let finger = foot;
-  for (let step = 1; step <= 8; step++) {
-    finger = { x: foot.x + 8 * step, y: foot.y - 4 * step };
-    await touch(cdp, "touchMove", [finger]);
-  }
+  const along = (step: number) => ({ x: foot.x + 8 * step, y: foot.y - 4 * step });
+  const finger = along(8);
+  // CDP returns before a slow page has seen every move, and the badge follows the moves it has seen
+  const lastMove = await page.evaluateHandle((endX) => {
+    const seen = new Promise<void>((resolve) => window.addEventListener("pointermove", (event) => {
+      if (Math.abs(event.clientX - endX) < 0.5) requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }, true));
+    return { seen };
+  }, finger.x);
+  for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [along(step)]);
+  await lastMove.evaluate(({ seen }) => seen);
   await expect(readout).toBeVisible();
   await expect(readout).toHaveAttribute("aria-hidden", "true");
-  // The badge appears at an early move; the last move reaches it a frame after CDP returns.
   const readoutOfSaved = async () => {
     const [x, , z] = (await savedPositions(page))[1];
     return `X ${x} mm · Z ${z} mm`.replaceAll("-", "−");
@@ -465,7 +478,7 @@ async function holdBox(page: Page, cdp: CDPSession, from: Finger, to: Finger) {
 }
 
 async function tapAt(cdp: CDPSession, point: Finger) {
-  // sent together: waiting for a slow redraw in between would make the tap last past TOUCH_HOLD_MS, a hold
+  // sent together: on a busy page, waiting for the first would make the tap a long press
   await Promise.all([touch(cdp, "touchStart", [point]), touch(cdp, "touchEnd", [])]);
 }
 
@@ -618,10 +631,7 @@ test("a picked part can be dragged before Place keeps it where it was dropped", 
   await expect(place).toBeVisible();
   const [landed] = await savedParts(page, "lens");
   const cdp = await context.newCDPSession(page);
-  const foot = await page.locator(".builderLabel").first().evaluate((element) => {
-    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
-    return { x: rect.left, y: rect.top };
-  });
+  const foot = await footOnceStill(page.locator(".builderLabel").first());
   const start = foot;
   await touch(cdp, "touchStart", [start]);
   for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: start.x + 15 * step, y: start.y }]);
@@ -668,7 +678,7 @@ test("a swipe across a part that isn't selected pans, and moves and selects noth
   };
   await swipe(lens, -20, 80);
   // the table went with the finger, so the parts moved on screen and not on the table
-  await expect.poll(async () => (await footOf(page, "L1")).y).toBeGreaterThan(lens.y + 50);
+  await expect.poll(async () => (await footOf(page, "L1")).y, { timeout: GLIDE_MS }).toBeGreaterThan(lens.y + 50);
   await expect(inspector).toBeHidden();
   expect(await savedPositions(page)).toEqual(before);
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
@@ -710,19 +720,14 @@ test("a cable is tapped to select it, and a swipe across it pans", async ({ page
   const route = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).connections[0].routeOffsetMm, SCENE_KEY);
   const label = page.locator(".builderLabel").filter({ hasText: /^Fibre$/ });
   await expect(label).toBeVisible();
-  // the name stands `lift` px above the cable
-  const onCable = async () => {
-    const box = (await label.boundingBox())!;
-    const lift = await label.evaluate((element) => -Number(new DOMMatrix(getComputedStyle(element).transform).m42));
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 + lift };
-  };
+  const onCable = () => footOnceStill(label);
   const handle = page.locator('[data-connection-route-handle="f"]');
 
   const from = await onCable();
   await touch(cdp, "touchStart", [from]);
   for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: from.x, y: from.y + 8 * step }]);
   await touch(cdp, "touchEnd", []);
-  await expect.poll(async () => (await onCable()).y).toBeGreaterThan(from.y + 40);
+  await expect.poll(async () => (await onCable()).y, { timeout: GLIDE_MS }).toBeGreaterThan(from.y + 40);
   await expect(handle).toHaveCount(0);
   expect(await route()).toBeUndefined();
 
@@ -785,6 +790,8 @@ test.describe("on a tablet", () => {
     expect(await savedParts(page, "mirror-mount")).toHaveLength(0);
     await page.waitForTimeout(600);
 
+    // a fast swipe coasts on until the tile is out of the tray's view
+    await tile.scrollIntoViewIfNeeded();
     const now = (await tile.boundingBox())!;
     const start = { x: now.x + now.width / 2, y: now.y + now.height / 2 };
     // sideways off the tray first: a movement that starts up or down is its scroll
@@ -810,6 +817,7 @@ test.describe("on a tablet", () => {
     await add.tap();
     await expect(tray).toHaveCount(0);
     await add.tap();
+    await expect(tray).toBeVisible();
     await tapAt(cdp, { x: 600, y: 1000 });
     await expect(tray).toHaveCount(0);
     await tapPart(page, context, "L1");
@@ -877,7 +885,9 @@ test.describe("on a tablet", () => {
     const { cdp, laser, lens, inspector } = await openTwoParts(page, context);
     const strip = await startDrawing(page, "Beam");
     await tapAt(cdp, laser);
+    await expect(strip).toContainText("From Laser");
     await tapAt(cdp, lens);
+    await expect(strip).toContainText("2 stops, to L1");
     await expect(inspector).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
     await strip.getByRole("button", { name: "Done" }).tap();
@@ -929,6 +939,14 @@ async function startDrawing(page: Page, what: "Beam" | "Frame" | "Cable") {
 const saved = (page: Page, list: "beams" | "frames" | "connections") =>
   page.evaluate(([key, name]) => JSON.parse(localStorage.getItem(key)!)[name], [SCENE_KEY, list]);
 
+/** Taps a frame's corners in turn, each once the bar has counted the one before. */
+async function tapCorners(cdp: CDPSession, bar: Locator, corners: Finger[]) {
+  for (const [at, corner] of corners.entries()) {
+    await tapAt(cdp, corner);
+    await expect(bar).toContainText(at === 0 ? "1 corner" : `${at + 1} corners`);
+  }
+}
+
 const FRAME_CORNERS = [{ x: 120, y: 400 }, { x: 260, y: 400 }, { x: 260, y: 460 }, { x: 120, y: 460 }];
 
 test("a frame drawn by touch takes a corner back, and Done finishes it", async ({ page, context }) => {
@@ -937,8 +955,7 @@ test("a frame drawn by touch takes a corner back, and Done finishes it", async (
   const bar = await startDrawing(page, "Frame");
   await expect(bar).toContainText("Drag a box, or tap corners");
   await expect(bar.getByRole("button", { name: "Back" })).toBeDisabled();
-  for (const corner of FRAME_CORNERS) await tapAt(cdp, corner);
-  await expect(bar).toContainText("4 corners");
+  await tapCorners(cdp, bar, FRAME_CORNERS);
   await bar.getByRole("button", { name: "Back" }).tap();
   await expect(bar).toContainText("3 corners");
   await bar.getByRole("button", { name: "Done" }).tap();
@@ -949,8 +966,8 @@ test("a frame drawn by touch takes a corner back, and Done finishes it", async (
 test("a tap near a frame's first corner finishes it", async ({ page, context }) => {
   await openPhoneTable(page);
   const cdp = await context.newCDPSession(page);
-  await startDrawing(page, "Frame");
-  for (const corner of FRAME_CORNERS) await tapAt(cdp, corner);
+  const bar = await startDrawing(page, "Frame");
+  await tapCorners(cdp, bar, FRAME_CORNERS);
   await tapAt(cdp, { x: FRAME_CORNERS[0].x - 12, y: FRAME_CORNERS[0].y - 12 });
   await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Frame" })).toBeVisible();
 });
@@ -977,6 +994,7 @@ test("a beam drawn by touch takes a stop back, and Done saves it", async ({ page
   await bar.getByRole("button", { name: "Back" }).tap();
   await expect(bar).toContainText("Tap parts in order");
   await tapAt(cdp, laser);
+  await expect(bar).toContainText("From Laser");
   await tapAt(cdp, lens);
   await expect(bar).toContainText("2 stops, to L1");
   await bar.getByRole("button", { name: "Done" }).tap();

@@ -1,4 +1,4 @@
-import { expect, test } from "./checks";
+import { expect, footOnceStill, test } from "./checks";
 
 test("Space sets labels in Gillius and keeps the Light panel's buttons on the screen", async ({ page }, testInfo) => {
   await page.goto("builder/tabletop/?beams=1");
@@ -30,7 +30,6 @@ test("Space draws part labels as acrylic slides in Gillius", async ({ page }) =>
 });
 
 test("Space labels have a merged arrow at the nearest top corner through camera changes", async ({ page }) => {
-  test.setTimeout(60_000);
   const { readFileSync } = await import("node:fs");
   const setup = JSON.parse(readFileSync("docs/reviews/space-label-callouts/setup.json", "utf8"));
   setup.labelScale = 1.5;
@@ -69,10 +68,7 @@ test("Space labels have a merged arrow at the nearest top corner through camera 
   await page.getByRole("button", { name: "Camera", exact: true }).click();
   await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
   await checkShape();
-  const foot = await page.locator(".builderCallout").first().evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return { x: rect.left, y: rect.top };
-  });
+  const foot = await footOnceStill(page.locator(".builderCallout").first());
   await page.mouse.click(foot.x, foot.y);
   await expect(page.locator(".builderCallout.is-selected")).toHaveCount(1);
   await checkShape();
@@ -93,10 +89,7 @@ test("PNG export includes the merged Space arrowhead", async ({ page }) => {
   // the quiet labels of the default view hide the plate and its arrowhead, so the PNG leaves them out too
   await page.goto("builder/tabletop/?beams=1");
   await expect.poll(() => page.locator(".builderCallout__shape path").first().getAttribute("d")).toMatch(/^M/);
-  const foot = await page.locator(".builderCallout").first().evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return { x: rect.left, y: rect.top };
-  });
+  const foot = await footOnceStill(page.locator(".builderCallout").first());
   await page.mouse.click(foot.x, foot.y);
   await expect(page.locator(".builderCallout.is-selected")).toHaveCount(1);
   await page.getByRole("button", { name: "QUOP", exact: true }).click();
