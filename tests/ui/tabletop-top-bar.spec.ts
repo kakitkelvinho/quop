@@ -22,6 +22,8 @@ test("the search field sits alone at top centre and opens the search box", async
   await expect(page.getByTestId("spotlight-input")).toBeFocused();
   await page.getByTestId("spotlight-input").press("Escape");
   await expect(page.getByTestId("spotlight")).toBeHidden();
+  // Esc hides the box before the page has noted that it closed; the field goes with that note
+  await expect(page.getByTestId("spotlight-input")).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByTestId("spotlight-input")).toBeFocused();
 });
