@@ -634,8 +634,7 @@ button each, in the spirit of a game's minimal HUD.
 buttons, each in its own island (`builderIsland`), 0.6 rem apart as the top
 right's islands are, each name floating beside its box with no plate, over the
 table (a scrim, a soft oval of the page colour fading to nothing, and a 1 px outline keep it legible on any part). A box
-that is on is pressed in, neutral, with a bar along its foot, as a rail slot
-whose list shows; the accent stays for what is live. The corner menus
+that is on stays lit from behind, as a rail slot whose list shows. The corner menus
 (`corner-fan.tsx`, `CornerFan` and `FanBoxes`) are columns that unfold from
 their trigger along the workspace's edge, the boxes sliding out one behind
 another: down from QUOP, Share and the ?, up from
@@ -727,7 +726,7 @@ Keyboard shortcuts to open the menus are issue #347.
   small mono type in its corner (`panel-rail.tsx`, `rail-slots.ts`). A slot
   with items shows or hides its list, which stacks up from the rail like a
   window over a taskbar; a slot whose list is minimised brings it back. A
-  shown list's slot is pressed in, in a neutral tint. An empty slot creates
+  shown list's slot stays lit. An empty slot creates
   instead: it shows a small + for its count, sits dimmed until pointed at,
   and its tooltip names the action. Beams starts beam mode (two parts or
   more), Frames starts drawing a frame, and Groups starts *group mode*:
@@ -777,7 +776,7 @@ Keyboard shortcuts to open the menus are issue #347.
   them; the selection and the inspector still show them.
 - **Bottom right**: the camera, a button showing the current view's icon (iso
   cube or top). Its column: **Fit**, **Top** and **Iso**, the current view's
-  box pressed in. Left of it, the axis gizmo. There is no readout: the
+  box lit. Left of it, the axis gizmo. There is no readout: the
   inspector and the beams box already carry every number worth reading.
 - **Quick guide**, in two sizes, both from the ? menu. **Guide** opens *coach
   marks*: the builder dims and each control on screen is ringed and tagged in
@@ -913,9 +912,9 @@ bar grows over the selected part, the view slides just far enough to show it. On
 bar is one row, 52 px high, with each name beside its icon, and the sheets have two columns.
 The Keys menu, key hints, status bar and axes are left out.
 
-At rest and with something selected the controls have no plate, so the table shows through to
-the edge of the screen; a fade of the page colour and an outline keep the words legible over a
-part. The sheets keep a plate. Held upright, the bar at rest has a hint over it, *Turn your
+At rest and with something selected the bar has no plate: each button is a square of glass of its
+own (`glass.css`), and the table shows between them. Part names keep clear of the squares. The
+sheets keep a solid plate. Held upright, the bar at rest has a hint over it, *Turn your
 phone for a wider table* (`use-turn-hint.ts`). Its ✕, or turning the phone once, ends it for
 good. It is a hint and not a button because Safari on an iPhone lets no page turn the screen.
 
@@ -938,9 +937,9 @@ phone. At rest only a row along the top is there, and the rest opens at the left
 - *At the foot of the table*, while drawing, aiming or grouping: what the phone's bar shows then.
   Undo and Redo wait until a drawing ends; Back takes back its last tap.
 
-When the panel opens over the selected part, the view slides just far enough to show it. The top
-row has no plate, like the phone's bar; the tray and the panel, which hold words to read, have
-one. The panel's width is in `tablet-sizes.ts`, for the camera and the CSS alike. The status bar,
+When the panel opens over the selected part, the view slides just far enough to show it. The
+buttons are squares of glass, like the phone's; the tray and the panel, which hold words to read,
+are solid. The panel's width is in `tablet-sizes.ts`, for the camera and the CSS alike. The status bar,
 the axes, the panel rail and the search field are left out; their contents are in the menu and
 the panel.
 

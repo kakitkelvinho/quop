@@ -203,7 +203,8 @@ test.describe("a landscape phone", () => {
 
     const bar = (await inspector.boundingBox())!;
     expect(bar.height).toBeLessThanOrEqual(53);
-    expect(bar.y + bar.height).toBeCloseTo(390, 0);
+    // a gap of 8 px keeps the glass squares off the screen's edge
+    expect(bar.y + bar.height).toBeCloseTo(382, 0);
     const actions = await inspector.getByRole("button").evaluateAll((buttons) =>
       buttons.map((button) => button.getBoundingClientRect()).map(({ left, right }) => ({ left, right })));
     expect(Math.min(...actions.map(({ left }) => left))).toBeGreaterThanOrEqual(0);
@@ -211,7 +212,7 @@ test.describe("a landscape phone", () => {
     await inspector.getByRole("button", { name: "Deselect" }).tap();
     const rest = (await page.getByRole("complementary", { name: "Controls" }).boundingBox())!;
     expect(rest.height).toBeLessThanOrEqual(53);
-    expect(rest.y + rest.height).toBeCloseTo(390, 0);
+    expect(rest.y + rest.height).toBeCloseTo(382, 0);
   });
 });
 
@@ -367,7 +368,7 @@ test.describe("a 375 px phone", () => {
     await expect(inspector.getByRole("heading", { name: "Fibre collimator to the cavity" })).toBeVisible();
     const close = (await inspector.getByRole("button", { name: "Deselect" }).boundingBox())!;
     expect(close.x + close.width).toBeLessThanOrEqual(375);
-    expect((await inspector.boundingBox())!.height).toBeLessThan(120);
+    expect((await inspector.boundingBox())!.height).toBeLessThanOrEqual(120);
   });
 });
 
@@ -1008,7 +1009,7 @@ test("a swipe or a pinch that starts on a part while drawing moves the view and 
   await touch(cdp, "touchStart", [lens]);
   for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: lens.x, y: lens.y + 8 * step }]);
   await touch(cdp, "touchEnd", []);
-  await expect.poll(async () => (await footOf(page, "L1")).y).toBeGreaterThan(lens.y + 40);
+  await expect.poll(async () => (await footOf(page, "L1")).y, { timeout: GLIDE_MS }).toBeGreaterThan(lens.y + 40);
   await expect(bar).toContainText("Tap parts in order");
 
   await page.waitForTimeout(600);

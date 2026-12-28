@@ -7,6 +7,7 @@ import "./builder-theme-space.css";
 import "./builder-theme-blueprint.css";
 import "./touch.css";
 import "./tablet.css";
+import "./glass.css";
 import "./opening-picture.css";
 
 export const metadata: Metadata = {

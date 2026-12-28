@@ -1772,7 +1772,7 @@ export default function BuilderScene() {
   const pendingPart = pendingPlaceId === null ? undefined : componentById(scene.components, pendingPlaceId);
 
   return (
-    <div className={`builderWorkspace${layout === "computer" ? "" : ` is-touch is-${layout}`}`} style={layout === "tablet" ? TABLET_SIZES : undefined}>
+    <div className={`builderWorkspace${layout === "computer" ? "" : ` is-touch is-${layout}`}${quality === "full" ? " is-glass" : ""}`} style={layout === "tablet" ? TABLET_SIZES : undefined}>
       <div
         ref={hostRef}
         className={`builderCanvasHost${targetLook ? " is-targetLook" : ""}${editMode.kind !== "idle" && editMode.kind !== "group-pick" ? " is-picking" : ""}`}

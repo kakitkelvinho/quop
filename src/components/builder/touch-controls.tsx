@@ -63,8 +63,10 @@ export function Act({
 export function Head({ title, detail, children }: { title: string; detail?: string; children?: ReactNode }) {
   return (
     <div className="touchHead">
-      <h2>{title}</h2>
-      {detail ? <span className="touchHead__detail">{detail}</span> : null}
+      <div className="touchHead__title">
+        <h2>{title}</h2>
+        {detail ? <span className="touchHead__detail">{detail}</span> : null}
+      </div>
       <span className="touchHead__buttons">{children}</span>
     </div>
   );
