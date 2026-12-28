@@ -1,4 +1,4 @@
-import { expect, shownMessage, test } from "./checks";
+import { expect, footOnceStill, shownMessage, test } from "./checks";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -91,16 +91,29 @@ test("a selected traced Beam keeps its width, opacity and arrow controls", async
   await expect(page.getByText("Traced length")).toBeVisible();
 });
 
-test("the Flip keycap acts on the selected Mirror without dismissing it", async ({ page }) => {
+test("Flip in the panel acts on the selected Mirror without dismissing it", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await topView(page);
   await page.getByRole("button", { name: "Minimise Light" }).click();
   await clickLabeledPart(page, "Mirror");
-  const hint = page.getByRole("button", { name: "Flip Mirror" });
+  const hint = page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Flip F" });
   await expect(hint).toBeVisible();
   await hint.click();
   await expect(page.getByRole("heading", { name: "Mirror" })).toBeVisible();
   await expect(hint).toBeVisible();
+});
+
+test("a click on a part's name selects the part and leaves the name where it is", async ({ page }) => {
+  await page.goto("builder/tabletop/");
+  await topView(page);
+  const name = page.getByRole("button", { name: "Move Mirror label", exact: true });
+  await footOnceStill(name);
+  const before = await name.boundingBox();
+  await name.click();
+  await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Mirror" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await footOnceStill(name);
+  expect(await name.boundingBox()).toEqual(before);
 });
 
 test("Pick on table re-aims a Mirror and Esc cancels without changing it", async ({ page }) => {

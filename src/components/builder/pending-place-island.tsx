@@ -14,7 +14,7 @@ const CLEARANCE_MM = 30;
 const up = new Vector3();
 
 /**
- * Place and Cancel, floating above the part just picked on a touch screen (#485). It is lifted
+ * Place, Flip and Cancel, floating above the part just picked on a touch screen (#485). It is lifted
  * along the camera's own up, not the table's, so it sits above the part on screen from any view
  * and keeps its distance as the zoom changes.
  */
@@ -22,10 +22,12 @@ export function PendingPlaceIsland({
   component,
   onPlace,
   onCancel,
+  onFlip,
 }: {
   component: BuilderComponent | undefined;
   onPlace: () => void;
   onCancel: () => void;
+  onFlip?: () => void;
 }) {
   const anchor = useRef<Group>(null);
   const camera = useThree((state) => state.camera);
@@ -53,6 +55,7 @@ export function PendingPlaceIsland({
         {/* the press stops here, so it is not a press on the table under it */}
         <div className="builderIsland builderPlaceIsland" onPointerDown={(event) => event.stopPropagation()}>
           <IconButton icon="check" label="Place" onClick={onPlace} />
+          {onFlip ? <IconButton icon="flip" label="Flip" onClick={onFlip} /> : null}
           <IconButton icon="close" label="Cancel" onClick={onCancel} />
         </div>
       </Html>

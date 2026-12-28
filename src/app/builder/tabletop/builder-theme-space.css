@@ -238,10 +238,3 @@ html[data-theme="space"][data-mode="dark"] .builderLabel.is-selected {
     calc(2px * var(--label-size, 1)) calc(2px * var(--label-size, 1)) 0 rgb(255 210 63 / 0.28);
   color: #fff6d6;
 }
-
-/* the Flip chip on a selected part takes the trace, as the stage handle does */
-html[data-theme="space"] .builderAimHint {
-  --accent: var(--look-trace);
-  --on-accent: #0d1317;
-  --focus-ring: var(--look-trace);
-}

@@ -4,8 +4,7 @@ import { Html, Line, OrbitControls } from "@react-three/drei";
 import { useThree, type ThreeEvent, useFrame, Canvas } from "@react-three/fiber";
 import { EffectComposer, Bloom, N8AO, Vignette } from "@react-three/postprocessing";
 import { useRef, useLayoutEffect, useEffect, type ComponentProps, useCallback, useMemo, Fragment } from "react";
-import { Raycaster, Vector2, Vector3, NeutralToneMapping, MOUSE, TOUCH } from "three";
-import { useKeyHints } from "@/components/builder/use-key-hints";
+import { type Object3D, Raycaster, Vector2, Vector3, NeutralToneMapping, MOUSE, TOUCH } from "three";
 import { publishCameraOrientation } from "@/components/builder/camera-orientation";
 import { BeamDistances } from "@/components/builder/beam-distances";
 import { BLUEPRINT_STYLES, BlueprintPass } from "@/components/builder/blueprint-pass";
@@ -46,6 +45,8 @@ import {
   type AoPass, Backdrop, FrameWatcher, Lights, MotionShading, RenderBudget, RingRoom,
 } from "@/components/builder/canvas-lighting";
 import { TableSurface } from "@/components/builder/canvas-table";
+import { PartPress } from "@/components/builder/part-press";
+import { nearestPart } from "@/components/builder/part-reach";
 import { OpeningPicture } from "@/components/builder/opening-picture";
 import { GroupOutline } from "@/components/builder/group-outline";
 
@@ -124,7 +125,7 @@ export type BuilderCanvasProps = {
   /** beams take clicks, as frames' edges do */
   beamsInteractive: boolean;
   /** a click on beams: every beam under the pointer, nearest first */
-  onBeamClick: (ids: string[], clientX: number, clientY: number) => void;
+  onBeamClick: (ids: string[], event: PointerEvent) => void;
   /** the frame being drawn and what the pointer would do, laid over everything; null when none is */
   frameDraft: ComponentProps<typeof FrameDraft> | null;
   hoveredId: string | null;
@@ -154,7 +155,11 @@ export type BuilderCanvasProps = {
   dragging: boolean;
   /** the beam line a dragged part is locked onto, drawn faintly while it is */
   snapGuide: [Vec3, Vec3] | null;
-  onSurfaceClick: (x: number, z: number) => void;
+  onSurfaceClick: (x: number, z: number, event: PointerEvent) => void;
+  /** a finger near the selected part takes it for a drag, as if it had landed on it; true when it does */
+  onPressNearSelected: (event: ThreeEvent<PointerEvent>) => boolean;
+  /** a press on a part's name */
+  onPartPress: (id: string) => void;
   /** the table point under the pointer, mm, on each move while dragging */
   onSurfaceDrag: (x: number, z: number, event: PointerEvent) => void;
   onComponentPointerDown: (id: string, event: ThreeEvent<PointerEvent>) => void;
@@ -168,7 +173,8 @@ export type BuilderCanvasProps = {
   pendingPlaceId: string | null;
   onPlacePending: () => void;
   onCancelPending: () => void;
-  onFlipAim: (id: string) => void;
+  /** absent for a part that reflects nothing */
+  onFlipPending?: () => void;
   /** a lone selected delay line, whose carriage gets a handle to slide it, and whether it is sliding now */
   stageHandle: { component: BuilderComponent; sliding: boolean } | null;
   onStageHandlePointerDown: (event: ThreeEvent<PointerEvent>) => void;
@@ -185,6 +191,8 @@ export type CanvasApi = {
   project: (point: Vec3) => [number, number];
   /** the table point under a point on screen, in client pixels, as [x, z] mm */
   tableAt: (clientX: number, clientY: number) => [number, number] | null;
+  /** the part a press at a point on screen, in client pixels, is for: under it, named by the label there, or within reach */
+  partNear: (clientX: number, clientY: number, reach: number) => string | null;
 };
 
 /** Hands the camera's turn to the HUD's axis gizmo after every frame drawn. */
@@ -192,6 +200,15 @@ function CameraOrientationPublisher() {
   useFrame(({ camera }) => {
     publishCameraOrientation([camera.quaternion.x, camera.quaternion.y, camera.quaternion.z, camera.quaternion.w]);
   });
+  return null;
+}
+
+/** The part whose name label is at a point: a finger's press goes through the label, so the page can't say. */
+function partNamedAt(host: HTMLElement | null, clientX: number, clientY: number): string | null {
+  for (const label of host?.querySelectorAll<HTMLElement>("[data-part-id]") ?? []) {
+    const { left, right, top, bottom } = label.getBoundingClientRect();
+    if (clientX >= left && clientX <= right && clientY >= top && clientY <= bottom) return label.dataset.partId ?? null;
+  }
   return null;
 }
 
@@ -217,6 +234,22 @@ function CanvasHandle({ onReady }: { onReady: (handle: CanvasApi) => void }) {
         pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
         raycaster.setFromCamera(pointer, get().camera);
         return tablePoint(raycaster.ray);
+      },
+      partNear: (clientX, clientY, reach) => {
+        const { camera, scene } = get();
+        const rect = gl.domElement.getBoundingClientRect();
+        const parts: Object3D[] = [];
+        scene.traverse((object) => {
+          if (typeof object.userData.partId === "string") parts.push(object);
+        });
+        const partAt = (x: number, y: number) => {
+          pointer.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+          raycaster.setFromCamera(pointer, camera);
+          let hit: Object3D | null = raycaster.intersectObjects(parts, true)[0]?.object ?? null;
+          while (hit && typeof hit.userData.partId !== "string") hit = hit.parent;
+          return hit ? (hit.userData.partId as string) : null;
+        };
+        return partAt(clientX, clientY) ?? partNamedAt(gl.domElement.parentElement, clientX, clientY) ?? nearestPart(partAt, clientX, clientY, reach);
       },
     });
   }, [get, gl, onReady]);
@@ -264,6 +297,8 @@ export default function BuilderCanvas({
   dragging,
   snapGuide,
   onSurfaceClick,
+  onPressNearSelected,
+  onPartPress,
   onSurfaceDrag,
   onComponentPointerDown,
   onComponentHover,
@@ -273,7 +308,7 @@ export default function BuilderCanvas({
   pendingPlaceId,
   onPlacePending,
   onCancelPending,
-  onFlipAim,
+  onFlipPending,
   stageHandle,
   onStageHandlePointerDown,
   onToggleLaser,
@@ -281,7 +316,6 @@ export default function BuilderCanvas({
   onFramePointerDown,
   onCanvasReady,
 }: BuilderCanvasProps) {
-  const keys = useKeyHints();
   // the orbit pivot: set when an orbit drag starts, cleared by a snap-back
   const pivotRef = useRef<Vector3 | null>(null);
   // The handlers above change with every scene; reading them through a ref
@@ -435,6 +469,7 @@ export default function BuilderCanvas({
       dpr={settings.dpr}
     >
       <CanvasHandle onReady={onCanvasReady} />
+      <PartPress.Provider value={onPartPress}>
       <CameraOrientationPublisher />
       {/* before the labels, so a zoom sizes them before they are placed */}
       <LabelZoom />
@@ -455,7 +490,7 @@ export default function BuilderCanvas({
       {blueprint ? null : <RingRoom dark={palette.mode === "dark"} />}
       {blueprint ? null : <Backdrop stops={palette.backdrop} />}
 
-      <TableSurface palette={palette} lighting={lighting} onSurfaceClick={onSurfaceClick} />
+      <TableSurface palette={palette} lighting={lighting} onSurfaceClick={onSurfaceClick} onPressNearSelected={onPressNearSelected} />
       <SurfaceDrag dragging={dragging} onSurfaceDrag={onSurfaceDrag} />
 
       {/* with no table drawn, the hole grid is the one sign of the breadboard:
@@ -528,23 +563,9 @@ export default function BuilderCanvas({
           component={componentById(components, pendingPlaceId)}
           onPlace={onPlacePending}
           onCancel={onCancelPending}
+          onFlip={onFlipPending}
         />
       ) : null}
-      {components.filter((part) => part.type === "mirror-mount" || part.type === "beam-splitter").map((part) => {
-        const point = referencePoint(part);
-        const shown = selection.includes(part.id) || hoveredId === part.id;
-        return (
-          <Fragment key={`aim-${part.id}`}>
-            {shown ? (
-              <Html position={[point[0] + componentRadius(part) + 66, point[1] + 8, point[2]]} center>
-                <button type="button" className="builderAimHint" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onFlipAim(part.id); }} aria-label={`Flip ${part.label || part.id}`}>
-                  {keys ? <kbd>F</kbd> : null}<span>Flip</span>
-                </button>
-              </Html>
-            ) : null}
-          </Fragment>
-        );
-      })}
       {beamsInteractive && !blueprint ? shownComponents.filter((part) => part.type === "laser-source").map((laser) => (
         <LaserSwitch key={`switch-${laser.id}`} component={laser} accent={palette.trace ?? palette.accent} bezel={palette.anodise} onToggle={onToggleLaser} />
       )) : null}
@@ -580,7 +601,7 @@ export default function BuilderCanvas({
               ghost={ghost}
             />
             {beamsInteractive ? (
-              <BeamHit beamId={beam.id} points={points} width={beam.width ?? BEAM_WIDTH_MM} onClick={onBeamClick} />
+              <BeamHit beamId={beam.id} points={points} width={beam.width ?? BEAM_WIDTH_MM} onClick={onBeamClick} onPressNearSelected={onPressNearSelected} />
             ) : null}
           </Fragment>
         );
@@ -621,7 +642,7 @@ export default function BuilderCanvas({
               glow={targetLook ? palette.mode : undefined}
             />
             {beamsInteractive ? (
-              <BeamHit beamId={selectionId} points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]} width={BEAM_WIDTH_MM} onClick={onBeamClick} />
+              <BeamHit beamId={selectionId} points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]} width={BEAM_WIDTH_MM} onClick={onBeamClick} onPressNearSelected={onPressNearSelected} />
             ) : null}
           </Fragment>
         );
@@ -771,6 +792,7 @@ export default function BuilderCanvas({
         )}
       </EffectComposer>
       </TabletopLabels>
+      </PartPress.Provider>
     </Canvas>
   );
 }
