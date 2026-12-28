@@ -4,8 +4,8 @@ import { expect, test } from "./checks";
 
 const GRAPHICS_KEY = "quop-builder-graphics";
 
-// enough to tell two plates apart without colour
-const CONTRAST = 1.5;
+// enough to tell a lit edge from an unlit one without colour
+const CONTRAST = 2.5;
 
 const open = async (page: Page) => {
   await page.goto("builder/tabletop/");
@@ -89,20 +89,24 @@ for (const theme of ["station", "space", "blueprint"]) {
     await expect.poll(() => lampOf(beams)).toEqual({ press: 0, on: 1 });
     expect(await lampOf(frames)).toEqual({ press: 0, on: 0 });
     await page.mouse.move(640, 200);
-    // the plate's own colour, sampled from the screen in a corner clear of the icon and the count
-    const lightness = async (plate: Locator) => {
+    // a row of pixels across the plate's left edge, whose line can fall between two of them
+    const edge = async (plate: Locator) => {
       const box = (await plate.boundingBox())!;
-      const shot = await page.screenshot({ clip: { x: box.x + 6, y: box.y + 6, width: 4, height: 4 } });
+      const shot = await page.screenshot({ clip: { x: Math.floor(box.x) - 1, y: Math.floor(box.y + box.height / 2), width: 5, height: 1 } });
       return page.evaluate(async (base64) => {
         const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
-        const context = new OffscreenCanvas(1, 1).getContext("2d")!;
-        context.drawImage(image, 0, 0, 1, 1);
-        const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((value) => (value / 255) ** 2.2);
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        const context = new OffscreenCanvas(5, 1).getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(0, 0, 5, 1);
+        return [0, 1, 2, 3, 4].map((pixel) => {
+          const [r, g, b] = [...data.slice(pixel * 4, pixel * 4 + 3)].map((value) => (value / 255) ** 2.2);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        });
       }, shot.toString("base64"));
     };
-    const [on, rest] = [await lightness(beams), await lightness(frames)];
-    expect((Math.max(on, rest) + 0.05) / (Math.min(on, rest) + 0.05)).toBeGreaterThan(CONTRAST);
+    const [on, rest] = [await edge(beams), await edge(frames)];
+    const contrasts = on.map((lit, pixel) => (Math.max(lit, rest[pixel]) + 0.05) / (Math.min(lit, rest[pixel]) + 0.05));
+    expect(Math.max(...contrasts)).toBeGreaterThan(CONTRAST);
   });
 }
 

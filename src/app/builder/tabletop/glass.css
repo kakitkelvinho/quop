@@ -21,38 +21,38 @@
   --plate-edge: var(--builder-hairline);
   --plate-blur: none;
   --plate-shine: 0 0 transparent;
-  /* a lamp behind the plate, as in old lab equipment, in a colour the theme already uses. A press
-     glows; a button that is on stays fully lit under an ink that contrasts with the lamp, so that it
-     differs from one at rest in lightness and not in colour alone */
+  /* a lamp behind the plate, as in old lab equipment, in a colour the theme already uses. A button
+     that is on glows from its middle, through the glass; a press is the same glow, pushed in and darker.
+     The lit edge is strong enough to tell on from rest without colour */
   --lamp-rgb: 40 120 230;
-  --lamp-lit: 0.86;
+  --press-shade: 0.12;
   --lamp-strength: 0.8;
-  --lamp-ink: #ffffff;
+  --lamp-edge: #1a5fb4;
 }
 
 html[data-mode="dark"] .builderWorkspace {
   --lamp-rgb: 90 160 255;
+  --press-shade: 0.3;
   --lamp-strength: 1;
-  --lamp-ink: #04122a;
+  --lamp-edge: #7db4ff;
 }
 
 html[data-theme="space"] .builderWorkspace {
   --lamp-rgb: 255 190 20;
   --lamp-strength: 1.15;
-  --lamp-ink: #241800;
+  --lamp-edge: #a87400;
 }
 
 html[data-theme="space"][data-mode="dark"] .builderWorkspace {
   --lamp-rgb: 255 210 63;
   --lamp-strength: 1;
-  --lamp-ink: #1a1200;
+  --lamp-edge: #ffd23f;
 }
 
 html[data-theme="blueprint"] .builderWorkspace {
   --lamp-rgb: var(--bp-ink-rgb);
-  --lamp-lit: 1;
-  --lamp-strength: 0.42;
-  --lamp-ink: var(--bp-paper);
+  --lamp-strength: 0.6;
+  --lamp-edge: var(--bp-ink);
 }
 
 html[data-theme="blueprint"][data-mode="dark"] .builderWorkspace {
@@ -113,24 +113,21 @@ html .builderWorkspace :is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw,
 ) {
   border: 1px solid var(--plate-edge);
   border-radius: var(--builder-radius);
+  --lamp-level: max(var(--lamp-press), var(--lamp-on));
   background:
+    linear-gradient(rgb(0 0 0 / calc(var(--lamp-press) * var(--press-shade))) 0 100%),
     radial-gradient(
       circle at 50% 55%,
-      rgb(var(--lamp-rgb) / calc(var(--lamp-press) * var(--lamp-strength) * 0.62)),
-      rgb(var(--lamp-rgb) / calc(var(--lamp-press) * var(--lamp-strength) * 0.26)) 60%,
-      rgb(var(--lamp-rgb) / calc(var(--lamp-press) * var(--lamp-strength) * 0.12))
-    ),
-    radial-gradient(
-      circle at 50% 55%,
-      rgb(var(--lamp-rgb) / var(--lamp-on)),
-      rgb(var(--lamp-rgb) / calc(var(--lamp-on) * var(--lamp-lit)))
+      rgb(var(--lamp-rgb) / calc(var(--lamp-level) * var(--lamp-strength) * 0.66)),
+      rgb(var(--lamp-rgb) / calc(var(--lamp-level) * var(--lamp-strength) * 0.3)) 60%,
+      rgb(var(--lamp-rgb) / calc(var(--lamp-level) * var(--lamp-strength) * 0.14))
     ),
     var(--plate-fill);
   -webkit-backdrop-filter: var(--plate-blur);
   backdrop-filter: var(--plate-blur);
   box-shadow:
-    inset 0 2px 4px rgb(0 0 0 / calc(var(--lamp-press) * 0.38)),
-    0 0 12px rgb(var(--lamp-rgb) / calc(max(var(--lamp-press), var(--lamp-on)) * var(--lamp-strength) * 0.5)),
+    inset 0 3px 7px rgb(0 0 0 / calc(var(--lamp-press) * 0.55)),
+    0 0 12px rgb(var(--lamp-rgb) / calc((var(--lamp-level) - var(--lamp-press) * 0.6) * var(--lamp-strength) * 0.55)),
     inset 0 0 0 4rem var(--plate-wash, transparent),
     var(--plate-shine);
   transition: --lamp-press 180ms ease-out, --lamp-on 180ms ease-out;
@@ -182,24 +179,21 @@ html .builderWorkspace .builderIsland:is(.builderHud__search, .builderHud__view,
   z-index: -1;
   border: 1px solid var(--plate-edge);
   border-radius: var(--builder-radius);
+  --lamp-level: max(var(--lamp-press), var(--lamp-on));
   background:
+    linear-gradient(rgb(0 0 0 / calc(var(--lamp-press) * var(--press-shade))) 0 100%),
     radial-gradient(
       circle at 50% 55%,
-      rgb(var(--lamp-rgb) / calc(var(--lamp-press) * var(--lamp-strength) * 0.62)),
-      rgb(var(--lamp-rgb) / calc(var(--lamp-press) * var(--lamp-strength) * 0.26)) 60%,
-      rgb(var(--lamp-rgb) / calc(var(--lamp-press) * var(--lamp-strength) * 0.12))
-    ),
-    radial-gradient(
-      circle at 50% 55%,
-      rgb(var(--lamp-rgb) / var(--lamp-on)),
-      rgb(var(--lamp-rgb) / calc(var(--lamp-on) * var(--lamp-lit)))
+      rgb(var(--lamp-rgb) / calc(var(--lamp-level) * var(--lamp-strength) * 0.66)),
+      rgb(var(--lamp-rgb) / calc(var(--lamp-level) * var(--lamp-strength) * 0.3)) 60%,
+      rgb(var(--lamp-rgb) / calc(var(--lamp-level) * var(--lamp-strength) * 0.14))
     ),
     var(--plate-fill);
   -webkit-backdrop-filter: var(--plate-blur);
   backdrop-filter: var(--plate-blur);
   box-shadow:
-    inset 0 2px 4px rgb(0 0 0 / calc(var(--lamp-press) * 0.38)),
-    0 0 12px rgb(var(--lamp-rgb) / calc(max(var(--lamp-press), var(--lamp-on)) * var(--lamp-strength) * 0.5)),
+    inset 0 3px 7px rgb(0 0 0 / calc(var(--lamp-press) * 0.55)),
+    0 0 12px rgb(var(--lamp-rgb) / calc((var(--lamp-level) - var(--lamp-press) * 0.6) * var(--lamp-strength) * 0.55)),
     inset 0 0 0 4rem var(--plate-wash, transparent),
     var(--plate-shine);
   content: "";
@@ -263,7 +257,7 @@ html .builderWorkspace .builderIsland:is(.builderHud__search, .builderHud__view,
 ),
 .builderWorkspace .builderIsland:not(.builderRail, .builderHud__history):has(> :is(.is-shown, .is-active), > * > .builderIconBtn.is-active) {
   --lamp-on: 1;
-  --plate-edge: rgb(var(--lamp-rgb));
+  --plate-edge: var(--lamp-edge);
 }
 
 html .builderWorkspace :is(
@@ -274,7 +268,7 @@ html .builderWorkspace :is(
   .builderIsland > .builderIconBtn:is(.is-shown:not(.is-empty), .is-active),
   .builderIsland > * > .builderIconBtn.is-active
 ):is(*, :hover:not(:disabled)) {
-  color: var(--lamp-ink);
+  color: var(--foreground);
 }
 
 /* the step that finishes: the whole square in the accent, so its lamp is white, or black on a pale accent */
@@ -291,7 +285,7 @@ html[data-mode="dark"]:is([data-theme="space"], [data-theme="blueprint"]) .build
   --lamp-rgb: 0 0 0;
 }
 
-/* being pressed: the lamp comes on at once behind the whole square */
+/* being pressed: the whole square goes in at once */
 .builderWorkspace :is(
   .builderHud__history > .builderIconBtn,
   .builderRail__slot,
