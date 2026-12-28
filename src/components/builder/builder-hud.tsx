@@ -7,7 +7,7 @@ import { CheatSheet, CoachMarks } from "@/components/builder/builder-guide";
 import { KEY_SCHEME_OPTIONS } from "@/components/builder/keys-scheme";
 import { PhoneHud } from "@/components/builder/phone-hud";
 import { TabletHud } from "@/components/builder/tablet-hud";
-import PartsPanel from "@/components/builder/builder-parts-panel";
+import PartsPanel, { type DrawTool } from "@/components/builder/builder-parts-panel";
 import { selectedGroup } from "@/components/builder/groups";
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
 import { usePanelsMove, usePanel, useRememberedPanels, PANEL_LAYER_CLASS } from "@/components/builder/use-panel-drag";
@@ -164,9 +164,13 @@ export default function BuilderHud(props: BuilderHudProps) {
     if (beamMode) props.onCancelBeam();
     else if (drawingFrame) props.onCancelFrame();
     else if (connectDraft) props.onCancelConnect();
-    else if (trayOpen || placingType) props.onCloseTray();
-    else return false;
-    return true;
+    else props.onCloseTray();
+  };
+  // the setup brief and the JSON panel stand where the parts do
+  const openParts = () => {
+    setBriefOpen(false);
+    setJsonOpen(false);
+    if (!trayOpen) props.onToggleTray();
   };
   const twoParts = components.length >= 2;
 
@@ -357,29 +361,10 @@ export default function BuilderHud(props: BuilderHudProps) {
     </>
   );
 
-  const addItems: CornerFanItem[] = [
+  const drawTools: DrawTool[] = [
+    { label: "Beam", hint: twoParts ? "Draw a beam through parts" : "A beam needs two parts", icon: "beam", run: props.onStartBeam, disabled: !twoParts },
+    { label: "Frame", hint: "Draw a frame round an area", icon: "frame", run: props.onStartFrame },
     {
-      id: "part",
-      label: "Part",
-      hint: "Open the parts panel",
-      icon: "add",
-      run: () => {
-        setBriefOpen(false);
-        setJsonOpen(false);
-        props.onToggleTray();
-      },
-    },
-    {
-      id: "beam",
-      label: "Beam",
-      hint: twoParts ? "Draw a beam through parts" : "A beam needs two parts",
-      icon: "beam",
-      run: props.onStartBeam,
-      disabled: !twoParts,
-    },
-    { id: "frame", label: "Frame", hint: "Draw a frame round an area", icon: "frame", run: props.onStartFrame },
-    {
-      id: "cable",
       label: "Cable",
       hint: twoParts ? "Connect two parts with a fibre or cable" : "A cable needs two parts",
       icon: "connect",
@@ -454,12 +439,9 @@ export default function BuilderHud(props: BuilderHudProps) {
       case "command":
         switch (go.command) {
           case "parts-panel":
-            setBriefOpen(false);
-            setJsonOpen(false);
             // a selection closes a touch screen's parts
             if (layout !== "computer") props.onDeselect();
-            if (!trayOpen) props.onToggleTray();
-            return;
+            return openParts();
           case "draw-beam": return props.onStartBeam();
           case "draw-frame": return props.onStartFrame();
           case "connect": return props.onStartConnect();
@@ -665,7 +647,7 @@ export default function BuilderHud(props: BuilderHudProps) {
 
   return (
     <>
-      {/* top left: the QUOP mark is the file menu, the + beside it adds, then undo and redo; both menus drop down, as at the top right, so they never cover undo */}
+      {/* top left: the QUOP mark is the file menu, the + beside it opens everything that can be added, then undo and redo */}
       <div className="builderHud__topLeft">
         <div className="builderIsland builderHud__file">
           <FileFan
@@ -676,17 +658,16 @@ export default function BuilderHud(props: BuilderHudProps) {
           />
         </div>
         <div className="builderIsland builderHud__add">
-          <CornerFan
-            corner="tl"
-            label={adding ? "Stop adding" : "Add"}
+          <button
+            type="button"
+            className={`builderIconBtn${adding ? " is-active" : ""}`}
+            aria-label={adding ? "Stop adding" : "Add"}
             title={adding ? "Stop adding (Esc)" : "Add"}
-            items={addItems}
-            active={adding}
-            onTrigger={stopAdding}
-            guide="add"
+            data-guide="add"
+            onClick={() => (adding ? stopAdding() : openParts())}
           >
             <Icon name="add" />
-          </CornerFan>
+          </button>
         </div>
         <div className="builderIsland builderHud__history" role="toolbar" aria-label="Undo, redo" data-guide="undo">
           <IconButton icon="undo" label="Undo (⌘Z)" onClick={props.onUndo} disabled={!props.canUndo} />
@@ -747,7 +728,7 @@ export default function BuilderHud(props: BuilderHudProps) {
           old place in the page, so the stacking is today's. */}
       <div ref={panelLayerRef} className={`${PANEL_LAYER_CLASS}${panelsMove ? " is-on" : ""}`}>
         {panelsMove ? aboutPanels : null}
-        {trayOpen ? <PartsPanel placingType={placingType} placingSymbol={props.placingSymbol} onPick={props.onPickType} onDrop={props.onDropPart} onClose={props.onCloseTray} onCancelPlace={props.onCancelPlace} /> : null}
+        {trayOpen ? <PartsPanel drawTools={drawTools} placingType={placingType} placingSymbol={props.placingSymbol} onPick={props.onPickType} onDrop={props.onDropPart} onClose={props.onCloseTray} onCancelPlace={props.onCancelPlace} /> : null}
 
         {inspector ? (
           <aside

@@ -24,8 +24,7 @@ test("mode hints move to the bar and Select shows at rest", async ({ page }) => 
   const bar = statusBar(page);
   await expect(bar.locator(".builderStatusBar__mode")).toContainText("Select");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
-  await page.getByRole("complementary", { name: "Parts" }).locator(".builderPart").first().click();
+  await page.getByRole("complementary", { name: "Parts" }).getByRole("button", { name: "Laser source" }).click();
   await expect(bar.locator(".builderStatusBar__mode")).toContainText("place");
   await expect(bar.locator(".builderStatusBar__mode kbd")).toContainText(["Click", "Esc"]);
 });

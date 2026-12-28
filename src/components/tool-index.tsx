@@ -1,7 +1,7 @@
-import Link from "next/link";
 
 import { BetaMark } from "@/components/beta-badge";
 import type { NavLink } from "@/components/navigation";
+import { ToolLink } from "@/components/tool-link";
 import { SignMarks } from "@/components/tool-pictograms";
 
 /**
@@ -13,7 +13,7 @@ export function ToolIndex({ links }: { links: NavLink[] }) {
   return (
     <div className="toolGrid">
       {links.map((link) => (
-        <Link className="toolCard" href={link.href} key={link.href}>
+        <ToolLink className="toolCard" href={link.href} key={link.href}>
           <h2>
             <span className="toolCard__sign">
               {link.label}
@@ -22,7 +22,7 @@ export function ToolIndex({ links }: { links: NavLink[] }) {
             <BetaMark tool={link} />
           </h2>
           <p>{link.description}</p>
-        </Link>
+        </ToolLink>
       ))}
     </div>
   );

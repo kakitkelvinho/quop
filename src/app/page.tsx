@@ -1,9 +1,9 @@
-import Link from "next/link";
 
 import { ChalkboardHero, ChalkFilters } from "@/components/chalkboard-hero";
 import { HomeChapters } from "@/components/home-chapters";
 import { loadPowerTrace } from "@/components/home-trace";
 import { SectionCards } from "@/components/section-cards";
+import { ToolLink } from "@/components/tool-link";
 import { SignMarks } from "@/components/tool-pictograms";
 
 export default function Home() {
@@ -24,10 +24,10 @@ export default function Home() {
             ["/plotters", "Plotters"],
             ["/calculators", "Calculators"],
           ].map(([href, label]) => (
-            <Link className="buttonLink" href={href} key={href}>
+            <ToolLink className="buttonLink" href={href} key={href}>
               {label}
               <SignMarks href={href} />
-            </Link>
+            </ToolLink>
           ))}
         </nav>
       </ChalkboardHero>

@@ -34,9 +34,9 @@ test("replacing from a file updates the table immediately", async ({ page }) => 
 
 type Rect = { x: number; y: number; width: number; height: number };
 
-/** The trigger's island and the first box of the column it opens, after a click. */
-async function openTopLeft(page: Page, name: "QUOP" | "Add") {
-  const trigger = page.getByRole("button", { name, exact: true });
+/** QUOP's island and the first box of the column it opens, after a click. */
+async function openQuop(page: Page) {
+  const trigger = page.getByRole("button", { name: "QUOP", exact: true });
   await trigger.click();
   const column = page.locator(".builderHud__topLeft .fanBoxes");
   await expect(column).toBeVisible();
@@ -49,7 +49,7 @@ for (const viewport of [
   { width: 1280, height: 900 },
   { width: 375, height: 740 },
 ]) {
-  test(`the top-left menus drop down under their buttons, on one row, at ${viewport.width} px`, async ({ page }) => {
+  test(`QUOP's menu drops down under its button, with the + beside it on one row, at ${viewport.width} px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto("builder/tabletop/");
     const quop = (await page.getByRole("button", { name: "QUOP", exact: true }).boundingBox()) as Rect;
@@ -60,25 +60,22 @@ for (const viewport of [
     const search = (await page.getByRole("button", { name: "Search", exact: true }).boundingBox()) as Rect;
     expect(add.x + add.width <= search.x || add.y + add.height <= search.y).toBe(true);
 
-    for (const name of ["QUOP", "Add"] as const) {
-      const { island, first } = await openTopLeft(page, name);
-      expect(first.y).toBeGreaterThan(island.y + island.height);
-      expect(Math.abs(first.x - island.x)).toBeLessThanOrEqual(3);
-      // Down walks away from a top trigger
-      const items = page.getByRole("menuitem");
-      await expect(items.first()).toBeFocused();
-      await page.keyboard.press("ArrowDown");
-      await expect(items.nth(1)).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expect(page.locator(".fanBoxes")).toHaveCount(0);
-    }
+    const { island, first } = await openQuop(page);
+    expect(first.y).toBeGreaterThan(island.y + island.height);
+    expect(Math.abs(first.x - island.x)).toBeLessThanOrEqual(3);
+    // Down walks away from a top trigger
+    const items = page.getByRole("menuitem");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".fanBoxes")).toHaveCount(0);
   });
 }
 
-test("the parts panel opens under the top-left row, and a top-left menu draws over it", async ({ page }) => {
+test("the parts panel opens under the top-left row, and QUOP's menu draws over it", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
   const parts = page.getByRole("complementary", { name: "Parts" });
   await expect(parts).toBeVisible();
   const panel = (await parts.boundingBox()) as Rect;
@@ -86,7 +83,7 @@ test("the parts panel opens under the top-left row, and a top-left menu draws ov
   expect(panel.y).toBeGreaterThan(row.y + row.height);
   expect(panel.y - (row.y + row.height)).toBeLessThan(16);
 
-  const { first } = await openTopLeft(page, "QUOP");
+  const { first } = await openQuop(page);
   const onTop = await page.evaluate(
     ([x, y]) => !!document.elementFromPoint(x, y)?.closest(".fanBoxes"),
     [first.x + first.width / 2, first.y + first.height / 2],
@@ -94,12 +91,15 @@ test("the parts panel opens under the top-left row, and a top-left menu draws ov
   expect(onTop).toBe(true);
 });
 
-test("on a phone the search row steps aside while the + column is open", async ({ page }) => {
+test("in a narrow window the parts panel opens under the search row", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto("builder/tabletop/");
-  const search = page.getByRole("button", { name: "Search", exact: true });
-  await openTopLeft(page, "Add");
-  await expect(search).toBeHidden();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const parts = page.getByRole("complementary", { name: "Parts" });
+  await expect(parts).toBeVisible();
+  const search = (await page.getByRole("button", { name: "Search", exact: true }).boundingBox()) as Rect;
+  const panel = (await parts.boundingBox()) as Rect;
+  expect(panel.y).toBeGreaterThanOrEqual(search.y + search.height);
   await page.keyboard.press("Escape");
-  await expect(search).toBeVisible();
+  await expect(parts).toHaveCount(0);
 });
