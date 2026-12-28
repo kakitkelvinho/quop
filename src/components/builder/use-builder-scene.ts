@@ -1,5 +1,6 @@
 "use client";
 
+import { SCENE_KEY } from "@/components/builder/opening-picture-script";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 
 import * as groupEdits from "@/components/builder/group-edits";
@@ -44,8 +45,6 @@ import {
   type Vec3,
 } from "@/components/builder/types";
 
-// The key predates scene versions 2 and 3; parseScene reads every version.
-const STORAGE_KEY = "quop.builder.scene.v1";
 const HISTORY_LIMIT = 60;
 /** how long the scene must stay still before it is autosaved, ms */
 const AUTOSAVE_DELAY_MS = 500;
@@ -127,12 +126,12 @@ function reducer(state: HistoryState, action: Action): HistoryState {
 
 /**
  * The autosaved table, or null for none. The builder only ever renders on the
- * client (the page loads it with `ssr: false`), so it can be read straight
+ * client (builder-scene-loader.tsx), so it can be read straight
  * into the initial state — no hydration mismatch, no flash of the example layout.
  */
 export function readStoredScene(): BuilderSceneData | null {
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const stored = window.localStorage.getItem(SCENE_KEY);
     if (stored) return parseScene(JSON.parse(stored));
   } catch {
     // A corrupt autosave should never block the page — fall back to the example.
@@ -161,7 +160,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
     if (!pending) return;
     unsaved.current = null;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(pending));
+      window.localStorage.setItem(SCENE_KEY, JSON.stringify(pending));
     } catch {
       // Private mode / quota: autosave is a convenience, not a requirement.
     }

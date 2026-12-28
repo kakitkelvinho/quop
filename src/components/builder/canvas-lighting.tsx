@@ -85,6 +85,11 @@ export function MotionShading({ ao, occlusion, dragging }: { ao: () => AoPass | 
   }, [dragging, invalidate]);
 
   useFrame(({ camera }) => {
+    if (camera.userData.posing) {
+      const pass = ao();
+      if (pass) { pass.enabled = true; pass.configuration.intensity = occlusion; }
+      return;
+    }
     const now = performance.now();
     // the camera, not the controls' events: it also glides on after a
     // release (the controls damp) and a wheel zoom never starts an orbit

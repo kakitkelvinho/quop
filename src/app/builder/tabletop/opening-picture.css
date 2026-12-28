@@ -1,0 +1,12 @@
+/* over the empty or starting table, under every control (globals.css gives those a z-index from 1 up) */
+.builderPage {
+  position: relative;
+}
+
+.builderOpeningPicture {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: center / 100% auto no-repeat;
+  pointer-events: none;
+}
