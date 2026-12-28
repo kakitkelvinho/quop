@@ -165,8 +165,7 @@ export function spotlightEntries(state: SpotlightState): Entry[] {
 
   for (const { command, title, where, words, needsTwoParts } of COMMANDS) {
     if (command === "keys" && !state.keyHints) continue;
-    // a tablet's parts are always open, and no panel moves on a touch screen
-    if (command === "parts-panel" && state.layout === "tablet") continue;
+    // no panel moves on a touch screen
     if (command === "reset-panels" && state.layout !== "computer") continue;
     const off = (needsTwoParts && !twoParts) || (command === "undo" && !state.canUndo) || (command === "redo" && !state.canRedo);
     out.push({

@@ -49,7 +49,7 @@ const KEY_TAGS: Record<string, string> = {};
 
 /** The tablet's own controls (tablet-hud.tsx). It shows only these. */
 const TABLET_TAGS: Record<string, string> = {
-  add: "Tap a part, or drag it onto the table",
+  add: "Add a part",
   file: "Search · draw · open · save",
   undo: "Undo · redo",
   beams: "Lasers, checks",
@@ -68,9 +68,9 @@ const PHONE_TAGS: Record<string, string> = {
 };
 
 const TABLET_SIDES: Record<string, Side[]> = {
-  add: ["right"],
-  file: ["right"],
-  undo: ["right"],
+  add: ["below"],
+  file: ["below"],
+  undo: ["right", "below"],
   beams: ["left", "below"],
   view: ["below"],
   inspector: ["left"],

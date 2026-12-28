@@ -897,26 +897,29 @@ phone for a wider table* (`use-turn-hint.ts`). Its ✕, or turning the phone onc
 good. It is a hint and not a button because Safari on an iPhone lets no page turn the screen.
 
 **A tablet has controls of its own** too (`tablet-hud.tsx`): any touch screen larger than a
-phone. It is held in two hands, so the controls stand at the left and right edges:
+phone. At rest only a row along the top is there, and the rest opens at the left and right edges:
 
-- *The parts tray*, always open at the left: every part by category, two to a row, over **Undo**
-  and **Redo**. A tap adds the part mid-view. A tile pulled off to the right follows the finger,
-  40 px above it, and is placed where it is let go. A swipe up or down scrolls the tray.
+- *Along the top*: at the left the QUOP menu, as on a phone, **Add** (a +), **Undo** and **Redo**;
+  at the right **Light**, **View**, **Fit** and **Share**.
+- *The parts tray* opens at the left from the +: every part in one list, three to a row, with a
+  divider between categories. A tap adds the part mid-view. A tile pulled off to the right follows
+  the finger, 40 px above it, and is placed where it is let go. A swipe up or down scrolls the
+  tray. It closes once a part is added, on **Done** or a tap on bare table, and when something is
+  selected.
 - *The panel* at the right holds one thing at a time. With something selected it has
   **Select more** and close, then **Left** and **Right** (15°), **Flip**, **Copy** and **Delete**,
   the Nudge arrows with their 25 mm and 5 mm steps, and the inspector's fields. With nothing
   selected it is closed, until **Light** or **View** opens it with what the phone's sheets hold.
   A beam or cable being drawn has its Finish and Cancel there. While parts are selected, the
   first three Monitors' readouts stand at the foot of the table, as over the phone's bar.
-- *Along the top*: the QUOP menu, as on a phone, and **Light**, **View**, **Fit** and **Share**.
 - *At the foot of the table*, while drawing a frame, aiming or grouping: what to tap, and the
   button that ends it.
 
-The view is fitted into what the tray leaves. When the panel opens over the selected part, the
-view slides just far enough to show it. The tray has no plate, like the phone's bar: a fade of the
-page colour and an outline keep its words legible. The tray's and the panel's widths are in
-`tablet-sizes.ts`, for the camera and the CSS alike. The status bar, the axes, the panel rail and
-the search field are left out; their contents are in the menu and the panel.
+When the panel opens over the selected part, the view slides just far enough to show it. The top
+row has no plate, like the phone's bar; the tray and the panel, which hold words to read, have
+one. The panel's width is in `tablet-sizes.ts`, for the camera and the CSS alike. The status bar,
+the axes, the panel rail and the search field are left out; their contents are in the menu and
+the panel.
 
 In a mouse's window narrower than 640 px the inspector is a sheet over the lower table. It opens
 folded to its head, with turn and Flip buttons, and the grip above unfolds it to its fields.

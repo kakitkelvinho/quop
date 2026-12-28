@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import { BEAM_SIZE_RANGE } from "@/components/builder/beam-drawing";
@@ -316,6 +316,19 @@ export type MenuActions = {
   /** null where keys go unnamed, which is until a keyboard is used */
   onShowKeys: (() => void) | null;
 };
+
+/** Closes the parts when something is selected, a mode starts or the bare table is tapped. Their open state is the scene's, so an effect has to ask for it. */
+export function useClosingTray(
+  { trayOpen, emptyClicks, onCloseTray }: Pick<BuilderHudProps, "trayOpen" | "emptyClicks" | "onCloseTray">,
+  busy: boolean,
+) {
+  const seenClicks = useRef(emptyClicks);
+  useEffect(() => {
+    const tapped = seenClicks.current !== emptyClicks;
+    seenClicks.current = emptyClicks;
+    if (trayOpen && (busy || tapped)) onCloseTray();
+  }, [busy, emptyClicks, trayOpen, onCloseTray]);
+}
 
 /** The modes that wait for taps on the table: what to tap, and the one button that ends them. */
 export function modeBar(props: BuilderHudProps): { title: string; detail: string; end: string; onEnd: () => void } | null {

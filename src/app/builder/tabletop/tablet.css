@@ -6,13 +6,13 @@
   --builder-status-height: 0px;
 }
 
-.is-tablet .touchTop--left {
-  left: calc(var(--tablet-tray-width) + 8px);
+/* after QUOP, whose button is as wide as its word */
+.tabletEdit {
+  left: 116px;
 }
 
-.is-tablet .touchToast {
-  left: calc((100% + var(--tablet-tray-width)) / 2);
-  max-width: calc(100% - var(--tablet-tray-width) - 32px);
+.tabletEdit__history {
+  display: flex;
 }
 
 .is-tablet .touchTop--right .builderShare > .builderIconBtn,
@@ -50,98 +50,6 @@
   text-shadow: none;
 }
 
-/* --- the parts, at the left edge --- */
-
-/* No plate, as the phone's bar has none: the table runs on under the tray, behind a fade of the page colour. */
-.tabletTray {
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  width: var(--tablet-tray-width);
-  color: var(--foreground);
-  text-shadow:
-    1px 0 0 var(--background),
-    -1px 0 0 var(--background),
-    0 1px 0 var(--background),
-    0 -1px 0 var(--background),
-    0 0 5px var(--background);
-}
-
-.tabletTray svg {
-  filter: drop-shadow(0 0 1px var(--background)) drop-shadow(0 0 2px var(--background));
-}
-
-.tabletTray::before {
-  position: absolute;
-  inset: 0 -32px 0 0;
-  z-index: -1;
-  background: linear-gradient(to right, color-mix(in srgb, var(--background) 72%, transparent) 55%, transparent);
-  content: "";
-  pointer-events: none;
-}
-
-.tabletTray__head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  height: 62px;
-  padding: 0 8px 0 16px;
-}
-
-.tabletTray__head h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.tabletTray__head .builderIconBtn {
-  width: 48px;
-  height: 48px;
-  color: var(--foreground);
-}
-
-.tabletTray__head .builderIconBtn svg {
-  width: 22px;
-  height: 22px;
-}
-
-.tabletTray__parts {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  padding: 0 8px 16px;
-  /* a tile cut by the edge fades, which shows that there is more to scroll to */
-  mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 32px), transparent);
-}
-
-.tabletTray__parts h3 {
-  margin: 12px 8px 4px;
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.tabletTray__tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-
-/* a pull to the right leaves the tray, so only the movement up and down is the browser's to scroll */
-.is-touch .tabletTray .touchTile {
-  touch-action: pan-y;
-}
-
-.tabletTray .touchTile {
-  width: auto;
-  height: 80px;
-  border-color: transparent;
-}
-
 /* --- one thing at a time, at the right --- */
 
 .tabletPanel {
@@ -164,6 +72,47 @@
   border-bottom: 1px solid var(--builder-hairline);
 }
 
+/* the parts take the panel's shape, at the left edge */
+.tabletTray {
+  right: auto;
+  left: var(--tablet-panel-margin);
+}
+
+.tabletTray__parts {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 8px;
+}
+
+.tabletTray__parts section + section {
+  margin-top: 8px;
+  border-top: 1px solid var(--builder-hairline);
+}
+
+.tabletTray__parts h3 {
+  margin: 12px 8px 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tabletTray__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* a pull to the right leaves the tray, so only the movement up and down is the browser's to scroll */
+.is-touch .tabletTray .touchTile {
+  touch-action: pan-y;
+}
+
+.tabletTray .touchTile {
+  width: auto;
+  height: 80px;
+  border-color: transparent;
+}
+
 /* two of the four arrows a row, over the two step sizes: the panel is narrower than a phone */
 .tabletPanel .touchPad {
   grid-template-columns: 1fr 1fr;
@@ -183,7 +132,7 @@
 .tabletMode {
   position: absolute;
   bottom: 16px;
-  left: calc((100% + var(--tablet-tray-width)) / 2);
+  left: 50%;
   z-index: 5;
   transform: translateX(-50%);
   border: 1px solid var(--builder-hairline);
@@ -197,11 +146,11 @@
   border-bottom: 0;
 }
 
-/* the Monitors' readings, at the foot of the table between the tray and the panel */
+/* the Monitors' readings, at the foot of the table, clear of the panel */
 .is-tablet > .monitorReadings {
   right: calc(var(--tablet-panel-width) + 2 * var(--tablet-panel-margin));
   bottom: 12px;
-  left: var(--tablet-tray-width);
+  left: 0;
   z-index: 5;
 }
 
@@ -214,7 +163,7 @@
 
 .is-tablet .builderAbout {
   top: 62px;
-  left: calc(var(--tablet-tray-width) + 8px);
+  left: 8px;
   max-height: calc(100% - 70px);
 }
 

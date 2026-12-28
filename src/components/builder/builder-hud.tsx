@@ -456,8 +456,8 @@ export default function BuilderHud(props: BuilderHudProps) {
           case "parts-panel":
             setBriefOpen(false);
             setJsonOpen(false);
-            // the phone's bar holds the selected part or the shelf, not both
-            if (layout === "phone") props.onDeselect();
+            // a selection closes a touch screen's parts
+            if (layout !== "computer") props.onDeselect();
             if (!trayOpen) props.onToggleTray();
             return;
           case "draw-beam": return props.onStartBeam();

@@ -9,7 +9,7 @@ import { MonitorReadings } from "@/components/builder/monitor-readings";
 import { PhonePartsShelf } from "@/components/builder/phone-parts-shelf";
 import { ShareMenu } from "@/components/builder/share-menu";
 import {
-  Act, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, ViewRows,
+  Act, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, useClosingTray, ViewRows,
   type MenuActions,
 } from "@/components/builder/touch-controls";
 import { useTurnHint } from "@/components/builder/use-turn-hint";
@@ -65,13 +65,7 @@ export function PhoneHud({
     setSeenClicks(emptyClicks);
     setSheet(null);
   }
-  // the shelf's open state is the scene's: a selection, a mode or a tap on the bare table closes it
-  const shelfClicks = useRef(emptyClicks);
-  useEffect(() => {
-    const tapped = shelfClicks.current !== emptyClicks;
-    shelfClicks.current = emptyClicks;
-    if (trayOpen && (busy || tapped)) onCloseTray();
-  }, [busy, emptyClicks, trayOpen, onCloseTray]);
+  useClosingTray(props, busy);
 
   const [turnHint, dismissTurnHint] = useTurnHint();
 

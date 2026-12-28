@@ -77,7 +77,7 @@
   height: 44px;
 }
 
-.is-touch :is(.phoneBar, .touchTop, .touchMenu, .tabletTray, .tabletPanel, .tabletMode) button {
+.is-touch :is(.phoneBar, .touchTop, .touchMenu, .tabletPanel, .tabletMode) button {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }

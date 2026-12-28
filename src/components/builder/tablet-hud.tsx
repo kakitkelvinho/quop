@@ -10,7 +10,7 @@ import { PART_GROUPS } from "@/components/builder/part-groups";
 import { PartTile } from "@/components/builder/part-tile";
 import { ShareMenu } from "@/components/builder/share-menu";
 import {
-  Act, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, ViewRows,
+  Act, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, useClosingTray, ViewRows,
   type MenuActions,
 } from "@/components/builder/touch-controls";
 import { PANEL_COVER_PX } from "@/components/builder/tablet-sizes";
@@ -52,7 +52,7 @@ function Tool({
   );
 }
 
-/** Every part by category, always open. A tap adds one mid-view; a tile pulled off to the right is placed where it is let go. */
+/** Every part by category, opened by the + and closed once one is added. A tap adds one mid-view; a tile pulled off to the right is placed where it is let go. */
 function PartsTray(props: BuilderHudProps & Pick<MenuActions, "onSearch">) {
   const pull = usePullPart({
     towards: "right",
@@ -61,12 +61,12 @@ function PartsTray(props: BuilderHudProps & Pick<MenuActions, "onSearch">) {
     onDrop: props.onDropPart,
   });
   return (
-    <aside className="tabletTray" aria-label="Parts">
-      <div className="tabletTray__head">
-        <h2>Parts</h2>
+    <aside className="tabletPanel tabletTray" aria-label="Parts">
+      <Head title="Add a part">
         <IconButton icon="search" label="Search parts" onClick={props.onSearch} />
-      </div>
-      <div className="tabletTray__parts" data-guide="add">
+        <TextButton onClick={props.onCloseTray}>Done</TextButton>
+      </Head>
+      <div className="tabletTray__parts">
         {PART_GROUPS.map(({ name, entries }) => (
           <section key={name} aria-label={name}>
             <h3>{name}</h3>
@@ -76,19 +76,16 @@ function PartsTray(props: BuilderHudProps & Pick<MenuActions, "onSearch">) {
           </section>
         ))}
       </div>
-      <div className="touchActs" role="toolbar" aria-label="Undo, redo" data-guide="undo">
-        <Act icon="undo" label="Undo" onClick={props.onUndo} disabled={!props.canUndo} />
-        <Act icon="redo" label="Redo" onClick={props.onRedo} disabled={!props.canRedo} />
-      </div>
     </aside>
   );
 }
 
 /**
- * The Tabletop's controls on a tablet, held in two hands: the parts at the left edge, and at the
- * right a panel for one thing at a time, which is what is selected or being drawn, or else Light,
- * View or the lists. QUOP and the view's buttons stand along the top. The modes that wait for taps
- * on the table say so at its foot.
+ * The Tabletop's controls on a tablet. At rest only the row along the top is there: QUOP, +, Undo
+ * and Redo at the left, and the view's buttons and Share at the right. The + opens the parts at the
+ * left edge. At the right a panel holds one thing at a time, which is what is selected or being
+ * drawn, or else Light, View or the lists. The modes that wait for taps on the table say so at its
+ * foot.
  */
 export function TabletHud({
   inspector,
@@ -113,7 +110,9 @@ export function TabletHud({
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const mode = modeBar(props);
   const selection = selectionOf(props);
-  if (sheet && (mode || drafting || selection)) setSheet(null);
+  const busy = Boolean(mode) || drafting || Boolean(selection);
+  if (busy && sheet) setSheet(null);
+  useClosingTray(props, busy);
   const [seenClicks, setSeenClicks] = useState(emptyClicks);
   if (seenClicks !== emptyClicks) {
     setSeenClicks(emptyClicks);
@@ -202,8 +201,25 @@ export function TabletHud({
   const waiting = Boolean(mode) || drafting;
   return (
     <>
-      <PartsTray {...props} />
       <TouchMenu {...props} onShowLists={() => toggleSheet("lists")} />
+      <div className="touchTop tabletEdit" role="toolbar" aria-label="Add, undo and redo">
+        <Tool
+          icon="add"
+          label="Add"
+          pressed={props.trayOpen}
+          disabled={waiting}
+          guide="add"
+          onClick={() => {
+            if (selection) onDeselect();
+            props.onToggleTray();
+          }}
+        />
+        <div className="tabletEdit__history" data-guide="undo">
+          <Tool icon="undo" label="Undo" disabled={!props.canUndo} onClick={props.onUndo} />
+          <Tool icon="redo" label="Redo" disabled={!props.canRedo} onClick={props.onRedo} />
+        </div>
+      </div>
+      {props.trayOpen ? <PartsTray {...props} /> : null}
       <div className="touchTop touchTop--right" role="toolbar" aria-label="Light, view and share">
         <Tool
           icon="beam"

@@ -58,15 +58,14 @@ import {
 import {
   downloadSetup, exportViewPng, groupFileName, groupName, setupFileName,
 } from "@/components/builder/setup-export";
-import { TABLET_SIZES, TRAY_WIDTH_PX } from "@/components/builder/tablet-sizes";
+import { TABLET_SIZES } from "@/components/builder/tablet-sizes";
 import { settleLabels } from "@/components/builder/tabletop-labels";
 
-/** Where each touch layout's fitted view sits: clear of the top buttons, and of the phone's bar (touch.css) or the tablet's tray (tablet.css). */
+/** Where each touch layout's fitted view sits: clear of the top buttons, and of the phone's bar (touch.css). */
 const TOUCH_FIT_INSETS: Record<"phone" | "tablet", Insets> = {
   phone: { topPx: 62, rightPx: 24, bottomPx: 64, leftPx: 24 },
-  tablet: { topPx: 62, rightPx: 24, bottomPx: 24, leftPx: TRAY_WIDTH_PX + 8 },
+  tablet: { topPx: 62, rightPx: 24, bottomPx: 24, leftPx: 24 },
 };
-const TOUCH_LEFT_COVER_PX = { phone: 0, tablet: TRAY_WIDTH_PX };
 
 export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
@@ -131,7 +130,7 @@ export default function BuilderScene() {
   const touchInsets = useMemo(() => {
     if (layout === "computer") return null;
     const fit = TOUCH_FIT_INSETS[layout];
-    return { fit, cover: { ...cover, topPx: fit.topPx, leftPx: TOUCH_LEFT_COVER_PX[layout] } };
+    return { fit, cover: { ...cover, topPx: fit.topPx, leftPx: 0 } };
   }, [layout, cover]);
   const [pendingPlaceId, setPendingPlaceId] = useState<string | null>(null);
   // the straight line a dragged part is locked onto, while it is
@@ -310,15 +309,13 @@ export default function BuilderScene() {
   const placePickedPart = useCallback(
     (type: ComponentType, symbol: BlockSymbol | null) => {
       const rect = canvasRef.current?.getBoundingClientRect();
-      const { leftPx = 0, rightPx = 0 } = touchInsets?.fit ?? {};
-      const middleX = rect ? rect.left + (leftPx + rect.width - rightPx) / 2 : 0;
-      const centre = rect ? tableAtRef.current?.(middleX, rect.top + rect.height / 2) : null;
+      const centre = rect ? tableAtRef.current?.(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
       const [x, z] = centre ?? [0, 0];
       const [spotX, spotZ] = clearSpot(sceneRef.current.components, snapToGrid(x), snapToGrid(z), GRID_SIZE_MM);
       setTrayOpen(false);
       setPendingPlaceId(placePart(type, symbol, spotX, spotZ));
     },
-    [placePart, touchInsets],
+    [placePart],
   );
 
   // While a part is being placed with a mouse, or pulled off a touch screen's list of parts, a ghost of it follows the pointer over the table.
@@ -355,7 +352,7 @@ export default function BuilderScene() {
       const spot = onTable ? tableAtRef.current?.(clientX, clientY) : null;
       if (spot && editMode.kind === "place") {
         placePart(editMode.type, editMode.symbol, spot[0], spot[1]);
-        if (layout === "phone") setTrayOpen(false);
+        if (layout !== "computer") setTrayOpen(false);
       }
       endMode();
     },

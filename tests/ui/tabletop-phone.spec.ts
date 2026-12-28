@@ -761,10 +761,8 @@ test.describe("on a tablet", () => {
     await expect.poll(async () => (await savedPositions(page)).length).toBe(2);
   });
 
-  test("the table fits beside the tray, and a selected part stays clear of the panel", async ({ page, context }) => {
+  test("a selected part stays clear of the panel", async ({ page, context }) => {
     await openSceneOnPhone(page, [LASER, { ...L1_PART, position: [300, 100, 0] }]);
-    const tray = (await page.getByRole("complementary", { name: "Parts" }).boundingBox())!;
-    expect((await footOf(page, "Laser")).x).toBeGreaterThan(tray.x + tray.width);
     const before = await footOf(page, "L1");
     await tapPart(page, context, "L1");
     const panel = (await page.getByRole("complementary", { name: "Inspector" }).boundingBox())!;
@@ -776,6 +774,7 @@ test.describe("on a tablet", () => {
     await openPhoneTable(page);
     const cdp = await context.newCDPSession(page);
     const tray = page.getByRole("complementary", { name: "Parts" });
+    await page.getByRole("button", { name: "Add", exact: true }).tap();
     const tile = tray.getByRole("button", { name: "Mirror", exact: true });
     const box = (await tile.boundingBox())!;
     const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -796,10 +795,34 @@ test.describe("on a tablet", () => {
     await touch(cdp, "touchEnd", []);
     await expect.poll(() => savedParts(page, "mirror-mount")).toHaveLength(1);
     await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Mirror", exact: true })).toBeVisible();
+    await expect(tray).toHaveCount(0);
   });
 
-  test("a tapped tile lands beside the tray and waits for Place", async ({ page }) => {
+  test("the + opens the parts, and it, the bare table or a selection closes them", async ({ page, context }) => {
     await openPhoneTable(page);
+    const cdp = await context.newCDPSession(page);
+    const tray = page.getByRole("complementary", { name: "Parts" });
+    const add = page.getByRole("button", { name: "Add", exact: true });
+    const menu = (await page.getByRole("button", { name: "QUOP menu" }).boundingBox())!;
+    expect((await add.boundingBox())!.x, "the + is clear of QUOP").toBeGreaterThanOrEqual(menu.x + menu.width);
+    await expect(tray).toHaveCount(0);
+    await add.tap();
+    await expect(tray).toBeVisible();
+    await add.tap();
+    await expect(tray).toHaveCount(0);
+    await add.tap();
+    await tapAt(cdp, { x: 600, y: 1000 });
+    await expect(tray).toHaveCount(0);
+    await tapPart(page, context, "L1");
+    await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
+    await add.tap();
+    await expect(tray).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Inspector" })).toHaveCount(0);
+  });
+
+  test("a tapped tile lands mid-view and waits for Place", async ({ page }) => {
+    await openPhoneTable(page);
+    await page.getByRole("button", { name: "Add", exact: true }).tap();
     await page.getByRole("complementary", { name: "Parts" }).getByRole("button", { name: "Iris", exact: true }).tap();
     await expect.poll(() => savedParts(page, "iris")).toHaveLength(1);
     const place = page.getByRole("button", { name: "Place", exact: true });
@@ -838,8 +861,6 @@ test.describe("on a tablet", () => {
     await expect(readings).toHaveText(/^Mon100% · r /);
     const line = (await readings.boundingBox())!;
     const panel = (await page.getByRole("complementary", { name: "Inspector" }).boundingBox())!;
-    const tray = (await page.getByRole("complementary", { name: "Parts" }).boundingBox())!;
-    expect(line.x).toBeGreaterThanOrEqual(tray.x + tray.width);
     expect(line.x + line.width).toBeLessThanOrEqual(panel.x);
   });
 
@@ -859,7 +880,7 @@ test.describe("on a tablet", () => {
     await page.getByRole("button", { name: "Guide", exact: true }).tap();
     await expect(page.getByRole("heading", { name: "Quick guide" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Controls" }).getByRole("listitem")).toHaveText([
-      "Tap a part, or drag it onto the table", "Search · draw · open · save", "Undo · redo", "Lasers, checks", "From above · labels · shadows",
+      "Add a part", "Search · draw · open · save", "Undo · redo", "Lasers, checks", "From above · labels · shadows",
     ]);
   });
 
