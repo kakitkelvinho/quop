@@ -14,6 +14,11 @@ import { faradayField, mirrorField, pbsFields, polarizerField, transportField, w
 
 export type Aperture =
   | { kind: "circle"; radiusMm: number }
+  /**
+   * Half a disc cut along a diameter. The cut is `edgeMm` from the surface's position toward `edgeAxis`,
+   * which lies in the surface's plane; the glass is on the near side of it.
+   */
+  | { kind: "half-disc"; radiusMm: number; edgeMm: number; edgeAxis: Vec3 }
   // widthAxis lies in the surface's plane; the height runs along normal × widthAxis.
   | { kind: "rect"; widthMm: number; heightMm: number; widthAxis: Vec3 };
 
@@ -73,6 +78,10 @@ export function makeSurface(surface: Surface): Surface {
   if (Math.abs(length(normal) - 1) > UNIT_TOLERANCE) throw new Error("surface normal must have unit length");
   if (aperture.kind === "circle") {
     if (!(aperture.radiusMm > 0)) throw new Error("aperture radius must be positive");
+  } else if (aperture.kind === "half-disc") {
+    if (!(aperture.edgeMm > 0 && aperture.edgeMm < aperture.radiusMm)) throw new Error("a half-disc's position must lie on its glass");
+    if (Math.abs(length(aperture.edgeAxis) - 1) > UNIT_TOLERANCE) throw new Error("edgeAxis must have unit length");
+    if (Math.abs(dot(aperture.edgeAxis, normal)) > UNIT_TOLERANCE) throw new Error("edgeAxis must lie in the surface's plane");
   } else {
     if (!(aperture.widthMm > 0 && aperture.heightMm > 0)) throw new Error("aperture sides must be positive");
     if (Math.abs(length(aperture.widthAxis) - 1) > UNIT_TOLERANCE) throw new Error("widthAxis must have unit length");
@@ -127,7 +136,9 @@ export function placeSurface(surface: Surface, pose: Pose): Surface {
     positionMm: add(pose.positionMm, rotate(pose.orientation, surface.positionMm)),
     normal: rotate(pose.orientation, surface.normal),
     aperture:
-      aperture.kind === "rect" ? { ...aperture, widthAxis: rotate(pose.orientation, aperture.widthAxis) } : aperture,
+      aperture.kind === "rect" ? { ...aperture, widthAxis: rotate(pose.orientation, aperture.widthAxis) }
+      : aperture.kind === "half-disc" ? { ...aperture, edgeAxis: rotate(pose.orientation, aperture.edgeAxis) }
+      : aperture,
     rule: placedRule,
   };
 }
@@ -136,6 +147,10 @@ function withinAperture(surface: Surface, hitMm: Vec3): boolean {
   const local = subtract(hitMm, surface.positionMm);
   const { aperture } = surface;
   if (aperture.kind === "circle") return length(local) <= aperture.radiusMm;
+  if (aperture.kind === "half-disc") {
+    const { edgeAxis, edgeMm, radiusMm } = aperture;
+    return dot(local, edgeAxis) <= edgeMm && length(subtract(local, scale(edgeAxis, edgeMm))) <= radiusMm;
+  }
   const heightAxis = cross(surface.normal, aperture.widthAxis);
   return Math.abs(dot(local, aperture.widthAxis)) <= aperture.widthMm / 2 && Math.abs(dot(local, heightAxis)) <= aperture.heightMm / 2;
 }
@@ -148,6 +163,26 @@ export function intersect(surface: Surface, beam: TracedBeam): Vec3 | null {
   if (t <= MIN_TRAVEL_MM) return null;
   const hitMm = add(beam.originMm, scale(beam.direction, t));
   return withinAperture(surface, hitMm) ? hitMm : null;
+}
+
+/**
+ * How far the beam's centre line passes from a half-disc's straight edge, square to the beam, in mm:
+ * positive on the glass, negative on the open side, null when the edge is out of its reach.
+ */
+export function edgeClearance(surface: Surface, beam: TracedBeam): { clearanceMm: number; travelMm: number } | null {
+  const { aperture } = surface;
+  if (aperture.kind !== "half-disc") return null;
+  const along = dot(beam.direction, surface.normal);
+  if (Math.abs(along) < PARALLEL) return null;
+  const travelMm = dot(subtract(surface.positionMm, beam.originMm), surface.normal) / along;
+  if (travelMm <= MIN_TRAVEL_MM) return null;
+  const local = subtract(add(beam.originMm, scale(beam.direction, travelMm)), surface.positionMm);
+  const edgeLine = cross(surface.normal, aperture.edgeAxis);
+  if (Math.abs(dot(local, edgeLine)) > aperture.radiusMm) return null;
+  const across = cross(beam.direction, edgeLine);
+  // The edge line and the beam are two lines in space; tilting the glass brings them closer.
+  const foreshortening = Math.abs(dot(aperture.edgeAxis, across)) / length(across);
+  return { clearanceMm: (aperture.edgeMm - dot(local, aperture.edgeAxis)) * foreshortening, travelMm };
 }
 
 /** d − 2(d·n)n. Even in n, so the side the beam arrives from doesn't matter. */

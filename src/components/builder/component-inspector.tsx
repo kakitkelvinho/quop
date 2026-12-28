@@ -379,7 +379,25 @@ export function ComponentInspector({
           ) : null}
         </InspectorSection>
       ) : null}
-      {component.type === "mirror-mount" ? (
+      {component.type === "d-mirror" ? (
+        <InspectorSection title="Straight edge">
+          <div className="builderChoice" role="group" aria-label="Straight edge, seen facing the glass">
+            {([1, -1] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                className="builderButton"
+                aria-pressed={fieldValue(component, "edgeSide") === side}
+                onClick={() => onUpdate({ edgeSide: side })}
+              >
+                {side === 1 ? "Left" : "Right"}
+              </button>
+            ))}
+          </div>
+          <p className="builderInspector__hint">Seen facing the glass. Light passes freely on this side.</p>
+        </InspectorSection>
+      ) : null}
+      {component.type === "mirror-mount" || component.type === "d-mirror" ? (
         <InspectorSection title="Polarization" collapsed>
           <SliderField
             label="S/P phase"

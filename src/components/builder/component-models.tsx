@@ -19,7 +19,7 @@ import { Stand, StandTransform, type ModelProps, MountedOnStage, PostsVisible, S
 import { LaserSource } from "@/components/builder/model-lasers";
 import { Aom, Eom, FiberCollimator, Filter, Iris, Lens, Objective, Waveplate } from "@/components/builder/model-optics";
 import {
-  BeamSplitter, DelayLine, FaradayIsolator, FaradayRotator, MirrorMount, Periscope,
+  BeamSplitter, DelayLine, DMirror, FaradayIsolator, FaradayRotator, MirrorMount, Periscope,
 } from "@/components/builder/model-steering";
 import { Cavity, innerLight, Particle, PaulTrap, Sample } from "@/components/builder/model-samples";
 import {
@@ -138,6 +138,7 @@ const COMPONENT_MODELS: Record<
     <FiberCollimator {...modelProps} stub={!stubTaken} />
   ),
   "mirror-mount": (component, { modelProps }) => <MirrorMount {...modelProps} orientation={component.orientation} />,
+  "d-mirror": (component, { modelProps }) => <DMirror {...modelProps} edgeSide={fieldValue(component, "edgeSide")} />,
   "beam-splitter": (_, { modelProps }) => <BeamSplitter {...modelProps} />,
   lens: (component, { modelProps }) => (
     <Lens

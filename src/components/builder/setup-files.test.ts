@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { visibility } from "./groups.ts";
+import { traceScene } from "./trace-scene.ts";
 import { effectiveBeams } from "./beam-branches.ts";
 import { fromYawPitchRollDeg, fromYawDeg, toYawPitchRollDeg } from "./quaternion.ts";
 import { DEFAULT_OBJECTIVE_LENGTH_MM, SCENE_VERSION, fieldValue, parseScene, serializeScene, withYaw, type Beam, type BuilderComponent } from "./types.ts";
@@ -45,6 +46,7 @@ const FIXTURES = [
   "setup-v28.json",
   "setup-v29.json",
   "setup-v30.json",
+  "setup-v31.json",
 ];
 
 /** Older files name beam cubes these ways; they open as beam cubes. */
@@ -203,6 +205,23 @@ describe("setup-v30.json, the first version with a Beam size", () => {
     assert.equal(parseScene({ ...saved, version: 29 })?.beamSize, undefined);
     assert.equal(parseScene({ ...saved, beamSize: 400 })?.beamSize, 20);
     assert.equal(parseScene({ ...saved, beamSize: 4 })?.beamSize, undefined);
+  });
+});
+
+describe("setup-v31.json, the first version with the D mirror", () => {
+  it("keeps the D mirror's aim, fold and straight edge, and light goes to both detectors", () => {
+    const setup = open("setup-v31.json");
+    const mirror = setup.components.find(({ id }) => id === "pickoff");
+    assert.deepEqual([mirror?.type, mirror?.aim, mirror?.fold, mirror?.edgeSide], ["d-mirror", "pd-pick", -1, -1]);
+    const ends = traceScene(setup).trees.map(({ laserId, segments }) => [laserId, segments.at(-1)?.toId]);
+    assert.deepEqual(ends.filter(([id]) => id === "laser-pick" || id === "laser-by"), [["laser-pick", "pd-pick"], ["laser-by", "pd-by"]]);
+  });
+
+  it("drops a `d-mirror` from a file before version 31, which never held one", () => {
+    const saved = readSaved("setup-v31.json");
+    const setup = parseScene({ ...saved, version: 30 });
+    assert.ok(setup);
+    assert.equal(setup.components.length, saved.components.length - 1);
   });
 });
 

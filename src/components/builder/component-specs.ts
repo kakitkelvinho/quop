@@ -9,7 +9,7 @@ import {
 } from "./model-dimensions.ts";
 import { fromYawDeg } from "./quaternion.ts";
 import {
-  noSurfaces, mirrorSurfaces, beamCubeSurfaces, lensSurfaces, WAVEPLATE_SURFACES, POLARIZER_SURFACES,
+  noSurfaces, mirrorSurfaces, dMirrorSurfaces, beamCubeSurfaces, lensSurfaces, WAVEPLATE_SURFACES, POLARIZER_SURFACES,
   FILTER_SURFACES, IRIS_SURFACES, FIBRE_COLLIMATOR_SURFACES, TRAP_SURFACES, CAVITY_SURFACES,
   PARTICLE_SURFACES, detectorSurfaces, TIME_TAGGER_SURFACES, BEAM_BLOCK_SURFACES, OBJECTIVE_SURFACES,
   SAMPLE_SURFACES, rectangularSurface, AOM_SURFACES, EOM_SURFACES, ISOLATOR_SURFACES,
@@ -131,6 +131,19 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     minHeight: 27,
     radius: 34,
     fields: ["aim", "fold", "free", "mountStage", "mirrorPhaseDeg"],
+    created: { color: DEFAULT_MOUNT_COLOR },
+    mounted: true,
+    angle: "mirror",
+  },
+  "d-mirror": {
+    label: "D mirror",
+    surfaces: (component) => dMirrorSurfaces(fieldValue(component, "edgeSide"), fieldValue(component, "mirrorPhaseDeg")),
+    tag: "D",
+    aliases: ["D-shaped mirror", "pickoff mirror", "pick-off mirror", "half mirror", "edge mirror"],
+    top: 20,
+    minHeight: 27,
+    radius: 30,
+    fields: ["aim", "fold", "edgeSide", "free", "mountStage", "mirrorPhaseDeg"],
     created: { color: DEFAULT_MOUNT_COLOR },
     mounted: true,
     angle: "mirror",
@@ -450,7 +463,7 @@ export type PartCategory = { name: string; types: ComponentType[] };
 /** Palette grouping — reads as a bench walk-through: make it, steer it, shape it, read it. */
 export const PART_CATEGORIES: PartCategory[] = [
   { name: "Source", types: ["laser-source", "fiber-collimator"] },
-  { name: "Steering", types: ["mirror-mount", "beam-splitter", "periscope", "delay-line"] },
+  { name: "Steering", types: ["mirror-mount", "d-mirror", "beam-splitter", "periscope", "delay-line"] },
   { name: "Shaping", types: ["lens", "objective", "waveplate", "polarizer", "filter", "iris"] },
   { name: "Modulation", types: ["aom", "eom", "faraday-rotator", "faraday-isolator"] },
   { name: "Target", types: ["sample", "paul-trap", "cavity", "particle"] },
@@ -532,7 +545,7 @@ export const COMPONENT_FIELDS = {
     read: { as: "number", range: [-180, 180] },
     default: 0,
     since: 22,
-    brief: "degrees of relative S/P phase added by a Mirror; default 0. Enter a measured value for the light and coating in use.",
+    brief: "degrees of relative S/P phase added by a Mirror or D mirror; default 0. Enter a measured value for the light and coating in use.",
   },
   faradayAngleDeg: {
     read: { as: "number", range: [-90, 90] },
@@ -555,7 +568,7 @@ export const COMPONENT_FIELDS = {
   aim: {
     read: { as: "id" },
     since: 18,
-    brief: "the id of the Component this Mirror, Beam cube or Periscope sends its reflected light toward. The Tabletop derives a Mirror's or Beam cube's orientation from incoming light and this target; leave it out to use a 45° fold. A Periscope's top mirror turns toward it in yaw only, overwriting `turnDeg`.",
+    brief: "the id of the Component this Mirror, D mirror, Beam cube or Periscope sends its reflected light toward. The Tabletop derives a Mirror's or Beam cube's orientation from incoming light and this target; leave it out to use a 45° fold. A Periscope's top mirror turns toward it in yaw only, overwriting `turnDeg`.",
   },
   fold: {
     read: { as: "own", read: (raw: Record<string, unknown>) => raw.fold === -1 || raw.fold === 1 ? { fold: raw.fold } : {} },
@@ -563,10 +576,16 @@ export const COMPONENT_FIELDS = {
     since: 18,
     brief: "`1` or `-1`, choosing the side of an unaimed 45° fold; default `1`. Press F to flip it.",
   },
+  edgeSide: {
+    read: { as: "own", read: (raw: Record<string, unknown>) => raw.edgeSide === -1 || raw.edgeSide === 1 ? { edgeSide: raw.edgeSide } : {} },
+    default: 1,
+    since: 31,
+    brief: "`1` or `-1`, the side of a D mirror's straight edge, seen facing the glass: `1` (the default) is left, `-1` right. Light passes freely on that side. With no aim, give it the same sign as `fold` to keep the edge away from the reflected light.",
+  },
   free: {
     read: { as: "flag" },
     since: 18,
-    brief: "`true` keeps an unaimed Mirror or Beam cube at its hand-turned orientation until it is aimed or snapped back to 45°. On a Periscope it keeps its hand-turned yaw instead of facing the Component before it.",
+    brief: "`true` keeps an unaimed Mirror, D mirror or Beam cube at its hand-turned orientation until it is aimed or snapped back to 45°. On a Periscope it keeps its hand-turned yaw instead of facing the Component before it.",
   },
   riseMm: {
     read: { as: "number", range: PERISCOPE_RISE_RANGE_MM },

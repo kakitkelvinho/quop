@@ -24,6 +24,18 @@ export function mirrorSurfaces(phaseDeg = 0): Surface[] {
   })];
 }
 
+/** From a D mirror's Reference point, the middle of its glass, to its straight edge. */
+export const D_MIRROR_EDGE_MM = opticRadiusMm / 2;
+
+/** Half a 1" mirror. `edgeSide` 1 puts its straight edge toward local +z, the left seen facing the glass. */
+export function dMirrorSurfaces(edgeSide: 1 | -1, phaseDeg = 0): Surface[] {
+  return [makeSurface({
+    positionMm: [0, 0, 0], normal: [1, 0, 0],
+    aperture: { kind: "half-disc", radiusMm: opticRadiusMm, edgeMm: D_MIRROR_EDGE_MM, edgeAxis: [0, 0, edgeSide] },
+    rule: { kind: "reflect", phaseDeg },
+  })];
+}
+
 /**
  * An RS99-style periscope's two mirrors, in its frame: light arrives along
  * local −x at the lower one, at the origin, which turns it straight up (or down,

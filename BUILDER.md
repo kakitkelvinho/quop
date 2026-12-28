@@ -286,6 +286,18 @@ hand-turned orientation. Beam cubes use the same rule for their reflected
 branch and also transmit light. If two aimed Components send light to the
 same Mirror, the first saved Beam path chooses its incoming direction.
 
+**A D mirror picks one beam off beside another.** It is half a 1" mirror cut
+along a diameter, held from its round side, so light passes freely by its
+**Straight edge**, on the left or the right seen facing the glass. It aims,
+folds and flips as a Mirror does; a flip keeps the straight edge on the side
+the reflected light leaves clear. It is placed by the middle of its glass, 6.35 mm from
+the edge, so at a 45° fold the edge stands 4.5 mm from the light it catches,
+and light 10 mm away goes by. Light too close to the edge loses the share that
+falls across it, ½ erfc(√2 d/w) for a Gaussian of radius w a distance d from
+the edge, and is listed as clipped. That share is dropped: the sliver
+that a real D mirror sends the other way is not traced. A Monitor between the
+D mirror and the next part reads the passing light before this loss.
+
 **A delay line adds its path.** A delay line is a translation stage
 that stands across a beam line, as one does on a real table: two fold mirrors
 at its port, on the line, send the light down the rail to a V of two mirrors

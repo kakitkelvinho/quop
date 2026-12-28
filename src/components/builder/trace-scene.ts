@@ -1,8 +1,9 @@
 import { add, dot, length, rotate, scale, type Vec3 } from "./quaternion.ts";
 import { OPTIC_DIAMETER_MM } from "./model-dimensions.ts";
-import { fractionThroughCircle, gaussianFromLaser, propagate, radiusAfterMm, radiusMm, type GaussianBeam } from "./gaussian-beam.ts";
+import { fractionPastEdge, fractionThroughCircle, gaussianFromLaser, propagate, radiusAfterMm, radiusMm, type GaussianBeam } from "./gaussian-beam.ts";
+import { D_MIRROR_EDGE_MM } from "./component-surfaces.ts";
 import { legThrough } from "./monitor.ts";
-import { applyRule, intersect, placeSurface, type Surface, type TracedBeam } from "./surface.ts";
+import { applyRule, edgeClearance, intersect, placeSurface, type Surface, type TracedBeam } from "./surface.ts";
 import { sourceField, type Field } from "./polarization.ts";
 import {
   AIMED_DETECTORS, COMPONENT_SPECS, componentRadius, fieldValue, laserBeam, referencePoint,
@@ -81,7 +82,9 @@ const OPEN_BEAM_MM = 500;
 // Below this share of power through an optic's aperture the beam counts as clipped: 1% is about a 1.5 beam radii to the edge.
 const CLIP_LOSS_LIMIT = 0.01;
 // While settling, these catch light passing near their Reference point whichever way they face, so they can be turned toward it.
-const SETTLED_TYPES = new Set<BuilderComponent["type"]>(["mirror-mount", "beam-splitter", "delay-line", "beam-block", "periscope"]);
+const SETTLED_TYPES = new Set<BuilderComponent["type"]>(["mirror-mount", "d-mirror", "beam-splitter", "delay-line", "beam-block", "periscope"]);
+// A D mirror settling must not catch the neighbouring light it is there to let by: at a 45° fold its edge stands this far from its centre.
+const D_MIRROR_CATCH_MM = D_MIRROR_EDGE_MM * Math.SQRT1_2;
 const HIT_EPSILON_MM = 1e-7;
 
 function placedSurfaces(components: BuilderComponent[], settling: boolean): LocatedSurface[] {
@@ -106,7 +109,7 @@ function nearestHit(surfaces: LocatedSurface[], beam: TracedBeam, settling: bool
       const toCentre = add(located.surface.positionMm, scale(beam.originMm, -1));
       const travelMm = dot(toCentre, beam.direction);
       const closest = add(beam.originMm, scale(beam.direction, travelMm));
-      if (travelMm > HIT_EPSILON_MM && length(add(closest, scale(located.surface.positionMm, -1))) <= OPTIC_DIAMETER_MM / 2) hitMm = closest;
+      if (travelMm > HIT_EPSILON_MM && length(add(closest, scale(located.surface.positionMm, -1))) <= (located.component.type === "d-mirror" ? D_MIRROR_CATCH_MM : OPTIC_DIAMETER_MM / 2)) hitMm = closest;
     } else hitMm = intersect(located.surface, beam);
     if (!hitMm) continue;
     const distanceMm = length(add(hitMm, scale(beam.originMm, -1)));
@@ -123,6 +126,8 @@ function missedAperture(surfaces: LocatedSurface[], beam: TracedBeam, beforeMm: 
     const delta = add(surface.positionMm, scale(beam.originMm, -1));
     const distanceMm = dot(delta, surface.normal) / along;
     if (distanceMm <= HIT_EPSILON_MM || distanceMm >= beforeMm || intersect(surface, beam)) continue;
+    // Passing a D mirror's straight edge is what it is for, not a miss.
+    if ((edgeClearance(surface, beam)?.clearanceMm ?? 0) < 0) continue;
     const point = add(beam.originMm, scale(beam.direction, distanceMm));
     const gap = length(add(point, scale(surface.positionMm, -1)));
     if (gap > componentRadius(component) || (missed && missed.distanceMm <= distanceMm)) continue;
@@ -136,11 +141,29 @@ function missedAperture(surfaces: LocatedSurface[], beam: TracedBeam, beforeMm: 
  * smaller half-width and the beam's footprint stretched by 1/cos of its angle to the normal. Both are a little
  * pessimistic: a square or a tilted optic clips less than this says.
  */
-function apertureTransmission(surface: Surface, beam: TracedBeam, arrived: GaussianBeam): number {
+function apertureTransmission(surface: Surface, beam: TracedBeam, arrived: GaussianBeam, hitMm: Vec3): number {
   const { aperture } = surface;
+  if (aperture.kind === "half-disc") {
+    const clearance = edgeClearance(surface, { ...beam, originMm: add(hitMm, scale(beam.direction, -1)) });
+    const discCentreMm = add(surface.positionMm, scale(aperture.edgeAxis, aperture.edgeMm));
+    const toRimMm = aperture.radiusMm - length(add(hitMm, scale(discCentreMm, -1)));
+    const tilt = Math.abs(dot(beam.direction, surface.normal));
+    return fractionPastEdge(radiusMm(arrived), clearance?.clearanceMm ?? 0) * fractionPastEdge(radiusMm(arrived), toRimMm * tilt);
+  }
   const halfWidthMm = aperture.kind === "circle" ? aperture.radiusMm : Math.min(aperture.widthMm, aperture.heightMm) / 2;
   const footprintMm = radiusMm(arrived) / Math.max(Math.abs(dot(beam.direction, surface.normal)), 0.1);
   return fractionThroughCircle(footprintMm, halfWidthMm);
+}
+
+/** The share of a beam's power that gets by each D mirror whose straight edge it passes before `beforeMm`. */
+function passedEdges(surfaces: LocatedSurface[], beam: TracedBeam, beforeMm: number): { component: BuilderComponent; share: number }[] {
+  const { gaussian } = beam;
+  if (!gaussian) return [];
+  return surfaces.flatMap(({ component, surface }) => {
+    const passing = edgeClearance(surface, beam);
+    if (!passing || passing.clearanceMm >= 0 || passing.travelMm >= beforeMm) return [];
+    return [{ component, share: fractionPastEdge(radiusAfterMm(gaussian, passing.travelMm), -passing.clearanceMm) }];
+  });
 }
 
 function checkKey(check: TraceCheck): string {
@@ -151,7 +174,7 @@ function wrongHeight(segments: TraceSegment[], fromId: string, target: BuilderCo
   const targetSurface = surfaces.find((located) => located.component.id === target.id)?.surface;
   if (!targetSurface) return false;
   const aperture = targetSurface.aperture;
-  const tolerance = aperture.kind === "circle" ? aperture.radiusMm : aperture.heightMm / 2;
+  const tolerance = aperture.kind === "rect" ? aperture.heightMm / 2 : aperture.radiusMm;
   for (const segment of segments.filter((candidate) => candidate.fromId === fromId)) {
     const direction = add(segment.toMm, scale(segment.fromMm, -1));
     const flatLengthSquared = direction[0] ** 2 + direction[2] ** 2;
@@ -203,6 +226,14 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
       const distanceMm = hit?.distanceMm ?? OPEN_BEAM_MM;
       const missed = missedAperture(surfaces, state.beam, distanceMm);
       if (missed) addCheck({ kind: "missed-aperture", routeId: state.routeId, componentId: missed.id, message: `${missed.label || missed.id}: missed aperture` });
+      let pastEdges = 1;
+      for (const { component, share } of passedEdges(surfaces, state.beam, distanceMm)) {
+        pastEdges *= share;
+        if (1 - share > CLIP_LOSS_LIMIT) addCheck({
+          kind: "clipped", routeId: state.routeId, componentId: component.id,
+          message: `${component.label || component.id}: its edge clips ${Math.round((1 - share) * 100)}% of the light passing it`,
+        });
+      }
       const toMm = hit?.hitMm ?? add(state.beam.originMm, scale(state.beam.direction, OPEN_BEAM_MM));
       const toId = hit?.located.component.id ?? null;
       const path = toId && toId !== state.path.at(-1) ? [...state.path, toId] : state.path;
@@ -216,7 +247,8 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
       }
       if (state.depth >= 64) continue;
       const arrived = state.beam.gaussian && propagate(state.beam.gaussian, distanceMm);
-      const passed = arrived ? apertureTransmission(surface, state.beam, arrived) : 1;
+      const arrivedPower = state.beam.power * pastEdges;
+      const passed = arrived ? apertureTransmission(surface, state.beam, arrived, hit.hitMm) : 1;
       if (arrived) {
         const loss = 1 - passed;
         if (loss > CLIP_LOSS_LIMIT) addCheck({
@@ -225,9 +257,9 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
         });
       }
       // The hole takes its share before the optic acts, so a polarizer's loss below is only its own.
-      const outgoing = applyRule(surface.rule, surface.normal, { ...state.beam, gaussian: arrived, power: state.beam.power * passed }, hit.hitMm, surface.positionMm);
+      const outgoing = applyRule(surface.rule, surface.normal, { ...state.beam, gaussian: arrived, power: arrivedPower * passed }, hit.hitMm, surface.positionMm);
       if (surface.rule.kind === "polarizer") {
-        const absorbed = state.beam.power * passed - outgoing.reduce((power, next) => power + next.power, 0);
+        const absorbed = arrivedPower * passed - outgoing.reduce((power, next) => power + next.power, 0);
         if (absorbed > 1e-12) losses.push({ laserId: laser.id, componentId: component.id, routeId: state.routeId, power: absorbed });
       }
       if (surface.rule.kind === "polarizer" && outgoing.length === 0) {
@@ -274,7 +306,7 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
     if (component.type === "monitor" && !legThrough(result, component.position)) {
       addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: no light here` });
     }
-    if ((component.type === "mirror-mount" || component.type === "beam-splitter" || component.type === "periscope") && !reached.has(component.id)) {
+    if ((component.type === "mirror-mount" || component.type === "d-mirror" || component.type === "beam-splitter" || component.type === "periscope") && !reached.has(component.id)) {
       addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: waiting for light` });
     }
   }

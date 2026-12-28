@@ -7,7 +7,7 @@ import { useContext, useMemo } from "react";
 import type { ScenePalette } from "@/components/builder/scene-theme";
 import { type Quat } from "@/components/builder/quaternion";
 import { MIRROR_FRAME_ARM_MM, MIRROR_FRAME_HALF_MM, MIRROR_FRAME_BEVEL_MM, MIRROR_FRAME_DEPTH_MM, MIRROR_FRAME_X_MM, mirrorSupport } from "@/components/builder/mirror-support";
-import { periscopeSurfaces } from "@/components/builder/component-surfaces";
+import { D_MIRROR_EDGE_MM, periscopeSurfaces } from "@/components/builder/component-surfaces";
 import { DEFAULT_MOUNT_COLOR, type Vec3 } from "@/components/builder/types";
 import { DELAY_RAIL_DROP_MM, DELAY_DRIVE_MM, BEAM_CUBE_EDGE_MM } from "@/components/builder/model-dimensions";
 import {
@@ -210,6 +210,58 @@ export function MirrorMount({ palette, color, axis, orientation, post = true }: 
         <ringGeometry args={[OPTIC_D / 2 - 1.1, OPTIC_D / 2, 48]} />
         <meshBasicMaterial userData={{ blueprintDetail: true }} color="#7de8a0" toneMapped={false} />
       </mesh>
+    </group>
+  );
+}
+
+/** Half a disc of glass in the x = 0 plane, its straight edge `cutBackMm` short of the reflecting edge, `depth` thick toward +x. */
+function halfDisc(cutBackMm: number, depth: number) {
+  const radius = OPTIC_D / 2;
+  const halfChord = Math.sqrt(radius ** 2 - cutBackMm ** 2);
+  const start = Math.atan2(halfChord, -cutBackMm);
+  const shape = new Shape();
+  // Shape x runs along local −z once turned, so the round side is drawn at positive x.
+  shape.moveTo(cutBackMm - D_MIRROR_EDGE_MM, -halfChord);
+  shape.absarc(-D_MIRROR_EDGE_MM, 0, radius, start - Math.PI, Math.PI - start, false);
+  shape.closePath();
+  return new ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 32 }).rotateY(Math.PI / 2);
+}
+
+/**
+ * The holder behind the glass, seen from above. Its open side slopes back at 45°, as a pickoff
+ * mirror's bevel does, so light passing the straight edge of a 45° fold clears the hardware.
+ */
+function dMirrorHolder() {
+  const shape = new Shape();
+  shape.moveTo(-3, -1);
+  shape.lineTo(-3, 24);
+  shape.lineTo(-12, 24);
+  shape.lineTo(-12, 8);
+  shape.closePath();
+  return new ExtrudeGeometry(shape, { depth: 40, bevelEnabled: false }).translate(0, 0, -20).rotateX(-Math.PI / 2);
+}
+
+const D_MIRROR_FACE_GEOMETRY = halfDisc(0, 0.6).translate(-0.6, 0, 0);
+const D_MIRROR_GLASS_GEOMETRY = halfDisc(3, 2.4).translate(-3, 0, 0);
+const D_MIRROR_HOLDER_GEOMETRY = dMirrorHolder();
+
+/** A D-shaped pickoff mirror, held from its round side so nothing stands beyond its straight edge. */
+export function DMirror({ palette, color, axis, edgeSide }: ModelProps & { edgeSide: 1 | -1 }) {
+  return (
+    <group>
+      <Stand><group position={[-7, 0, -14 * edgeSide]}><Pillar palette={palette} top={axis - 20} /></group></Stand>
+      {/* half a turn about x carries the straight edge to the other side; every shape here is even in height */}
+      <group position={[0, axis, 0]} rotation={[edgeSide === 1 ? 0 : Math.PI, 0, 0]}>
+        <mesh geometry={D_MIRROR_HOLDER_GEOMETRY}>
+          <meshStandardMaterial color={componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR)} roughness={0.36} metalness={0.4} />
+        </mesh>
+        <mesh geometry={D_MIRROR_GLASS_GEOMETRY}>
+          <meshStandardMaterial color="#9fe6b4" emissive="#3fbf6a" emissiveIntensity={0.6} roughness={0.15} metalness={0} />
+        </mesh>
+        <mesh geometry={D_MIRROR_FACE_GEOMETRY}>
+          <meshStandardMaterial color="#ffffff" roughness={0.04} metalness={1} envMapIntensity={3.2} />
+        </mesh>
+      </group>
     </group>
   );
 }
