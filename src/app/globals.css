@@ -6548,12 +6548,12 @@ html[data-theme="station"] .builderCallout[data-corner="right"] .builderLabel.is
   padding-right: 2.3em;
 }
 
-html[data-theme="station"] .builderCallout__shape > path:first-of-type {
+html[data-theme="station"] .builderCallout[data-style="station"] .builderCallout__shape > path:first-of-type {
   stroke: none;
 }
 
 /* the sign's edge colour is drawn on the sign; off it, on the table, the leader takes the sign's own colour */
-html[data-theme="station"] .builderCallout__leader {
+html[data-theme="station"] .builderCallout[data-style="station"] .builderCallout__leader {
   stroke: var(--callout-start);
   stroke-width: calc(1.5px * var(--label-size, 1));
 }
@@ -6566,18 +6566,9 @@ html[data-theme="station"] .builderCallout__arrow {
   stroke-width: calc(1.5px * var(--label-size, 1));
 }
 
-/* Blueprint's underline already runs on to the foot in the earlier view */
-.builderCanvasHost:not(.is-targetLook) .builderCallout[data-style="blueprint"] .builderCallout__leader {
-  display: none;
-}
-
-/* The target look prototype (?look=target, #463): a label is quiet type beside
-   its part, not a sign. The plate, marker and arrow go, the leader becomes a
-   hairline, and a halo in the backdrop's colour keeps the type legible over light. */
-.builderCanvasHost.is-targetLook .builderCallout__shape > path:not(.builderCallout__leader) {
-  display: none;
-}
-
+/* The default view (#463): a label is quiet type on an underline that runs on
+   to its part as a diagonal, a callout as on a technical drawing. A halo in the
+   backdrop's colour keeps the type legible over light. */
 html[data-theme] .builderCanvasHost.is-targetLook .builderCallout .builderLabel.is-callout {
   padding: 0.15em 0.3em;
   color: var(--foreground);
@@ -6589,10 +6580,20 @@ html[data-theme] .builderCanvasHost.is-targetLook .builderCallout:is(.is-selecte
   color: var(--accent);
 }
 
-html[data-theme] .builderCanvasHost.is-targetLook .builderCallout__leader {
-  stroke: var(--muted);
-  stroke-opacity: 0.5;
-  stroke-width: calc(1px * var(--label-size, 1));
+.builderCallout[data-style="callout"] .builderCallout__shape {
+  stroke: var(--foreground);
+  stroke-opacity: 0.75;
+}
+
+/* a long diagonal crosses other parts, so it stays in the background */
+.builderCallout[data-style="callout"] .builderCallout__shape[data-long-leader="true"] > .builderCallout__leader {
+  stroke-opacity: 0.32;
+}
+
+.builderCallout[data-style="callout"]:is(.is-selected, .is-hovered) .builderCallout__shape,
+.builderCallout[data-style="callout"]:is(.is-selected, .is-hovered) .builderCallout__shape > .builderCallout__leader {
+  stroke: var(--accent);
+  stroke-opacity: 1;
 }
 
 /* a frame's label sits in the frame's corner, in its colour, rather than lifted above a part */

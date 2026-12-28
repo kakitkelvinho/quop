@@ -117,7 +117,9 @@ export function exportViewPng(canvas: HTMLCanvasElement): string {
           context.lineWidth = parseFloat(outlineStyle.strokeWidth);
           context.lineJoin = "round";
           context.lineCap = "round";
+          context.globalAlpha = Number(shapeStyle.opacity) * Number(outlineStyle.strokeOpacity);
           context.stroke(path);
+          context.globalAlpha = Number(shapeStyle.opacity);
         }
       }
       context.restore();

@@ -68,11 +68,11 @@ export type Match = { kind: "action"; action: Action; count: number } | { kind: 
  * A matcher for one scheme. It remembers the keys of a sequence so far; a key
  * that continues no binding drops them and is tried again as a first key.
  */
-export function createMatcher(bindings: Binding[], now: () => number = Date.now) {
+export function createMatcher(bindings: Binding[]) {
   const table = bindings.map(({ keys, action }) => ({ keys: keys.split(" "), action }));
   let typed: string[] = [];
   let count = 0;
-  let last = 0;
+  let lastMs = 0;
 
   const look = (keys: string[]): Match | null => {
     const whole = table.find((binding) => binding.keys.join(" ") === keys.join(" "));
@@ -82,14 +82,15 @@ export function createMatcher(bindings: Binding[], now: () => number = Date.now)
   };
 
   return {
-    press(press: Press): Match {
+    press(press: Press & Pick<KeyboardEvent, "timeStamp">): Match {
       // Shift or Ctrl going down is not a key of the sequence
       if (MODIFIER_KEYS.has(press.key)) return typed.length ? { kind: "pending" } : { kind: "none" };
-      if (now() - last > SEQUENCE_TIMEOUT_MS) {
+      // when the key went down, not when a busy page got round to it, or the 3 of a quick 3j is forgotten
+      if (press.timeStamp - lastMs > SEQUENCE_TIMEOUT_MS) {
         typed = [];
         count = 0;
       }
-      last = now();
+      lastMs = press.timeStamp;
       const key = keyName(press);
       // a 0 only continues a count, as in Vim, where 0 alone is another motion
       if (typed.length === 0 && /^[0-9]$/.test(key) && (key !== "0" || count > 0)) {

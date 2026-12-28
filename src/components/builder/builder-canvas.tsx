@@ -438,7 +438,7 @@ export default function BuilderCanvas({
       <CameraOrientationPublisher />
       {/* before the labels, so a zoom sizes them before they are placed */}
       <LabelZoom />
-      <TabletopLabels>
+      <TabletopLabels callouts={targetLook}>
       {/* the edge colour, for the instant before the backdrop plane is placed */}
       <color attach="background" args={[palette.backdrop[2]]} />
       {blueprint ? <BlueprintPass style={BLUEPRINT_STYLES[palette.mode]} /> : null}
