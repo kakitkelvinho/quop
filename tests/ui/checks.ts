@@ -25,8 +25,12 @@ export const test = base.extend<{ pageChecks: void }>({
 export function footOnceStill(label: Locator) {
   return label.evaluate(async (element) => {
     const foot = () => {
-      const { left, top } = element.closest(".builderCallout")!.getBoundingClientRect();
-      return { x: left, y: top };
+      const callout = element.closest(".builderCallout")?.getBoundingClientRect();
+      if (callout) return { x: callout.left, y: callout.top };
+      // a cable's name has no callout: its transform lifts it off the cable
+      const { left, top, width, height } = element.getBoundingClientRect();
+      const liftPx = -new DOMMatrix(getComputedStyle(element).transform).m42;
+      return { x: left + width / 2, y: top + height / 2 + liftPx };
     };
     const STILL_MS = 300;
     const STILL_FRAMES = 5;

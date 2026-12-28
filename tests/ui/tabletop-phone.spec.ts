@@ -43,6 +43,9 @@ async function footOf(page: Page, name: string) {
 const savedPositions = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).components.map((part: { position: number[] }) => part.position), SCENE_KEY);
 
+/** A swiped table glides on for about 70 drawn frames: up to 30 s on a loaded machine with no graphics card. */
+const GLIDE_MS = 90_000;
+
 type Finger = { x: number; y: number };
 const swiping = new WeakSet<CDPSession>();
 async function touch(cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", fingers: Finger[]) {
@@ -676,7 +679,7 @@ test("a swipe across a part that isn't selected pans, and moves and selects noth
   };
   await swipe(lens, -20, 80);
   // the table went with the finger, so the parts moved on screen and not on the table
-  await expect.poll(async () => (await footOf(page, "L1")).y).toBeGreaterThan(lens.y + 50);
+  await expect.poll(async () => (await footOf(page, "L1")).y, { timeout: GLIDE_MS }).toBeGreaterThan(lens.y + 50);
   await expect(inspector).toBeHidden();
   expect(await savedPositions(page)).toEqual(before);
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
@@ -718,19 +721,14 @@ test("a cable is tapped to select it, and a swipe across it pans", async ({ page
   const route = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).connections[0].routeOffsetMm, SCENE_KEY);
   const label = page.locator(".builderLabel").filter({ hasText: /^Fibre$/ });
   await expect(label).toBeVisible();
-  // the name stands `lift` px above the cable
-  const onCable = async () => {
-    const box = (await label.boundingBox())!;
-    const lift = await label.evaluate((element) => -Number(new DOMMatrix(getComputedStyle(element).transform).m42));
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 + lift };
-  };
+  const onCable = () => footOnceStill(label);
   const handle = page.locator('[data-connection-route-handle="f"]');
 
   const from = await onCable();
   await touch(cdp, "touchStart", [from]);
   for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: from.x, y: from.y + 8 * step }]);
   await touch(cdp, "touchEnd", []);
-  await expect.poll(async () => (await onCable()).y).toBeGreaterThan(from.y + 40);
+  await expect.poll(async () => (await onCable()).y, { timeout: GLIDE_MS }).toBeGreaterThan(from.y + 40);
   await expect(handle).toHaveCount(0);
   expect(await route()).toBeUndefined();
 
