@@ -29,7 +29,7 @@ type Side = "below" | "above" | "right" | "left";
  */
 const TAGS: { key: string; text: string; sides: Side[] }[] = [
   // the + before QUOP: under the + first, QUOP's tag can step a row down beside its leader
-  { key: "add", text: "Add: part · beam · frame · cable", sides: ["below", "right"] },
+  { key: "add", text: "Add: parts, beam, frame, cable", sides: ["below", "right"] },
   { key: "file", text: "Home · .json · .png · example · clear", sides: ["below", "right"] },
   { key: "undo", text: "Undo · redo", sides: ["right", "below"] },
   { key: "search", text: "Search: parts, beams, commands (⌘K)", sides: ["right", "left", "below"] },

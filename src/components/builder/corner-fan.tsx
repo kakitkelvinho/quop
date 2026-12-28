@@ -152,9 +152,7 @@ export function FanBoxes({
 /**
  * A trigger and its corner menu. Picking a box runs it and closes the menu;
  * Esc closes it and hands focus back to the trigger; a pointer-down outside
- * closes it and lets its click land where it was aimed. With `onTrigger`, a
- * press runs that instead of opening whenever it returns true (the + cancels
- * what it started).
+ * closes it and lets its click land where it was aimed.
  */
 export function CornerFan({
   corner,
@@ -162,8 +160,6 @@ export function CornerFan({
   items,
   children,
   className = "builderIconBtn",
-  active = false,
-  onTrigger,
   guide,
   title = label,
 }: {
@@ -174,9 +170,6 @@ export function CornerFan({
   /** the trigger's face */
   children: ReactNode;
   className?: string;
-  /** the trigger lights while something it started is live */
-  active?: boolean;
-  onTrigger?: () => boolean;
   /** its key in the quick guide's coach marks */
   guide?: string;
   title?: string;
@@ -221,16 +214,13 @@ export function CornerFan({
       <button
         ref={triggerRef}
         type="button"
-        className={`${className}${active || open ? " is-active" : ""}`}
+        className={`${className}${open ? " is-active" : ""}`}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         title={title}
         data-guide={guide}
-        onClick={() => {
-          if (!open && onTrigger?.()) return;
-          setOpen((current) => !current);
-        }}
+        onClick={() => setOpen((current) => !current)}
       >
         {children}
       </button>

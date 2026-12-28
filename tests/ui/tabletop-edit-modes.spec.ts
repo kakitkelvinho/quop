@@ -132,7 +132,7 @@ test("switching drawing tools discards the previous draft", async ({ page }) => 
   await page.goto("builder/tabletop/");
   await topView(page);
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Beam: Draw a beam/ }).click();
+  await page.getByRole("complementary", { name: "Parts" }).getByRole("button", { name: "Beam", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New beam" })).toBeVisible();
 
   // The example has labelled parts; click one to leave an unfinished beam.
@@ -144,7 +144,7 @@ test("switching drawing tools discards the previous draft", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Stop drawing the frame" })).toBeVisible();
   await page.getByRole("button", { name: "Stop adding" }).click();
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Cable: Connect two parts/ }).click();
+  await page.getByRole("complementary", { name: "Parts" }).getByRole("button", { name: "Cable", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New fibre" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop drawing the frame" })).toBeHidden();
   await clickPart(page, 0);
@@ -157,9 +157,8 @@ test("switching drawing tools discards the previous draft", async ({ page }) => 
 test("Escape cancels Place before closing Parts", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
   const parts = page.getByRole("complementary", { name: "Parts" });
-  const kind = parts.locator(".builderPart").first();
+  const kind = parts.getByRole("button", { name: "Laser source" });
   await kind.click();
   await expect(kind).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
@@ -174,9 +173,8 @@ test("placing one part keeps Parts open and saves one component", async ({ page 
   await page.getByRole("button", { name: "QUOP" }).click();
   await page.getByRole("menuitem", { name: /Clear: Empty the table/ }).click();
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
   const parts = page.getByRole("complementary", { name: "Parts" });
-  const kind = parts.locator(".builderPart").first();
+  const kind = parts.getByRole("button", { name: "Laser source" });
   await kind.click();
   const canvas = await page.locator(".builderCanvasHost canvas").boundingBox();
   expect(canvas).not.toBeNull();
@@ -204,8 +202,7 @@ test("clearing the setup cancels a drawing tool", async ({ page }) => {
 test("replacing the setup clears Place", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
-  const kind = page.getByRole("complementary", { name: "Parts" }).locator(".builderPart").first();
+  const kind = page.getByRole("complementary", { name: "Parts" }).getByRole("button", { name: "Laser source" });
   await kind.click();
   await expect(kind).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "QUOP" }).click();
@@ -339,7 +336,6 @@ test("A part dragged out of the gallery is placed where it is let go", async ({ 
   test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
   const parts = page.getByRole("complementary", { name: "Parts" });
   await expect(parts).toHaveClass(/builderParts--gallery/);
   const tile = parts.getByRole("button", { name: "Beam cube" });
@@ -352,10 +348,28 @@ test("A part dragged out of the gallery is placed where it is let go", async ({ 
   await expect(page.getByRole("heading", { name: "Beam cube" })).toBeVisible();
 });
 
+test("one press on + opens everything that can be added, and search reaches the drawing tools", async ({ page }) => {
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "QUOP" }).click();
+  await page.getByRole("menuitem", { name: /Clear: Empty the table/ }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const parts = page.getByRole("complementary", { name: "Parts" });
+  await expect(parts.getByText("Draw", { exact: true })).toBeVisible();
+  await expect(parts.getByRole("button", { name: "Laser source" })).toBeVisible();
+  // a beam or a cable needs two parts to join
+  await expect(parts.getByRole("button", { name: "Beam", exact: true })).toBeDisabled();
+  await expect(parts.getByRole("button", { name: "Cable", exact: true })).toBeDisabled();
+  await parts.getByRole("searchbox", { name: "Find a part" }).fill("frame");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Stop drawing the frame" })).toBeVisible();
+  await expect(parts).toHaveCount(0);
+  await page.getByRole("button", { name: "Stop adding" }).click();
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
+});
+
 test("The parts panel opens as a gallery and switches to the list", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();
   const parts = page.getByRole("complementary", { name: "Parts" });
   await expect(parts).toHaveClass(/builderParts--gallery/);
   await parts.getByRole("button", { name: "Parts view" }).click();
