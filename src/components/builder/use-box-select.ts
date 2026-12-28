@@ -43,7 +43,7 @@ export function useBoxSelect(
   }: {
     enabled: boolean;
     plain: boolean;
-    onClick: () => void;
+    onClick: (clientX: number, clientY: number) => void;
     /** the box let go of, in client px, and whether Shift was held then */
     onBox: (box: ScreenBox, adding: boolean) => void;
     /** a part, frame, connection or handle drag has started for the press now held */
@@ -200,7 +200,7 @@ export function useBoxSelect(
         track(event);
         end();
         if (travelled) latest.current.onBox(boxTo(event), event.shiftKey);
-        else latest.current.onClick();
+        else latest.current.onClick(event.clientX, event.clientY);
       };
       const end = () => {
         window.removeEventListener("pointermove", onMove);

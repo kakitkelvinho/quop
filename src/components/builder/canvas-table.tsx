@@ -9,8 +9,11 @@ import { TABLE_GUARD_MM } from "@/components/builder/types";
 
 /** a press that travels further than this, in screen pixels, is a drag, not a click */
 export const CLICK_SLOP_PX = 4;
-/** the same for a fingertip on a part, which rolls a little as it lifts */
+/** the same for a fingertip, which rolls a little as it lifts */
 export const TAP_SLOP_PX = 10;
+
+export const pressSlopPx = (pointerType: string) => (pointerType === "touch" ? TAP_SLOP_PX : CLICK_SLOP_PX);
+
 const TABLE_THICKNESS_MM = 14;
 /**
  * The surface reaches far past the guard: its edge must stay off-screen even
@@ -21,18 +24,20 @@ const TABLE_SPAN_MM = 2 * (TABLE_GUARD_MM + 10000);
 type TableProps = {
   palette: ScenePalette;
   lighting: Lighting;
-  onSurfaceClick: (x: number, z: number) => void;
+  onSurfaceClick: (x: number, z: number, event: PointerEvent) => void;
+  /** a press near the selected part, which takes it for a drag; true when it does */
+  onPressNearSelected: (event: ThreeEvent<PointerEvent>) => boolean;
 };
 
-export function TableSurface({ palette, lighting, onSurfaceClick }: TableProps) {
+export function TableSurface({ palette, lighting, onSurfaceClick, onPressNearSelected }: TableProps) {
   const downAt = useRef<{ x: number; y: number } | null>(null);
 
   const handlePointerDown = useCallback((event: ThreeEvent<PointerEvent>) => {
-    downAt.current = {
+    downAt.current = onPressNearSelected(event) ? null : {
       x: event.nativeEvent.clientX,
       y: event.nativeEvent.clientY,
     };
-  }, []);
+  }, [onPressNearSelected]);
 
   // A click is a press that didn't travel — so left-drag can pan the table
   // without also dropping a component wherever the drag ended.
@@ -45,8 +50,8 @@ export function TableSurface({ palette, lighting, onSurfaceClick }: TableProps) 
         event.nativeEvent.clientX - start.x,
         event.nativeEvent.clientY - start.y,
       );
-      if (travelled > CLICK_SLOP_PX) return;
-      onSurfaceClick(event.point.x, event.point.z);
+      if (travelled > pressSlopPx(event.nativeEvent.pointerType)) return;
+      onSurfaceClick(event.point.x, event.point.z, event.nativeEvent);
     },
     [onSurfaceClick],
   );

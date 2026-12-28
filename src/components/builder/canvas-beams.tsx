@@ -8,6 +8,7 @@ import { useMemo, useEffect, memo, useRef } from "react";
 import { AdditiveBlending, Color, Vector3, NormalBlending, ShaderMaterial, Quaternion, Vector2, LatheGeometry, DoubleSide } from "three";
 import { beamPoints } from "@/components/builder/beam-measurement";
 import { beamsHit } from "@/components/builder/beam-pick";
+import { partInBeam } from "@/components/builder/part-reach";
 import { useLabelObstaclePath } from "@/components/builder/tabletop-labels";
 import type { TraceResult } from "@/components/builder/trace-scene";
 import { traceGuideGeometry } from "@/components/builder/trace-guide";
@@ -17,7 +18,7 @@ import { beamForTracePath } from "@/components/builder/beam-branches";
 import {
   type Beam, type BuilderComponent, laserLightColor, LASER_LIGHT_COLORS, BEAM_WIDTH_MM, type Vec3,
 } from "@/components/builder/types";
-import { CLICK_SLOP_PX } from "@/components/builder/canvas-table";
+import { pressSlopPx } from "@/components/builder/canvas-table";
 
 export function TraceGuides({ trace, beams, components, blueprintInk }: { trace: TraceResult; beams: Beam[]; components: BuilderComponent[]; blueprintInk?: string }) {
   const guide = useMemo(() => {
@@ -499,11 +500,14 @@ export const BeamHit = memo(function BeamHit({
   points,
   width,
   onClick,
+  onPressNearSelected,
 }: {
   beamId: string;
   points: Vector3[];
   width: number;
-  onClick: (ids: string[], clientX: number, clientY: number) => void;
+  onClick: (ids: string[], event: PointerEvent) => void;
+  /** a press near the selected part, which takes it for a drag; true when it does */
+  onPressNearSelected: (event: ThreeEvent<PointerEvent>) => boolean;
 }) {
   const downAt = useRef<{ x: number; y: number } | null>(null);
   const legs = useMemo(() => {
@@ -524,9 +528,11 @@ export const BeamHit = memo(function BeamHit({
   const userData = useMemo(() => ({ beamId }), [beamId]);
 
   const handleDown = (event: ThreeEvent<PointerEvent>) => {
-    if (event.nativeEvent.button !== 0) return;
+    // the sleeve is wider than the beam drawn, so it covers a small part that the beam runs into
+    if (event.nativeEvent.button !== 0 || partInBeam(event.intersections, event.distance)) return;
     // the table behind mustn't also take this press as its own click
     event.stopPropagation();
+    if (onPressNearSelected(event)) return;
     downAt.current = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY };
   };
   const handleUp = (event: ThreeEvent<PointerEvent>) => {
@@ -534,9 +540,9 @@ export const BeamHit = memo(function BeamHit({
     downAt.current = null;
     if (!start) return;
     event.stopPropagation();
-    const { clientX, clientY } = event.nativeEvent;
-    if (Math.hypot(clientX - start.x, clientY - start.y) > CLICK_SLOP_PX) return;
-    onClick(beamsHit(event.intersections), clientX, clientY);
+    const { clientX, clientY, pointerType } = event.nativeEvent;
+    if (Math.hypot(clientX - start.x, clientY - start.y) > pressSlopPx(pointerType)) return;
+    onClick(beamsHit(event.intersections), event.nativeEvent);
   };
 
   return (
@@ -560,6 +566,7 @@ export const BeamHit = memo(function BeamHit({
   before.beamId === after.beamId &&
   before.width === after.width &&
   before.onClick === after.onClick &&
+  before.onPressNearSelected === after.onPressNearSelected &&
   before.points.length === after.points.length &&
   before.points.every((point, index) => point.equals(after.points[index])),
 );

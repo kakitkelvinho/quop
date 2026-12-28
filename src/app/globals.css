@@ -4119,7 +4119,22 @@ html[data-mode="dark"] .builderCoach {
   gap: 0.15rem;
 }
 
-/* rotate and flip in the folded head; shown by the is-folded rules (see the fold's media query) */
+.builderButton.builderInspector__flip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  margin-right: var(--space-1);
+  padding: 0 var(--space-2);
+}
+
+.builderInspector__flip kbd {
+  color: var(--muted);
+  font: inherit;
+  font-weight: 500;
+}
+
+/* rotate in the folded head; shown by the is-folded rules (see the fold's media query) */
 .builderInspector__headTurn {
   display: none;
 }
@@ -5283,43 +5298,6 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.builderAimHint {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  background: var(--surface);
-  color: var(--foreground);
-  font: 700 12px var(--font-source-sans), sans-serif;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.builderAimHint:not(:has(kbd)) {
-  padding-left: var(--space-2);
-}
-
-.builderAimHint kbd {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.builderAimHint:hover,
-.builderAimHint:focus-visible {
-  border-color: var(--focus-ring);
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .builderHud__frames {

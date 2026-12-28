@@ -49,6 +49,8 @@ export type DragState = {
   origins: Record<string, Vec3> | null;
   /** pressed on a selected part while picking by touch: a tap with no drag takes it out of the selection */
   tapToggle: boolean;
+  /** pressed beside the part, not on it, so a finger that rests there draws a box instead */
+  fromBeside: boolean;
 };
 
 export type FrameDragState = {

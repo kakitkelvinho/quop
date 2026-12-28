@@ -172,16 +172,11 @@ export function YawRow({
  * shows them only while the sheet is folded.
  */
 export function HeadTurn({
-  flipLabel,
   onRotate,
-  onFlip,
   selectMore,
   onToggleSelectMore,
 }: {
-  /** the Reflection section's Flip button, which the head repeats; absent where that button is */
-  flipLabel?: string;
   onRotate: (direction: 1 | -1) => void;
-  onFlip?: () => void;
   /** Select mode is on: the button reads Done */
   selectMore: boolean;
   onToggleSelectMore: () => void;
@@ -190,7 +185,6 @@ export function HeadTurn({
     <span className="builderInspector__headTurn">
       <IconButton icon="rotateLeft" label="Rotate −15° (Shift R)" onClick={() => onRotate(-1)} />
       <IconButton icon="rotateRight" label="Rotate +15° (R)" onClick={() => onRotate(1)} />
-      {flipLabel && onFlip ? <IconButton icon="flip" label={flipLabel} onClick={onFlip} /> : null}
       <IconButton
         icon={selectMore ? "check" : "select"}
         label={selectMore ? "Done selecting" : "Select more parts"}

@@ -1032,3 +1032,46 @@ test("a cable's kind is picked in the bar, and its second tap adds it", async ({
   await expect.poll(async () => (await saved(page, "connections")).map(({ kind, from, to }: { kind: string; from: string; to: string }) => ({ kind, from, to })))
     .toEqual([{ kind: "cable", from: "laser", to: "l1" }]);
 });
+
+const THIN_PARTS = [
+  { id: "p", type: "periscope", label: "Riser", position: [0, 100, 0], orientation: [0, 0, 0, 1] },
+  { id: "i", type: "iris", label: "Iris", position: [150, 100, 0], orientation: [0, 0, 0, 1] },
+];
+
+test("a tap beside a thin part selects the nearest one, and a swipe from there only pans", async ({ page, context }) => {
+  await openSceneOnPhone(page, THIN_PARTS, 28);
+  const cdp = await context.newCDPSession(page);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const heading = (name: string) => inspector.getByRole("heading", { name, exact: true });
+  const riser = await footOf(page, "Riser");
+  const iris = await footOf(page, "Iris");
+  // the way from one to the other, so a tap can lean towards its neighbour
+  const awayPx = iris.x - riser.x;
+  const leanPx = Math.min(16, awayPx * 0.35);
+
+  await touch(cdp, "touchStart", [{ x: riser.x + leanPx, y: riser.y }]);
+  for (let step = 1; step <= 6; step++) await touch(cdp, "touchMove", [{ x: riser.x + leanPx, y: riser.y + 6 * step }]);
+  await touch(cdp, "touchEnd", []);
+  await expect(heading("Riser")).toHaveCount(0);
+
+  const riserNow = await footOf(page, "Riser");
+  await tapAt(cdp, { x: riserNow.x + leanPx, y: riserNow.y });
+  await expect(heading("Riser")).toBeVisible();
+  const irisNow = await footOf(page, "Iris");
+  await tapAt(cdp, { x: irisNow.x - leanPx, y: irisNow.y });
+  await expect(heading("Iris")).toBeVisible();
+});
+
+test("a swipe from beside the selected part drags it", async ({ page, context }) => {
+  await openSceneOnPhone(page, THIN_PARTS, 28);
+  const cdp = await context.newCDPSession(page);
+  await tapAt(cdp, await footOf(page, "Iris"));
+  await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Iris", exact: true })).toBeVisible();
+  const foot = await footOf(page, "Iris");
+  const beside = { x: foot.x + 16, y: foot.y };
+  await touch(cdp, "touchStart", [beside]);
+  for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: beside.x, y: beside.y + 6 * step }]);
+  await touch(cdp, "touchEnd", []);
+  await expect.poll(async () => (await savedPositions(page))[1]).not.toEqual(THIN_PARTS[1].position);
+  expect((await savedPositions(page))[0]).toEqual(THIN_PARTS[0].position);
+});

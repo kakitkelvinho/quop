@@ -4,6 +4,8 @@ import { Html } from "@react-three/drei";
 import { useFrame, useThree, type RootState } from "@react-three/fiber";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Group, Plane, Raycaster, Vector2, Vector3, type Mesh } from "three";
+import { pressSlopPx } from "./canvas-table";
+import { PartPress } from "./part-press";
 import { labelRings, layoutLabels, placeHeld, placeManual, spotOf, type LabelAnchor, type LabelPlacement, type LabelPoint, type LabelRect, type LabelSegment, type LabelSpot, type LabelStyle } from "./label-layout";
 import { measureLabelFoot } from "./label-foot";
 import type { SiteTheme } from "@/components/site-theme";
@@ -295,7 +297,8 @@ export function TabletopLabel({ id, theme, geometryToken, selected, hovered, fad
   const gradientId = useId();
   const invalidate = useThree((state) => state.invalidate);
   const get = useThree((state) => state.get);
-  const drag = useRef<{ pointerId: number; xPx: number; yPx: number; leftPx: number; topPx: number; controls: { enabled: boolean } | null; controlsEnabled: boolean; previous: { xMm: number; zMm: number } | undefined } | null>(null);
+  const pressPart = useContext(PartPress);
+  const drag = useRef<{ pointerId: number; xPx: number; yPx: number; leftPx: number; topPx: number; travelled: boolean; controls: { enabled: boolean } | null; controlsEnabled: boolean; previous: { xMm: number; zMm: number } | undefined } | null>(null);
   const moveLabel = (leftPx: number, topPx: number) => {
     if (!registry || !group.current) return;
     const { gl, camera } = get();
@@ -332,7 +335,7 @@ export function TabletopLabel({ id, theme, geometryToken, selected, hovered, fad
     const canvasRect = gl.domElement.getBoundingClientRect();
     const rect = event.currentTarget.getBoundingClientRect();
     const cameraControls = controls as { enabled: boolean } | null;
-    drag.current = { pointerId: event.pointerId, xPx: event.clientX, yPx: event.clientY, leftPx: rect.left - canvasRect.left, topPx: rect.top - canvasRect.top,
+    drag.current = { pointerId: event.pointerId, xPx: event.clientX, yPx: event.clientY, leftPx: rect.left - canvasRect.left, topPx: rect.top - canvasRect.top, travelled: false,
       controls: cameraControls, controlsEnabled: cameraControls?.enabled ?? false, previous: registry.offsets.get(id) };
     if (cameraControls) cameraControls.enabled = false;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -343,10 +346,12 @@ export function TabletopLabel({ id, theme, geometryToken, selected, hovered, fad
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
     event.stopPropagation(); event.preventDefault();
-    moveLabel(active.leftPx + event.clientX - active.xPx, active.topPx + event.clientY - active.yPx);
+    active.travelled ||= Math.hypot(event.clientX - active.xPx, event.clientY - active.yPx) > pressSlopPx(event.pointerType);
+    if (active.travelled) moveLabel(active.leftPx + event.clientX - active.xPx, active.topPx + event.clientY - active.yPx);
   };
   const resetLabel = () => { registry?.offsets.delete(id); invalidate(); };
   const onKeyDown = (event: ReactKeyboardEvent<HTMLSpanElement>) => {
+    if (event.key === "Enter") { event.stopPropagation(); event.preventDefault(); pressPart(id); return; }
     if (event.key === "Escape") { event.stopPropagation(); if (drag.current) endDrag(true); else resetLabel(); return; }
     const directions: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const direction = directions[event.key];
@@ -396,11 +401,16 @@ export function TabletopLabel({ id, theme, geometryToken, selected, hovered, fad
             </> : null}
             <path className="builderCallout__leader" d="" fill="none" />
           </svg>
-          <span ref={setLabel} role="button" tabIndex={0} aria-label={`Move ${typeof children === "string" ? children : "Component"} label`}
+          <span ref={setLabel} data-part-id={id} role="button" tabIndex={0} aria-label={`Move ${typeof children === "string" ? children : "Component"} label`}
             // the full name, as a long one is cut short after two lines
-            title={`${typeof children === "string" ? `${children}\n` : ""}Drag to move · Double-click to reset · Arrow keys to nudge`}
+            title={`${typeof children === "string" ? `${children}\n` : ""}Click to select · Drag to move · Double-click to reset · Arrow keys to nudge`}
             onPointerDown={onPointerDown} onPointerMove={onPointerMove}
-            onPointerUp={(event) => { event.stopPropagation(); endDrag(false); }}
+            onPointerUp={(event) => {
+              event.stopPropagation();
+              const pressed = drag.current?.travelled === false;
+              endDrag(false);
+              if (pressed) pressPart(id);
+            }}
             onPointerCancel={() => endDrag(true)} onLostPointerCapture={() => endDrag(true)}
             onClick={(event) => event.stopPropagation()}
             onDoubleClick={(event) => { event.stopPropagation(); resetLabel(); }} onKeyDown={onKeyDown}

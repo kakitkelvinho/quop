@@ -598,10 +598,6 @@ html[data-mode="dark"] .touchAct.is-danger {
 
 /* --- shared panels, on a phone --- */
 
-.is-phone .builderAimHint {
-  display: none;
-}
-
 .is-phone .builderAbout {
   top: 64px;
   right: 8px;

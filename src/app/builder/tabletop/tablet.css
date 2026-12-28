@@ -152,11 +152,6 @@
 
 /* --- what the tablet shares with the computer --- */
 
-/* the panel has Flip; only a part that waits for Place, with no panel, needs it on the table */
-.is-tablet:not(:has(.builderPlaceIsland)) .builderAimHint {
-  display: none;
-}
-
 .is-tablet .builderAbout {
   top: 62px;
   left: 8px;
