@@ -1,4 +1,5 @@
-export type LabelStyle = "space" | "station" | "blueprint";
+/** The earlier view draws each Theme's own label; the default view draws a callout in every Theme. */
+export type LabelStyle = "space" | "station" | "blueprint" | "callout";
 export type LabelPoint = { x: number; y: number };
 export type LabelRect = LabelPoint & { width: number; height: number };
 export type LabelSegment = { from: LabelPoint; to: LabelPoint };
@@ -30,8 +31,10 @@ export type LabelPlacement = LabelRect & {
   path: string;
   markerPath?: string;
   arrowPath?: string;
-  /** Space and Station only: Blueprint's underline already runs to the foot. */
+  /** All but Blueprint, whose underline already runs to the foot. */
   leaderPath?: string;
+  /** The leader reaches well past the neighbouring parts, so it is drawn fainter. */
+  longLeader: boolean;
 };
 /** Rings beyond the foot's outer radius, nearest first: a label moves out only when the nearer rings are more crowded. */
 export const LABEL_RINGS_MM = [20, 45, 80] as const;
@@ -61,6 +64,9 @@ const OUTSIDE_ROWS = 3;
 const HELD_COVER_RATIO = 1.25;
 const HELD_LEADER_RATIO = 1.5;
 const HELD_LEADER_SLACK_PX = 24;
+const LONG_LEADER_PX = 70;
+
+const isUnderlined = (style: LabelStyle) => style === "blueprint" || style === "callout";
 
 /**
  * Each ring's candidates, with each point's nearest-neighbour clearance, so distant hardware cannot outweigh a close
@@ -123,7 +129,7 @@ export function segmentInRect(segment: LabelSegment, rect: LabelRect): number {
 /** Where Space's pointer or Blueprint's leader ends, relative to the label; Station's arrow stays inside its sign. */
 function labelTip(width: number, height: number, corner: "left" | "right", toward: LabelPoint, arrowPx: number, style: Exclude<LabelStyle, "station">): LabelPoint {
   const cornerX = corner === "left" ? 0 : width;
-  if (style === "blueprint") {
+  if (isUnderlined(style)) {
     const dx = toward.x, dy = toward.y - height;
     const distance = Math.hypot(dx, dy);
     // Leave a small gap around the foot centre to keep the endpoint legible.
@@ -162,8 +168,10 @@ export function labelShape(width: number, height: number, corner: "left" | "righ
     };
   }
   const tip = labelTip(width, height, corner, toward, arrowPx, style);
-  if (style === "blueprint") {
+  if (isUnderlined(style)) {
     const otherX = corner === "left" ? width : 0;
+    // A callout's diagonal is its leader, a path of its own so that it can be fainter than the underline.
+    if (style === "callout") return { tip, path: `M${otherX},${height} H${cornerX}` };
     return { tip, path: `M${otherX},${height} H${cornerX} L${tip.x},${tip.y}` };
   }
   const arrowLength = Math.hypot(tip.x - cornerX, tip.y);
@@ -200,29 +208,31 @@ function freeSpaceShape(width: number, height: number, foot: LabelPoint, arrowPx
   return { tip, path: points.map((point, index) => `${index ? "L" : "M"}${point.x},${point.y}`).join(" ") + " Z" };
 }
 
-/** Where a label's line to its foot starts, relative to the label: Blueprint's underline end, Space's pointer tip, or Station's plate edge. */
+/** Where a label's line to its foot starts, relative to the label: the underline's end, Space's pointer tip, or Station's plate edge. */
 function leaderStart(style: LabelStyle, width: number, height: number, corner: "left" | "right", tip: LabelPoint, foot: LabelPoint): LabelPoint {
-  if (style === "blueprint") return { x: corner === "left" ? 0 : width, y: height };
+  if (isUnderlined(style)) return { x: corner === "left" ? 0 : width, y: height };
   if (style === "station") return { x: Math.max(0, Math.min(width, foot.x)), y: Math.max(0, Math.min(height, foot.y)) };
   return tip;
 }
 
 // Space's pointer and Station's sign only show the direction, so a label set back from its part needs a line in to it.
-// Blueprint's underline runs on to the foot by itself, but the quiet labels of the default view hide it and keep
-// only this hairline (e31943d), so Blueprint has one too; the earlier view's stylesheet hides it there.
+// A callout's diagonal is this line; Blueprint's underline runs on to the foot by itself.
 function leaderPath(style: LabelStyle, start: LabelPoint, foot: LabelPoint): string | undefined {
+  if (style === "blueprint") return undefined;
   const gapPx = 4;
   const dx = foot.x - start.x, dy = foot.y - start.y, distance = Math.hypot(dx, dy);
   if (distance <= 2 * gapPx) return undefined;
   return `M${start.x},${start.y} L${foot.x - dx / distance * gapPx},${foot.y - dy / distance * gapPx}`;
 }
 
+const isLong = (start: LabelPoint, foot: LabelPoint) => Math.hypot(foot.x - start.x, foot.y - start.y) > LONG_LEADER_PX;
+
 type LabelShape = { tip: LabelPoint; path: string; markerPath?: string; arrowPath?: string };
 // Every placement built with one key order, so the hot overlap tests see one object shape and stay fast.
 function placement(id: string, x: number, y: number, width: number, height: number, corner: "left" | "right", outside: boolean, clearanceMm: number,
-  shape: LabelShape, leaderPath?: string): LabelPlacement {
+  shape: LabelShape, leaderPath?: string, longLeader = false): LabelPlacement {
   return { x, y, width, height, id, corner, outside, clearanceMm, tip: shape.tip, path: shape.path,
-    markerPath: shape.markerPath, arrowPath: shape.arrowPath, leaderPath };
+    markerPath: shape.markerPath, arrowPath: shape.arrowPath, leaderPath, longLeader };
 }
 
 /** Inside the viewport with room for a pointer, as a label beyond it could not be read or dragged back. */
@@ -245,16 +255,19 @@ function placeAt(anchor: LabelAnchor, x: number, y: number, dragged = false): La
   const shape = style === "space" && (dragged || (footX >= 0 && footX <= anchor.width))
     ? freeSpaceShape(anchor.width, anchor.height, { x: footX, y: footY }, anchor.arrowPx)
     : labelShape(anchor.width, anchor.height, corner, { x: footX - cornerX, y: footY }, anchor.arrowPx, anchor.style);
-  if (style === "blueprint" && footY < 0 && footX >= 0 && footX <= anchor.width) {
+  if (isUnderlined(style) && footY < 0 && footX >= 0 && footX <= anchor.width) {
     // Route around the text when a manually moved underline sits below its Component.
     const gapPx = 5;
     const sideX = corner === "left" ? -gapPx : anchor.width + gapPx;
     const tip = { x: footX + (corner === "left" ? -gapPx : gapPx), y: footY };
-    return placement(anchor.id, x, y, anchor.width, anchor.height, corner, true, 0,
-      { tip, path: `M${anchor.width - cornerX},${anchor.height} H${cornerX} H${sideX} V${footY} H${tip.x}` });
+    const underline = `M${anchor.width - cornerX},${anchor.height} H${cornerX}`, around = `H${sideX} V${footY} H${tip.x}`;
+    return style === "callout"
+      ? placement(anchor.id, x, y, anchor.width, anchor.height, corner, true, 0, { tip, path: underline }, `M${cornerX},${anchor.height} ${around}`)
+      : placement(anchor.id, x, y, anchor.width, anchor.height, corner, true, 0, { tip, path: `${underline} ${around}` });
   }
-  const leader = leaderPath(style, leaderStart(style, anchor.width, anchor.height, corner, shape.tip, { x: footX, y: footY }), { x: footX, y: footY });
-  return placement(anchor.id, x, y, anchor.width, anchor.height, corner, true, 0, shape, leader);
+  const foot = { x: footX, y: footY };
+  const start = leaderStart(style, anchor.width, anchor.height, corner, shape.tip, foot);
+  return placement(anchor.id, x, y, anchor.width, anchor.height, corner, true, 0, shape, leaderPath(style, start, foot), isLong(start, foot));
 }
 
 /** A label whose near top corner is on a ring round its foot. */
@@ -262,8 +275,8 @@ function placeOnRing(anchor: LabelAnchor, x: number, y: number, corner: "left" |
   const style = anchor.style ?? "space";
   const foot = { x: anchor.foot.x - x, y: anchor.foot.y - y };
   const shape = labelShape(anchor.width, anchor.height, corner, { x: foot.x - (corner === "left" ? 0 : anchor.width), y: foot.y }, anchor.arrowPx, style);
-  return placement(anchor.id, x, y, anchor.width, anchor.height, corner, false, clearanceMm, shape,
-    leaderPath(style, leaderStart(style, anchor.width, anchor.height, corner, shape.tip, foot), foot));
+  const start = leaderStart(style, anchor.width, anchor.height, corner, shape.tip, foot);
+  return placement(anchor.id, x, y, anchor.width, anchor.height, corner, false, clearanceMm, shape, leaderPath(style, start, foot), isLong(start, foot));
 }
 
 /** A label the person dragged, kept where it can be read and dragged back. */
@@ -283,8 +296,8 @@ export function spotOf(placement: LabelPlacement, foot: LabelPoint): LabelSpot {
   return { xPx: x + (corner === "left" ? 0 : width) - foot.x, yPx: y - foot.y, corner, outside };
 }
 
-// Blueprint's underline can only reach a foot above the name by framing the text on three sides, which reads as a box.
-const framesItsText = (anchor: LabelAnchor, placement: LabelRect) => (anchor.style ?? "space") === "blueprint" &&
+// An underline can only reach a foot above the name by framing the text on three sides, which reads as a box.
+const framesItsText = (anchor: LabelAnchor, placement: LabelRect) => isUnderlined(anchor.style ?? "space") &&
   anchor.foot.y < placement.y && anchor.foot.x >= placement.x && anchor.foot.x <= placement.x + placement.width;
 
 /** The leader a placed label draws, in screen px, for the layout to keep other names and leaders off it. */
@@ -504,7 +517,7 @@ export function layoutLabels(allAnchors: LabelAnchor[], viewport: { width: numbe
         // pointer may leave any edge; outlines are built once the search ends, as building one for every better spot
         // is where a crowded search would spend its time.
         const cornerX = corner === "left" ? 0 : anchor.width;
-        const cornerY = style === "blueprint" ? anchor.height : style === "station" ? anchor.height / 2 : 0;
+        const cornerY = isUnderlined(style) ? anchor.height : style === "station" ? anchor.height / 2 : 0;
         if (beyondCluster && framesItsText(anchor, rect)) continue;
         leader.from.x = beyondCluster ? Math.max(rect.x, Math.min(rect.x + rect.width, anchor.foot.x)) : rect.x + cornerX;
         leader.from.y = beyondCluster ? Math.max(rect.y, Math.min(rect.y + rect.height, anchor.foot.y)) : rect.y + cornerY;

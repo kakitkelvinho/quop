@@ -67,7 +67,7 @@ of its Laser's output. The trace does not recombine branches for interference.
 
 **A Monitor shows the light anywhere on it.** Add a **Monitor** (parts panel, Detection; search also finds it as screen, card or beam profiler) and drop it on traced light: within 5 mm it snaps on, takes the light's height and turns square to it, like a 1″ card. It has no surfaces, so the trace passes through it unchanged, and a Setup can hold any number. Select it to see what a beam profiler would: the card with every spot that lands on it, in its laser's colour, intensities added (no fringes); x and y profiles with their 1/e² radii; each beam's envelope along the light, solid over the leg it is on, with its waist and Rayleigh range marked; and per spot its heading and power (in mW when its laser's **Power** is set, with its share of the laser), path length and time of flight ($t = L/c$, geometric), offset on the card, polarization, radius, waist (size and how far ahead or behind), Rayleigh range and wavefront. On the card each spot carries ⊙ or ⊗ and its polarization: the card is drawn facing the light it settled on, as a profiler sees it, so that light comes toward you (⊙) and light running back the other way goes away (⊗), and the field's ellipse or double arrow is drawn as seen from that side, its arrowhead giving the turning sense. Spots that land on one another, as light that came back, have their marks set side by side, and each pass's line starts with its ⊙ or ⊗. Between two lenses the waist reads the same from anywhere on the light, which is how to find a focus. Where two paths from one laser meet, each is named after the first part where they differ ("via M1"), or "pass 1 / pass 2" for light that came back, with their Δ path, Δ time and the overlap of their fields, $\eta = |\int E_1 E_2^*|^2 / (\int|E_1|^2 \int|E_2|^2)$, which bounds the fringe visibility. Light from different lasers is never compared. The Light panel lists each Monitor's headline; one with no light is listed under checks as "no light here". A Monitor is never a Beam stop or an aim target, does not move when the light does, and **Show → Monitors** hides them from the table and a PNG. Monitors are saved from setup version 28; an older file has none.
 
-**Beam drawing v2 is the default** (#463), with glowing light, quiet labels and muted mounts. The plain Tabletop URL opens this newest view; `?beams=2` and `?look=target` still open it too. Use `?beams=1` for the earlier view. In v2, a traced leg is drawn as a tube whose radius follows the beam's 1/e² radius along it, $r_\text{drawn}(z) = \mathrm{clamp}\big(k\,w(z),\ 0.4\ \text{mm},\ 12\ \text{mm}\big)$, so a lens's focus shows as a waist in the tube. Its halo reaches 1.5 mm past the tube (3 mm when selected). How bright it is follows its power in mW, anchored to the visible continuous-wave laser safety classes (IEC 60825-1), so brightness says roughly how dangerous the light is:
+**Beam drawing v2 is the default** (#463), with glowing light, quiet underlined labels and muted mounts. The plain Tabletop URL opens this newest view; `?beams=2` and `?look=target` still open it too. Use `?beams=1` for the earlier view. In v2, a traced leg is drawn as a tube whose radius follows the beam's 1/e² radius along it, $r_\text{drawn}(z) = \mathrm{clamp}\big(k\,w(z),\ 0.4\ \text{mm},\ 12\ \text{mm}\big)$, so a lens's focus shows as a waist in the tube. Its halo reaches 1.5 mm past the tube (3 mm when selected). How bright it is follows its power in mW, anchored to the visible continuous-wave laser safety classes (IEC 60825-1), so brightness says roughly how dangerous the light is:
 
 | Leg power | Class | Drawn as |
 |---|---|---|
@@ -551,13 +551,17 @@ places when that covers no more. If nothing is free anywhere, a label takes
 the least collision. A beam being drawn and a route shown only while its row
 is hovered do not move labels. A long name wraps at 220 px times the label
 size, to at most two lines, then ends in an ellipsis; hovering it shows the
-whole name. Space merges an arrowhead into the acrylic label's closest top
-corner and draws a thin leader on from it to the foot. Station uses a wider
-blue sign, with a white arrow in a square at the end nearest the Component,
-and a leader in the sign's blue. Blueprint leaves the text unboxed over an
-underline whose near end continues to the foot; the words sit on paper, in the
-theme's paper colour, so a part outline, Beam or leader behind them breaks
-rather than striking them through. These decorations and text appear in PNG
+whole name. In every Theme a label is quiet type on an underline as wide as its
+words, whose near end runs on to the foot as a diagonal, as on a technical
+drawing. A diagonal over 70 px is drawn fainter, since it crosses other parts;
+a selected or hovered part's label and line take the accent. The earlier view
+(`?beams=1`) keeps each Theme's own label. There, Space merges an arrowhead into
+the acrylic label's closest top corner and draws a thin leader on from it to the
+foot. Station uses a wider blue sign, with a white arrow in a square at the end
+nearest the Component, and a leader in the sign's blue. Blueprint leaves the
+text unboxed over an underline whose near end continues to the foot; the words
+sit on paper, in the theme's paper colour, so a part outline, Beam or leader
+behind them breaks rather than striking them through. All of these appear in PNG
 exports too. See the
 [Station and Blueprint review captures](docs/reviews/station-blueprint-labels/README.md).
 

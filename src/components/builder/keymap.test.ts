@@ -3,12 +3,13 @@ import { describe, it } from "node:test";
 
 import { COUNT_MAX, createMatcher, SEQUENCE_TIMEOUT_MS, VIM_BINDINGS, type Action, type Match } from "./keymap.ts";
 
-const key = (name: string, mods: { ctrl?: boolean } = {}) => ({
+const key = (name: string, mods: { ctrl?: boolean; atMs?: number } = {}) => ({
   key: name,
   ctrlKey: !!mods.ctrl,
   metaKey: false,
   altKey: false,
   shiftKey: false,
+  timeStamp: mods.atMs ?? 0,
 });
 const action = (a: Action, count = 1): Match => ({ kind: "action", action: a, count });
 
@@ -43,11 +44,9 @@ describe("keymap matcher (vim scheme)", () => {
   });
 
   it("a half-typed sequence is forgotten after the timeout", () => {
-    let t = 0;
-    const m = createMatcher(VIM_BINDINGS, () => t);
+    const m = createMatcher(VIM_BINDINGS);
     m.press(key("d"));
-    t += SEQUENCE_TIMEOUT_MS + 1;
-    assert.deepEqual(m.press(key("d")), { kind: "pending" }); // a fresh first d, not dd
+    assert.deepEqual(m.press(key("d", { atMs: SEQUENCE_TIMEOUT_MS + 1 })), { kind: "pending" }); // a fresh first d, not dd
   });
 
   it("holding Shift or Ctrl between the keys of a sequence doesn't break it", () => {
