@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { navSections } from "@/components/navigation";
 import { ModeToggle } from "@/components/mode-toggle";
+import { ToolLink } from "@/components/tool-link";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") {
@@ -46,14 +47,14 @@ function NavItem({
           {links.map((link) => (
             // out of the Tab order: the section page lists every tool, so the
             // header is four stops for a keyboard, not fourteen
-            <Link
+            <ToolLink
               className="navFlyout__link block px-3 py-2 text-step--1 font-semibold"
               href={link.href}
               key={link.href}
               tabIndex={-1}
             >
               {link.label}
-            </Link>
+            </ToolLink>
           ))}
         </div>
       ) : null}
@@ -163,7 +164,7 @@ function MobileNav() {
                   {item.label}
                 </Link>
                 {links.map((link) => (
-                  <Link
+                  <ToolLink
                     aria-current={pathname === link.href ? "page" : undefined}
                     className={`navTab flex min-h-[var(--touch-target)] items-center pl-6 pr-3 text-step--1 font-semibold${
                       pathname === link.href ? " is-current" : ""
@@ -173,7 +174,7 @@ function MobileNav() {
                     onClick={() => setOpen(false)}
                   >
                     {link.label}
-                  </Link>
+                  </ToolLink>
                 ))}
               </div>
             );
