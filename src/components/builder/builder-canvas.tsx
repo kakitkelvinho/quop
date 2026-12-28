@@ -37,7 +37,7 @@ import {
   bodyCentre, laserLightColor, LASER_LIGHT_COLORS, referencePoint, componentRadius, BEAM_WIDTH_MM,
 } from "@/components/builder/types";
 import {
-  CameraRig, type CameraView, type FitInsets, KeepSelectedClear, LabelZoom, OrbitPivot, tablePoint, TwistOrbit,
+  CameraRig, type CameraView, type Insets, KeepSelectedClear, LabelZoom, OrbitPivot, tablePoint, TwistOrbit,
 } from "@/components/builder/canvas-camera";
 import {
   BeamHit, BeamPath, beamVectors, FADED_BEAM_FACTOR, GLOW_BLOOM_THRESHOLD, SKETCH_OPACITY, PolarizationMarks, TracedTube, TraceGuides,
@@ -146,8 +146,10 @@ export type BuilderCanvasProps = {
   beamSize: number;
   view: CameraView;
   fitToken: number;
-  /** on a phone: the screen's edges its resting controls cover, and how much of the foot they cover now */
-  phone: (FitInsets & { coverPx: number }) | null;
+  /** on a touch screen: what the view is fitted into, and what the controls cover now */
+  touchInsets: { fit: Insets; cover: Insets } | null;
+  /** Place and Cancel float beside a part that waits for them; a phone has them in its bar */
+  placeIsland: boolean;
   dragging: boolean;
   /** the beam line a dragged part is locked onto, drawn faintly while it is */
   snapGuide: [Vec3, Vec3] | null;
@@ -256,7 +258,8 @@ export default function BuilderCanvas({
   beamSize,
   view,
   fitToken,
-  phone,
+  touchInsets,
+  placeIsland,
   dragging,
   snapGuide,
   onSurfaceClick,
@@ -320,13 +323,8 @@ export default function BuilderCanvas({
   );
   const selected = useMemo(() => new Set(selection), [selection]);
   const primary = selection.at(-1);
-  const selectedPosition = useMemo(
-    () => {
-      const part = primary ? componentById(components, primary) : undefined;
-      return part ? bodyCentre(part) : null;
-    },
-    [components, primary],
-  );
+  const primaryPart = primary ? componentById(components, primary) : undefined;
+  const selectedPosition = useMemo(() => (primaryPart ? bodyCentre(primaryPart) : null), [primaryPart]);
   const draftOrder = useMemo(() => {
     const map = new Map<string, number>();
     beamDraft.forEach((id, index) => map.set(id, index + 1));
@@ -524,7 +522,7 @@ export default function BuilderCanvas({
           onPointerDown={onRotationHandlePointerDown}
         />
       ) : null}
-      {pendingPlaceId !== null && !dragging && !phone ? (
+      {pendingPlaceId !== null && !dragging && placeIsland ? (
         <PendingPlaceIsland
           component={componentById(components, pendingPlaceId)}
           onPlace={onPlacePending}
@@ -731,10 +729,10 @@ export default function BuilderCanvas({
         components={shownComponents}
         frames={shownFrames}
         pivotRef={pivotRef}
-        phoneInsets={phone ?? undefined}
+        touchInsets={touchInsets?.fit}
       />
-      {phone ? (
-        <KeepSelectedClear position={selectedPosition} coverPx={phone.coverPx} topPx={phone.topPx} dragging={dragging} />
+      {touchInsets ? (
+        <KeepSelectedClear position={selectedPosition} radiusMm={primaryPart ? componentRadius(primaryPart) : 0} cover={touchInsets.cover} dragging={dragging} />
       ) : null}
 
       {/* the miniature finish: contact occlusion grounds every part, the
