@@ -85,7 +85,7 @@ html[data-theme="blueprint"] .builderWorkspace {
 
 /* --- groups of squares have no plate of their own --- */
 
-html .builderWorkspace .builderIsland:is(.builderHud__history, .builderRail),
+html .builderWorkspace .builderIsland:is(.builderHud__history, .builderRail, .builderPlaceIsland),
 html .builderWorkspace .builderStatusBar {
   border: 0;
   background: none;
@@ -94,7 +94,7 @@ html .builderWorkspace .builderStatusBar {
 /* --- a button that is its own plate --- */
 
 html .builderWorkspace :is(
-  .builderHud__history > .builderIconBtn,
+  :is(.builderHud__history, .builderPlaceIsland) > .builderIconBtn,
   .builderRail__slot,
   .builderStatusBar > :not(:empty),
   .touchBrand,
@@ -129,11 +129,11 @@ html .builderWorkspace :is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw,
 }
 
 /* the plate stays whole while what is on it dims */
-html .builderWorkspace :is(.builderHud__history > .builderIconBtn, .touchTop .builderShare > .builderIconBtn):disabled {
+html .builderWorkspace :is(:is(.builderHud__history, .builderPlaceIsland) > .builderIconBtn, .touchTop .builderShare > .builderIconBtn):disabled {
   opacity: 1;
 }
 
-.builderHud__history > .builderIconBtn:disabled > * {
+:is(.builderHud__history, .builderPlaceIsland) > .builderIconBtn:disabled > * {
   opacity: 0.4;
 }
 
@@ -147,8 +147,7 @@ html .builderWorkspace .builderIsland:is(
   .builderHud__search,
   .builderHud__view,
   .fanBoxes__island,
-  .showBoxes__island,
-  .builderPlaceIsland
+  .showBoxes__island
 ) {
   isolation: isolate;
   border-color: transparent;
@@ -166,8 +165,7 @@ html .builderWorkspace .builderIsland:is(.builderHud__search, .builderHud__view,
   .builderHud__search,
   .builderHud__view,
   .fanBoxes__island,
-  .showBoxes__island,
-  .builderPlaceIsland
+  .showBoxes__island
 )::before {
   position: absolute;
   inset: -1px;
@@ -200,6 +198,7 @@ html .builderWorkspace .builderIsland:is(.builderHud__search, .builderHud__view,
 
 .builderWorkspace :is(
   .builderHud__history,
+  .builderPlaceIsland,
   .builderRail,
   .builderHud__file,
   .builderHud__add,
@@ -231,8 +230,8 @@ html .builderWorkspace .builderIsland:is(.builderHud__search, .builderHud__view,
 }
 
 @media (hover: hover) {
-  .builderWorkspace :is(.builderHud__history > .builderIconBtn, .builderRail__slot, .builderStatusBar > .builderMode):hover:not(:disabled),
-  .builderWorkspace .builderIsland:not(.builderRail, .builderHud__history):has(> button:hover:not(:disabled), > * > button:hover:not(:disabled)) {
+  .builderWorkspace :is(:is(.builderHud__history, .builderPlaceIsland) > .builderIconBtn, .builderRail__slot, .builderStatusBar > .builderMode):hover:not(:disabled),
+  .builderWorkspace .builderIsland:not(.builderRail, .builderHud__history, .builderPlaceIsland):has(> button:hover:not(:disabled), > * > button:hover:not(:disabled)) {
     --plate-wash: var(--builder-hover);
   }
 }
@@ -250,7 +249,7 @@ html .builderWorkspace .builderIsland:is(.builderHud__search, .builderHud__view,
   .touchAct[aria-pressed="true"],
   .touchHead .builderIconBtn[aria-pressed="true"]
 ),
-.builderWorkspace .builderIsland:not(.builderRail, .builderHud__history):has(> :is(.is-shown, .is-active), > * > .builderIconBtn.is-active) {
+.builderWorkspace .builderIsland:not(.builderRail, .builderHud__history, .builderPlaceIsland):has(> :is(.is-shown, .is-active), > * > .builderIconBtn.is-active) {
   --lamp-on: 1;
 }
 
@@ -281,7 +280,7 @@ html[data-mode="dark"]:is([data-theme="space"], [data-theme="blueprint"]) .build
 
 /* being pressed: the whole square goes in at once */
 .builderWorkspace :is(
-  .builderHud__history > .builderIconBtn,
+  :is(.builderHud__history, .builderPlaceIsland) > .builderIconBtn,
   .builderRail__slot,
   .builderStatusBar > .builderMode,
   .touchBrand,
@@ -290,7 +289,7 @@ html[data-mode="dark"]:is([data-theme="space"], [data-theme="blueprint"]) .build
   :is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode) :is(.touchAct, .touchHead__buttons > button)
 ):active:not(:disabled),
 html .builderWorkspace .builderStatusBar > :has(> button:active:not(:disabled)),
-.builderWorkspace .builderIsland:not(.builderRail, .builderHud__history):has(> button:active:not(:disabled), > * > button:active:not(:disabled)) {
+.builderWorkspace .builderIsland:not(.builderRail, .builderHud__history, .builderPlaceIsland):has(> button:active:not(:disabled), > * > button:active:not(:disabled)) {
   --plate-wash: transparent;
   --lamp-press: 1;
   transition-duration: 0ms;
@@ -301,6 +300,6 @@ html .builderWorkspace .builderStatusBar > :has(> button:active:not(:disabled)),
   translate: 0 1px;
 }
 
-.builderWorkspace .builderIsland:not(.builderRail, .builderHud__history):has(> button:active:not(:disabled), > * > button:active:not(:disabled))::before {
+.builderWorkspace .builderIsland:not(.builderRail, .builderHud__history, .builderPlaceIsland):has(> button:active:not(:disabled), > * > button:active:not(:disabled))::before {
   transition-duration: 0ms;
 }

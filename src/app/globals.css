@@ -3191,7 +3191,7 @@ html[data-mode="dark"] .fitsColorControl__select {
 }
 
 /* a group of buttons that are each a square of their own: the group has no plate, only the gaps */
-.builderIsland:is(.builderHud__history, .builderRail) {
+.builderIsland:is(.builderHud__history, .builderRail, .builderPlaceIsland) {
   gap: var(--space-2);
   padding: 0;
   border: 0;
