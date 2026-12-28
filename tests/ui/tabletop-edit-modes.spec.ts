@@ -1,4 +1,4 @@
-import { expect, footOnceStill, shownMessage, test } from "./checks";
+import { expect, shownMessage, test } from "./checks";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -103,17 +103,22 @@ test("Flip in the panel acts on the selected Mirror without dismissing it", asyn
   await expect(hint).toBeVisible();
 });
 
-test("a click on a part's name selects the part and leaves the name where it is", async ({ page }) => {
+test("a click on a part's name selects the part and does not count as moving the name", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await topView(page);
   const name = page.getByRole("button", { name: "Move Mirror label", exact: true });
-  await footOnceStill(name);
-  const before = await name.boundingBox();
-  await name.click();
-  await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Mirror" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await footOnceStill(name);
-  expect(await name.boundingBox()).toEqual(before);
+  // names find their places a moment after the view stops, so a press can land where the name just was
+  await expect(async () => {
+    await name.hover();
+    const box = (await name.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 2, y + 1);
+    await page.mouse.up();
+    await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Mirror" })).toBeVisible({ timeout: 5000 });
+  }).toPass();
+  await expect(name).toHaveAttribute("data-placement", "auto");
 });
 
 test("Pick on table re-aims a Mirror and Esc cancels without changing it", async ({ page }) => {
