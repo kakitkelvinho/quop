@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./checks";
+import { expect, footOnceStill, test } from "./checks";
 
 const PICTURE_KEY = "quop.builder.picture.v1";
 
@@ -35,7 +35,6 @@ const hideAndShow = (page: Page) => page.evaluate(() => {
 });
 
 test("a repeat visit starts with a picture of the table, and works offline", async ({ page, context }) => {
-  test.setTimeout(60_000);
   await openTable(page);
   expect(await savedPicture(page)).toBeNull();
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
@@ -45,7 +44,6 @@ test("a repeat visit starts with a picture of the table, and works offline", asy
 });
 
 test("the picture is not shown where the live table will look different", async ({ page }) => {
-  test.setTimeout(90_000);
   await openTable(page);
   await hideAndShow(page);
   expect(await savedPicture(page)).not.toBeNull();
@@ -59,7 +57,6 @@ test("the picture is not shown where the live table will look different", async 
 });
 
 test("the picture is of the view the table opens with, and taking it leaves the view alone", async ({ page }) => {
-  test.setTimeout(90_000);
   await openTable(page);
   await hideAndShow(page);
   const opening = (await savedPicture(page))!;
@@ -72,8 +69,8 @@ test("the picture is of the view the table opens with, and taking it leaves the 
     const { left, top } = callout.getBoundingClientRect();
     return [Math.round(left), Math.round(top)];
   }));
-  let before = await feet();
-  await expect.poll(async () => { const last = before; before = await feet(); return JSON.stringify(last) === JSON.stringify(before); }, { intervals: [500] }).toBe(true);
+  await footOnceStill(page.locator(".builderCallout .builderLabel").first());
+  const before = await feet();
 
   await page.evaluate((key) => localStorage.removeItem(key), PICTURE_KEY);
   await hideAndShow(page);
@@ -96,7 +93,6 @@ test("the picture is of the view the table opens with, and taking it leaves the 
 });
 
 test("a new release shows on the visit after the first, and at once for a shared setup", async ({ page }) => {
-  test.setTimeout(60_000);
   await openTable(page);
   const saveOldPage = () => page.evaluate(async () => {
     await navigator.serviceWorker.ready;

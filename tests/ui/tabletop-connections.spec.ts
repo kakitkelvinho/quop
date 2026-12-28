@@ -2,7 +2,6 @@ import { expect, test } from "./checks";
 import { mkdirSync } from "node:fs";
 
 test("a connection route drags, undoes once, survives reload and resets", async ({ page }, testInfo) => {
-  test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
   await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await page.getByRole("button", { name: "QUOP", exact: true }).click();
