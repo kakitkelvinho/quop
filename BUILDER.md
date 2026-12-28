@@ -462,6 +462,21 @@ angle from one. Setups from before version 3 open with no connections.
 entirely in the browser. Scenes autosave to `localStorage` and export as JSON;
 the view exports as a PNG for a lab log.
 
+**A repeat visit opens from the device.** The first visit saves the Tabletop's
+page and scripts (a service worker, `public/tabletop-worker.js`, for this address
+only), so later ones need no network and work offline. The saved version opens at
+once and a newer one is fetched behind it: after a release, a visitor sees the old
+version once. A shared link asks the network first, as its setup may use parts the
+saved version doesn't know. Never delete the worker's file to retire it; its head
+comment says how.
+
+**It starts with a picture of the table.** When the page is hidden or left, it
+saves a JPEG of the view the table will open with, without names, whatever the view
+is then. On the next visit a script in the page's HTML shows it before React runs,
+and the live table replaces it at its first frame. It is shown only if the live
+table will look the same: same setup, Theme, mode and window width, and no query or
+shared setup in the address. It stays in `localStorage`, beside the setup.
+
 **The folder's Add merges; its Replace → Apply replaces.** The two stay
 apart so Apply keeps meaning one thing. The JSON panel's folder picks a `.json`
 setup and asks: **Replace the table** fills the box with it, for Apply;
@@ -1076,6 +1091,8 @@ file in another wrapping.
 | `src/components/builder/model-kit.tsx` | What the models are built from: materials, posts, rounded and bevelled blocks |
 | `src/components/builder/model-*.tsx` | The 3D models by family: stages, lasers, steering, optics, samples, detectors |
 | `src/components/builder/builder-canvas.tsx` | The canvas: what it draws, and post effects |
+| `src/components/builder/opening-picture.tsx`, `opening-picture-script.ts` | The picture a repeat visit starts with: taken as the page is left, shown by the page's HTML |
+| `public/tabletop-worker.js` | Saves the page and its scripts on the device |
 | `src/components/builder/canvas-camera.tsx` | Camera fit, label zoom, orbiting, the table plane under the pointer |
 | `src/components/builder/canvas-lighting.tsx` | Lights, shadows, motion shading, render budget, backdrop |
 | `src/components/builder/canvas-table.tsx` | The table |

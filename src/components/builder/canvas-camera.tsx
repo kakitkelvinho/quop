@@ -110,6 +110,79 @@ export function LabelZoom() {
   return null;
 }
 
+type Fit = {
+  view: CameraView;
+  components: BuilderComponent[];
+  frames: Frame[];
+  /** what a touch screen's controls leave to fit into; there the fit goes by each part's own box whichever way it is held */
+  touchInsets?: Insets;
+};
+
+/** Points the camera so the layout fills what the controls leave of the screen. Returns the table point it then orbits. */
+export function fitCamera(cam: OrthographicCamera, size: { width: number; height: number }, { view, components, frames, touchInsets }: Fit): Vector3 {
+  const { topPx, rightPx, bottomPx, leftPx } = touchInsets ?? FIT_INSETS;
+  const byPart = touchInsets !== undefined || size.width < NARROW_SCREEN_PX;
+  const distance = 1400;
+  const box = layoutBox(components, frames);
+  const centre = box.getCenter(new Vector3()).setY(0);
+
+  if (view === "top") {
+    cam.position.set(centre.x, distance, centre.z + 0.001);
+  } else {
+    cam.position.set(centre.x + distance, distance * 0.82, centre.z + distance);
+  }
+  cam.up.set(0, 1, 0);
+  cam.lookAt(centre);
+  cam.updateMatrixWorld();
+
+  const inverse = new Matrix4().copy(cam.matrixWorld).invert();
+  const margin = 20;
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  const fitted = byPart ? itemBoxes(components, frames) : [box];
+  for (const { min, max } of fitted) {
+    for (const x of [min.x - margin, max.x + margin]) {
+      for (const z of [min.z - margin, max.z + margin]) {
+        for (const y of [min.y, max.y]) {
+          const point = new Vector3(x, y, z).applyMatrix4(inverse);
+          minX = Math.min(minX, point.x);
+          maxX = Math.max(maxX, point.x);
+          minY = Math.min(minY, point.y);
+          maxY = Math.max(maxY, point.y);
+        }
+      }
+    }
+  }
+
+  const spanX = Math.max(maxX - minX, 1);
+  const spanY = Math.max(maxY - minY, 1);
+  // The HUD islands float over the canvas edges; fit into what they leave.
+  const usableWidth = Math.max(size.width - leftPx - rightPx, 1);
+  const usableHeight = Math.max(size.height - topPx - bottomPx - FIT_LABEL_PX, 1);
+  cam.zoom = Math.min(usableWidth / spanX, usableHeight / spanY) * 0.96;
+  cam.updateProjectionMatrix();
+
+  // Slide the view so the box sits mid-screen (a little low, leaving the
+  // tags room above), then back along the line of sight so the orbit
+  // target stays on the table.
+  const right = new Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+  const up = new Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+  const forward = cam.getWorldDirection(new Vector3());
+  const target = centre
+    .clone()
+    .addScaledVector(right, (minX + maxX) / 2 + (rightPx - leftPx) / 2 / cam.zoom)
+    .addScaledVector(up, (minY + maxY) / 2 + (FIT_LABEL_PX + topPx - bottomPx) / 2 / cam.zoom);
+  target.addScaledVector(forward, -target.y / forward.y);
+  cam.position.add(target).sub(centre);
+  cam.lookAt(target);
+  cam.updateMatrixWorld();
+  return target;
+}
+
 export function CameraRig({
   view,
   fitToken,
@@ -123,15 +196,13 @@ export function CameraRig({
   components: BuilderComponent[];
   frames: Frame[];
   pivotRef: RefObject<Vector3 | null>;
-  /** what a touch screen's controls leave to fit into; there the fit goes by each part's own box whichever way it is held */
   touchInsets?: Insets;
 }) {
-  const { topPx, rightPx, bottomPx, leftPx } = touchInsets ?? FIT_INSETS;
   // `get()` reaches the live camera imperatively; the size selector is here so
   // the fit re-runs when the panel is resized.
   const get = useThree((state) => state.get);
-  const size = useThree((state) => state.size);
-  const byPart = touchInsets !== undefined || size.width < NARROW_SCREEN_PX;
+  const width = useThree((state) => state.size.width);
+  const height = useThree((state) => state.size.height);
   // read at fit time, not a dependency: a drag must not reframe the view
   const latest = useRef({ components, frames });
   useLayoutEffect(() => {
@@ -142,66 +213,9 @@ export function CameraRig({
     const store = get();
     const cam = store.camera as OrthographicCamera;
     const controls = store.controls as ControlsLike | null;
-    const distance = 1400;
-    const box = layoutBox(latest.current.components, latest.current.frames);
-    const centre = box.getCenter(new Vector3()).setY(0);
-
-    if (view === "top") {
-      cam.position.set(centre.x, distance, centre.z + 0.001);
-    } else {
-      cam.position.set(centre.x + distance, distance * 0.82, centre.z + distance);
-    }
-    cam.up.set(0, 1, 0);
-    cam.lookAt(centre);
-    cam.updateMatrixWorld();
-
-    const inverse = new Matrix4().copy(cam.matrixWorld).invert();
-    const margin = 20;
-
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-
-    const fitted = byPart ? itemBoxes(latest.current.components, latest.current.frames) : [box];
-    for (const { min, max } of fitted) {
-      for (const x of [min.x - margin, max.x + margin]) {
-        for (const z of [min.z - margin, max.z + margin]) {
-          for (const y of [min.y, max.y]) {
-            const point = new Vector3(x, y, z).applyMatrix4(inverse);
-            minX = Math.min(minX, point.x);
-            maxX = Math.max(maxX, point.x);
-            minY = Math.min(minY, point.y);
-            maxY = Math.max(maxY, point.y);
-          }
-        }
-      }
-    }
-
-    const spanX = Math.max(maxX - minX, 1);
-    const spanY = Math.max(maxY - minY, 1);
-    // The HUD islands float over the canvas edges; fit into what they leave.
-    const usableWidth = Math.max(size.width - leftPx - rightPx, 1);
-    const usableHeight = Math.max(size.height - topPx - bottomPx - FIT_LABEL_PX, 1);
-    cam.zoom = Math.min(usableWidth / spanX, usableHeight / spanY) * 0.96;
+    const target = fitCamera(cam, { width, height }, { view, ...latest.current, touchInsets });
     cam.userData.fitZoom = cam.zoom;
     cam.userData.fits = (cam.userData.fits ?? 0) + 1;
-    cam.updateProjectionMatrix();
-
-    // Slide the view so the box sits mid-screen (a little low, leaving the
-    // tags room above), then back along the line of sight so the orbit
-    // target stays on the table.
-    const right = new Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
-    const up = new Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
-    const forward = cam.getWorldDirection(new Vector3());
-    const target = centre
-      .clone()
-      .addScaledVector(right, (minX + maxX) / 2 + (rightPx - leftPx) / 2 / cam.zoom)
-      .addScaledVector(up, (minY + maxY) / 2 + (FIT_LABEL_PX + topPx - bottomPx) / 2 / cam.zoom);
-    target.addScaledVector(forward, -target.y / forward.y);
-    cam.position.add(target).sub(centre);
-    cam.lookAt(target);
-    cam.updateMatrixWorld();
 
     // a snap-back is not an orbit: let go of the last drag's pivot first
     pivotRef.current = null;
@@ -209,7 +223,7 @@ export function CameraRig({
       controls.target.copy(target);
       controls.update();
     }
-  }, [get, pivotRef, size.width, size.height, view, fitToken, topPx, rightPx, bottomPx, leftPx, byPart]);
+  }, [get, pivotRef, width, height, view, fitToken, touchInsets]);
 
   return null;
 }
