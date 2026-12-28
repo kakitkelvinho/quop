@@ -291,6 +291,7 @@ export const ComponentMesh = memo(function ComponentMesh({
   }, [faded, signature, modelProps, selected, hovered, invalidate]);
 
   const { id } = component;
+  const partTag = useMemo(() => ({ partId: id }), [id]);
   const handlePointerDown = useCallback(
     (event: ThreeEvent<PointerEvent>) => onPointerDown(id, event),
     [id, onPointerDown],
@@ -310,6 +311,7 @@ export const ComponentMesh = memo(function ComponentMesh({
     <StandTransform.Provider value={standTransform}>
     <group
       ref={group}
+      userData={partTag}
       // The table frame keeps labels and selection rings level.
       position={[x, axis, z]}
       quaternion={fromYawDeg(yawOf(component))}

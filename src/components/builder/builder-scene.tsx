@@ -8,6 +8,7 @@ import { flushSync } from "react-dom";
 import BuilderCanvas, { type CanvasApi } from "@/components/builder/builder-canvas";
 import { type CameraView, type Insets, tablePoint } from "@/components/builder/canvas-camera";
 import { CLICK_SLOP_PX, TAP_SLOP_PX } from "@/components/builder/canvas-table";
+import { MOUSE_REACH_PX, reachFromBeamPx, reachPx, TOUCH_REACH_PX } from "@/components/builder/part-reach";
 import BuilderHud from "@/components/builder/builder-hud";
 import {
   type DrawingStep, finishDrawing, clickDrawing, dragRectangle, type DrawingPreview, previewDrawing,
@@ -156,6 +157,7 @@ export default function BuilderScene() {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const projectRef = useRef<CanvasApi["project"] | null>(null);
+  const partNearRef = useRef<CanvasApi["partNear"] | null>(null);
   const tableAtRef = useRef<CanvasApi["tableAt"] | null>(null);
   // the part under the pointer, for a selection click the canvas never sees
   const hoveredRef = useRef<string | null>(null);
@@ -359,24 +361,6 @@ export default function BuilderScene() {
     [editMode, endMode, layout, placePart],
   );
 
-  const handleSurfaceClick = useCallback(
-    (x: number, z: number) => {
-      if (holdingRef.current) return;
-      if (editMode.kind !== "idle" && editMode.kind !== "place" && editMode.kind !== "group-pick") return;
-      if (editMode.kind === "place") {
-        placePart(editMode.type, editMode.symbol, x, z);
-        endMode();
-        return;
-      }
-      setSelection([]);
-      setSelectedBeamId(null);
-      setSelectedFrameId(null);
-      setSelectedConnectionId(null);
-      setEmptyClicks((count) => count + 1);
-    },
-    [editMode, endMode, placePart],
-  );
-
   // Anything but Cancel confirms a picked part and keeps it: a tap on the empty table, another
   // selection, the parts panel opening again, or another edit mode starting.
   if (
@@ -461,6 +445,58 @@ export default function BuilderScene() {
     [announce, api, editMode, endMode],
   );
 
+  const togglePart = useCallback((id: string) => {
+    setSelection((current) =>
+      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
+    );
+    setSelectedBeamId(null);
+    setSelectedFrameId(null);
+    setSelectedConnectionId(null);
+  }, []);
+
+  /** A finished click or tap on a part's name, or near enough to the part. */
+  const pressPart = useCallback((id: string) => {
+    const pressed = componentById(sceneRef.current.components, id);
+    if (!pressed || editMode.kind === "frame" || editMode.kind === "place") return;
+    if (picksParts(editMode)) pickPart(pressed);
+    else if (editMode.kind === "group-pick" || editMode.kind === "select-more") togglePart(id);
+    else {
+      setSelection([id]);
+      setSelectedBeamId(null);
+      setSelectedFrameId(null);
+      setSelectedConnectionId(null);
+    }
+  }, [editMode, pickPart, togglePart]);
+
+  /** Gives a click or tap that ended beside a part to that part; false when none is in reach. */
+  const pressPartNear = useCallback((event: PointerEvent, reach: number): boolean => {
+    if (editMode.kind === "frame" || editMode.kind === "place") return false;
+    const id = partNearRef.current?.(event.clientX, event.clientY, reach);
+    // a tap beside the part that waits for Place is on the empty table, which places it
+    if (!id || id === pendingPlaceId) return false;
+    pressPart(id);
+    return true;
+  }, [editMode, pendingPlaceId, pressPart]);
+
+  const handleSurfaceClick = useCallback(
+    (x: number, z: number, event: PointerEvent) => {
+      if (holdingRef.current) return;
+      if (pressPartNear(event, reachPx(event.pointerType))) return;
+      if (editMode.kind !== "idle" && editMode.kind !== "place" && editMode.kind !== "group-pick") return;
+      if (editMode.kind === "place") {
+        placePart(editMode.type, editMode.symbol, x, z);
+        endMode();
+        return;
+      }
+      setSelection([]);
+      setSelectedBeamId(null);
+      setSelectedFrameId(null);
+      setSelectedConnectionId(null);
+      setEmptyClicks((count) => count + 1);
+    },
+    [editMode, endMode, placePart, pressPartNear],
+  );
+
   const handleComponentPointerDown = useCallback(
     (id: string, event: ThreeEvent<PointerEvent>) => {
       // middle and right drags orbit the camera, even when they start on a part;
@@ -523,11 +559,22 @@ export default function BuilderScene() {
         group,
         origins: null,
         tapToggle: pickingByTap,
+        fromBeside: false,
       };
       setDragging(true);
     },
     [editMode, pickPart, selectedIds],
   );
+
+  const pressNearSelected = useCallback((event: ThreeEvent<PointerEvent>): boolean => {
+    const { clientX, clientY, pointerType } = event.nativeEvent;
+    if (pointerType !== "touch" || selectedIds.length === 0 || picksParts(editMode) || editMode.kind === "place" || editMode.kind === "frame") return false;
+    const id = partNearRef.current?.(clientX, clientY, TOUCH_REACH_PX);
+    if (!id || id === pendingPlaceId || !selectedIds.includes(id)) return false;
+    handleComponentPointerDown(id, event);
+    if (dragRef.current) dragRef.current.fromBeside = true;
+    return true;
+  }, [editMode, handleComponentPointerDown, pendingPlaceId, selectedIds]);
 
   // ---- the rotation handle --------------------------------------------------
 
@@ -577,22 +624,16 @@ export default function BuilderScene() {
   }, []);
 
   // A selection click adds the part under the pointer, or takes it out.
-  const togglePointedPart = useCallback(() => {
-    const id = hoveredRef.current;
-    if (!id) return;
-    setSelection((current) =>
-      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
-    );
-    setSelectedBeamId(null);
-    setSelectedFrameId(null);
-    setSelectedConnectionId(null);
-  }, []);
+  const togglePointedPart = useCallback((clientX: number, clientY: number) => {
+    const id = hoveredRef.current ?? partNearRef.current?.(clientX, clientY, MOUSE_REACH_PX);
+    if (id) togglePart(id);
+  }, [togglePart]);
 
   /** the press now held is on a part, frame, connection or handle, so it is not on bare table */
   const pressClaimed = useCallback(
     () => Boolean(
       tapRef.current ||
-      dragRef.current || turnRef.current || slideRef.current ||
+      (dragRef.current && (dragRef.current.started || !dragRef.current.fromBeside)) || turnRef.current || slideRef.current ||
       frameDragRef.current || frameReshapeRef.current || connectionDragRef.current,
     ),
     [],
@@ -1355,6 +1396,7 @@ export default function BuilderScene() {
   const handleCanvasReady = useCallback((handle: CanvasApi) => {
     canvasRef.current = handle.canvas;
     projectRef.current = handle.project;
+    partNearRef.current = handle.partNear;
     tableAtRef.current = handle.tableAt;
   }, []);
 
@@ -1653,9 +1695,11 @@ export default function BuilderScene() {
   // again moves on to the next beam there, for beams that overlap.
   const beamPickRef = useRef<BeamPick | null>(null);
   const handleBeamClick = useCallback(
-    (ids: string[], clientX: number, clientY: number) => {
-      if (ids.length === 0) return;
-      const pick = pickBeam(beamPickRef.current, ids, clientX, clientY);
+    (ids: string[], event: PointerEvent) => {
+      if (ids.length === 0 || holdingRef.current) return;
+      const reach = reachFromBeamPx(event.pointerType);
+      if (reach > 0 && pressPartNear(event, reach)) return;
+      const pick = pickBeam(beamPickRef.current, ids, event.clientX, event.clientY);
       beamPickRef.current = pick;
       const id = pick.ids[pick.index];
       if (editMode.kind === "add-stops" && editMode.beamId !== id) endMode();
@@ -1668,7 +1712,7 @@ export default function BuilderScene() {
         announce(`${beamDisplayName(beam)}: beam ${pick.index + 1} of ${ids.length} here. Click again for the next.`);
       }
     },
-    [announce, editMode, endMode],
+    [announce, editMode, endMode, pressPartNear],
   );
 
   const handleSelectBeam = useCallback((id: string) => {
@@ -1725,6 +1769,8 @@ export default function BuilderScene() {
     announce("Route unpinned. ⌘Z undoes.");
   }, [api, announce, editMode, endMode]);
 
+  const pendingPart = pendingPlaceId === null ? undefined : componentById(scene.components, pendingPlaceId);
+
   return (
     <div className={`builderWorkspace${layout === "computer" ? "" : ` is-touch is-${layout}`}`} style={layout === "tablet" ? TABLET_SIZES : undefined}>
       <div
@@ -1776,6 +1822,8 @@ export default function BuilderScene() {
           dragging={dragging}
           snapGuide={snapGuide}
           onSurfaceClick={handleSurfaceClick}
+          onPressNearSelected={pressNearSelected}
+          onPartPress={pressPart}
           onSurfaceDrag={handleSurfaceDrag}
           onComponentPointerDown={handleComponentPointerDown}
           onComponentHover={handleComponentHover}
@@ -1785,7 +1833,7 @@ export default function BuilderScene() {
           pendingPlaceId={pendingPlaceId}
           onPlacePending={placePending}
           onCancelPending={cancelPending}
-          onFlipAim={api.flipAim}
+          onFlipPending={pendingPart && canAim(pendingPart) ? () => api.flipAim(pendingPart.id) : undefined}
           stageHandle={stageHandle}
           onStageHandlePointerDown={handleStageHandlePointerDown}
           onToggleLaser={handleToggleLaser}
@@ -1802,6 +1850,11 @@ export default function BuilderScene() {
           pressClaimed={pressClaimed}
           onHold={(holding) => {
             holdingRef.current = holding;
+            // a finger resting beside the selected part is on bare table: it draws a box, not a drag
+            if (holding && dragRef.current?.fromBeside) {
+              dragRef.current = null;
+              setDragging(false);
+            }
           }}
         />
       </div>

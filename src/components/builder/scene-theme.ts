@@ -45,7 +45,7 @@ export type ScenePalette = {
   hover: string;
   /**
    * Space only: the CRT trace colour that selection and hover rings, the
-   * rotation and stage handles and the Flip chip take instead of the accent.
+   * rotation and stage handles take instead of the accent.
    * Must match `--look-trace` in builder-theme-space.css (scene-theme.test.ts checks)
    */
   trace: string | null;

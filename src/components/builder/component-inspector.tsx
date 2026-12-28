@@ -5,7 +5,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useKeyHints } from "@/components/builder/use-key-hints";
-import { IconButton } from "@/components/builder/builder-icons";
+import { Icon, IconButton } from "@/components/builder/builder-icons";
 import { useScenePalette } from "@/components/builder/scene-theme";
 import { rotate, toYawPitchRollDeg, fromYawPitchRollDeg } from "@/components/builder/quaternion";
 import { gaussianFromLaser } from "@/components/builder/gaussian-beam";
@@ -120,10 +120,15 @@ export function ComponentInspector({
     <div className="builderInspector" key={component.id}>
       <div className="builderInspector__head">
         <h2>{spec.label}</h2>
+        {canAim(component) && onFlipAim ? (
+          <button type="button" className="builderButton builderInspector__flip" title={component.type === "periscope" ? "Turn the top mirror a step (F)" : "Reflect to the other side (F)"} onClick={onFlipAim}>
+            <Icon name="flip" />
+            {component.type === "periscope" ? "Turn" : "Flip"}
+            {keys ? <kbd>F</kbd> : null}
+          </button>
+        ) : null}
         <HeadTurn
-          flipLabel={canAim(component) ? (component.type === "periscope" ? "Step turn (F)" : "Flip (F)") : undefined}
           onRotate={onRotate}
-          onFlip={onFlipAim}
           selectMore={selectMore}
           onToggleSelectMore={onToggleSelectMore}
         />
@@ -197,9 +202,6 @@ export function ComponentInspector({
           <div className="builderInspector__actions">
             <button type="button" className="builderButton" aria-pressed={pickingAim} onClick={onPickAim}>
               {pickingAim ? (keys ? "Picking… (Esc to cancel)" : "Cancel picking") : "Pick on table"}
-            </button>
-            <button type="button" className="builderButton" onClick={onFlipAim}>
-              {component.type === "periscope" ? "Step turn" : "Flip"}{keys ? " (F)" : ""}
             </button>
             {component.free ? (
               <button type="button" className="builderButton" onClick={onSnapAim}>

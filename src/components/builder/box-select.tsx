@@ -20,7 +20,7 @@ export function BoxSelect({
   hostRef: RefObject<HTMLElement | null>;
   enabled: boolean;
   plain: boolean;
-  onClick: () => void;
+  onClick: (clientX: number, clientY: number) => void;
   onBox: (box: ScreenBox, adding: boolean) => void;
   pressClaimed: () => boolean;
   onHold?: (holding: boolean) => void;

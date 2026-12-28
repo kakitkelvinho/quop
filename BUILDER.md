@@ -280,7 +280,8 @@ list is used, and dragging a group of parts skips the lock.
 
 **A mirror aims at a Component.** Its reflected light follows its saved aim,
 and its orientation settles from the incoming direction and that target.
-Without an aim it folds 45°; F flips the side. A free Mirror keeps its
+Without an aim it folds 45°; F, or Flip at the top of its inspector, flips
+the side. A free Mirror keeps its
 hand-turned orientation. Beam cubes use the same rule for their reflected
 branch and also transmit light. If two aimed Components send light to the
 same Mirror, the first saved Beam path chooses its incoming direction.
@@ -873,8 +874,8 @@ and stay put. The geometry is `panel-geometry.ts`, the arrangement
 Shortcuts live in button tooltips and in the mode badge; the cheat sheet
 gathers the ones worth learning, and stays shut until asked for.
 
-**A touch screen names no keys** (`use-key-hints.ts`). There the cheat sheet and the F on a part's
-Flip button are left out. A key pressed outside a text field means a keyboard is attached: until
+**A touch screen names no keys** (`use-key-hints.ts`). There the cheat sheet and the F on the
+inspector's Flip button are left out. A key pressed outside a text field means a keyboard is attached: until
 the page is reloaded, a tablet's QUOP menu then has the Keys choice and the cheat sheet.
 
 **A phone has controls of its own** (`phone-hud.tsx`), over the same table and the same
@@ -942,6 +943,13 @@ the panel.
 In a mouse's window narrower than 640 px the inspector is a sheet over the lower table. It opens
 folded to its head, with turn and Flip buttons, and the grip above unfolds it to its fields.
 Starting a drag folds it again.
+
+**Every part has a hitbox wider than its drawing** (`part-reach.ts`): 24 px round it for a
+finger, 10 px for a mouse, since a periscope's post is about 8 px wide on a phone. Where two
+overlap, the nearer part gets the press. A press on a part's name, or on a beam where it runs
+into a part, is a press on the part too; a finger on a beam reaches 12 px for a part. Only a
+finished click or tap counts, so a swipe from beside a part still pans, except beside the
+selected part, which a finger's swipe drags.
 
 Left-drag pans the table and the wheel zooms toward the cursor; a press that
 travels more than a few pixels is a pan, not a click, so panning never drops a
