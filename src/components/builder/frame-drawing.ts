@@ -64,9 +64,12 @@ export function closeOutline(corners: Corner[]): Corner[] {
   return outlineProblem(running, true) === null ? running : turning;
 }
 
+/** What an outline needs before it can close. */
+export const FRAME_MIN_CORNERS = 3;
+
 /** Close a drawing into a frame's outline, or say why it can't be. */
 export function finishDrawing(corners: Corner[]): DrawingStep {
-  if (corners.length < 3) return { kind: "refused", reason: "Can't close the outline: it needs at least 3 corners." };
+  if (corners.length < FRAME_MIN_CORNERS) return { kind: "refused", reason: `Can't close the outline: it needs at least ${FRAME_MIN_CORNERS} corners.` };
   const outline = closeOutline(corners);
   const problem = outlineProblem(outline, true);
   if (problem) return { kind: "refused", reason: `Can't close the outline: ${problem}.` };

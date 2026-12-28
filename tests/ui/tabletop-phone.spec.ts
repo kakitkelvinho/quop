@@ -1,4 +1,4 @@
-import type { CDPSession, Page } from "@playwright/test";
+import type { CDPSession, Locator, Page } from "@playwright/test";
 import { expect, footOnceStill, test } from "./checks";
 
 test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
@@ -232,8 +232,7 @@ const savedOrientations = (page: Page) =>
 async function tapPart(page: Page, context: import("@playwright/test").BrowserContext, name: string) {
   const cdp = await context.newCDPSession(page);
   const foot = await footOf(page, name);
-  await touch(cdp, "touchStart", [foot]);
-  await touch(cdp, "touchEnd", []);
+  await tapAt(cdp, foot);
 }
 
 const L1_PART: SceneComponent = { id: "l1", type: "lens", label: "L1", position: [0, 100, 0], orientation: [0, 0, 0, 1] };
@@ -882,6 +881,20 @@ test.describe("on a tablet", () => {
     await expect(strip).toHaveCount(0);
   });
 
+  test("a beam is drawn with the buttons at the foot of the table, and no panel covers it", async ({ page, context }) => {
+    const { cdp, laser, lens, inspector } = await openTwoParts(page, context);
+    const strip = await startDrawing(page, "Beam");
+    await tapAt(cdp, laser);
+    await expect(strip).toContainText("From Laser");
+    await tapAt(cdp, lens);
+    await expect(strip).toContainText("2 stops, to L1");
+    await expect(inspector).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+    await strip.getByRole("button", { name: "Done" }).tap();
+    await expect.poll(async () => (await saved(page, "beams")).length).toBe(1);
+    await expect(strip).toHaveCount(0);
+  });
+
   test("the guide tags the tablet's controls", async ({ page }) => {
     await openPhoneTable(page);
     await page.getByRole("button", { name: "QUOP menu" }).tap();
@@ -917,16 +930,104 @@ test.describe("on a tablet", () => {
   });
 });
 
-test("a frame drawn by touch names taps, and a tap on its first corner finishes it", async ({ page, context }) => {
+async function startDrawing(page: Page, what: "Beam" | "Frame" | "Cable") {
+  await page.getByRole("button", { name: "QUOP menu" }).tap();
+  await page.getByRole("button", { name: what, exact: true }).tap();
+  return page.getByRole("complementary", { name: "Controls" });
+}
+
+const saved = (page: Page, list: "beams" | "frames" | "connections") =>
+  page.evaluate(([key, name]) => JSON.parse(localStorage.getItem(key)!)[name], [SCENE_KEY, list]);
+
+/** Taps a frame's corners in turn, each once the bar has counted the one before. */
+async function tapCorners(cdp: CDPSession, bar: Locator, corners: Finger[]) {
+  for (const [at, corner] of corners.entries()) {
+    await tapAt(cdp, corner);
+    await expect(bar).toContainText(at === 0 ? "1 corner" : `${at + 1} corners`);
+  }
+}
+
+const FRAME_CORNERS = [{ x: 120, y: 400 }, { x: 260, y: 400 }, { x: 260, y: 460 }, { x: 120, y: 460 }];
+
+test("a frame drawn by touch takes a corner back, and Done finishes it", async ({ page, context }) => {
   await openPhoneTable(page);
   const cdp = await context.newCDPSession(page);
-  await page.getByRole("button", { name: "QUOP menu" }).tap();
-  await page.getByRole("button", { name: "Frame", exact: true }).tap();
-  const bar = page.getByRole("complementary", { name: "Controls" });
+  const bar = await startDrawing(page, "Frame");
   await expect(bar).toContainText("Drag a box, or tap corners");
-  const corners = [{ x: 120, y: 400 }, { x: 260, y: 400 }, { x: 260, y: 460 }, { x: 120, y: 460 }];
-  for (const corner of corners) await tapAt(cdp, corner);
-  await expect(bar).toContainText("Tap the first corner to finish");
-  await tapAt(cdp, corners[0]);
+  await expect(bar.getByRole("button", { name: "Back" })).toBeDisabled();
+  await tapCorners(cdp, bar, FRAME_CORNERS);
+  await bar.getByRole("button", { name: "Back" }).tap();
+  await expect(bar).toContainText("3 corners");
+  await bar.getByRole("button", { name: "Done" }).tap();
   await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Frame" })).toBeVisible();
+  await expect.poll(async () => (await saved(page, "frames")).length).toBe(1);
+});
+
+test("a tap near a frame's first corner finishes it", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const cdp = await context.newCDPSession(page);
+  const bar = await startDrawing(page, "Frame");
+  await tapCorners(cdp, bar, FRAME_CORNERS);
+  await tapAt(cdp, { x: FRAME_CORNERS[0].x - 12, y: FRAME_CORNERS[0].y - 12 });
+  await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { name: "Frame" })).toBeVisible();
+});
+
+test("a second finger while a frame's box is dragged out leaves no frame", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const cdp = await context.newCDPSession(page);
+  const bar = await startDrawing(page, "Frame");
+  await touch(cdp, "touchStart", [FRAME_CORNERS[0]]);
+  for (let step = 1; step <= 5; step++) await touch(cdp, "touchMove", [{ x: 120 + 20 * step, y: 400 + 10 * step }]);
+  await touch(cdp, "touchStart", [{ x: 220, y: 450 }, { x: 300, y: 300 }]);
+  await touch(cdp, "touchEnd", []);
+  await expect(bar).toContainText("Drag a box, or tap corners");
+  expect(await saved(page, "frames")).toEqual([]);
+});
+
+test("a beam drawn by touch takes a stop back, and Done saves it", async ({ page, context }) => {
+  const { cdp, laser, lens } = await openTwoParts(page, context);
+  const bar = await startDrawing(page, "Beam");
+  await expect(bar).toContainText("Tap parts in order");
+  await tapAt(cdp, lens);
+  await expect(bar).toContainText("From L1");
+  await expect(bar.getByRole("button", { name: "Done" })).toBeDisabled();
+  await bar.getByRole("button", { name: "Back" }).tap();
+  await expect(bar).toContainText("Tap parts in order");
+  await tapAt(cdp, laser);
+  await expect(bar).toContainText("From Laser");
+  await tapAt(cdp, lens);
+  await expect(bar).toContainText("2 stops, to L1");
+  await bar.getByRole("button", { name: "Done" }).tap();
+  await expect.poll(async () => (await saved(page, "beams")).map((beam: { path: string[] }) => beam.path)).toEqual([["laser", "l1"]]);
+  await expect(page.getByRole("toolbar", { name: "Tabletop" })).toBeVisible();
+});
+
+test("a swipe or a pinch that starts on a part while drawing moves the view and picks nothing", async ({ page, context }) => {
+  const { cdp, lens } = await openTwoParts(page, context);
+  const bar = await startDrawing(page, "Beam");
+  await touch(cdp, "touchStart", [lens]);
+  for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: lens.x, y: lens.y + 8 * step }]);
+  await touch(cdp, "touchEnd", []);
+  await expect.poll(async () => (await footOf(page, "L1")).y).toBeGreaterThan(lens.y + 40);
+  await expect(bar).toContainText("Tap parts in order");
+
+  await page.waitForTimeout(600);
+  const moved = await footOf(page, "L1");
+  await touch(cdp, "touchStart", [moved]);
+  await touch(cdp, "touchStart", [moved, { x: moved.x + 60, y: moved.y + 60 }]);
+  await touch(cdp, "touchEnd", []);
+  await expect(bar).toContainText("Tap parts in order");
+});
+
+test("a cable's kind is picked in the bar, and its second tap adds it", async ({ page, context }) => {
+  const { cdp, laser, lens, inspector } = await openTwoParts(page, context);
+  const bar = await startDrawing(page, "Cable");
+  await bar.getByRole("button", { name: "Cable", exact: true }).tap();
+  await expect(bar.getByRole("button", { name: "Cable", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await tapAt(cdp, laser);
+  await expect(bar).toContainText("From Laser, to…");
+  await tapAt(cdp, lens);
+  await expect(inspector.getByRole("heading", { name: "Cable" })).toBeVisible();
+  await expect.poll(async () => (await saved(page, "connections")).map(({ kind, from, to }: { kind: string; from: string; to: string }) => ({ kind, from, to })))
+    .toEqual([{ kind: "cable", from: "laser", to: "l1" }]);
 });

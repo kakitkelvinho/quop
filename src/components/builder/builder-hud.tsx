@@ -620,7 +620,6 @@ export default function BuilderHud(props: BuilderHudProps) {
       ...props,
       inspector,
       inspectorKey,
-      drafting: cancelDraft !== null,
       lightList,
       frameList,
       groupList,

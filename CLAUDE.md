@@ -23,7 +23,7 @@ Write a comment only to say why: a decision, the physics behind a number, a setu
 
 ### Workflow
 
-Every change goes on a branch and through a PR with the `ci` check green, updated to main before merging. No pushes to main. Tests run with `npm test` (`node --test`); pure modules are tested in Node, with fast-check for laws.
+Every change goes on a branch and through a PR with the `ci` check green. It needs updating to main before merging only if it conflicts; `ci` runs again on main after each merge, and a failure there comes before other work. No pushes to main. Tests run with `npm test` (`node --test`); pure modules are tested in Node, with fast-check for laws.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
