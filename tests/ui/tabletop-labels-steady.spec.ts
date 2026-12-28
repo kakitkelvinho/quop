@@ -50,7 +50,6 @@ const jumps = (before: Offsets, after: Offsets) => Object.keys(before).filter((n
 // each from a fresh view, as one gliding to a stop takes long on the software renderer
 for (const [movement, step] of [["pans", { x: -8, y: -6 }], ["turns", { x: 8, y: 0 }]] as const) {
   test(`names keep their place beside their parts while the view ${movement}`, async ({ page }) => {
-    test.setTimeout(90_000);
     await openCrowdedBench(page);
     const canvas = (await page.locator(".builderCanvasHost canvas").boundingBox())!;
     const start = { x: canvas.x + EMPTY_SPOT.x, y: canvas.y + EMPTY_SPOT.y };
@@ -71,7 +70,6 @@ for (const [movement, step] of [["pans", { x: -8, y: -6 }], ["turns", { x: 8, y:
 }
 
 test("names keep their place beside their parts while the view zooms", async ({ page }) => {
-  test.setTimeout(90_000);
   await openCrowdedBench(page);
   const canvas = (await page.locator(".builderCanvasHost canvas").boundingBox())!;
   const zooming = await settledOffsets(page);
@@ -94,7 +92,6 @@ test("names keep their place beside their parts while the view zooms", async ({ 
 });
 
 test("a PNG saved in the middle of a pan has every name in the picture", async ({ page }) => {
-  test.setTimeout(90_000);
   await openCrowdedBench(page);
   await settledOffsets(page);
   const cutOff = () => page.evaluate(() => {

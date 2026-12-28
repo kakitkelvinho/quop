@@ -44,7 +44,7 @@ Our oscilloscope data are recorded primarily in `.csv`, and our spectrometer dat
 - **behaviour**: the page loads, each plotter plots its sample (the status line shows the right row count), the Time CSV Plotter plots an uploaded file, a FITS plotter says when its sample can't be loaded, typing in the CSV Plotter keeps its column filter, and a file held over a file picker keeps it outlined;
 - **looks**: a screenshot of each page matches its saved copy in `tests/ui/*-snapshots/`.
 
-CI runs them on every pull request, in the same `ci` check as lint and the unit tests.
+CI runs them on every pull request, split into eight parts that run at the same time. The `ci` check passes only when all eight parts, lint, the unit tests and the build pass.
 
 **Run them locally**
 
@@ -78,7 +78,7 @@ Look at the new images in `tests/ui/*-snapshots/`, then commit them with the cha
 
 **When CI fails**
 
-Open the failed run (the `ci` check on the pull request, then *Summary*), download the `playwright-report` artifact, unzip it, and run `npx playwright show-report <unzipped folder>`. Each failed test lists its error, and a screenshot failure shows the expected, actual and diff images side by side, so you can tell a real change from a bug. Run locally, the same report is in `playwright-report/`.
+Open the failed run (the `ci` check on the pull request, then *Summary*), download the `playwright-report-<part>` artifact of each failed part, unzip it, and run `npx playwright show-report <unzipped folder>`. Each failed test lists its error, and a screenshot failure shows the expected, actual and diff images side by side, so you can tell a real change from a bug. Run locally, the same report is in `playwright-report/`.
 
 ### Reporting problems
 

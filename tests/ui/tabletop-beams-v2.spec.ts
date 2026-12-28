@@ -1,9 +1,8 @@
-import { expect, test } from "./checks";
+import { expect, footOnceStill, test } from "./checks";
 
 const statusBar = (page: import("@playwright/test").Page) => page.getByRole("toolbar", { name: "Tabletop status" });
 
 test("the plain URL opens the newest view with Beam size, and ?beams=1 keeps the earlier view", async ({ page }) => {
-  test.setTimeout(60_000);
   await page.goto("builder/tabletop/?beams=1");
   await expect(page.locator(".builderCanvasHost")).not.toHaveClass(/is-targetLook/);
   await page.getByRole("button", { name: /^Show: / }).click();
@@ -24,7 +23,6 @@ test("the plain URL opens the newest view with Beam size, and ?beams=1 keeps the
 });
 
 test("by default a lit laser draws its light, and a clicked branch saves its overrides only once set", async ({ page }) => {
-  test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
   await expect(page.locator(".builderCanvasHost")).toHaveClass(/is-targetLook/);
   await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
@@ -47,10 +45,7 @@ test("by default a lit laser draws its light, and a clicked branch saves its ove
 
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}"));
   await expect.poll(async () => (await saved()).components?.length).toBe(2);
-  const foot = async (name: string) => {
-    const box = (await page.locator(".builderLabel").filter({ hasText: new RegExp(`^${name}$`) }).locator("xpath=ancestor::*[contains(@class,'builderCallout')][1]").boundingBox())!;
-    return { x: box.x + box.width / 2, y: box.y + box.height };
-  };
+  const foot = (name: string) => footOnceStill(page.locator(".builderLabel").filter({ hasText: new RegExp(`^${name}$`) }));
   const [laser, dump] = [await foot("Laser"), await foot("Dump")];
   await page.mouse.click((laser.x + dump.x) / 2, (laser.y + dump.y) / 2);
 

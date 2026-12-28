@@ -1,4 +1,4 @@
-import { expect, test } from "./checks";
+import { expect, shownMessage, test } from "./checks";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -26,8 +26,6 @@ async function topView(page: Page) {
 }
 
 test("Group mode picks with plain clicks and additive box drags, then restores normal clicks", async ({ page }) => {
-  // a dozen picks, each redrawing the table in software WebGL
-  test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
   await topView(page);
 
@@ -125,7 +123,7 @@ test("Pick on table re-aims a Mirror and Esc cancels without changing it", async
   await clickLabeledPart(page, "PD");
   await expect(aim).toHaveValue("pd-ref");
   await expect(page.getByRole("heading", { name: "Mirror" })).toBeVisible();
-  await expect(page.getByRole("toolbar", { name: "Tabletop status" })).toContainText("Aimed at PD.");
+  await shownMessage(page, /^Aimed at PD\.$/m);
 });
 
 test("switching drawing tools discards the previous draft", async ({ page }) => {
@@ -151,7 +149,7 @@ test("switching drawing tools discards the previous draft", async ({ page }) => 
   await expect(page.getByText(/From /)).toBeVisible();
   await clickPart(page, 1);
   await expect(page.getByRole("heading", { name: "New fibre" })).toBeHidden();
-  await expect(page.getByText("Fibre added.")).toBeVisible();
+  await shownMessage(page, /^Fibre added\.$/m);
 });
 
 test("Escape cancels Place before closing Parts", async ({ page }) => {
@@ -196,7 +194,7 @@ test("clearing the setup cancels a drawing tool", async ({ page }) => {
   await page.getByRole("button", { name: "QUOP" }).click();
   await page.getByRole("menuitem", { name: /Clear: Empty the table/ }).click();
   await expect(page.getByRole("button", { name: "Stop drawing the frame" })).toBeHidden();
-  await expect(page.getByText("Table cleared. ⌘Z undoes.")).toBeVisible();
+  await shownMessage(page, /^Table cleared\. ⌘Z undoes\.$/m);
 });
 
 test("replacing the setup clears Place", async ({ page }) => {
@@ -237,7 +235,6 @@ test("Add stops ends when another beam is selected", async ({ page }) => {
 });
 
 test("Light reveals an unpinned route, pins it for export, and labels distances without pins", async ({ page }) => {
-  test.setTimeout(90_000);
   await page.goto("builder/tabletop/?beams=1");
   await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await page.getByRole("button", { name: "QUOP" }).click();
@@ -310,7 +307,6 @@ test("Light reveals an unpinned route, pins it for export, and labels distances 
 });
 
 test("every saved Setup fixture opens with Light, including hand-drawn Beams", async ({ page }) => {
-  test.setTimeout(180_000);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "QUOP" }).click();
   await page.getByRole("menuitem", { name: /^\.json/ }).click();
@@ -332,8 +328,6 @@ test("every saved Setup fixture opens with Light, including hand-drawn Beams", a
 });
 
 test("A part dragged out of the gallery is placed where it is let go", async ({ page }) => {
-  // the gallery photographs its parts in software WebGL while the drag redraws the table
-  test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const parts = page.getByRole("complementary", { name: "Parts" });
