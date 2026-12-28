@@ -73,7 +73,8 @@ export function PhoneHud({
     if (!bar) return;
     const report = () => {
       const top = (bar.querySelector(".monitorReadings") ?? bar).getBoundingClientRect().top;
-      onCover({ rightPx: 0, bottomPx: Math.round(bar.getBoundingClientRect().bottom - top) });
+      // to the foot of the screen, not of the bar, which can stand a gap above it
+      onCover({ rightPx: 0, bottomPx: Math.round(bar.offsetParent!.getBoundingClientRect().bottom - top) });
     };
     const observer = new ResizeObserver(report);
     observer.observe(bar);
@@ -212,7 +213,7 @@ export function PhoneHud({
       <div className="touchActs" role="toolbar" aria-label="Tabletop">
         <Act icon="undo" label="Undo" onClick={props.onUndo} disabled={!props.canUndo} guide="undo" />
         <Act icon="redo" label="Redo" onClick={props.onRedo} disabled={!props.canRedo} />
-        <Act icon="add" label="Add" tone="main" onClick={props.onToggleTray} guide="add" />
+        <Act icon="add" label="Add" onClick={props.onToggleTray} guide="add" />
         <Act icon="beam" label="Light" onClick={() => setSheet("light")} guide="beams" badge={{ count: props.trace.checks.length, noun: "check" }} />
         <Act icon="iso" label="View" onClick={() => setSheet("view")} guide="view" />
       </div>

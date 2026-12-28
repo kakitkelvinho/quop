@@ -170,7 +170,7 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
     const canvasRect = gl.domElement.getBoundingClientRect();
     const reserved: LabelRect[] = [];
     const workspace = gl.domElement.closest(".builderWorkspace");
-    for (const element of workspace?.querySelectorAll<HTMLElement>(".builderIsland, .builderShowStatus, .builderParts, .builderBrief, .builderStatusBar, .builderWhatsNew, .builderLabel:not(.is-callout)") ?? []) {
+    for (const element of workspace?.querySelectorAll<HTMLElement>(".builderIsland, .builderShowStatus, .builderParts, .builderBrief, .builderStatusBar > *, .phoneBar, .touchTop, .tabletMode, .builderWhatsNew, .builderLabel:not(.is-callout)") ?? []) {
       const rect = element.getBoundingClientRect();
       if (rect.width && rect.height) reserved.push({ x: rect.left - canvasRect.left, y: rect.top - canvasRect.top, width: rect.width, height: rect.height });
     }

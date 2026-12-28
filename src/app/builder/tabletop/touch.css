@@ -3,12 +3,13 @@
 
 .builderWorkspace.is-phone {
   --phone-bar-height: 64px;
+  /* round and between the glass squares at the foot of the screen */
+  --phone-bar-gap: 8px;
   /* what the panels shared with the computer layout keep clear of: the bar stands where the status bar would */
-  --builder-status-height: var(--phone-bar-height);
+  --builder-status-height: calc(var(--phone-bar-height) + var(--phone-bar-gap));
 }
 
 .phoneBar,
-.touchTop,
 .touchMenu {
   position: absolute;
   z-index: 6;
@@ -18,14 +19,8 @@
   color: var(--foreground);
 }
 
-/* At rest, and with a part selected, the controls have no plate: the table runs on under them to the
-   edge of the screen. A fade of the page colour at the foot and an outline of it round each word and
-   icon keep them legible over a part. A sheet, which holds text to read, keeps its plate. */
-.touchTop,
-.phoneTurn,
-.phoneBar:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode) {
-  border-color: transparent;
-  background: none;
+/* a hint, not a button, so it has no plate: an outline of the page colour keeps it legible over a part */
+.phoneTurn {
   text-shadow:
     1px 0 0 var(--background),
     -1px 0 0 var(--background),
@@ -34,33 +29,17 @@
     0 0 5px var(--background);
 }
 
-.touchMenu {
-  text-shadow: none;
-}
-
-/* the muted ink is too faint with no plate behind it */
-.touchTop .builderShare > .builderIconBtn:not(.is-active),
-:is(.phoneBar--actions, .phoneBar--draw, .phoneBar--mode) :is(.touchHead__detail, .touchHead .builderIconBtn:not(.is-active)),
 .phoneTurn .builderIconBtn {
   color: var(--foreground);
 }
 
-:is(.touchTop > button, .touchTop .builderShare > .builderIconBtn:not(.is-active), .phoneTurn, .phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode) svg {
+.phoneTurn svg {
   filter: drop-shadow(0 0 1px var(--background)) drop-shadow(0 0 2px var(--background));
-}
-
-.phoneBar:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode)::before {
-  position: absolute;
-  inset: -24px 0 0;
-  z-index: -1;
-  background: linear-gradient(to top, color-mix(in srgb, var(--background) 72%, transparent), transparent);
-  content: "";
-  pointer-events: none;
 }
 
 .phoneTurn {
   position: absolute;
-  bottom: calc(var(--phone-bar-height) + 8px);
+  bottom: calc(var(--builder-status-height) + 8px);
   left: 50%;
   z-index: 4;
   display: flex;
@@ -85,9 +64,12 @@
 /* --- the top corners --- */
 
 .touchTop {
+  position: absolute;
   top: 8px;
-  display: flex;
   z-index: 7;
+  display: flex;
+  gap: 8px;
+  color: var(--foreground);
 }
 
 .touchTop--left {
@@ -116,7 +98,7 @@
 
 .touchMenu {
   top: calc(100% + 6px);
-  left: -1px;
+  left: 0;
   width: 17rem;
   max-width: calc(100vw - 16px);
   max-height: calc(100dvh - 72px);
@@ -173,6 +155,21 @@
   font-size: 16px;
 }
 
+/* At rest, and with something selected or being drawn, the bar has no plate: each button is a glass
+   square of its own, with the table between them. A sheet, which holds text to read, keeps its plate. */
+.phoneBar:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode) {
+  right: var(--phone-bar-gap);
+  bottom: var(--phone-bar-gap);
+  left: var(--phone-bar-gap);
+  gap: var(--phone-bar-gap);
+  border: 0;
+  background: none;
+}
+
+:is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode) .touchActs {
+  gap: 8px;
+}
+
 .touchActs {
   display: grid;
   flex: none;
@@ -187,7 +184,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: calc(var(--phone-bar-height) - 1px);
+  height: var(--phone-bar-height);
   padding: 0;
   border: 0;
   background: transparent;
@@ -197,33 +194,17 @@
   font-weight: 600;
 }
 
-.touchAct:active:not(:disabled),
 .touchTile:active,
 .touchPad button:active {
   background: var(--builder-hover);
 }
 
-.touchAct[aria-pressed="true"] {
-  box-shadow: inset 0 -3px var(--foreground);
-}
-
-.touchAct:disabled {
-  opacity: 0.35;
+.touchAct:disabled > * {
+  opacity: 0.4;
 }
 
 .touchAct svg {
   margin: 4px 0;
-}
-
-/* the one accent in the bar is the icon's own square, not the whole cell */
-.touchAct.is-main svg {
-  box-sizing: content-box;
-  margin: 0;
-  padding: 4px 12px;
-  border-radius: var(--builder-radius);
-  background: var(--accent);
-  color: #fff;
-  filter: none;
 }
 
 .touchAct.is-danger {
@@ -259,14 +240,53 @@ html[data-mode="dark"] .touchAct.is-danger {
   border-bottom: 1px solid var(--builder-hairline);
 }
 
-.phoneBar--actions .touchHead,
-.phoneBar--draw .touchHead,
-.phoneBar--mode .touchHead {
+/* the name and place, one plate where the head is glass (below) and no box of its own in a sheet */
+.touchHead__title {
+  display: contents;
+}
+
+/* over the table the head is glass too: the name's plate, then a square for each button */
+:is(.phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode) .touchHead {
+  gap: 8px;
+  height: 48px;
+  padding-left: 0;
   border-bottom: 0;
 }
 
+:is(.phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode) .touchHead__title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 48px;
+  padding: 0 12px;
+}
+
+/* the name takes only its own width, so the place beside it fits */
+:is(.phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode) .touchHead__title h2 {
+  min-width: 2rem;
+}
+
+:is(.phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode) .touchHead__buttons .touchText {
+  height: 48px;
+  padding: 0 12px;
+}
+
+:is(.phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode) .touchHead__detail {
+  color: var(--foreground);
+}
+
+:is(.phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode) .touchHead__buttons {
+  gap: 8px;
+}
+
+.touchHead__buttons:empty {
+  display: none;
+}
+
 .phoneBar--mode .touchHead {
-  height: calc(var(--phone-bar-height) - 1px);
+  height: var(--phone-bar-height);
 }
 
 .touchHead h2 {
@@ -585,7 +605,7 @@ html[data-mode="dark"] .touchAct.is-danger {
 .is-phone .builderAbout {
   top: 64px;
   right: 8px;
-  bottom: calc(var(--phone-bar-height) + 8px);
+  bottom: calc(var(--builder-status-height) + 8px);
   left: 8px;
   width: auto;
   max-height: none;
@@ -655,8 +675,8 @@ html[data-mode="dark"] .touchAct.is-danger {
     flex-direction: row;
   }
 
-  .is-phone :is(.phoneBar--actions, .phoneBar--draw) .touchHead {
-    height: calc(var(--phone-bar-height) - 1px);
+  .is-phone :is(.phoneBar--actions, .phoneBar--draw, .phoneBar--mode) :is(.touchHead, .touchHead__title, .touchHead__buttons button) {
+    height: var(--phone-bar-height);
   }
 
   .is-phone :is(.phoneBar--actions, .phoneBar--draw) .touchActs {

@@ -34,7 +34,7 @@ test("undo and redo sit in the top-left row, after the +, and work", async ({ pa
   const redo = row.getByRole("button", { name: /^Redo/ });
   await expect(undo).toBeDisabled();
   await expect(redo).toBeDisabled();
-  const add = await rect(page, page.getByRole("button", { name: "Add", exact: true }));
+  const add = await rect(page, page.locator(".builderHud__add"));
   const undoBox = await rect(page, undo);
   expect(undoBox.x).toBeGreaterThan(add.x + add.width);
   expect(Math.abs(undoBox.y - add.y)).toBeLessThan(1);

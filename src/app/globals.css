@@ -2963,9 +2963,10 @@ html[data-mode="dark"] .fitsColorControl__select {
 /* ===========================================================================
    Experiment Builder
    A full-window workspace: the canvas fills the viewport and a few small
-   islands sit over its edges. The HUD is drawn on the glass, not set on the
-   table: flat, opaque, square plates with a clear hairline, no shadow and no
-   blur. Hovers are a neutral wash; the accent is spent on the active tool and selection.
+   islands sit over its edges. Panels are flat, opaque, square plates with a
+   clear hairline and no blur. The buttons are squares of glass, each on its
+   own (tabletop/glass.css). Hovers are a neutral wash; the accent is spent on
+   the active tool and selection.
    =========================================================================== */
 
 /* the builder follows the site's one radius (--radius); things round by
@@ -3189,6 +3190,20 @@ html[data-mode="dark"] .fitsColorControl__select {
   position: relative;
 }
 
+/* a group of buttons that are each a square of their own: the group has no plate, only the gaps */
+.builderIsland:is(.builderHud__history, .builderRail) {
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* as large as a button in an island of its own: 2rem, 0.25rem of padding and a 1px hairline */
+:is(.builderHud__history, .builderRail) > .builderIconBtn {
+  width: calc(2.5rem + 2px);
+  height: calc(2.5rem + 2px);
+}
+
 /* the row's z-index makes a stacking context, so lift it while a column is open to draw over the panels under it */
 .builderHud__topLeft:has(.fanBoxes),
 .builderHud__topRight:has(.fanBoxes) {
@@ -3324,12 +3339,12 @@ html[data-mode="dark"] .fitsColorControl__select {
 }
 
 /* a button dressed as a text field, as tall as the other islands. Just above
-   640px it narrows to stay clear of the top-left row, which ends 15.3rem in */
+   640px it narrows to stay clear of the top-left row, which ends 16.2rem in */
 .builderSearchField {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: clamp(8rem, 100vw - 34rem, 13rem);
+  width: clamp(5.8rem, 100vw - 33.5rem, 13rem);
   height: 2rem;
   padding: 0 var(--space-2);
   border: 0;
@@ -3359,6 +3374,12 @@ html[data-mode="dark"] .fitsColorControl__select {
   font-family: var(--font-sans);
   font-size: var(--step--2);
   opacity: 0.8;
+}
+
+@media (max-width: 760px) {
+  .builderSearchField__key {
+    display: none;
+  }
 }
 
 /* the mode and its keys, in the strip's place under the search field: no
@@ -5817,35 +5838,16 @@ body[data-panel-gesture="se"] * {
   position: relative;
 }
 
-/* a slot whose list shows is pressed in, neutral: the accent is for what's live */
-.builderRail__slot.is-shown {
-  background: var(--builder-hover);
-  color: var(--foreground);
-  /* a bar along its foot, as a taskbar marks an open window */
-  background-image: linear-gradient(var(--foreground), var(--foreground));
-  background-position: bottom;
-  background-repeat: no-repeat;
-  background-size: 100% 2px;
-}
-
-/* an empty slot creates: dimmed until it's pointed at, a + where its count would be */
-.builderRail__slot.is-empty:not(.is-active) {
-  opacity: 0.45;
-}
-
-.builderRail__slot.is-empty:not(:disabled):hover,
-.builderRail__slot.is-empty:not(:disabled):focus-visible {
-  opacity: 1;
-}
-
-.builderRail__slot:disabled {
-  opacity: 0.3;
+/* an empty slot creates: dimmed until it's pointed at, a + where its count would be.
+   The words and icon dim, not the plate */
+.builderRail__slot.is-empty:not(.is-active, :hover, :focus-visible) > * {
+  opacity: 0.5;
 }
 
 .builderRail__count {
   position: absolute;
-  right: 1px;
-  bottom: 1px;
+  right: 4px;
+  bottom: 4px;
   font-family: var(--font-sans);
   font-size: var(--step--2);
   font-weight: 500;
@@ -5961,17 +5963,40 @@ body[data-panel-gesture="se"] * {
 .builderStatusBar {
   position: absolute;
   z-index: 30;
-  inset: auto 0 0;
+  /* with the gap over it, as tall as --builder-status-height */
+  inset: auto 0 0.9rem;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  height: var(--builder-status-height);
-  padding: 0 var(--space-4);
-  border-top: 1px solid var(--builder-hairline);
-  background: var(--surface-strong);
+  gap: var(--space-2);
+  height: 2rem;
+  padding: 0 0.9rem;
   color: var(--foreground);
   font-size: var(--step--2);
   white-space: nowrap;
+  /* the table between the squares is still the table */
+  pointer-events: none;
+}
+
+/* each thing in the row is a square of its own; what has nothing to say has none */
+.builderStatusBar > * {
+  box-sizing: border-box;
+  height: 2rem;
+  pointer-events: auto;
+}
+
+.builderStatusBar > :is(.builderStatusBar__mode, .builderStatusBar__beamSize, .builderStatusBar__upgrade, .builderStatusBar__message) {
+  padding: 0 var(--space-3);
+  line-height: calc(2rem - 2px);
+}
+
+.builderStatusBar > :empty {
+  padding: 0;
+  border: 0;
+}
+
+/* the look's controls keep to the right end */
+.builderStatusBar > .builderMode {
+  margin-left: auto;
 }
 
 .builderWhatsNew {
@@ -6073,8 +6098,10 @@ body[data-panel-gesture="se"] * {
 }
 
 .builderStatusBar__checks {
-  padding: var(--space-1) var(--space-1);
-  border: 1px solid transparent;
+  width: calc(2rem - 2px);
+  height: calc(2rem - 2px);
+  padding: 0;
+  border: 0;
   border-radius: var(--builder-radius);
   background: transparent;
   color: inherit;
@@ -6094,7 +6121,7 @@ body[data-panel-gesture="se"] * {
 }
 
 .builderStatusBar__clear {
-  color: var(--muted);
+  width: 2rem;
 }
 
 /* a check is a warning, so it takes the Clear box's orange, never the ink */
@@ -6117,7 +6144,8 @@ html[data-mode="dark"] .builderStatusBar__checks {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-1);
+  height: calc(2rem - 2px);
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--builder-radius);
   background: transparent;
@@ -6180,10 +6208,6 @@ html[data-mode="dark"] .builderStatusBar__checks {
   font-size: var(--step--2);
 }
 
-.builderStatusBar__message {
-  flex: 1;
-  color: var(--muted);
-}
 
 .builderStatusBar__popover {
   position: absolute;
@@ -6270,9 +6294,11 @@ html[data-mode="dark"] .builderStatusBar__checks {
 
 @media (max-width: 640px) {
   .builderStatusBar {
-    gap: 0.2rem;
+    gap: var(--space-1);
+  }
+
+  .builderStatusBar__themeTrigger {
     padding: 0 var(--space-2);
-    font-size: var(--step--2);
   }
 
   .builderStatusBar__mode {
@@ -6304,7 +6330,14 @@ html[data-mode="dark"] .builderStatusBar__checks {
     display: none;
   }
 
-  /* QUOP, the +, undo/redo, Share and the ? fill a 375 px row to within 3rem, and even the bare
+  /* six squares a full gap apart are wider than a 375 px row */
+  .builderHud__topLeft,
+  .builderHud__topRight,
+  .builderIsland.builderHud__history {
+    gap: var(--space-1);
+  }
+
+  /* QUOP, the +, undo/redo, Share and the ? fill a 375 px row to within 1rem, and even the bare
      magnifier would land on undo/redo: search (with Show's strip) drops to a row of its own under
      them, still centred. An island is a 2rem button in 0.25rem of padding and a 1px hairline. */
   .builderHud__center {
