@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useRef, type CSSProperties, type ReactNode } from "react";
 
 import type { TraceSketch } from "@/components/home-trace";
+import { ToolLink } from "@/components/tool-link";
 import { SignMarks } from "@/components/tool-pictograms";
 import { useChapterProgress } from "@/components/use-chapter-progress";
 
@@ -83,10 +84,10 @@ function Chapter({
           {status ? <p className="chapter__status">{status}</p> : null}
           {extra}
           {cta ? (
-            <Link {...fade([0.05, 0.2], "chapter__cta buttonLink")} href={cta.href}>
+            <ToolLink {...fade([0.05, 0.2], "chapter__cta buttonLink")} href={cta.href}>
               {cta.label}
               <SignMarks href={cta.href} />
-            </Link>
+            </ToolLink>
           ) : null}
         </div>
         <div aria-hidden="true" className="chapter__drawing">
