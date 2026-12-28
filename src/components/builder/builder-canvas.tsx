@@ -46,6 +46,7 @@ import {
   type AoPass, Backdrop, FrameWatcher, Lights, MotionShading, RenderBudget, RingRoom,
 } from "@/components/builder/canvas-lighting";
 import { TableSurface } from "@/components/builder/canvas-table";
+import { OpeningPicture } from "@/components/builder/opening-picture";
 import { GroupOutline } from "@/components/builder/group-outline";
 
 /** the beam-line snap guide lies on the table, just above the grid (0.4 mm) */
@@ -731,6 +732,7 @@ export default function BuilderCanvas({
         pivotRef={pivotRef}
         touchInsets={touchInsets?.fit}
       />
+      <OpeningPicture components={shownComponents} frames={shownFrames} touchInsets={touchInsets?.fit} />
       {touchInsets ? (
         <KeepSelectedClear position={selectedPosition} radiusMm={primaryPart ? componentRadius(primaryPart) : 0} cover={touchInsets.cover} dragging={dragging} />
       ) : null}
