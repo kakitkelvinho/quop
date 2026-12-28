@@ -228,6 +228,7 @@ export function TabletopLabels({ children }: { children: ReactNode }) {
   useFrame((state) => {
     if (!entries.size) { last.current = ""; return; }
     const { camera, size } = state;
+    if (camera.userData.posing) return;
     const feet = readFeet();
     const content = JSON.stringify([revision.current, size.width, size.height, camera.userData.fits,
       feet.map((foot) => [foot, entries.get(foot.id)!.group.matrixWorld.elements]), [...offsets]]);
