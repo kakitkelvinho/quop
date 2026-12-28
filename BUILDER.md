@@ -618,7 +618,7 @@ that is on is pressed in, neutral, with a bar along its foot, as a rail slot
 whose list shows; the accent stays for what is live. The corner menus
 (`corner-fan.tsx`, `CornerFan` and `FanBoxes`) are columns that unfold from
 their trigger along the workspace's edge, the boxes sliding out one behind
-another: down from QUOP and the +, and from Share and the ?, up from
+another: down from QUOP, Share and the ?, up from
 the camera, names on the side towards the table. A column is a `menu` with a
 roving tab stop: Up/Down walk it (Down walks away from a top trigger; from
 the bottom corner Up does), Home/End jump to its ends, Enter or Space runs a box, and Esc or
@@ -632,17 +632,17 @@ Keyboard shortcuts to open the menus are issue #347.
   path holds), **.json** (the Setup JSON panel, which saves, opens and
   imports), **.png** (export the view), **Example** (load the example) and
   **Clear** (empty the table; tinted orange). The **+** beside it, on the
-  same row, opens its own column: **Part** (the parts panel),
-  **Beam**, **Frame** and **Cable** (Beam and Cable need two parts). Both
-  columns drop straight down under their own button, as Share's and the ?'s
-  do at the top right, so neither covers what is beside them. While
+  same row, opens the parts panel, the one tray everything is added from. QUOP's
+  column drops straight down under its button, as Share's and the ?'s
+  do at the top right, so it doesn't cover what is beside it. While
   adding is live (the parts panel is open, or a beam, frame or cable is being
   drawn) the + is lit, and pressing it again stops it. Right of the + is one
   island holding **undo** and **redo** (⌘Z, ⇧⌘Z), each disabled while there is
   nothing to undo or redo.
-- **Left**: the parts panel, shown from + → Part: every part with its
-  icon and name, grouped as a bench walk-through, with a search box
-  on top. It stays open while placing, so a run of parts goes down
+- **Left**: the parts panel, shown from the +: **Beam**, **Frame** and **Cable** under **Draw** (Beam and Cable
+  need two parts), then every part with its picture and name, grouped as a bench
+  walk-through with a line between the groups. The search box and the choice of
+  gallery or list are on top. It stays open while placing, so a run of parts goes down
   without reopening it. A touch screen has a list of parts of its own in place of
   this panel, a phone's shelf or a tablet's tray, described under the keys below.
   Tapping a part there adds it at once, since there is no hover to preview a tap: it
@@ -680,8 +680,7 @@ Keyboard shortcuts to open the menus are issue #347.
   Below 640 px the search field is the magnifier alone. On a 375 px phone the
   top row (QUOP, the +, undo/redo, Share, the ?) leaves no room even for the
   magnifier between undo/redo and Share, so the magnifier, with the strip
-  under it, drops to a row of its own under the top row, still centred, and
-  steps aside while the +'s column, which drops through that row, is open.
+  under it, drops to a row of its own under the top row, still centred.
 - **Top right**: Share (see *Sharing*), and right of it the ? (help). There
   is no magnifier here: search is the field at the top centre. The ?'s
   column: **Guide** (the coach marks), **Keys** (the cheat sheet) and **AI
@@ -835,16 +834,16 @@ and stay put. The geometry is `panel-geometry.ts`, the arrangement
 | Duplicate / delete | `D` / `Delete`, or the inspector's buttons. Several parts are copied with the beams that run only between them, and the copies become the selection |
 | Copy, cut, paste | `⌘C`, `⌘X`, `⌘V` (`Ctrl` on Windows and Linux), or the browser's Edit menu. What is copied is a setup, as `Save` writes it: the picked parts and frames, and the beams and fibres that run only between them. It pastes into another tab or the JSON panel too. A paste adds loose copies one grid step down and right of the originals, a second one step further, and picks them; it is one undo step. Text that isn't a setup is refused with a note. Nothing picked leaves the browser's own copy alone, and so does a field with focus (`keymap.ts` says why these are events, not keys) |
 | Vim keys | The status bar's **Keys** menu picks Normal or Vim, remembered by the browser; `?keys=vim` or `?keys=default` on the address picks it for that visit and is remembered too. In Vim, `h j k l` nudge like the arrows and `H J K L` do it in fine steps; a number before one repeats it (`3j`, up to 99). `yy` copies, `p` pastes the last copy, `dd` cuts, `x` deletes, `u` undoes and `Ctrl R` redoes, `V` selects all parts and `gg` fits the view. `R` and `Esc` are as before. `D` doesn't duplicate, since in Vim it waits for a second `d`: `yy` then `p` does it. A half-typed `yy`, `dd`, `gg` or count is forgotten after a second or on `Esc`. The Keys cheat sheet shows the set in use. The bindings are the table in `keymap.ts`, so a key is added there |
-| Draw a beam | + → Beam at the top left, or the empty Beams slot on the rail; click parts in order, `Enter`. The + (or the slot) pressed again stops |
+| Draw a beam | + at the top left, then Beam, or the empty Beams slot on the rail; click parts in order, `Enter`. The + (or the slot) pressed again stops |
 | Inspect or pin traced light | Hover or focus a route in Light to see its full path without saving it; Pin keeps the path visible in the Setup and PNG export, the eye hides it for a figure, and Unpin returns it to the short guides |
 | Show traced distances | Show → Lengths labels every unique span between Components reached by light, including unpinned routes |
 | Select a beam | Click its row in the beams box, bottom left |
 | Reorder or delete a beam | Drag its row in the beams box to a new place (or focus it and press `Alt+↑` / `Alt+↓`), or use the trash button on the row. Undo brings a deleted beam back in its place |
 | Hide or show a beam | The eye button on its row in the beams box. A hidden branch and any hand-drawn path are absent from the view and export; its row stays, dimmed. Hiding does not alter the light's route or Component orientation. Selecting a hidden hand-drawn path shows a faint glow on screen for editing. One undo step |
-| Add, move or edit a frame | + → Frame, or the empty Frames slot on the rail, draws one (pressed again, it stops): drag for a rectangle, or click corners (each side snaps to x or z and the grid, `⇧` for fine steps) and double-click, click the first corner or press `Enter` to close it; `⌫` removes the last corner, `Esc` cancels; the finished frame is selected, one undo step. Drag an unselected frame's edge to select and move it whole (`⇧` for fine steps). On a selected frame, drag a side in or out or drag a corner handle to reshape it (stops at the last valid outline, one undo step per drag); `Alt`-drag or the arrow keys move it whole, `Delete` removes it. Label, colour and Fill are in its inspector, and a rectangle's width and depth (any other shape shows its overall size); Fill off draws the outline alone, on screen and in the PNG, as one undo step |
+| Add, move or edit a frame | +, then Frame, or the empty Frames slot on the rail, draws one (pressed again, it stops): drag for a rectangle, or click corners (each side snaps to x or z and the grid, `⇧` for fine steps) and double-click, click the first corner or press `Enter` to close it; `⌫` removes the last corner, `Esc` cancels; the finished frame is selected, one undo step. Drag an unselected frame's edge to select and move it whole (`⇧` for fine steps). On a selected frame, drag a side in or out or drag a corner handle to reshape it (stops at the last valid outline, one undo step per drag); `Alt`-drag or the arrow keys move it whole, `Delete` removes it. Label, colour and Fill are in its inspector, and a rectangle's width and depth (any other shape shows its overall size); Fill off draws the outline alone, on screen and in the PNG, as one undo step |
 | Hide, show, reorder or delete a frame | The eye and trash buttons on its row in the Frames box; drag the row to a new place (or focus it and press `Alt+↑` / `Alt+↓`). A hidden frame isn't drawn or exported; its row stays, dimmed. One undo step |
 | Edit a beam's path | Select it; in its stop list, drag a stop's row to a new place (the rows open a gap where it will land; `Esc` cancels; a focused row also moves with `Alt+↑` / `Alt+↓`), or remove it (a beam keeps 2 stops). A drop or move that would put the same part twice in a row is refused, and says why. **Add stops**, then click parts to add them to the end in click order (a part already on the beam comes back as a revisit; the last stop can't follow itself); `Enter` / `Esc` to finish |
-| Connect two parts | + → Cable; pick Fibre or Cable, click the part it leaves from, then the part it goes to |
+| Connect two parts | +, then Cable; pick Fibre or Cable, click the part it leaves from, then the part it goes to |
 | Select or move a connection | Click its tube on the table; drag the tube or its selected middle handle to move the route. Reset route in the inspector restores its automatic bend. In its inspector an empty length means unknown, so clearing the field removes the length and the delay |
 | Group parts | Select them and press **Group** in their inspector or `⌘G` (`Ctrl G`), or with no parts selected, `⌘G` on a selected frame; or, with no groups yet, the empty Groups slot on the rail starts group mode: ⌘ click or ⌘ drag to pick, `Enter` to group, `Esc` to cancel. Either way, a "Group n" row appears in the Groups box with its name ready to type. One undo step |
 | Select, hide or ungroup a group | Its row in the Groups box: press it to select its parts, the eye to hide or show it (a part in two groups stays drawn until both are hidden; a beam until all its stops are), ⋯ → Delete group, or **Ungroup** in the inspector while its parts are selected, to ungroup. Hover the row to see its members ringed on the table |
@@ -1085,7 +1084,7 @@ file in another wrapping.
 | `src/components/builder/frame-mesh.tsx` | A frame: flat fill of its outline, one edge strip per side, label, and the edge strips that take a press |
 | `src/components/builder/connection-geometry.ts` | A fibre or cable's route and movable middle, keeping its connector leads attached |
 | `src/components/builder/connection-path.tsx` | A connection's tube, picking surface, label and selected route handle |
-| `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP and + menus, undo/redo, Share and the ? menu, the panel rail, the camera |
+| `src/components/builder/builder-hud.tsx` | The floating islands: the QUOP menu, the +, undo/redo, Share and the ? menu, the panel rail, the camera |
 | `src/components/builder/phone-hud.tsx`, `phone-parts-shelf.tsx` | The phone's controls: the bar and its sheets, the QUOP menu, the parts shelf (`src/app/builder/tabletop/touch.css`) |
 | `src/components/builder/tablet-hud.tsx`, `tablet-sizes.ts` | The tablet's controls: the parts tray, the panel, the buttons along the top (`src/app/builder/tabletop/tablet.css`) |
 | `src/components/builder/touch-controls.tsx`, `part-tile.tsx`, `use-pull-part.ts` | What the phone's and the tablet's controls share: buttons, rows, the QUOP menu, Nudge, a part's tile and pulling it onto the table |

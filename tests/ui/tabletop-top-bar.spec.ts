@@ -92,7 +92,6 @@ test("the mode badge takes the strip's place while placing a part", async ({ pag
   await expect(strip).toBeVisible();
   await expect(badge).toHaveCount(0);
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: /^Part/ }).click();
   await page.getByRole("complementary", { name: "Parts" }).getByRole("button", { name: /Mirror/ }).first().click();
   await expect(badge).toBeVisible();
   await expect(badge).toContainText("Mirror");
