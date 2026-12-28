@@ -793,6 +793,8 @@ test.describe("on a tablet", () => {
     expect(await savedParts(page, "mirror-mount")).toHaveLength(0);
     await page.waitForTimeout(600);
 
+    // a fast swipe coasts on until the tile is out of the tray's view
+    await tile.scrollIntoViewIfNeeded();
     const now = (await tile.boundingBox())!;
     const start = { x: now.x + now.width / 2, y: now.y + now.height / 2 };
     // sideways off the tray first: a movement that starts up or down is its scroll
