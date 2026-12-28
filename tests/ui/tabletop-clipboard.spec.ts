@@ -110,8 +110,8 @@ test("Vim: 3j moves the parts three grid steps, J one fine step, and k one step 
   };
   const start = await zs();
   await page.keyboard.press("V");
-  await page.keyboard.press("3");
-  await page.keyboard.press("j");
+  // typed without waiting for the page in between, as a person does: a slow frame there would outlast the count
+  await Promise.all([page.keyboard.press("3"), page.keyboard.press("j")]);
   const down = await zs();
   expect(down.map((z, i) => z - start[i])).toEqual(start.map(() => 75));
   await page.keyboard.press("J");
