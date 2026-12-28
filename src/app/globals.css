@@ -6357,11 +6357,10 @@ html[data-mode="dark"] .builderStatusBar__checks {
   }
 }
 
-/* The inspector's fold: the grip, and the head alone when folded. It applies on a phone-width
-   screen and on any touch screen, so a landscape phone or a tablet keeps a part on the right
-   of the table reachable. Wider than 640px it stays the right-hand panel. The JS sets
-   is-folded at every width; a mouse never sees the grip or the fold. */
-@media (max-width: 640px), (pointer: coarse) {
+/* The inspector's fold: the grip, and the head alone when folded. It applies in a window as narrow
+   as a phone, which the sheet would otherwise fill; a touch screen has controls of its own. The JS
+   sets is-folded at every width. */
+@media (max-width: 640px) {
   .builderHud__sheetGrip {
     display: grid;
     place-items: center;
@@ -7898,43 +7897,6 @@ html[data-mode="dark"] .fanBoxes__box.is-danger:focus-visible .fanBoxes__name {
     top: calc(100% + 1.6rem);
   }
 }
-
-/* The grip is the sheet's top edge, which clips a pseudo-element, so on a touch screen it has a
-   real 44px height. The phone sheet is anchored to its bottom edge, so it grows upward and the
-   head stays where it was; the chevron stays at the foot of the grip, next to the head. */
-@media (pointer: coarse) {
-  .builderHud__sheetGrip {
-    height: 44px;
-    align-content: end;
-    padding-bottom: 0.2rem;
-  }
-
-  .builderHud__inspector:has(.builderHud__sheetGrip) > .builderHud__close {
-    top: calc(44px + 0.15rem);
-  }
-
-  .builderHud__inspector.builderPanel:has(.builderHud__sheetGrip) > .builderHud__close {
-    top: calc(30px + 0.55rem + 44px + 0.15rem);
-  }
-}
-
-/* On a tablet the folded head holds six buttons beside the name, too many for the panel to keep
-   room for the close button as well: the panel widens, and the close button goes up into the
-   grip's row, off Delete. */
-@media (pointer: coarse) and (min-width: 641px) {
-  .builderHud__inspector {
-    width: 19rem;
-  }
-
-  .builderHud__inspector:has(.builderHud__sheetGrip) > .builderHud__close {
-    top: calc((44px - 1.7rem) / 2);
-  }
-
-  .builderHud__inspector:has(.builderHud__sheetGrip) .builderInspector__head {
-    padding-right: 0;
-  }
-}
-
 
 /* The Quiet Toolbar Rule, tightened: a chart's tools are glyphs alone, no
    square round the icon and none round the button. Pointed at, a button takes

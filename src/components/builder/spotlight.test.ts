@@ -15,6 +15,7 @@ const state = (over: Partial<SpotlightState> = {}): SpotlightState => ({
   canUndo: true,
   canRedo: false,
   keyHints: true,
+  layout: "computer",
   ...over,
 });
 const entries = spotlightEntries(state());

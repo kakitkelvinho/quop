@@ -4,6 +4,7 @@
 // an entry names. Its scoring is levtrap's search box (#141 there), so the two
 // tools answer the same words the same way.
 
+import type { ControlsLayout } from "./use-controls-layout.ts";
 import {
   BLOCK_SYMBOL_LABELS,
   BLOCK_SYMBOLS,
@@ -81,6 +82,7 @@ export type SpotlightState = {
   canRedo: boolean;
   /** whether keys are worth naming (useKeyHints): without them there is no cheat sheet to open */
   keyHints: boolean;
+  layout: ControlsLayout;
 };
 
 const COMMANDS: { command: Command; title: string; where: string; words: string[]; needsTwoParts?: boolean }[] = [
@@ -163,6 +165,8 @@ export function spotlightEntries(state: SpotlightState): Entry[] {
 
   for (const { command, title, where, words, needsTwoParts } of COMMANDS) {
     if (command === "keys" && !state.keyHints) continue;
+    // no panel moves on a touch screen
+    if (command === "reset-panels" && state.layout !== "computer") continue;
     const off = (needsTwoParts && !twoParts) || (command === "undo" && !state.canUndo) || (command === "redo" && !state.canRedo);
     out.push({
       id: `command:${command}`,

@@ -6,7 +6,7 @@ import { connectionRouteOffset } from "@/components/builder/connection-geometry"
 import { useState, useMemo, useCallback, useRef, useEffect, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import BuilderCanvas, { type CanvasApi } from "@/components/builder/builder-canvas";
-import { type CameraView, type FitInsets, tablePoint } from "@/components/builder/canvas-camera";
+import { type CameraView, type Insets, tablePoint } from "@/components/builder/canvas-camera";
 import { CLICK_SLOP_PX, TAP_SLOP_PX } from "@/components/builder/canvas-table";
 import BuilderHud from "@/components/builder/builder-hud";
 import {
@@ -20,7 +20,7 @@ import { DragReadoutBadge } from "@/components/builder/drag-readout-badge";
 import type { DragReadout } from "@/components/builder/drag-readout";
 import { clearSpot } from "@/components/builder/clear-spot";
 import { FINGER_LIFT_PX } from "@/components/builder/finger-lift";
-import { usePhoneLayout } from "@/components/builder/use-phone-layout";
+import { useControlsLayout } from "@/components/builder/use-controls-layout";
 import type { ScreenBox } from "@/components/builder/use-box-select";
 import { visibility, groupSubset, leftOutNotice, type GroupShow } from "@/components/builder/groups";
 import { type OnExisting, mergeSetup, existingGroups } from "@/components/builder/merge-setup";
@@ -58,10 +58,14 @@ import {
 import {
   downloadSetup, exportViewPng, groupFileName, groupName, setupFileName,
 } from "@/components/builder/setup-export";
+import { TABLET_SIZES } from "@/components/builder/tablet-sizes";
 import { settleLabels } from "@/components/builder/tabletop-labels";
 
-/** What the phone's controls cover at rest: the QUOP and Share buttons, and the bar (phone.css). */
-const PHONE_FIT_INSETS: FitInsets = { topPx: 62, bottomPx: 64 };
+/** Where each touch layout's fitted view sits: clear of the top buttons, and of the phone's bar (touch.css). */
+const TOUCH_FIT_INSETS: Record<"phone" | "tablet", Insets> = {
+  phone: { topPx: 62, rightPx: 24, bottomPx: 64, leftPx: 24 },
+  tablet: { topPx: 62, rightPx: 24, bottomPx: 24, leftPx: 24 },
+};
 
 export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
@@ -121,9 +125,13 @@ export default function BuilderScene() {
   const [fitToken, setFitToken] = useState(0);
   const [dragging, setDragging] = useState(false);
   /** the part just picked on a touch screen, which Place keeps and Cancel removes (#485) */
-  const phone = usePhoneLayout();
-  const [coverPx, setCoverPx] = useState(0);
-  const phoneCover = useMemo(() => (phone ? { ...PHONE_FIT_INSETS, coverPx } : null), [phone, coverPx]);
+  const layout = useControlsLayout();
+  const [cover, setCover] = useState({ rightPx: 0, bottomPx: 0 });
+  const touchInsets = useMemo(() => {
+    if (layout === "computer") return null;
+    const fit = TOUCH_FIT_INSETS[layout];
+    return { fit, cover: { ...cover, topPx: fit.topPx, leftPx: 0 } };
+  }, [layout, cover]);
   const [pendingPlaceId, setPendingPlaceId] = useState<string | null>(null);
   // the straight line a dragged part is locked onto, while it is
   const [snapGuide, setSnapGuide] = useState<[Vec3, Vec3] | null>(null);
@@ -310,7 +318,7 @@ export default function BuilderScene() {
     [placePart],
   );
 
-  // While a part is being placed with a mouse, or pulled off the phone's shelf, a ghost of it follows the pointer over the table.
+  // While a part is being placed with a mouse, or pulled off a touch screen's list of parts, a ghost of it follows the pointer over the table.
   const [ghostSpot, setGhostSpot] = useState<[number, number] | null>(null);
   const placing = editMode.kind === "place";
   useEffect(() => {
@@ -344,11 +352,11 @@ export default function BuilderScene() {
       const spot = onTable ? tableAtRef.current?.(clientX, clientY) : null;
       if (spot && editMode.kind === "place") {
         placePart(editMode.type, editMode.symbol, spot[0], spot[1]);
-        if (phone) setTrayOpen(false);
+        if (layout !== "computer") setTrayOpen(false);
       }
       endMode();
     },
-    [editMode, endMode, phone, placePart],
+    [editMode, endMode, layout, placePart],
   );
 
   const handleSurfaceClick = useCallback(
@@ -1333,7 +1341,7 @@ export default function BuilderScene() {
     [api, selectedIds],
   );
 
-  /** The phone's Nudge: the selected parts, or else the selected frame, by this far along the table. */
+  /** A touch screen's Nudge: the selected parts, or else the selected frame, by this far along the table. */
   const nudgeSelected = useCallback(
     (dxMm: number, dzMm: number) => {
       if (selectedIds.length) api.nudgeComponents(selectedIds, dxMm, dzMm);
@@ -1690,7 +1698,7 @@ export default function BuilderScene() {
   }, [api, announce, editMode, endMode]);
 
   return (
-    <div className={`builderWorkspace${phone ? " is-phone" : ""}`}>
+    <div className={`builderWorkspace${layout === "computer" ? "" : ` is-touch is-${layout}`}`} style={layout === "tablet" ? TABLET_SIZES : undefined}>
       <div
         ref={hostRef}
         className={`builderCanvasHost${targetLook ? " is-targetLook" : ""}${editMode.kind !== "idle" && editMode.kind !== "group-pick" ? " is-picking" : ""}`}
@@ -1735,7 +1743,8 @@ export default function BuilderScene() {
           beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
           view={view}
           fitToken={fitToken}
-          phone={phoneCover}
+          touchInsets={touchInsets}
+          placeIsland={layout !== "phone"}
           dragging={dragging}
           snapGuide={snapGuide}
           onSurfaceClick={handleSurfaceClick}
@@ -1772,8 +1781,8 @@ export default function BuilderScene() {
       <DragReadoutBadge readout={dragReadout} />
 
       <BuilderHud
-        phone={phone}
-        onCover={setCoverPx}
+        layout={layout}
+        onCover={setCover}
         pendingPlace={pendingPlaceId !== null ? { onPlace: placePending, onCancel: cancelPending } : null}
         onPullPart={(type, symbol) => enterMode({ kind: "place", type, symbol: symbol ?? null })}
         onNudgeSelected={nudgeSelected}
@@ -1818,7 +1827,7 @@ export default function BuilderScene() {
           setTrayOpen((open) => !open);
         }}
         onPickType={(type, symbol) => {
-          if (window.matchMedia("(pointer: coarse)").matches) {
+          if (layout !== "computer") {
             placePickedPart(type, symbol ?? null);
             return;
           }

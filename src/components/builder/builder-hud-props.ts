@@ -1,6 +1,7 @@
 // What the scene hands the HUD.
 
 import type { CameraView } from "@/components/builder/canvas-camera";
+import type { ControlsLayout } from "@/components/builder/use-controls-layout";
 import type { KeyScheme } from "@/components/builder/keys-scheme";
 import type { GroupShow } from "@/components/builder/groups";
 import type { Lighting } from "@/components/builder/scene-theme";
@@ -17,13 +18,12 @@ import type {
 export type ConnectDraft = { kind: ConnectionKind; from: string | null };
 
 export type BuilderHudProps = {
-  /** the phone's controls (phone-hud.tsx) in place of the computer's */
-  phone: boolean;
-  /** how much of the screen's foot the phone's controls cover now, px */
-  onCover: (heightPx: number) => void;
+  layout: ControlsLayout;
+  /** how much of the screen's right side and foot a touch screen's controls cover now, px */
+  onCover: (cover: { rightPx: number; bottomPx: number }) => void;
   /** a part added by a tap that still waits for Place or Cancel */
   pendingPlace: { onPlace: () => void; onCancel: () => void } | null;
-  /** a tile was pulled off the phone's shelf: the part follows the finger until onDropPart */
+  /** a tile was pulled off the phone's shelf or the tablet's tray: the part follows the finger until onDropPart */
   onPullPart: (type: ComponentType, symbol?: BlockSymbol) => void;
   onNudgeSelected: (dxMm: number, dzMm: number) => void;
   components: BuilderComponent[];
