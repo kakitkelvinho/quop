@@ -585,6 +585,49 @@ html[data-mode="dark"] .phoneAct.is-danger {
   max-height: none;
 }
 
+/* --- the Monitors' readings --- */
+
+/* over the bar, not in it: the bar keeps its height, and touches here still reach the table */
+.monitorReadings {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 24px;
+  margin: 0;
+  padding: 4px 16px;
+  color: var(--foreground);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+  text-shadow:
+    1px 0 0 var(--background),
+    -1px 0 0 var(--background),
+    0 1px 0 var(--background),
+    0 -1px 0 var(--background),
+    0 0 5px var(--background);
+  pointer-events: none;
+}
+
+.monitorReadings li {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.monitorReadings__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitorReadings__value {
+  flex: none;
+  font-weight: 700;
+}
+
 /* --- on its side: the bar stays at the foot, one row high --- */
 
 @media (orientation: landscape) {

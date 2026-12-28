@@ -10,6 +10,7 @@ import { Icon, IconButton, type IconName } from "@/components/builder/builder-ic
 import { cameraOrientation, subscribeCameraOrientation } from "@/components/builder/camera-orientation";
 import { GROUP_MIN_PARTS } from "@/components/builder/group-mode";
 import { FINE_GRID_MM, GRID_SIZE_MM } from "@/components/builder/builder-constants";
+import { MonitorReadings } from "@/components/builder/monitor-readings";
 import { nudgeButtons } from "@/components/builder/nudge-pad";
 import { PhonePartsShelf } from "@/components/builder/phone-parts-shelf";
 import { BRIGHTNESS_RANGE } from "@/components/builder/scene-theme";
@@ -402,7 +403,10 @@ export function PhoneHud({
   useEffect(() => {
     const bar = barRef.current;
     if (!bar) return;
-    const report = () => onCover(bar.offsetHeight);
+    const report = () => {
+      const top = (bar.querySelector(".monitorReadings") ?? bar).getBoundingClientRect().top;
+      onCover(Math.round(bar.getBoundingClientRect().bottom - top));
+    };
     const observer = new ResizeObserver(report);
     observer.observe(bar);
     return () => observer.disconnect();
@@ -549,6 +553,7 @@ export function PhoneHud({
     );
   }
 
+  const moving = selected.length > 0 && (kind === "actions" || kind === "nudge");
   const inspecting = drafting || (Boolean(selection) && !mode);
   return (
     <>
@@ -573,6 +578,7 @@ export function PhoneHud({
         aria-label={inspecting ? "Inspector" : trayOpen ? "Parts" : "Controls"}
         data-guide={inspecting ? "inspector" : undefined}
       >
+        {moving && props.showMonitors ? <MonitorReadings components={props.components} trace={props.trace} /> : null}
         {content}
       </aside>
     </>
