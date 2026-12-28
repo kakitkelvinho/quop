@@ -51,8 +51,10 @@ test("an unknown address shows the 404 page", async ({ page }) => {
 });
 
 test("a page preloads only the font every page is set in", async ({ page }) => {
-  await page.goto("calculators/pace/");
-  const fonts = page.locator('link[rel="preload"][as="font"]');
-  await expect(fonts).toHaveCount(1);
-  await expect(fonts).toHaveAttribute("href", /source_sans/);
+  const response = await page.goto("calculators/pace/");
+  // Read the served page: once loaded, Next fetches the linked pages and adds their fonts' preloads.
+  const links = (await response!.text()).match(/<link\b[^>]*>/g) ?? [];
+  const fonts = links.filter((link) => link.includes('rel="preload"') && link.includes('as="font"'));
+  expect(fonts).toHaveLength(1);
+  expect(fonts[0]).toContain("source_sans");
 });
