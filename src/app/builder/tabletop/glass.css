@@ -23,36 +23,31 @@
   --plate-shine: 0 0 transparent;
   /* a lamp behind the plate, as in old lab equipment, in a colour the theme already uses. A button
      that is on glows from its middle, through the glass; a press is the same glow, pushed in and darker.
-     The lit edge is strong enough to tell on from rest without colour */
+     It is strong enough to tell on from rest without colour, so it needs no outline */
   --lamp-rgb: 40 120 230;
   --press-shade: 0.12;
-  --lamp-strength: 0.8;
-  --lamp-edge: #1a5fb4;
+  --lamp-strength: 1.15;
 }
 
 html[data-mode="dark"] .builderWorkspace {
   --lamp-rgb: 90 160 255;
   --press-shade: 0.3;
   --lamp-strength: 1;
-  --lamp-edge: #7db4ff;
 }
 
 html[data-theme="space"] .builderWorkspace {
-  --lamp-rgb: 255 190 20;
-  --lamp-strength: 1.15;
-  --lamp-edge: #a87400;
+  --lamp-rgb: 255 180 0;
+  --lamp-strength: 1.35;
 }
 
 html[data-theme="space"][data-mode="dark"] .builderWorkspace {
   --lamp-rgb: 255 210 63;
   --lamp-strength: 1;
-  --lamp-edge: #ffd23f;
 }
 
 html[data-theme="blueprint"] .builderWorkspace {
   --lamp-rgb: var(--bp-ink-rgb);
-  --lamp-strength: 0.6;
-  --lamp-edge: var(--bp-ink);
+  --lamp-strength: 0.8;
 }
 
 html[data-theme="blueprint"][data-mode="dark"] .builderWorkspace {
@@ -257,7 +252,6 @@ html .builderWorkspace .builderIsland:is(.builderHud__search, .builderHud__view,
 ),
 .builderWorkspace .builderIsland:not(.builderRail, .builderHud__history):has(> :is(.is-shown, .is-active), > * > .builderIconBtn.is-active) {
   --lamp-on: 1;
-  --plate-edge: var(--lamp-edge);
 }
 
 html .builderWorkspace :is(
