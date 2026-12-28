@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
-import { CLICK_SLOP_PX } from "@/components/builder/canvas-table";
+import { CLICK_SLOP_PX, TAP_SLOP_PX } from "@/components/builder/canvas-table";
 import type { Corner } from "@/components/builder/types";
 
 /** A second click this soon after the first, in the same place, makes a double-click. */
@@ -30,6 +30,8 @@ export function useFrameDrawing(
     onHover: (point: Corner | null, event: PointerEvent) => void;
     /** true when the click finished the drawing */
     onClick: (point: Corner, event: PointerEvent, second: boolean) => boolean;
+    /** a second finger made the press a pinch or a twist of the view */
+    onAbandon: () => void;
     onRectangle: (from: Corner, to: Corner, event: PointerEvent, done: boolean) => void;
   },
 ): void {
@@ -53,6 +55,12 @@ export function useFrameDrawing(
       Math.hypot(event.clientX - press.x, event.clientY - press.y) <= CLICK_SLOP_PX;
 
     const onPointerDown = (down: PointerEvent) => {
+      if (down.pointerType === "touch" && !down.isPrimary && release) {
+        release();
+        lastClick = null;
+        latest.current.onAbandon();
+        return;
+      }
       if (down.button !== 0 || !down.isPrimary) return;
       const { active, rectangles, tableAt } = latest.current;
       if (!active) {
@@ -74,11 +82,12 @@ export function useFrameDrawing(
       }
       release?.();
       const second = soonAfter(lastClick, down);
+      const slopPx = down.pointerType === "touch" ? TAP_SLOP_PX : CLICK_SLOP_PX;
       let travelled = false;
 
       const onMove = (event: PointerEvent) => {
         if (event.pointerId !== down.pointerId) return;
-        travelled ||= Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > CLICK_SLOP_PX;
+        travelled ||= Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > slopPx;
         const to = tableAt(event.clientX, event.clientY);
         if (travelled && rectangles && to) latest.current.onRectangle(from, to, event, false);
       };

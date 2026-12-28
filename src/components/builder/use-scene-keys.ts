@@ -5,7 +5,6 @@
 import { type Dispatch, type RefObject, type SetStateAction, useEffect } from "react";
 
 import { isTypingTarget } from "@/components/builder/typing-target";
-import { finishDrawing, type DrawingStep } from "@/components/builder/frame-drawing";
 import type { Action, createMatcher } from "@/components/builder/keymap";
 import { canAim } from "@/components/builder/aim-settling";
 import type { BuilderSceneApi } from "@/components/builder/use-builder-scene";
@@ -45,7 +44,8 @@ type SceneKeyOptions = {
   groupSelected: () => void;
   finishGrouping: () => void;
   finishBeam: () => void;
-  applyDrawing: (step: DrawingStep) => boolean;
+  finishFrame: () => void;
+  undoFrameCorner: () => void;
   handleDeleteFrame: (id: string) => void;
   resetAllPanels: () => void;
   rotateSelected: (direction: 1 | -1) => void;
@@ -78,7 +78,8 @@ export function useSceneKeys({
   groupSelected,
   finishGrouping,
   finishBeam,
-  applyDrawing,
+  finishFrame,
+  undoFrameCorner,
   handleDeleteFrame,
   resetAllPanels,
   rotateSelected,
@@ -182,13 +183,12 @@ export function useSceneKeys({
       }
 
       if (editMode.kind === "frame") {
-        const drawing = editMode.drawing;
         if (event.key === "Enter") {
           event.preventDefault();
-          applyDrawing(finishDrawing(drawing.corners));
+          finishFrame();
         } else if (event.key === "Backspace" || event.key === "Delete") {
           event.preventDefault();
-          setEditMode({ ...editMode, drawing: { ...drawing, corners: drawing.corners.slice(0, -1), refused: false } });
+          undoFrameCorner();
         }
         return;
       }
@@ -284,7 +284,8 @@ export function useSceneKeys({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     api,
-    applyDrawing,
+    finishFrame,
+    undoFrameCorner,
     deleteSelected,
     duplicateSelected,
     editMode,
