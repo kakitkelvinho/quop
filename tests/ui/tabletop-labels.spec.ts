@@ -88,7 +88,6 @@ for (const theme of ["station", "blueprint"] as const) {
 }
 
 test("the default view draws every Theme's labels as callouts, on through a change of Theme", async ({ page }) => {
-  test.setTimeout(90_000);
   const setup = JSON.parse(readFileSync("docs/reviews/station-blueprint-labels/setup.json", "utf8"));
   await page.addInitScript((setup) => {
     localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));
@@ -104,6 +103,8 @@ test("the default view draws every Theme's labels as callouts, on through a chan
       const svg = callout.querySelector<SVGSVGElement>(".builderCallout__shape")!;
       const [underline] = svg.querySelectorAll("path");
       const leader = svg.querySelector<SVGPathElement>(".builderCallout__leader")!;
+      // empty until the labels are first laid out
+      if (!leader.getAttribute("d")) return false;
       const words = callout.querySelector(".builderLabel > span")!.getBoundingClientRect();
       const line = underline.getBoundingClientRect();
       const foot = callout.getBoundingClientRect(), origin = svg.getBoundingClientRect();
