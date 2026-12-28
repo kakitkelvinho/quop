@@ -1009,7 +1009,7 @@ test("a swipe or a pinch that starts on a part while drawing moves the view and 
   await touch(cdp, "touchStart", [lens]);
   for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: lens.x, y: lens.y + 8 * step }]);
   await touch(cdp, "touchEnd", []);
-  await expect.poll(async () => (await footOf(page, "L1")).y).toBeGreaterThan(lens.y + 40);
+  await expect.poll(async () => (await footOf(page, "L1")).y, { timeout: GLIDE_MS }).toBeGreaterThan(lens.y + 40);
   await expect(bar).toContainText("Tap parts in order");
 
   await page.waitForTimeout(600);
