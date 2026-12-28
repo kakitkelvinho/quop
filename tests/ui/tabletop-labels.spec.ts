@@ -3,7 +3,6 @@ import { expect, test } from "./checks";
 
 for (const theme of ["station", "blueprint"] as const) {
   test(`${theme} labels point at their Components through camera and size changes, including PNG export`, async ({ page }) => {
-    test.setTimeout(90_000);
     const setup = JSON.parse(readFileSync("docs/reviews/station-blueprint-labels/setup.json", "utf8"));
     setup.labelScale = 1.5;
     await page.addInitScript(({ setup, theme }) => {

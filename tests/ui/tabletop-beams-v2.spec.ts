@@ -3,7 +3,6 @@ import { expect, test } from "./checks";
 const statusBar = (page: import("@playwright/test").Page) => page.getByRole("toolbar", { name: "Tabletop status" });
 
 test("the plain URL opens the newest view with Beam size, and ?beams=1 keeps the earlier view", async ({ page }) => {
-  test.setTimeout(60_000);
   await page.goto("builder/tabletop/?beams=1");
   await expect(page.locator(".builderCanvasHost")).not.toHaveClass(/is-targetLook/);
   await page.getByRole("button", { name: /^Show: / }).click();
@@ -24,7 +23,6 @@ test("the plain URL opens the newest view with Beam size, and ?beams=1 keeps the
 });
 
 test("by default a lit laser draws its light, and a clicked branch saves its overrides only once set", async ({ page }) => {
-  test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
   await expect(page.locator(".builderCanvasHost")).toHaveClass(/is-targetLook/);
   await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();

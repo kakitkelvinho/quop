@@ -26,8 +26,6 @@ async function topView(page: Page) {
 }
 
 test("Group mode picks with plain clicks and additive box drags, then restores normal clicks", async ({ page }) => {
-  // a dozen picks, each redrawing the table in software WebGL
-  test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
   await topView(page);
 
@@ -240,7 +238,6 @@ test("Add stops ends when another beam is selected", async ({ page }) => {
 });
 
 test("Light reveals an unpinned route, pins it for export, and labels distances without pins", async ({ page }) => {
-  test.setTimeout(90_000);
   await page.goto("builder/tabletop/?beams=1");
   await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await page.getByRole("button", { name: "QUOP" }).click();
@@ -313,7 +310,6 @@ test("Light reveals an unpinned route, pins it for export, and labels distances 
 });
 
 test("every saved Setup fixture opens with Light, including hand-drawn Beams", async ({ page }) => {
-  test.setTimeout(180_000);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "QUOP" }).click();
   await page.getByRole("menuitem", { name: /^\.json/ }).click();
@@ -335,8 +331,6 @@ test("every saved Setup fixture opens with Light, including hand-drawn Beams", a
 });
 
 test("A part dragged out of the gallery is placed where it is let go", async ({ page }) => {
-  // the gallery photographs its parts in software WebGL while the drag redraws the table
-  test.setTimeout(90_000);
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("menuitem", { name: /Part: Open the parts panel/ }).click();

@@ -3,7 +3,6 @@ import { expect, test } from "./checks";
 
 for (const theme of ["station", "blueprint", "space"] as const) {
   test(`${theme} labels drag independently, reset and never change the saved Setup`, async ({ page }) => {
-    test.setTimeout(90_000);
     const setup = JSON.parse(readFileSync("docs/reviews/station-blueprint-labels/setup.json", "utf8"));
     await page.addInitScript(({ setup, theme }) => {
       localStorage.setItem("site-theme", theme);

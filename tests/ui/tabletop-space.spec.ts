@@ -30,7 +30,6 @@ test("Space draws part labels as acrylic slides in Gillius", async ({ page }) =>
 });
 
 test("Space labels have a merged arrow at the nearest top corner through camera changes", async ({ page }) => {
-  test.setTimeout(60_000);
   const { readFileSync } = await import("node:fs");
   const setup = JSON.parse(readFileSync("docs/reviews/space-label-callouts/setup.json", "utf8"));
   setup.labelScale = 1.5;

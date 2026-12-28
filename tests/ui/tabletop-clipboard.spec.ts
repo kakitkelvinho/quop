@@ -9,7 +9,6 @@ async function open(page: Page, query = "") {
 }
 
 test("⌘A, ⌘C, ⌘V paste copies of the parts one step over, and ⌘Z takes them back", async ({ page }) => {
-  test.setTimeout(90_000);
   await open(page);
   const before = await page.locator(".builderLabel").count();
 
@@ -42,7 +41,6 @@ test("a paste that isn't a setup says so and changes nothing", async ({ page }) 
 });
 
 test("Vim keys, when asked for: yy, p, u", async ({ page }) => {
-  test.setTimeout(90_000);
   await open(page, "?keys=vim");
   const before = await page.locator(".builderLabel").count();
 
@@ -59,7 +57,6 @@ test("Vim keys, when asked for: yy, p, u", async ({ page }) => {
 });
 
 test("without ?keys=vim, p and u do nothing, and D still duplicates", async ({ page }) => {
-  test.setTimeout(90_000);
   await open(page);
   const before = await page.locator(".builderLabel").count();
   await page.keyboard.press("ControlOrMeta+a");
@@ -71,7 +68,6 @@ test("without ?keys=vim, p and u do nothing, and D still duplicates", async ({ p
 });
 
 test("the status bar's Keys menu switches to Vim and back, and a reload keeps the choice", async ({ page }) => {
-  test.setTimeout(90_000);
   await open(page);
   const before = await page.locator(".builderLabel").count();
   const keys = page.getByRole("button", { name: /^Keys:/ });
@@ -106,7 +102,6 @@ test("the status bar's Keys menu switches to Vim and back, and a reload keeps th
 });
 
 test("Vim: 3j moves the parts three grid steps, J one fine step, and k one step back", async ({ page }) => {
-  test.setTimeout(90_000);
   await open(page, "?keys=vim");
   // the autosave is half a second behind the table
   const zs = async () => {

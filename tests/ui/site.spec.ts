@@ -25,6 +25,9 @@ test("Builder opens with its table", async ({ page }) => {
   await page.goto("builder/tabletop/");
   const table = page.locator("canvas");
   await expect(table).toBeVisible();
+  // The part labels fade in after the first frames, seconds later on a slow machine.
+  await expect(page.locator(".builderLabel", { hasText: "Laser" })).toBeVisible();
+  await expect(page.locator(".builderCallout", { hasText: "Laser" })).toHaveCSS("opacity", "1");
   // The 3D table is drawn with WebGL, which can differ by a few pixels from
   // run to run, so it is hidden and only the panels over it compared.
   await page.addStyleTag({ content: "canvas { visibility: hidden; }" });

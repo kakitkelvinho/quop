@@ -3,7 +3,6 @@ import fs from "node:fs/promises";
 import { expect, test } from "./checks";
 
 test("tick scaling, panning and searchable features work together", async ({ page }) => {
-  test.setTimeout(90_000);
   await page.goto("plotters/array-plotter/");
   await page.getByLabel("x array input").fill("[0, 500, 1000, 1500, 2000, 2500]");
   await page.getByLabel("y array input").fill("[0, 0.000001, 0.000002, 0.000003, 0.000004, 0.000005]");
@@ -104,7 +103,6 @@ test("clock axes keep time-of-day ticks", async ({ page }) => {
 });
 
 test("titles and axis labels edit in place", async ({ page }) => {
-  test.setTimeout(60_000);
   await page.goto("plotters/array-plotter/");
   const chart = page.locator(".interactiveChart");
   const stage = chart.locator(".interactiveChart__stage");
@@ -146,7 +144,6 @@ test("FITS image titles and labels also edit in place", async ({ page }) => {
 });
 
 test("axis scaling and feature search previews", async ({ page }) => {
-  test.setTimeout(60_000);
   await page.goto("plotters/array-plotter/");
   await page.addStyleTag({ content: ".interactiveChart__stage { height: 420px; }" });
   await page.getByLabel("x array input").fill("[0, 500, 1000, 1500, 2000, 2500]");
