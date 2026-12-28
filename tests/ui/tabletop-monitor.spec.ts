@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./checks";
+import { expect, footOnceStill, test } from "./checks";
 
 type Part = { id: string; type: string; label?: string; position: number[]; orientation?: number[]; [field: string]: unknown };
 
@@ -37,10 +37,7 @@ async function openMonitor(page: Page, parts: Part[], theme: string) {
   await page.getByRole("button", { name: "Minimise Light" }).click();
   const label = page.locator(".builderLabel").filter({ hasText: /^Monitor 1$/ });
   await expect(label).toBeVisible();
-  const foot = await label.evaluate((element) => {
-    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
-    return { x: rect.left, y: rect.top };
-  });
+  const foot = await footOnceStill(label);
   await page.mouse.click(foot.x, foot.y);
   await expect(page.getByRole("heading", { name: "Monitor", exact: true })).toBeVisible();
   return page.getByLabel("Light on the Monitor");
@@ -107,8 +104,7 @@ test("a laser switched off leaves its Monitor dark, and stays off after a reload
   // the rocker on the laser's housing switches it back on, without selecting it first
   await page.getByRole("button", { name: "Camera", exact: true }).click();
   await page.getByRole("menuitem", { name: /Top: Top view/ }).click();
-  const anchor = (name: string) => page.locator(".builderLabel").filter({ hasText: new RegExp(`^${name}$`) })
-    .evaluate((element) => { const rect = element.closest(".builderCallout")!.getBoundingClientRect(); return { x: rect.left, y: rect.top }; });
+  const anchor = (name: string) => footOnceStill(page.locator(".builderLabel").filter({ hasText: new RegExp(`^${name}$`) }));
   // top view is orthographic, so screen x is linear in table x: two parts on the axis fix the map
   const [monitor, pd] = [await anchor("Monitor 1"), await anchor("PD")];
   const pxPerMm = (pd.x - monitor.x) / (250 - 20);

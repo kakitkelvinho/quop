@@ -1,5 +1,5 @@
 import type { CDPSession, Page } from "@playwright/test";
-import { expect, test } from "./checks";
+import { expect, footOnceStill, test } from "./checks";
 
 test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
 
@@ -37,18 +37,23 @@ async function openPhoneTable(page: Page) {
 async function footOf(page: Page, name: string) {
   const label = page.locator(".builderLabel").filter({ hasText: new RegExp(`^${name}$`) });
   await expect(label).toBeVisible();
-  return label.evaluate((element) => {
-    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
-    return { x: rect.left, y: rect.top };
-  });
+  return footOnceStill(label);
 }
 
 const savedPositions = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).components.map((part: { position: number[] }) => part.position), SCENE_KEY);
 
 type Finger = { x: number; y: number };
-const touch = (cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", fingers: Finger[]) =>
-  cdp.send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map((finger, index) => ({ ...finger, id: index + 1 })) });
+const swiping = new WeakSet<CDPSession>();
+async function touch(cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", fingers: Finger[]) {
+  await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map((finger, index) => ({ ...finger, id: index + 1 })) });
+  if (type === "touchMove") swiping.add(cdp);
+  if (type !== "touchEnd" || !swiping.delete(cdp)) return;
+  // Let a slow page catch up with the swipe, then pause as a person would:
+  // Chromium sends no click for a tap about 150 ms after a swipe.
+  await cdp.send("Runtime.evaluate", { expression: "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))", awaitPromise: true });
+  await new Promise((resume) => setTimeout(resume, 500));
+}
 
 test("a tapped part turns the bar into its actions, stays in view, and then drags", async ({ page, context }) => {
   await openPhoneTable(page);
@@ -619,10 +624,7 @@ test("a picked part can be dragged before Place keeps it where it was dropped", 
   await expect(place).toBeVisible();
   const [landed] = await savedParts(page, "lens");
   const cdp = await context.newCDPSession(page);
-  const foot = await page.locator(".builderLabel").first().evaluate((element) => {
-    const rect = element.closest(".builderCallout")!.getBoundingClientRect();
-    return { x: rect.left, y: rect.top };
-  });
+  const foot = await footOnceStill(page.locator(".builderLabel").first());
   const start = foot;
   await touch(cdp, "touchStart", [start]);
   for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: start.x + 15 * step, y: start.y }]);

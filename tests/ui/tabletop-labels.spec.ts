@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "./checks";
+import { expect, footOnceStill, test } from "./checks";
 
 for (const theme of ["station", "blueprint"] as const) {
   test(`${theme} labels point at their Components through camera and size changes, including PNG export`, async ({ page }) => {
@@ -57,9 +57,7 @@ for (const theme of ["station", "blueprint"] as const) {
       await page.locator(".builderCanvasHost").evaluate((host, scale) => (host as HTMLElement).style.setProperty("--label-scale", String(scale)), scale);
       await checkDirections();
     }
-    const foot = await page.locator(".builderCallout").filter({ hasText: /^Lens on beam$/ }).evaluate((element) => {
-      const rect = element.getBoundingClientRect(); return { x: rect.left, y: rect.top };
-    });
+    const foot = await footOnceStill(page.locator(".builderCallout").filter({ hasText: /^Lens on beam$/ }));
     await page.mouse.click(foot.x, foot.y);
     await expect(page.locator(".builderCallout.is-selected")).toHaveCount(1);
     await checkDirections();

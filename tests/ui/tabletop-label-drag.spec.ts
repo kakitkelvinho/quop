@@ -14,6 +14,8 @@ for (const theme of ["station", "blueprint", "space"] as const) {
     if (theme === "station") await page.getByRole("button", { name: "Group parts", exact: true }).click();
     const label = page.getByRole("button", { name: "Move Lens on beam label", exact: true });
     await expect(label).toHaveAttribute("data-placement", "auto");
+    // the page saves the old fixture again in today's version soon after it opens
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1")!).version)).toBeGreaterThan(setup.version);
     const saved = await page.evaluate(() => localStorage.getItem("quop.builder.scene.v1"));
     const foot = await label.evaluate((element) => { const r = element.closest(".builderCallout")!.getBoundingClientRect(); return { x: r.left, y: r.top }; });
     const original = (await label.boundingBox())!;
