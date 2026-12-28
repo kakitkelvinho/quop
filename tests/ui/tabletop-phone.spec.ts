@@ -479,8 +479,8 @@ async function holdBox(page: Page, cdp: CDPSession, from: Finger, to: Finger) {
 }
 
 async function tapAt(cdp: CDPSession, point: Finger) {
-  await touch(cdp, "touchStart", [point]);
-  await touch(cdp, "touchEnd", []);
+  // sent together: on a busy page, waiting for the first would make the tap a long press
+  await Promise.all([touch(cdp, "touchStart", [point]), touch(cdp, "touchEnd", [])]);
 }
 
 async function openTwoParts(page: Page, context: import("@playwright/test").BrowserContext) {
@@ -818,6 +818,7 @@ test.describe("on a tablet", () => {
     await add.tap();
     await expect(tray).toHaveCount(0);
     await add.tap();
+    await expect(tray).toBeVisible();
     await tapAt(cdp, { x: 600, y: 1000 });
     await expect(tray).toHaveCount(0);
     await tapPart(page, context, "L1");
