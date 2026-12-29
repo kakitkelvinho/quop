@@ -1,15 +1,18 @@
 "use client";
 
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 import { Box3, Group, NeutralToneMapping, OrthographicCamera, Sphere, Vector3 } from "three";
 
 import { BLUEPRINT_STYLES, BlueprintPass } from "@/components/builder/blueprint-pass";
 import { ComponentMesh } from "@/components/builder/component-models";
+import { PART_GROUPS } from "@/components/builder/part-groups";
 import type { ScenePalette } from "@/components/builder/scene-theme";
 import { newComponent, type BlockSymbol, type ComponentType } from "@/components/builder/types";
 
 export type ThumbnailPart = { type: ComponentType; symbol?: BlockSymbol };
+
+export const EVERY_PART: ThumbnailPart[] = PART_GROUPS.flatMap(({ entries }) => entries.map(({ type, symbol }) => ({ type, symbol })));
 
 /** pixels a thumbnail is drawn at; the panel shows it smaller, so it stays sharp on a dense screen */
 const THUMB_PX = 160;
@@ -40,18 +43,15 @@ export function useThumbnails(): (key: string) => string | undefined {
   return (key) => cache.get(key);
 }
 
-function Photographer({ parts: todo, palette, onDone }: { parts: ThumbnailPart[]; palette: ScenePalette; onDone: () => void }) {
-  // Each photo re-renders the panel with one part fewer to do; this works through the list it began with.
-  const [parts] = useState(todo);
-  const [index, setIndex] = useState(0);
+function Photographer({ part, palette }: { part: ThumbnailPart; palette: ScenePalette }) {
   const settled = useRef(0);
   const root = useRef<Group>(null);
-  const part = parts[index];
-  const [current, setCurrent] = useState(() => part ? newComponent(part.type, "thumbnail", 0, 0, part.symbol ? { symbol: part.symbol } : undefined) : null);
+  const { type, symbol } = part;
+  const component = useMemo(() => newComponent(type, "thumbnail", 0, 0, symbol ? { symbol } : undefined), [type, symbol]);
   const blueprint = palette.theme === "blueprint";
 
   useFrame(({ gl, scene, camera }) => {
-    if (!part || !root.current || !(camera instanceof OrthographicCamera)) return;
+    if (cache.has(thumbnailKey(palette, part)) || !root.current || !(camera instanceof OrthographicCamera)) return;
     if (++settled.current < SETTLE_FRAMES) return;
     const sphere = new Box3().setFromObject(root.current).getBoundingSphere(new Sphere());
     camera.position.copy(sphere.center).addScaledVector(VIEW_DIRECTION, 2000);
@@ -63,14 +63,6 @@ function Photographer({ parts: todo, palette, onDone }: { parts: ThumbnailPart[]
     cache.set(thumbnailKey(palette, part), gl.domElement.toDataURL("image/png"));
     version += 1;
     for (const listener of listeners) listener();
-    settled.current = 0;
-    if (index + 1 >= parts.length) {
-      onDone();
-      return;
-    }
-    const next = parts[index + 1];
-    setIndex(index + 1);
-    setCurrent(newComponent(next.type, "thumbnail", 0, 0, next.symbol ? { symbol: next.symbol } : undefined));
   });
 
   return (
@@ -83,20 +75,17 @@ function Photographer({ parts: todo, palette, onDone }: { parts: ThumbnailPart[]
         </>
       )}
       <group ref={root}>
-        {current ? (
-          <ComponentMesh
-            key={`${current.type}${current.symbol ?? ""}`}
-            component={current}
-            palette={palette}
-            selected={false}
-            hovered={false}
-            showLabel={false}
-            showPosts
-            onPointerDown={noop}
-            onPointerOver={noop}
-            onPointerOut={noop}
-          />
-        ) : null}
+        <ComponentMesh
+          component={component}
+          palette={palette}
+          selected={false}
+          hovered={false}
+          showLabel={false}
+          showPosts
+          onPointerDown={noop}
+          onPointerOver={noop}
+          onPointerOut={noop}
+        />
       </group>
     </>
   );
@@ -106,11 +95,15 @@ function noop() {}
 
 /**
  * Photographs each part not yet in the cache, one after another, in an off-screen canvas of its
- * own, in the isometric view and the scene's look. One WebGL context serves them all.
+ * own, in the isometric view and the scene's look. One WebGL context serves them all. It takes
+ * the first part in the list still to do each time, so a list that puts other parts first is
+ * followed at once.
  */
 export function PartThumbnailMaker({ parts, palette }: { parts: ThumbnailPart[]; palette: ScenePalette }) {
-  const [, finish] = useState(0);
-  const todo = parts.filter((part) => !cache.has(thumbnailKey(palette, part)));
+  useThumbnails();
+  const todo = [...new Map(parts.map((part) => [thumbnailKey(palette, part), part]))]
+    .filter(([key]) => !cache.has(key))
+    .map(([, part]) => part);
   if (!todo.length) return null;
   return (
     <div aria-hidden="true" style={{ position: "fixed", left: -9999, top: 0, width: THUMB_PX, height: THUMB_PX, pointerEvents: "none" }}>
@@ -123,7 +116,7 @@ export function PartThumbnailMaker({ parts, palette }: { parts: ThumbnailPart[];
         camera={{ near: -10000, far: 10000, zoom: 1 }}
         gl={{ alpha: true, antialias: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping }}
       >
-        <Photographer parts={todo} palette={palette} onDone={() => finish((count) => count + 1)} />
+        <Photographer key={thumbnailKey(palette, todo[0])} part={todo[0]} palette={palette} />
       </Canvas>
     </div>
   );

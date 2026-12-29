@@ -6,7 +6,7 @@ import { Icon, PartEntryIcon, type IconName } from "@/components/builder/builder
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
 import { PART_GROUPS, partMatches } from "@/components/builder/part-groups";
 import type { BlockSymbol, ComponentType } from "@/components/builder/types";
-import { PartThumbnailMaker, thumbnailKey, useThumbnails, type ThumbnailPart } from "@/components/builder/part-thumbnails";
+import { EVERY_PART, PartThumbnailMaker, thumbnailKey, useThumbnails } from "@/components/builder/part-thumbnails";
 import { useScenePalette } from "@/components/builder/scene-theme";
 import { useBubbleDismiss } from "@/components/builder/use-bubble-dismiss";
 import { usePanel } from "@/components/builder/use-panel-drag";
@@ -77,11 +77,6 @@ export default function PartsPanel({
   }, [query]);
 
   const tools = drawTools.filter(({ label }) => label.toLowerCase().includes(query.trim().toLowerCase()));
-
-  const everyPart = useMemo<ThumbnailPart[]>(
-    () => PART_GROUPS.flatMap((group) => group.entries.map(({ type, symbol }) => ({ type, symbol }))),
-    [],
-  );
 
   /** A press that travels becomes a drag: the part follows the pointer and is placed where it is let go. */
   const startDrag = (event: React.PointerEvent, type: ComponentType, symbol?: BlockSymbol) => {
@@ -220,7 +215,7 @@ export default function PartsPanel({
           <p className="builderParts__empty">No match.</p>
         )}
       </div>
-      {gallery ? <PartThumbnailMaker parts={everyPart} palette={palette} /> : null}
+      {gallery ? <PartThumbnailMaker parts={EVERY_PART} palette={palette} /> : null}
       {panel.resize ? <PanelResize {...panel.resize} /> : null}
     </aside>
   );

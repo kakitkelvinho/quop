@@ -8,6 +8,8 @@ import { Icon, IconButton, type IconName } from "@/components/builder/builder-ic
 import { MonitorReadings } from "@/components/builder/monitor-readings";
 import { PART_GROUPS } from "@/components/builder/part-groups";
 import { PartTile } from "@/components/builder/part-tile";
+import { EVERY_PART, PartThumbnailMaker } from "@/components/builder/part-thumbnails";
+import { useScenePalette } from "@/components/builder/scene-theme";
 import { ShareMenu } from "@/components/builder/share-menu";
 import {
   Act, DrawingBar, drawingOf, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, useClosingTray, ViewRows,
@@ -54,6 +56,7 @@ function Tool({
 
 /** Every part by category, opened by the + and closed once one is added. A tap adds one mid-view; a tile pulled off to the right is placed where it is let go. */
 function PartsTray(props: BuilderHudProps & Pick<MenuActions, "onSearch">) {
+  const palette = useScenePalette();
   const pull = usePullPart({
     towards: "right",
     onPick: ({ type, symbol }) => props.onPickType(type, symbol),
@@ -76,6 +79,7 @@ function PartsTray(props: BuilderHudProps & Pick<MenuActions, "onSearch">) {
           </section>
         ))}
       </div>
+      <PartThumbnailMaker parts={EVERY_PART} palette={palette} />
     </aside>
   );
 }

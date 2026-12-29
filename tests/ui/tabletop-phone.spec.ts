@@ -119,6 +119,53 @@ test("two fingers twisting turn the view, even when the first lands on a part", 
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
 });
 
+test("two fingers sliding up together tilt the view, and sliding down brings it back above", async ({ page, context }) => {
+  await openPhoneTable(page);
+  const cdp = await context.newCDPSession(page);
+  const saved = await savedPositions(page);
+  await viewSaysFromAbove(page, true);
+  const laser = await footOf(page, "Laser");
+  const spread = async () => {
+    const lens = await footOf(page, "L1");
+    const source = await footOf(page, "Laser");
+    return Math.hypot(lens.x - source.x, lens.y - source.y);
+  };
+  const before = await spread();
+  const slide = async (byPx: number) => {
+    const fingers = (y: number) => [{ x: 130, y }, { x: 250, y: y + 8 }];
+    const from = byPx < 0 ? 420 : 160;
+    await touch(cdp, "touchStart", [fingers(from)[0]]);
+    await touch(cdp, "touchStart", fingers(from));
+    for (let step = 1; step <= 20; step++) await touch(cdp, "touchMove", fingers(from + (byPx * step) / 20));
+    await touch(cdp, "touchEnd", []);
+  };
+
+  await slide(-180);
+  await viewSaysFromAbove(page, false);
+  // the parts stand in a row across the screen, so a tilt without a zoom leaves their spacing
+  expect(await spread()).toBeCloseTo(before, 0);
+  await slide(240);
+  await viewSaysFromAbove(page, true);
+  const back = await footOf(page, "Laser");
+  expect(Math.abs(back.x - laser.x)).toBeLessThan(2);
+  expect(await savedPositions(page)).toEqual(saved);
+});
+
+/** Opens View, checks whether it says the table is seen from above, and closes it. */
+async function viewSaysFromAbove(page: Page, fromAbove: boolean) {
+  await page.getByRole("button", { name: "View", exact: true }).tap();
+  await expect(page.getByRole("switch", { name: "From above" })).toHaveAttribute("aria-checked", String(fromAbove));
+  await page.getByRole("button", { name: "Done", exact: true }).tap();
+}
+
+test("the shelf shows a picture of each part, the open tab's first", async ({ page }) => {
+  await openPhoneTable(page);
+  await page.getByRole("button", { name: "Add", exact: true }).tap();
+  await page.getByRole("button", { name: "Detection", exact: true }).tap();
+  const tiles = page.getByRole("group", { name: "Detection" }).locator(".touchTile");
+  await expect(tiles.locator("img")).toHaveCount(await tiles.count(), { timeout: 90_000 });
+});
+
 const BUTTONS = "button, [role=button], [role=menuitem]";
 
 /** Buttons whose hit area misses a point 20 px left, right, above or below their centre. */

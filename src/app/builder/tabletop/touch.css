@@ -380,7 +380,7 @@ html[data-mode="dark"] .touchAct.is-danger {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   width: 92px;
   height: 92px;
   padding: 4px;
@@ -405,9 +405,18 @@ html[data-mode="dark"] .touchAct.is-danger {
 
 .touchTile__icon {
   display: grid;
+  grid-template-rows: 100%;
   place-items: center;
-  height: 32px;
+  /* room for a picture from the start, so the name holds still when it takes the icon's place */
+  height: 48px;
   font-size: 22px;
+}
+
+.touchTile__icon img {
+  height: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
 }
 
 /* --- nudge --- */
@@ -720,6 +729,10 @@ html[data-mode="dark"] .touchAct.is-danger {
   .is-phone .touchTile {
     width: 104px;
     height: 76px;
+  }
+
+  .is-phone .touchTile__icon {
+    height: 36px;
   }
 
   .is-phone .touchPad {
