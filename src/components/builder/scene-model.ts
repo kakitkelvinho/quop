@@ -2,7 +2,7 @@
 // types.ts re-exports this module with the rest of the model.
 
 import { toYawPitchRollDeg, fromYawPitchRollDeg, type Quat } from "./quaternion.ts";
-import { BLOCK_SIZE_MM, LASER_LIGHT_COLORS, wrapYaw } from "./builder-constants.ts";
+import { BLOCK_SIZE_MM, DEFAULT_DOUBLED_COLOR, LASER_LIGHT_COLORS, wrapYaw } from "./builder-constants.ts";
 
 export function yawOf(component: Pick<BuilderComponent, "orientation">): number;
 export function yawOf(component: Pick<BuilderComponent, "orientation"> | undefined): number | undefined;
@@ -24,9 +24,11 @@ export type ComponentType =
   | "fiber-collimator"
   | "mirror-mount"
   | "d-mirror"
+  | "dichroic-mirror"
   | "beam-splitter"
   | "lens"
   | "waveplate"
+  | "quarter-waveplate"
   | "polarizer"
   | "filter"
   | "iris"
@@ -44,6 +46,7 @@ export type ComponentType =
   | "block"
   | "aom"
   | "eom"
+  | "nonlinear-crystal"
   | "faraday-isolator"
   | "faraday-rotator"
   | "delay-line"
@@ -88,6 +91,13 @@ export function laserLightColor(component: BuilderComponent): string {
   return component.lightColor ?? LASER_LIGHT_COLORS[0];
 }
 
+/** The colour of the light a laser or nonlinear crystal gives off, by the id a trace segment names in `lightFromId`. */
+export function lightColorOf(components: BuilderComponent[], id: string): string {
+  const source = components.find((component) => component.id === id);
+  if (source?.type === "nonlinear-crystal") return source.doubledColor ?? DEFAULT_DOUBLED_COLOR;
+  return source ? laserLightColor(source) : LASER_LIGHT_COLORS[0];
+}
+
 export function nextLaserLightColor(components: BuilderComponent[]): string {
   const lasers = components.filter((component) => component.type === "laser-source");
   const used = new Set(lasers.map((component) => laserLightColor(component).toLowerCase()));
@@ -109,13 +119,13 @@ export type BuilderComponent = {
   position: Vec3;
   /** unit quaternion [x, y, z, w], with w ≥ 0 */
   orientation: Quat;
-  /** mirror, D mirror, Beam cube or periscope: the Component this one sends its reflected light toward */
+  /** mirror, D mirror, dichroic mirror, Beam cube or periscope: the Component this one sends its reflected light toward */
   aim?: string;
-  /** mirror, D mirror or Beam cube: which side an unaimed 45° reflection takes */
+  /** mirror, D mirror, dichroic mirror or Beam cube: which side an unaimed 45° reflection takes */
   fold?: 1 | -1;
   /** D mirror: which side its straight edge is on, seen facing the glass: 1 is left (local +z), -1 right */
   edgeSide?: 1 | -1;
-  /** mirror, D mirror, Beam cube or periscope: its orientation was turned by hand */
+  /** mirror, D mirror, dichroic mirror, Beam cube or periscope: its orientation was turned by hand */
   free?: true;
   /** periscope only: how far its top mirror sits above its lower one, negative for below; missing means DEFAULT_PERISCOPE_RISE_MM */
   riseMm?: number;
@@ -145,6 +155,14 @@ export type BuilderComponent = {
   aomEfficiency?: number;
   /** AOM: the angle between the straight and first orders */
   aomOrderAngleDeg?: number;
+  /** dichroic mirror: the wavelength where it turns from passing light to reflecting it, nm */
+  dichroicCutoffNm?: number;
+  /** dichroic mirror: which side of the cutoff passes; the other side reflects */
+  dichroicPasses?: "longer" | "shorter";
+  /** nonlinear crystal: the share of light polarized along its axis that leaves at half the wavelength */
+  doublingEfficiency?: number;
+  /** nonlinear crystal: the colour its doubled light is drawn in */
+  doubledColor?: string;
   /** hex colour — body tint; on a mirror it marks which beam line it serves */
   color?: string;
   /** sample only, 0.1–1; missing means SAMPLE_OPACITY */
@@ -225,6 +243,8 @@ export type Beam = {
   parentId?: string;
   /** ordered component ids the beam visits, source to end */
   path: string[];
+  /** 2 for a branch of frequency-doubled light, 4 for light doubled twice; missing for the laser's own light */
+  harmonic?: number;
   color: string;
   label?: string;
   inheritColor?: true;
@@ -309,7 +329,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 31 as const;
+export const SCENE_VERSION = 32 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];

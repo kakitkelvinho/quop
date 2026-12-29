@@ -36,7 +36,7 @@ const KNOWN_TYPES = new Set<string>(Object.keys(COMPONENT_SPECS));
  * from before it keeps none: a version-18 `periscope` was the old part, which
  * legacy-periscope.ts has turned into a Mirror by now (ADR 0003).
  */
-const KIND_SINCE: Partial<Record<ComponentType, number>> = { periscope: 27, monitor: 28, "d-mirror": 31 };
+const KIND_SINCE: Partial<Record<ComponentType, number>> = { periscope: 27, monitor: 28, "d-mirror": 31, "quarter-waveplate": 32, "dichroic-mirror": 32, "nonlinear-crystal": 32 };
 
 /** The setup version a kind came in; a file from before it has none. */
 export function kindSince(type: ComponentType): number {
@@ -108,6 +108,7 @@ function parseBeam(value: unknown, validIds: Set<string>, version: number): Beam
     color: cssColor(raw.color, BEAM_COLORS[0]),
     label: labelText(raw.label),
     ...(version >= 20 && typeof raw.parentId === "string" ? { parentId: raw.parentId } : {}),
+    ...(version >= 32 && typeof raw.harmonic === "number" && raw.harmonic > 1 && Number.isInteger(Math.log2(raw.harmonic)) ? { harmonic: raw.harmonic } : {}),
     ...(version >= 20 && raw.inheritColor === true ? { inheritColor: true } : {}),
     ...(version >= 20 && raw.inheritLabel === true ? { inheritLabel: true } : {}),
     ...(version >= 20 && raw.inheritHidden === true ? { inheritHidden: true } : {}),

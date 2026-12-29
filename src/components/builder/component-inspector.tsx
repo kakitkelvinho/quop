@@ -15,10 +15,10 @@ import { MonitorView } from "@/components/builder/monitor-view";
 import { polarizationLabel } from "@/components/builder/polarization";
 import { type TraceResult, segmentRadiusMm } from "@/components/builder/trace-scene";
 import {
-  type LensShape, type BuilderComponent, COMPONENT_SPECS, componentById, type Vec3, componentTag,
+  type LensShape, type BuilderComponent, type ComponentType, COMPONENT_SPECS, componentById, type Vec3, componentTag,
   componentDisplayName, laserLightColor, yawOf, withYaw, LASER_POWER_RANGE_MW, clamp, fieldValue,
   INTERNAL_PATH_RANGE_MM, BEAM_WAIST_RANGE_MM, BEAM_WAIST_OFFSET_RANGE_MM, BEAM_WAVELENGTH_RANGE_NM,
-  BEAM_M2_RANGE, laserBeam, FOCAL_LENGTH_RANGE_MM, AOM_EFFICIENCY_RANGE, AOM_ORDER_ANGLE_RANGE_DEG,
+  BEAM_M2_RANGE, laserBeam, FOCAL_LENGTH_RANGE_MM, AOM_EFFICIENCY_RANGE, DOUBLING_EFFICIENCY_RANGE, lightColorOf, AOM_ORDER_ANGLE_RANGE_DEG,
   LASER_LENGTH_RANGE_MM, PARTICLE_RADIUS_RANGE_MM, OBJECTIVE_LENGTH_RANGE_MM, BLOCK_SIZE_MM,
   SCOPE_BLOCK_SIZE_MM, SYMBOL_BLOCK_SIZE_MM, DEFAULT_BLOCK_COLOR, BLOCK_SYMBOLS, BLOCK_SYMBOL_LABELS,
   blockSize, BLOCK_SIZE_RANGE_MM, CAVITY_LENGTH_RANGE_MM, STAGE_MOUNTABLE_TYPES, type StageAxis, stageAxes,
@@ -52,6 +52,14 @@ const LENS_SHAPES: { value: LensShape; label: string }[] = [
 function beamRadiusLabel(radiusMm: number | undefined): string {
   return radiusMm === undefined ? "" : ` · beam radius ${Number(radiusMm.toPrecision(3))} mm`;
 }
+
+/** The parts whose optical axis is set by rolling them, and what that axis is called. */
+const ROLL_AXIS_LABELS: Partial<Record<ComponentType, string>> = {
+  waveplate: "Fast axis",
+  "quarter-waveplate": "Fast axis",
+  polarizer: "Transmission axis",
+  "nonlinear-crystal": "Doubling axis",
+};
 
 export function ComponentInspector({
   component,
@@ -151,7 +159,7 @@ export function ComponentInspector({
           <MonitorView
             reading={readMonitor(trace, component.position, rotate(component.orientation, [1, 0, 0]), (id) => componentDisplayName(componentById(components, id) ?? component))}
             laserName={(id) => componentDisplayName(componentById(components, id) ?? component)}
-            laserColor={(id) => { const laser = componentById(components, id); return laser ? laserLightColor(laser) : palette.accent; }}
+            laserColor={(id) => lightColorOf(components, id)}
             laserPowerMw={(id) => componentById(components, id)?.powerMw}
           />
         </InspectorSection>
@@ -311,14 +319,53 @@ export function ComponentInspector({
           </p>
         </InspectorSection>
       ) : null}
-      {["waveplate", "polarizer", "beam-splitter", "faraday-rotator", "lens"].includes(component.type) ? (
+      {["waveplate", "quarter-waveplate", "nonlinear-crystal", "dichroic-mirror", "polarizer", "beam-splitter", "faraday-rotator", "lens"].includes(component.type) ? (
         <InspectorSection title="Optics">
-          {component.type === "waveplate" || component.type === "polarizer" ? (
+          {component.type === "dichroic-mirror" ? (
+            <>
+              <NumberField
+                label="Cutoff"
+                unit="nm"
+                step={10}
+                min={BEAM_WAVELENGTH_RANGE_NM[0]}
+                max={BEAM_WAVELENGTH_RANGE_NM[1]}
+                value={fieldValue(component, "dichroicCutoffNm")}
+                onChange={(next) => onUpdate({ dichroicCutoffNm: clamp(next, BEAM_WAVELENGTH_RANGE_NM) })}
+              />
+              <label className="builderField">
+                <span className="builderField__label">Optical rule</span>
+                <span className="builderField__control">
+                  <select
+                    value={fieldValue(component, "dichroicPasses")}
+                    onChange={(event) => onUpdate({ dichroicPasses: event.target.value as "longer" | "shorter" })}
+                  >
+                    <option value="longer">Longer passes, shorter reflects</option>
+                    <option value="shorter">Shorter passes, longer reflects</option>
+                  </select>
+                </span>
+              </label>
+            </>
+          ) : null}
+          {component.type === "nonlinear-crystal" ? (
+            <>
+              <SliderField
+                label="Doubling efficiency"
+                value={fieldValue(component, "doublingEfficiency")}
+                display={`${Math.round(fieldValue(component, "doublingEfficiency") * 100)}%`}
+                range={DOUBLING_EFFICIENCY_RANGE}
+                step={0.01}
+                onBegin={onCheckpoint}
+                onChange={(next) => onUpdate({ doublingEfficiency: next }, false)}
+              />
+              <ColorField label="Doubled light" value={fieldValue(component, "doubledColor")} onChange={(next) => onUpdate({ doubledColor: next })} />
+            </>
+          ) : null}
+          {ROLL_AXIS_LABELS[component.type] ? (
             <SliderField
-              label={component.type === "waveplate" ? "Fast axis" : "Transmission axis"}
+              label={ROLL_AXIS_LABELS[component.type]!}
               value={toYawPitchRollDeg(component.orientation).rollDeg}
               display={`${toYawPitchRollDeg(component.orientation).rollDeg.toFixed(1)}°`}
-              range={component.type === "waveplate" ? [-90, 90] : [-180, 180]}
+              range={component.type === "polarizer" ? [-180, 180] : [-90, 90]}
               step={0.5}
               onBegin={onCheckpoint}
               onChange={(rollDeg) =>
@@ -397,7 +444,7 @@ export function ComponentInspector({
           <p className="builderInspector__hint">Seen facing the glass. Light passes freely on this side.</p>
         </InspectorSection>
       ) : null}
-      {component.type === "mirror-mount" || component.type === "d-mirror" ? (
+      {component.type === "mirror-mount" || component.type === "d-mirror" || component.type === "dichroic-mirror" ? (
         <InspectorSection title="Polarization" collapsed>
           <SliderField
             label="S/P phase"
@@ -728,7 +775,7 @@ export function ComponentInspector({
       {component.type === "periscope" || component.type === "monitor" ? null : <InspectorSection title="3D orientation" collapsed>
         <PitchRollRows
           component={component}
-          omitRoll={component.type === "waveplate" || component.type === "polarizer"}
+          omitRoll={component.type in ROLL_AXIS_LABELS}
           onChange={(orientation) => onUpdate({ orientation })}
         />
       </InspectorSection>}

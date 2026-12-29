@@ -8,9 +8,9 @@
  */
 
 import { add, cross, dot, length, normalize, type Quat, rotate, scale, type Vec3 } from "./quaternion.ts";
-import { throughThinLens, type GaussianBeam } from "./gaussian-beam.ts";
+import { doubled, throughThinLens, wavelengthNm, type GaussianBeam } from "./gaussian-beam.ts";
 import type { Jones } from "./jones.ts";
-import { faradayField, mirrorField, pbsFields, polarizerField, transportField, waveplateField, type Field } from "./polarization.ts";
+import { doubledFields, faradayField, mirrorField, pbsFields, polarizerField, transportField, waveplateField, type Field } from "./polarization.ts";
 
 export type Aperture =
   | { kind: "circle"; radiusMm: number }
@@ -37,6 +37,9 @@ export type SurfaceRule =
    * beam sent back along the first order is shifted again and leaves along the input).
    */
   | { kind: "diffract"; acousticAxis: Vec3; orderShift: number; efficiency: number }
+  // An ideal edge: light at the cutoff counts as longer.
+  | { kind: "dichroic"; cutoffNm: number; passes: "longer" | "shorter"; phaseDeg?: number }
+  | { kind: "double"; axis: Vec3; efficiency: number }
   // R and T are power fractions; R + T = 1 when lossless, less when the surface absorbs.
   | { kind: "split"; reflectance: number; transmittance: number; polarizing?: true };
 
@@ -94,7 +97,7 @@ export function makeSurface(surface: Surface): Surface {
   if (rule.kind === "reflect" && rule.phaseDeg !== undefined && !Number.isFinite(rule.phaseDeg)) {
     throw new Error("mirror phase must be finite");
   }
-  const transverseAxis = rule.kind === "pass" ? rule.waveplate?.axis : rule.kind === "polarizer" ? rule.axis : undefined;
+  const transverseAxis = rule.kind === "pass" ? rule.waveplate?.axis : rule.kind === "polarizer" || rule.kind === "double" ? rule.axis : undefined;
   if (transverseAxis && (Math.abs(length(transverseAxis) - 1) > UNIT_TOLERANCE || Math.abs(dot(transverseAxis, normal)) > UNIT_TOLERANCE)) {
     throw new Error("optic axis must be unit length and transverse to its normal");
   }
@@ -105,6 +108,12 @@ export function makeSurface(surface: Surface): Surface {
     }
     if (!(Number.isFinite(orderShift) && orderShift >= 0 && orderShift < 1)) throw new Error("order shift must be a non-negative tangent below 1, an angle under 45°");
     if (!(efficiency >= 0 && efficiency <= 1)) throw new Error("diffraction efficiency must be in [0, 1]");
+  }
+  if (rule.kind === "dichroic" && !(rule.cutoffNm > 0 && Number.isFinite(rule.cutoffNm))) {
+    throw new Error("dichroic cutoff must be a positive wavelength");
+  }
+  if (rule.kind === "double" && !(rule.efficiency >= 0 && rule.efficiency <= 1)) {
+    throw new Error("doubling efficiency must be in [0, 1]");
   }
   if (rule.kind === "pass" && rule.waveplate && !Number.isFinite(rule.waveplate.retardanceRad)) {
     throw new Error("waveplate retardance must be finite");
@@ -127,7 +136,7 @@ export function placeSurface(surface: Surface, pose: Pose): Surface {
   const { rule } = surface;
   const placedRule: SurfaceRule = rule.kind === "pass" && rule.waveplate
     ? { ...rule, waveplate: { ...rule.waveplate, axis: rotate(pose.orientation, rule.waveplate.axis) } }
-    : rule.kind === "polarizer" ? { ...rule, axis: rotate(pose.orientation, rule.axis) }
+    : rule.kind === "polarizer" || rule.kind === "double" ? { ...rule, axis: rotate(pose.orientation, rule.axis) }
     : rule.kind === "faraday" ? { ...rule, magneticAxis: rotate(pose.orientation, rule.magneticAxis) }
     : rule.kind === "diffract" ? { ...rule, acousticAxis: rotate(pose.orientation, rule.acousticAxis) }
     : rule;
@@ -190,6 +199,13 @@ export function reflectDirection(direction: Vec3, normal: Vec3): Vec3 {
   return normalize(add(direction, scale(normal, -2 * dot(direction, normal))));
 }
 
+/** Whether a dichroic reflects this light. Light with no wavelength passes. */
+export function dichroicReflects(rule: Extract<SurfaceRule, { kind: "dichroic" }>, gaussian: GaussianBeam | undefined): boolean {
+  if (!gaussian) return false;
+  const longer = wavelengthNm(gaussian) >= rule.cutoffNm - 1e-6;
+  return longer !== (rule.passes === "longer");
+}
+
 /** What a rule does to one beam arriving at `hitMm`: zero, one or two beams leave from there. */
 export function applyRule(rule: SurfaceRule, normal: Vec3, beam: TracedBeam, hitMm: Vec3, centreMm: Vec3 = hitMm): TracedBeam[] {
   const leaving = (direction: Vec3, fraction: number, field = beam.field, gaussian = beam.gaussian): TracedBeam => ({
@@ -221,6 +237,18 @@ export function applyRule(rule: SurfaceRule, normal: Vec3, beam: TracedBeam, hit
       return [leaving(reflectDirection(beam.direction, normal), 1, beam.field
         ? mirrorField(beam.field, beam.direction, reflectDirection(beam.direction, normal), normal, rule.phaseDeg)
         : undefined)];
+    case "dichroic": {
+      if (!dichroicReflects(rule, beam.gaussian)) return [leaving(beam.direction, 1)];
+      return applyRule({ kind: "reflect", phaseDeg: rule.phaseDeg }, normal, beam, hitMm, centreMm);
+    }
+    case "double": {
+      if (!beam.field || !beam.gaussian) return [leaving(beam.direction, 1)];
+      const { rest, harmonic } = doubledFields(beam.field, beam.direction, rule.axis, rule.efficiency);
+      return [
+        ...(rest ? [leaving(beam.direction, rest.fraction, rest.field)] : []),
+        ...(harmonic ? [leaving(beam.direction, harmonic.fraction, harmonic.field, doubled(beam.gaussian))] : []),
+      ];
+    }
     case "thin-lens": {
       const displacement = subtract(hitMm, centreMm);
       const bend = Math.abs(dot(beam.direction, normal)) / rule.focalLengthMm;

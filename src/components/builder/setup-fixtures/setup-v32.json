@@ -1,0 +1,489 @@
+{
+  "version": 32,
+  "components": [
+    {
+      "id": "laser",
+      "type": "laser-source",
+      "position": [
+        0,
+        100,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "lightColor": "#22b8cf",
+      "polarizationAngleDeg": 0,
+      "laserLength": 40,
+      "beamWaistMm": 1.2,
+      "beamWavelengthNm": 1030,
+      "beamM2": 1.3,
+      "beamWaistOffsetMm": -80,
+      "powerMw": 35
+    },
+    {
+      "id": "lower",
+      "type": "mirror-mount",
+      "position": [
+        100,
+        100,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0.9238795325112867,
+        0.3826834323650899
+      ],
+      "label": "Bottom mirror",
+      "aim": "upper",
+      "mirrorPhaseDeg": 90
+    },
+    {
+      "id": "upper",
+      "type": "mirror-mount",
+      "position": [
+        100,
+        200,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        -0.3826834323650898,
+        0.9238795325112867
+      ],
+      "label": "Top mirror",
+      "aim": "detector"
+    },
+    {
+      "id": "detector",
+      "type": "photodiode",
+      "position": [
+        200,
+        200,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "polarizer-demo",
+      "type": "polarizer",
+      "position": [
+        0,
+        100,
+        500
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "faraday-demo",
+      "type": "faraday-rotator",
+      "position": [
+        100,
+        100,
+        500
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "faradayAngleDeg": 45
+    },
+    {
+      "id": "cube-demo",
+      "type": "beam-splitter",
+      "position": [
+        200,
+        100,
+        500
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "cubeMode": "polarizing"
+    },
+    {
+      "id": "aom-demo",
+      "type": "aom",
+      "position": [
+        300,
+        100,
+        500
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "aomEfficiency": 0.6,
+      "aomOrderAngleDeg": 3
+    },
+    {
+      "id": "laser-high",
+      "type": "laser-source",
+      "position": [
+        0,
+        100,
+        -500
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "lightColor": "#d946ef",
+      "polarizationAngleDeg": 0,
+      "on": false
+    },
+    {
+      "id": "periscope",
+      "type": "periscope",
+      "position": [
+        200,
+        100,
+        -500
+      ],
+      "orientation": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "color": "#8b1e3f",
+      "label": "RS99",
+      "aim": "pd-high",
+      "riseMm": 100,
+      "turnDeg": 90
+    },
+    {
+      "id": "pd-high",
+      "type": "photodiode",
+      "position": [
+        200,
+        200,
+        -700
+      ],
+      "orientation": [
+        0,
+        0.7071067811865476,
+        0,
+        0.7071067811865476
+      ]
+    },
+    {
+      "id": "monitor-level",
+      "type": "monitor",
+      "position": [
+        50,
+        100,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "label": "Monitor 1"
+    },
+    {
+      "id": "monitor-rising",
+      "type": "monitor",
+      "position": [
+        100,
+        150,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0.7071067811865476,
+        0.7071067811865476
+      ]
+    },
+    {
+      "id": "monitor-dark",
+      "type": "monitor",
+      "position": [
+        400,
+        100,
+        800
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "laser-pick",
+      "type": "laser-source",
+      "position": [
+        -200,
+        100,
+        -900
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "laser-by",
+      "type": "laser-source",
+      "position": [
+        -200,
+        100,
+        -890
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "pickoff",
+      "type": "d-mirror",
+      "position": [
+        0,
+        100,
+        -900
+      ],
+      "orientation": [
+        0,
+        0.9238795325112867,
+        0,
+        0.3826834323650898
+      ],
+      "color": "#8b1e3f",
+      "label": "Pickoff",
+      "aim": "pd-pick",
+      "fold": -1,
+      "edgeSide": -1
+    },
+    {
+      "id": "pd-pick",
+      "type": "photodiode",
+      "position": [
+        0,
+        100,
+        -1000
+      ],
+      "orientation": [
+        0,
+        0.7071067811865476,
+        0,
+        0.7071067811865476
+      ]
+    },
+    {
+      "id": "pd-by",
+      "type": "photodiode",
+      "position": [
+        200,
+        100,
+        -890
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "laser-ir",
+      "type": "laser-source",
+      "position": [
+        -200,
+        100,
+        -1300
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "beamWavelengthNm": 1064
+    },
+    {
+      "id": "doubler",
+      "type": "nonlinear-crystal",
+      "position": [
+        -100,
+        100,
+        -1300
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "doublingEfficiency": 0.3,
+      "doubledColor": "#22c55e"
+    },
+    {
+      "id": "parter",
+      "type": "dichroic-mirror",
+      "position": [
+        0,
+        100,
+        -1300
+      ],
+      "orientation": [
+        0,
+        -0.9238795325112867,
+        0,
+        0.3826834323650899
+      ],
+      "aim": "pd-green",
+      "dichroicCutoffNm": 800,
+      "dichroicPasses": "longer"
+    },
+    {
+      "id": "quarter",
+      "type": "quarter-waveplate",
+      "position": [
+        100,
+        100,
+        -1300
+      ],
+      "orientation": [
+        0.3826834323650898,
+        0,
+        0,
+        0.9238795325112867
+      ]
+    },
+    {
+      "id": "pd-ir",
+      "type": "photodiode",
+      "position": [
+        200,
+        100,
+        -1300
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "pd-green",
+      "type": "photodiode",
+      "position": [
+        0,
+        100,
+        -1200
+      ],
+      "orientation": [
+        0,
+        -0.7071067811865476,
+        0,
+        0.7071067811865476
+      ]
+    }
+  ],
+  "beams": [
+    {
+      "id": "rise",
+      "path": [
+        "laser",
+        "lower",
+        "upper",
+        "detector"
+      ],
+      "color": "#ffffff"
+    },
+    {
+      "id": "return",
+      "path": [
+        "laser",
+        "lower",
+        "upper"
+      ],
+      "color": "#34d399",
+      "label": "Return",
+      "parentId": "rise",
+      "hidden": false
+    },
+    {
+      "id": "periscope-route",
+      "path": [
+        "laser-high",
+        "periscope",
+        "pd-high"
+      ],
+      "color": "#d946ef"
+    },
+    {
+      "id": "infrared",
+      "path": [
+        "laser-ir",
+        "doubler",
+        "parter",
+        "quarter",
+        "pd-ir"
+      ],
+      "color": "#ef4444"
+    },
+    {
+      "id": "green",
+      "path": [
+        "laser-ir",
+        "doubler",
+        "parter",
+        "pd-green"
+      ],
+      "color": "#22c55e",
+      "harmonic": 2
+    }
+  ],
+  "connections": [
+    {
+      "id": "moved-fiber",
+      "kind": "fiber",
+      "from": "laser",
+      "to": "lower",
+      "color": "#eab308",
+      "lengthM": 2,
+      "routeOffsetMm": [
+        100,
+        -180
+      ]
+    }
+  ],
+  "frames": [],
+  "groups": [],
+  "beamSize": 8
+}

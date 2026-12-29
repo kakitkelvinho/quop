@@ -20,12 +20,15 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 
 - **Light is traced.** Start with each laser source and place Component surfaces along the intended route. A saved Beam `path` records intent and gives the traced branch its colour, label and visibility. A path that disagrees with the trace remains visible as a hand-drawn Beam.
 - A **laser source** emits along its own +x: yaw 0 fires toward +x, 90 toward −z, 180 toward −x, 270 toward +z. A fibre collimator can pass light along its optical axis but does not start a trace.
-- A part the light passes through (a lens, waveplate, filter, iris, sample, objective, AOM, EOM, Faraday isolator or cavity) has its optical axis along its own x: yaw 0 for light along x, 90 for light along z. A **Faraday isolator** lets light through travelling along its +x; the trace follows its surface rule.
+- A part the light passes through (a lens, half-wave or quarter-wave plate, nonlinear crystal, filter, iris, sample, objective, AOM, EOM, Faraday isolator or cavity) has its optical axis along its own x: yaw 0 for light along x, 90 for light along z. A **Faraday isolator** lets light through travelling along its +x; the trace follows its surface rule.
 - A **delay line** has a pass-through surface at its port. Place it on a straight light path; the Tabletop turns it across the line from the Component before it, keeping its rail on the side its yaw already faces: yaw 90 puts its rail toward +z, 270 toward −z, for light along x. `delayMinPathMm` plus twice `delayStageMm` is added to the traced Path length. Light that misses its 25.4 mm port is blocked.
 - A **translation stage** is a fixed visual mount on the table, separate from the delay line. Give a supported optic its id as `mountStage` to place the optic over it. Moving or turning the stage carries the optic; the stage adds no beam path length and has no travel setting. Only one optic can use each stage. Its optional `stageAxes` chooses the visible plates and thumbscrews, not motion.
 - A **periscope** is one `periscope` Component: an upright post with a 45° mirror at its height and a second `riseMm` above it (below, if negative). Place it on the light at the light's height; the Tabletop turns it in yaw to face the Component before it, and the light leaves its top mirror level, `turnDeg` from straight on, or toward its `aim`. Put it once in a Beam's path. Its rise counts in Path length. Two stacked `mirror-mount` Components aimed at each other also work. An **objective**'s tip points along +x, toward the focus. A **beam block** takes the light on its −x face, so give it the yaw of the beam's direction of travel. A **monitor** is an ideal screen with no surfaces: the light passes it unchanged, and it shows the beam's cross-section, power, path length, waist and the difference between paths that meet there. Place it on the light at the light's height; the Tabletop turns it square to the light. Never put it in a Beam's path.
 - A **mirror** or **beam cube** with an `aim` sends its reflected light toward that Component. Set `aim` to the next Component's id; the Tabletop updates orientation from incoming light and that target. Without an aim it folds light 45° to the side chosen by `fold`. Use `free: true` to keep an unaimed hand-turned orientation.
 - A **D mirror** is half a 1" mirror for picking one beam off beside another. Place it on the light it should catch, at least 10 mm from the light it should let by, and set `edgeSide` so its straight edge is toward that second light. It aims and folds as a mirror does.
+- A **dichroic mirror** reflects light on one side of `dichroicCutoffNm` and passes the other, by each laser's `beamWavelengthNm`. It aims and folds as a mirror does, turning to the light it reflects; light it passes goes straight on, so it can join two lasers or part them.
+- A **nonlinear crystal** doubles the frequency of light polarized along its axis, which is level at no roll, as a laser's is by default. The doubled light leaves along the same line, polarized across the axis. Part the two with a dichroic mirror.
+- A **quarter-wave plate** turns linear light at 45° to its fast axis circular. The axis is level at no roll: set a 45° roll in `orientation`, about the part's own x.
 - A **beam cube** transmits light as well as reflecting it, making two traced branches. Save a Beam for each branch when they need distinct colours, labels or visibility; give the reflected Beam the same laser source as its first stop and a `parentId` naming the trunk.
 - A **photodiode**, **camera**, **spectrometer** or **single-photon detector** should face the arriving light. Give it the appropriate orientation; a saved Beam does not turn it.
 
@@ -34,7 +37,7 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 A JSON object with these keys:
 
 - `schemaVersion`: always 1. Files without it are read as schema version 1.
-- `version`: always 31. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
+- `version`: always 32. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
 - `components`: the parts on the table. Required.
 - `beams`: saved Beam paths and branch appearance, in order; use `[]` if no paths need labels or colours. If two aimed Components send light to one Mirror, the first path chooses its incoming direction. Light is traced from laser sources through Component surfaces.
 - `connections`: fibres and cables between parts; `[]` when there are none.
@@ -51,21 +54,25 @@ Every component has:
 - `type`: one of the type ids under **Component types**. A part of another type is dropped.
 - `position`: `[x, y, z]`, mm. x and z place the part on the table (within ±5000): its centre, or for a part with a port (a laser's opening, a fibre collimator's lens, a detector's window, an objective's threaded plate) that port, where the beam meets it, so the distance between two parts' positions is the beam between them. y is its height, its optical centre above the table, held to the type's range.
 - `orientation`: unit quaternion `[x, y, z, w]` with w ≥ 0; default `[0, 0, 0, 1]`. You may write `yaw` in degrees instead. See **Aims and orientation**.
-- `color`: a hex colour such as `"#8b1e3f"`; missing means the part's own colour. On a `mirror-mount`, `d-mirror`, `beam-splitter`, `waveplate`, `polarizer`, `filter`, `iris`, `fiber-collimator` or `periscope` it tints the mount, to mark the beam line the part serves.
+- `color`: a hex colour such as `"#8b1e3f"`; missing means the part's own colour. On a `mirror-mount`, `d-mirror`, `dichroic-mirror`, `beam-splitter`, `waveplate`, `quarter-waveplate`, `polarizer`, `filter`, `iris`, `fiber-collimator` or `periscope` it tints the mount, to mark the beam line the part serves.
 - `label`: text drawn on the part's tag, such as `PBS`, `λ/2` or `780 nm ECDL`; missing shows the type's short name.
 
 Some types read fields of their own; leave them out to take the default:
 
 - `polarizationAngleDeg` (`laser-source` only): degrees from the Laser source's local horizontal axis for its emitted linear polarization; default 0 (horizontal).
 - `cubeMode` (`beam-splitter` only): `"non-polarizing"` (the default, 50/50) or `"polarizing"` (local P through, S reflected). Old Setups remain 50/50.
-- `mirrorPhaseDeg` (`mirror-mount` and `d-mirror` only): degrees of relative S/P phase added by a Mirror or D mirror; default 0. Enter a measured value for the light and coating in use.
+- `mirrorPhaseDeg` (`mirror-mount`, `d-mirror` and `dichroic-mirror` only): degrees of relative S/P phase added by a Mirror, D mirror or Dichroic mirror, on top of what an ideal metal mirror does; default 0. Enter a measured value for the light and coating in use.
 - `faradayAngleDeg` (`faraday-rotator` only): degrees of non-reciprocal polarization rotation by a standalone Faraday rotator; default 45.
 - `aomEfficiency` (`aom` only): the fraction of the light an AOM diffracts into its first order, 0–1; default 0.8. The rest goes straight on.
 - `aomOrderAngleDeg` (`aom` only): degrees between an AOM's straight and first orders, 0.1–30; default 10. The first order leaves toward -z in the AOM's own frame, the side opposite its transducer. Light sent back along the first order is diffracted again and leaves along the original input, which is how a double pass works.
-- `aim` (`mirror-mount`, `d-mirror`, `beam-splitter` and `periscope` only): the id of the Component this Mirror, D mirror, Beam cube or Periscope sends its reflected light toward. The Tabletop derives a Mirror's or Beam cube's orientation from incoming light and this target; leave it out to use a 45° fold. A Periscope's top mirror turns toward it in yaw only, overwriting `turnDeg`.
-- `fold` (`mirror-mount`, `d-mirror` and `beam-splitter` only): `1` or `-1`, choosing the side of an unaimed 45° fold; default `1`. Press F to flip it.
+- `dichroicCutoffNm` (`dichroic-mirror` only): nm, where a dichroic mirror turns from passing light to reflecting it, 200–5000; default 600. The edge is ideal: all of the light goes one way or the other.
+- `dichroicPasses` (`dichroic-mirror` only): `"longer"` (the default) passes wavelengths from the cutoff up and reflects shorter ones; `"shorter"` does the opposite.
+- `doublingEfficiency` (`nonlinear-crystal` only): the share of light polarized along a nonlinear crystal's axis that leaves at half the wavelength, 0–1; default 0.1. The rest goes on unchanged. The axis is level at no roll.
+- `doubledColor` (`nonlinear-crystal` only): the hex colour a nonlinear crystal's doubled light is drawn in; default `"#7c5cff"`.
+- `aim` (`mirror-mount`, `d-mirror`, `dichroic-mirror`, `beam-splitter` and `periscope` only): the id of the Component this Mirror, D mirror, Dichroic mirror, Beam cube or Periscope sends its reflected light toward. The Tabletop derives a Mirror's or Beam cube's orientation from incoming light and this target; leave it out to use a 45° fold. A Periscope's top mirror turns toward it in yaw only, overwriting `turnDeg`.
+- `fold` (`mirror-mount`, `d-mirror`, `dichroic-mirror` and `beam-splitter` only): `1` or `-1`, choosing the side of an unaimed 45° fold; default `1`. Press F to flip it.
 - `edgeSide` (`d-mirror` only): `1` or `-1`, the side of a D mirror's straight edge, seen facing the glass: `1` (the default) is left, `-1` right. Light passes freely on that side. With no aim, give it the same sign as `fold` to keep the edge away from the reflected light.
-- `free` (`mirror-mount`, `d-mirror`, `beam-splitter` and `periscope` only): `true` keeps an unaimed Mirror, D mirror or Beam cube at its hand-turned orientation until it is aimed or snapped back to 45°. On a Periscope it keeps its hand-turned yaw instead of facing the Component before it.
+- `free` (`mirror-mount`, `d-mirror`, `dichroic-mirror`, `beam-splitter` and `periscope` only): `true` keeps an unaimed Mirror, D mirror, Dichroic mirror or Beam cube at its hand-turned orientation until it is aimed or snapped back to 45°. On a Periscope it keeps its hand-turned yaw instead of facing the Component before it.
 - `riseMm` (`periscope` only): mm from a Periscope's lower mirror, at its height, up to its top mirror, -300–300; default 100. Negative puts the top mirror below, so the light goes down. Its size is at least 40, and going down it stops where the top mirror is 27 mm above the table.
 - `turnDeg` (`periscope` only): degrees the light leaving a Periscope's top mirror turns from straight on, counter-clockwise seen from above, -180–180; default 0. 90 sends it left, -90 right. It always leaves level. An `aim` overwrites it.
 - `lensShape` (`lens` only): `"plano-convex"` (the default) or `"biconvex"`.
@@ -73,7 +80,7 @@ Some types read fields of their own; leave them out to take the default:
 - `cavityLength` (`cavity` only): mm between its two mirrors, 10–300; default 50.
 - `laserLength` (`laser-source` only): mm from the back of its head to its front face, 20–200; default 96. Only the head's length changes, so a diode module is a short head, and its beam still leaves from the same place.
 - `beamWaistMm` (`laser-source` only): mm, the 1/e² intensity radius of the laser's beam at its waist, 0.005–20; default 0.5. The trace carries it through lenses as a Gaussian beam.
-- `beamWavelengthNm` (`laser-source` only): nm, the laser's wavelength in vacuum, 200–5000; default 780. It sets how fast the beam spreads. It does not change the beam's drawn colour.
+- `beamWavelengthNm` (`laser-source` only): nm, the laser's wavelength in vacuum, 200–5000; default 780. It sets how fast the beam spreads and which way a dichroic mirror sends it. It does not change the beam's drawn colour.
 - `beamM2` (`laser-source` only): the laser's beam quality M², 1–10; default 1, a perfect Gaussian.
 - `beamWaistOffsetMm` (`laser-source` only): mm from the laser's output face to its beam's waist, -5000–5000; default 0, the waist at the face. Positive puts the waist downstream, so the beam leaves converging; negative puts it inside the laser, so the beam leaves diverging.
 - `on` (`laser-source` only): `false` switches the laser off, like a closed shutter: none of its light is traced or drawn, and Monitors read nothing from it. Leave it out for on.
@@ -81,7 +88,7 @@ Some types read fields of their own; leave them out to take the default:
 - `objectiveLength` (`objective` only): mm from the back of its thread to its nose, 30–130; default 54. Only the barrel stretches.
 - `opacity` (`sample` only): 0.1–1; default 0.8.
 - `host` (`particle` only): the id of the `paul-trap` or `cavity` it sits in. It is then drawn at its host's centre, whatever its own position says, and moves with it.
-- `mountStage` (`mirror-mount`, `d-mirror`, `beam-splitter`, `lens`, `waveplate`, `polarizer`, `filter`, `iris`, `fiber-collimator`, `objective` and `sample` only): the id of a `translation-stage` carrying this optic. Its x and z follow the stage; its height stays its own. A stage carries at most one optic.
+- `mountStage` (`mirror-mount`, `d-mirror`, `dichroic-mirror`, `beam-splitter`, `lens`, `waveplate`, `quarter-waveplate`, `polarizer`, `filter`, `iris`, `fiber-collimator`, `objective`, `sample` and `nonlinear-crystal` only): the id of a `translation-stage` carrying this optic. Its x and z follow the stage; its height stays its own. A stage carries at most one optic.
 - `delayMinPathMm` (`delay-line` only): mm, its minimum delay: the path a beam through it gains with its stage at 0, like a laser's `internalPathMm`. It is not drawn. 0–100000; default 50.
 - `delayTravelMm` (`delay-line` only): mm, how far its stage can travel, 0–2000; default 50. Its rail is drawn long enough for it.
 - `delayStageMm` (`delay-line` only): mm the stage has travelled, from 0 to `delayTravelMm`; default 0. A beam through it gains `delayMinPathMm` plus twice this, out and back, and counts both in its path length.
@@ -103,6 +110,7 @@ A saved path through Components, recording where light is meant to go and stylin
 - `id`: text, unique in the file.
 - `path`: the component ids the light passes, source first. At least 2; a part may come back later in the path but never twice in a row. An id that names no part is dropped from the path.
 - `parentId`: the id of another Beam with the same first component. It makes this Beam a branch of that Beam's tree.
+- `harmonic`: `2` for the branch of light a nonlinear crystal doubled, `4` for light doubled twice; leave it out for the laser's own light. Both branches can have the same `path`.
 - `color`: a hex colour; default `"#7c3aed"`. Give each beam its own, such as `"#7c3aed"`, `"#dc2626"`, `"#0891b2"`, `"#16a34a"`, `"#ea580c"`, `"#db2777"`.
 - `label`: text shown in the beams list, such as `probe` or `reference arm`.
 - `inheritColor`: `true` uses the parent branch's effective colour; omit to use this Beam's colour.
@@ -166,6 +174,7 @@ Each type below gives its id, what it is, and the heights it can take: a height 
 
 - `mirror-mount`: Mirror. Height 27–300 mm, default 100. Its own fields: `mirrorPhaseDeg`, `aim`, `fold`, `free`, `mountStage`.
 - `d-mirror`: D mirror. Height 27–300 mm, default 100. Its own fields: `mirrorPhaseDeg`, `aim`, `fold`, `edgeSide`, `free`, `mountStage`.
+- `dichroic-mirror`: Dichroic mirror. Height 28–300 mm, default 100. Its own fields: `mirrorPhaseDeg`, `dichroicCutoffNm`, `dichroicPasses`, `aim`, `fold`, `free`, `mountStage`.
 - `beam-splitter`: Beam cube. Height 25–300 mm, default 100. Its own fields: `cubeMode`, `aim`, `fold`, `free`, `mountStage`.
 - `periscope`: Periscope. Height 27–300 mm, default 100. Its own fields: `aim`, `free`, `riseMm`, `turnDeg`.
 - `delay-line`: Delay line. Height 30–300 mm, default 100. Its own fields: `delayMinPathMm`, `delayTravelMm`, `delayStageMm`, `lightColor`, `lightHidden`.
@@ -174,7 +183,8 @@ Each type below gives its id, what it is, and the heights it can take: a height 
 
 - `lens`: Lens. Height 17–300 mm, default 100. Its own fields: `lensShape`, `focalLength`, `mountStage`.
 - `objective`: Objective. Height 24–300 mm, default 100. Its own fields: `objectiveLength`, `mountStage`, `stageColor`.
-- `waveplate`: Waveplate. Height 36–300 mm, default 100. Its own fields: `mountStage`.
+- `waveplate`: Half-wave plate. Height 36–300 mm, default 100. Its own fields: `mountStage`.
+- `quarter-waveplate`: Quarter-wave plate. Height 36–300 mm, default 100. Its own fields: `mountStage`.
 - `polarizer`: Polarizer. Height 36–300 mm, default 100. Its own fields: `mountStage`.
 - `filter`: Filter. Height 25–300 mm, default 100. Its own fields: `mountStage`.
 - `iris`: Iris. Height 27–300 mm, default 100. Its own fields: `mountStage`.
@@ -183,6 +193,7 @@ Each type below gives its id, what it is, and the heights it can take: a height 
 
 - `aom`: AOM. Height 24–300 mm, default 100. Its own fields: `aomEfficiency`, `aomOrderAngleDeg`.
 - `eom`: EOM. Height 24–300 mm, default 100.
+- `nonlinear-crystal`: Nonlinear crystal. Height 20–300 mm, default 100. Its own fields: `doublingEfficiency`, `doubledColor`, `mountStage`.
 - `faraday-rotator`: Faraday rotator. Height 26–300 mm, default 100. Its own fields: `faradayAngleDeg`.
 - `faraday-isolator`: Faraday isolator. Height 26–300 mm, default 100.
 
@@ -214,7 +225,7 @@ A laser fires along +x into a mirror, which turns the beam toward −z, through 
 
 ```json
 {
-  "version": 31,
+  "version": 32,
   "components": [
     { "id": "laser", "type": "laser-source", "position": [-300, 100, 0], "orientation": [0, 0, 0, 1], "label": "780 nm" },
     { "id": "m1", "type": "mirror-mount", "position": [0, 100, 0], "orientation": [0, 0.9238795325112867, 0, 0.38268343236508984], "aim": "lens", "color": "#8b1e3f", "label": "M1" },
@@ -239,7 +250,7 @@ For an electronics chain, place a mixer and a scope as symbol blocks, then conne
 
 ```json
 {
-  "version": 31,
+  "version": 32,
   "components": [
     { "id": "mixer", "type": "block", "symbol": "mixer", "position": [0, 15, 0], "yaw": 0 },
     { "id": "scope", "type": "block", "symbol": "scope", "position": [250, 60, 0], "yaw": 0 }

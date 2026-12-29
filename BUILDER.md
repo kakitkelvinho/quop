@@ -60,12 +60,13 @@ S, while an older or non-polarizing cube still divides power 50/50. A
 Polarizer projects onto its transmission axis and removes the rejected power.
 Those axes are adjusted by turning the part around its optical axis in the
 Inspector under **Optics**. A standalone Faraday rotator has an editable
-**Polarization rotation**, and a Mirror can have a specified S/P phase difference. Each route's power is a fraction
-of its Laser's output. The trace does not recombine branches for interference.
+**Polarization rotation**, and a Mirror can have a specified S/P phase difference,
+on top of what an ideal metal mirror does: it cancels the field along its glass,
+so circular light changes hand. Each route's power is a fraction of its Laser's output. The trace does not recombine branches for interference.
 
 **A laser's beam has a size.** Under **Beam** in a laser's inspector, set its waist radius (the 1/e² intensity radius, 0.005–20 mm, 0.5 by default), where the waist lies (mm past the output face; negative inside the laser; 0 by default), its wavelength (200–5000 nm, 780 by default) and M² (1–10, 1 by default). The trace carries that beam down every branch as a Gaussian beam by its complex beam parameter, and a lens refocuses it as the thin-lens ABCD law says. Nothing else changes the beam's size: a mirror, window, waveplate or beam cube leaves it alone (their glass counts as air), and a tilted lens does not make it astigmatic. A part whose aperture would pass under 99% of the beam's power is listed in **Traced Beam checks** as clipping it, and the light that leaves it carries only the share that got through. A round part's aperture is its radius, a square one's its smaller half-side, and a tilted part sees the beam stretched by 1/cos of its angle, which overstates a little. Select any part the light reaches and open **Live light** in its inspector to read the beam's radius there: at the part's face for a part the light passes through, or on arrival for a detector. The four fields are saved from setup version 26; an older laser opens with the defaults.
 
-**A Monitor shows the light anywhere on it.** Add a **Monitor** (parts panel, Detection; search also finds it as screen, card or beam profiler) and drop it on traced light: within 5 mm it snaps on, takes the light's height and turns square to it, like a 1″ card. It has no surfaces, so the trace passes through it unchanged, and a Setup can hold any number. Select it to see what a beam profiler would: the card with every spot that lands on it, in its laser's colour, intensities added (no fringes); x and y profiles with their 1/e² radii; each beam's envelope along the light, solid over the leg it is on, with its waist and Rayleigh range marked; and per spot its heading and power (in mW when its laser's **Power** is set, with its share of the laser), path length and time of flight ($t = L/c$, geometric), offset on the card, polarization, radius, waist (size and how far ahead or behind), Rayleigh range and wavefront. On the card each spot carries ⊙ or ⊗ and its polarization: the card is drawn facing the light it settled on, as a profiler sees it, so that light comes toward you (⊙) and light running back the other way goes away (⊗), and the field's ellipse or double arrow is drawn as seen from that side, its arrowhead giving the turning sense. Spots that land on one another, as light that came back, have their marks set side by side, and each pass's line starts with its ⊙ or ⊗. Between two lenses the waist reads the same from anywhere on the light, which is how to find a focus. Where two paths from one laser meet, each is named after the first part where they differ ("via M1"), or "pass 1 / pass 2" for light that came back, with their Δ path, Δ time and the overlap of their fields, $\eta = |\int E_1 E_2^*|^2 / (\int|E_1|^2 \int|E_2|^2)$, which bounds the fringe visibility. Light from different lasers is never compared. The Light panel lists each Monitor's headline; one with no light is listed under checks as "no light here". A Monitor is never a Beam stop or an aim target, does not move when the light does, and **Show → Monitors** hides them from the table and a PNG. Monitors are saved from setup version 28; an older file has none.
+**A Monitor shows the light anywhere on it.** Add a **Monitor** (parts panel, Detection; search also finds it as screen, card or beam profiler) and drop it on traced light: within 5 mm it snaps on, takes the light's height and turns square to it, like a 1″ card. It has no surfaces, so the trace passes through it unchanged, and a Setup can hold any number. Select it to see what a beam profiler would: the card with every spot that lands on it, in its laser's colour, intensities added (no fringes); x and y profiles with their 1/e² radii; each beam's envelope along the light, solid over the leg it is on, with its waist and Rayleigh range marked; and per spot its heading and power (in mW when its laser's **Power** is set, with its share of the laser), path length and time of flight ($t = L/c$, geometric), offset on the card, polarization, radius, waist (size and how far ahead or behind), Rayleigh range and wavefront. On the card each spot carries ⊙ or ⊗ and its polarization: the card is drawn facing the light it settled on, as a profiler sees it, so that light comes toward you (⊙) and light running back the other way goes away (⊗), and the field's ellipse or double arrow is drawn as seen from that side, its arrowhead giving the turning sense. Spots that land on one another, as light that came back, have their marks set side by side, and each pass's line starts with its ⊙ or ⊗. Between two lenses the waist reads the same from anywhere on the light, which is how to find a focus. Where two paths from one laser meet, each is named after the first part where they differ ("via M1"), or "pass 1 / pass 2" for light that came back, with their Δ path, Δ time and the overlap of their fields, $\eta = |\int E_1 E_2^*|^2 / (\int|E_1|^2 \int|E_2|^2)$, which bounds the fringe visibility. Light from different lasers is never compared, nor is light of different wavelengths: a spot of doubled light is named by its wavelength. The Light panel lists each Monitor's headline; one with no light is listed under checks as "no light here". A Monitor is never a Beam stop or an aim target, does not move when the light does, and **Show → Monitors** hides them from the table and a PNG. Monitors are saved from setup version 28; an older file has none.
 
 **Beam drawing v2 is the default** (#463), with glowing light, quiet underlined labels and muted mounts. The plain Tabletop URL opens this newest view; `?beams=2` and `?look=target` still open it too. Use `?beams=1` for the earlier view. In v2, a traced leg is drawn as a tube whose radius follows the beam's 1/e² radius along it, $r_\text{drawn}(z) = \mathrm{clamp}\big(k\,w(z),\ 0.4\ \text{mm},\ 12\ \text{mm}\big)$, so a lens's focus shows as a waist in the tube. Its halo reaches 1.5 mm past the tube (3 mm when selected). How bright it is follows its power in mW, anchored to the visible continuous-wave laser safety classes (IEC 60825-1), so brightness says roughly how dangerous the light is:
 
@@ -299,6 +300,13 @@ the edge, and is listed as clipped. That share is dropped: the sliver
 that a real D mirror sends the other way is not traced. A Monitor between the
 D mirror and the next part reads the passing light before this loss.
 
+**A dichroic mirror sorts light by wavelength.** Light on one side of its
+**Cutoff** (600 nm by default) passes straight through and the rest reflects;
+**Optical rule** says which. The edge is ideal, with nothing lost or divided.
+It aims, folds and flips as a Mirror does, and takes its incoming direction from
+light it reflects, so two lasers can be joined on one line by aiming it along the
+light it passes. Each laser's wavelength is under **Beam** in its inspector.
+
 **A delay line adds its path.** A delay line is a translation stage
 that stands across a beam line, as one does on a real table: two fold mirrors
 at its port, on the line, send the light down the rail to a V of two mirrors
@@ -377,7 +385,7 @@ arriving light. Only the old drawn-mode fallback turns a detector that is a
 Beam's last stop to the stop before it, with its yaw read-only.
 
 **Mount colour marks the beam line.** Any part held in a mount (mirror, beam
-cube, waveplate, polarizer, filter, iris, fiber collimator, periscope) can have its mount tinted; the
+cube, dichroic mirror, waveplate, polarizer, filter, iris, fiber collimator, periscope) can have its mount tinted; the
 convention is that the tint matches the beam it serves, so a crowded table can
 still be read at a glance. This is a user-facing convention, not a design-system
 colour — see `DESIGN.md` on keeping the section wayfinding colours out of it.
@@ -422,8 +430,19 @@ plane of diffraction lies flat on the table, and rolling the AOM 90° puts it
 upright. A beam sent back along the first order is diffracted again and leaves
 along the original input, so a double pass is built from ordinary parts: a lens
 a focal length past the AOM, then a mirror, then a cube to pick the return off.
-The engine has no quarter-wave plate yet, so that cube is 50/50 rather than
-polarizing.
+With a quarter-wave plate between the AOM and the mirror, its fast axis at 45°,
+the light comes back with its polarization turned by 90°, so a polarizing cube
+sends all of it out of its other port.
+
+**A nonlinear crystal doubles the light's frequency.** Its **Doubling
+efficiency** (10 % by default) is the share converted of light polarized along
+its **Doubling axis**, level by default as a new laser's light is; off it by
+θ the share falls as cos⁴ θ (type I phase matching). The doubled light leaves on
+the same line at half the wavelength, polarized across the axis, √2 narrower and
+with the same Rayleigh range. The rest goes on at the laser's wavelength, so the two
+are separate Beams over one path: the doubled one saves `harmonic: 2`, and is
+drawn in the crystal's **Doubled light** colour. The share is set by hand and
+does not follow the power or the focus, and there is no walk-off.
 
 A Faraday isolator is a black housing with a barrel each end along the beam,
 a white arrow on top for the way light is let through (+x), and its

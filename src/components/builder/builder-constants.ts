@@ -156,3 +156,9 @@ export function clampToTable(x: number, z: number): [number, number] {
 export function lengthToPicoseconds(lengthMm: number): number {
   return (lengthMm / C_MM_PER_NS) * 1000;
 }
+
+/** between a 780 nm laser and its second harmonic, so a new dichroic mirror already parts the two */
+export const DEFAULT_DICHROIC_CUTOFF_NM = 600;
+export const DEFAULT_DOUBLING_EFFICIENCY = 0.1;
+export const DOUBLING_EFFICIENCY_RANGE: [number, number] = [0, 1];
+export const DEFAULT_DOUBLED_COLOR = "#7c5cff";

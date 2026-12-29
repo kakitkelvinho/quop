@@ -48,7 +48,7 @@ import {
   type ComponentType, type BlockSymbol, findHost, snapToGrid, GRID_SIZE_MM, componentDisplayName,
   CONNECTION_KINDS, appendStop, delaySetting, delayRailOffset, clampToTable, FINE_ROTATION_STEP_DEG,
   ROTATION_STEP_DEG, handleSweep, FINE_GRID_MM, beamLineSnap, frameDisplayName, moveFrameTo, beamDisplayName,
-  type BuilderSceneData, translateCorners, type Beam, laserLightColor, LASER_LIGHT_COLORS, FRAME_COLORS,
+  type BuilderSceneData, translateCorners, type Beam, lightColorOf, FRAME_COLORS,
 } from "@/components/builder/types";
 import { arrive, useShareLinks } from "@/components/builder/use-share-links";
 import { useSceneKeys } from "@/components/builder/use-scene-keys";
@@ -1729,7 +1729,7 @@ export default function BuilderScene() {
     const source = componentById(sceneRef.current.components, route.laserId);
     const end = route.endId && componentById(sceneRef.current.components, route.endId);
     const label = `${source ? componentDisplayName(source) : route.laserId} → ${end ? componentDisplayName(end) : "open light"}`;
-    const id = api.addBeam(route.path, BEAM_COLORS[sceneRef.current.beams.length % BEAM_COLORS.length], label, false, true);
+    const id = api.addBeam(route.path, BEAM_COLORS[sceneRef.current.beams.length % BEAM_COLORS.length], label, false, true, route.harmonic ? { harmonic: route.harmonic } : {});
     if (id) {
       setSelectedBeamId(id);
       announce("Route pinned.");
@@ -1742,8 +1742,7 @@ export default function BuilderScene() {
       api.updateBeam(route.beam.id, patch, record);
       return;
     }
-    const laser = componentById(sceneRef.current.components, route.laserId);
-    const id = api.addBeam(route.path, laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0], undefined, false, true, patch);
+    const id = api.addBeam(route.path, lightColorOf(sceneRef.current.components, route.segments.at(-1)?.lightFromId ?? route.laserId), undefined, false, true, { ...patch, ...(route.harmonic ? { harmonic: route.harmonic } : {}) });
     if (id) setSelectedBeamId(id);
   }, [api]);
 

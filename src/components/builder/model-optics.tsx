@@ -9,10 +9,10 @@ import {
   OBJECTIVE_LENGTH_RANGE_MM,
 } from "@/components/builder/types";
 import {
-  collimatorStubPoints, AOM_CRYSTAL, AOM_SMA_RISE_MM, EOM_SIDE, EOM_LENGTH, EOM_SMA_RISE_MM,
+  collimatorStubPoints, AOM_CRYSTAL, AOM_SMA_RISE_MM, EOM_SIDE, EOM_LENGTH, EOM_SMA_RISE_MM, NONLINEAR_CRYSTAL_MM,
 } from "@/components/builder/model-dimensions";
 import { Stand,
-  ACOUSTIC_TEAL, annulus, Anodised, Bevelled, boredPlate, componentBodyColor, CRYSTAL_AMBER, CRYSTAL_CLEAR,
+  ACOUSTIC_TEAL, annulus, Anodised, Bevelled, boredPlate, componentBodyColor, CRYSTAL_AMBER, CRYSTAL_CLEAR, CRYSTAL_GREEN, DICHROIC_VIOLET,
   Enamel, FIBER_JACKET, FILTER_TEAL, Glass, GLASS_BLUE, GOLD, Hardware, type ModelProps, NO_RAYCAST, OPTIC_D,
   Pillar, PLATE_AMBER, PostsVisible, RoundedBox, SlimRod, SmaConnector, Stainless, stubCurve,
 } from "@/components/builder/model-kit";
@@ -22,6 +22,7 @@ import { StageBase } from "@/components/builder/model-stages";
 /** Filter holder: smaller plate, square window cut by a generous bore. */
 const FILTER_PLATE_GEOMETRY = boredPlate(38, 5, 22, 6);
 
+const DICHROIC_PLATE_GEOMETRY = boredPlate(42, 5, OPTIC_D + 1, 4);
 const ROTATION_BODY_GEOMETRY = annulus(24, OPTIC_D / 2 + 0.6, 10);
 const ROTATION_DIAL_GEOMETRY = annulus(21, OPTIC_D / 2 + 1.2, 3);
 const COLLIMATOR_PLATE_GEOMETRY = boredPlate(32, 4, 12, 8);
@@ -97,7 +98,7 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, index) => ({
  * graduated dial on its face, and the waveplate dropped in the 1-inch bore.
  * The dial is drawn, not a setting; note the angle in the label.
  */
-export function Waveplate({ palette, color, axis }: ModelProps) {
+export function Waveplate({ palette, color, axis, tint = PLATE_AMBER }: ModelProps & { tint?: string }) {
   const mount = componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR);
   const tickColor = palette.mode === "dark" ? "#e9e4d8" : "#1b1f26";
   const posts = useContext(PostsVisible);
@@ -150,13 +151,29 @@ export function Waveplate({ palette, color, axis }: ModelProps) {
         <cylinderGeometry args={[OPTIC_D / 2, OPTIC_D / 2, 2, 32]} />
         {/* plain tint, not Glass: at this size refraction only drew a ghost rim */}
         <meshStandardMaterial
-          color={PLATE_AMBER}
+          color={tint}
           roughness={0.2}
           metalness={0}
           transparent
           opacity={0.55}
           depthWrite={false}
         />
+      </mesh>
+    </group>
+  );
+}
+
+/** A coloured plate in an open ring, so the light it passes is seen going through. Its coated face is local +x. */
+export function DichroicMirror({ palette, color, axis }: ModelProps) {
+  return (
+    <group>
+      <Stand><Pillar palette={palette} top={axis - 20} /></Stand>
+      <mesh geometry={DICHROIC_PLATE_GEOMETRY} position={[0, axis, 0]} rotation={[0, -Math.PI / 2, 0]}>
+        <Anodised color={componentBodyColor(palette, color, DEFAULT_MOUNT_COLOR)} />
+      </mesh>
+      <mesh position={[-1.5, axis, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[OPTIC_D / 2, OPTIC_D / 2, 3, 40]} />
+        <meshStandardMaterial color={DICHROIC_VIOLET} roughness={0.08} metalness={0.5} transparent opacity={0.6} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -407,6 +424,32 @@ export function Aom({ palette, axis }: ModelProps) {
       <group position={[0, axis, side + AOM_SMA_RISE_MM]} rotation={[Math.PI / 2, 0, 0]}>
         <SmaConnector palette={palette} at={[0, 0, 0]} />
       </group>
+    </group>
+  );
+}
+
+/** A small polished crystal on a block, held from above by a slim clamp, its two faces open to the light. */
+export function NonlinearCrystal({ palette, axis }: ModelProps) {
+  const [length, height, width] = NONLINEAR_CRYSTAL_MM;
+  const base = axis - height / 2;
+  return (
+    <group>
+      <Stand><Pillar palette={palette} top={base - 5} /></Stand>
+      <RoundedBox args={[length + 6, 5, width + 16]} radius={1} smoothness={2} position={[0, base - 2.5, 0]}>
+        <Anodised color={palette.anodise} />
+      </RoundedBox>
+      <Bevelled args={NONLINEAR_CRYSTAL_MM} radiusMm={0.4} position={[0, axis, 0]}>
+        <Glass tint={CRYSTAL_GREEN} dense thickness={width} />
+      </Bevelled>
+      <RoundedBox args={[length - 4, 2.5, width + 16]} radius={0.8} smoothness={2} position={[0, axis + height / 2 + 1.25, 0]}>
+        <Anodised color={palette.anodise} />
+      </RoundedBox>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[0, axis + 1, side * (width / 2 + 5)]}>
+          <cylinderGeometry args={[1.4, 1.4, height + 5, 14]} />
+          <Stainless palette={palette} />
+        </mesh>
+      ))}
     </group>
   );
 }

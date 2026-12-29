@@ -12,7 +12,7 @@ const opticalKinds: ComponentType[] = [
 ];
 
 const expectedRules: Record<ComponentType, Surface["rule"]["kind"][]> = {
-  "laser-source": [], "mirror-mount": ["reflect"], "d-mirror": ["reflect"], "beam-splitter": ["pass", "pass", "split"],
+  "laser-source": [], "mirror-mount": ["reflect"], "d-mirror": ["reflect"], "dichroic-mirror": ["dichroic"], "quarter-waveplate": ["pass"], "nonlinear-crystal": ["double"], "beam-splitter": ["pass", "pass", "split"],
   lens: ["thin-lens"], waveplate: ["pass"], polarizer: ["polarizer"], filter: ["pass"], iris: ["pass"],
   "fiber-collimator": ["pass"], "paul-trap": ["pass"], cavity: ["split"], particle: ["block"],
   photodiode: ["block"], camera: ["block"], spectrometer: ["block"], "single-photon-detector": ["block"],
@@ -190,6 +190,9 @@ describe("Component surfaces", () => {
                   near(hit.outgoing[1].direction, normalize(add(direction, scale(surface.rule.acousticAxis, surface.rule.orderShift))));
                   assert.ok(Math.abs(total - power) < 1e-9);
                   break;
+                // A beam with no size has no wavelength to sort or double.
+                case "dichroic":
+                case "double":
                 case "pass":
                 case "faraday":
                   assert.ok(Math.abs(total - power) < 1e-9);

@@ -1,14 +1,15 @@
 import { cross, dot, length, normalize, rotate, scale, canonical, compose, fromYawDeg, type Quat, type Vec3 } from "./quaternion.ts";
 import { legThrough } from "./monitor.ts";
-import { traceScene, type TraceResult } from "./trace-scene.ts";
+import { dichroicReflects } from "./surface.ts";
+import { traceScene, type TraceResult, type TraceSegment } from "./trace-scene.ts";
 import {
-  type BuilderComponent, type BuilderSceneData, delayLineYaw, lightLeavesFrom, nextPeriscopeTurn, periscopeAimTurn,
+  COMPONENT_SPECS, type BuilderComponent, type BuilderSceneData, delayLineYaw, lightLeavesFrom, nextPeriscopeTurn, periscopeAimTurn,
   periscopeFacingYaw, periscopeTurnDeg, referencePoint, yawOf,
 } from "./types.ts";
 
 export type AimStatus = { kind: "aimed" | "snapped" | "free" | "waiting"; previousId?: string; reason?: string };
 
-const REDIRECTORS = new Set(["mirror-mount", "d-mirror", "beam-splitter", "periscope"]);
+const REDIRECTORS = new Set(["mirror-mount", "d-mirror", "dichroic-mirror", "beam-splitter", "periscope"]);
 const MAX_PASSES = 8;
 const EPS = 1e-8;
 
@@ -52,18 +53,32 @@ function foldDirection(dIn: Vec3, fold: 1 | -1): Vec3 {
   return scale(normalize(across), fold);
 }
 
+function reflectsLight(dichroic: BuilderComponent, segment: TraceSegment): boolean {
+  const rule = COMPONENT_SPECS[dichroic.type].surfaces?.(dichroic)[0]?.rule;
+  return rule?.kind === "dichroic" && dichroicReflects(rule, segment.gaussian);
+}
+
 function sameOrientation(a: Quat, b: Quat): boolean {
   return a.every((value, index) => Math.abs(value - b[index]) < 1e-10);
 }
 
-function arrivals(trace: TraceResult): Map<string, string> {
+/**
+ * What each Component's light arrives from first. A dichroic turns to the light it reflects, so light it
+ * passes counts only when there is no other; `reflecting` names those that found some.
+ */
+function arrivals(trace: TraceResult, byId: Map<string, BuilderComponent>): { first: Map<string, string>; reflecting: Set<string> } {
   const first = new Map<string, string>();
+  const reflecting = new Set<string>();
   for (const tree of trace.trees) {
     for (const segment of tree.segments) {
-      if (segment.toId && segment.fromId && !first.has(segment.toId)) first.set(segment.toId, segment.fromId);
+      if (!segment.toId || !segment.fromId) continue;
+      const component = byId.get(segment.toId);
+      const reflects = component?.type === "dichroic-mirror" && reflectsLight(component, segment);
+      if (!first.has(segment.toId) || reflects && !reflecting.has(segment.toId)) first.set(segment.toId, segment.fromId);
+      if (reflects) reflecting.add(segment.toId);
     }
   }
-  return first;
+  return { first, reflecting };
 }
 
 /** The direction of the first light to reach each Component. */
@@ -88,7 +103,7 @@ function facingLight(component: BuilderComponent, direction: Vec3 | undefined): 
   return { ...component, orientation: canonical(compose(component.orientation, fromYawDeg(180))) };
 }
 
-function preceding(scene: BuilderSceneData, reachedFrom: Map<string, string>): Map<string, string> {
+function preceding(scene: BuilderSceneData, { first: reachedFrom, reflecting }: ReturnType<typeof arrivals>): Map<string, string> {
   const rank = new Map<string, number>();
   scene.beams.forEach((beam, index) => beam.path.forEach((id) => {
     if (!rank.has(id)) rank.set(id, index);
@@ -102,6 +117,7 @@ function preceding(scene: BuilderSceneData, reachedFrom: Map<string, string>): M
   }
   const result = new Map(reachedFrom);
   for (const [id, aimers] of byTarget) {
+    if (reflecting.has(id)) continue;
     aimers.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
     result.set(id, aimers[0].id);
   }
@@ -111,7 +127,7 @@ function preceding(scene: BuilderSceneData, reachedFrom: Map<string, string>): M
 function onePass(scene: BuilderSceneData): { scene: BuilderSceneData; statuses: Map<string, AimStatus>; changed: boolean } {
   const byId = new Map(scene.components.map((component) => [component.id, component]));
   const trace = traceScene(scene, { settling: true });
-  const before = preceding(scene, arrivals(trace));
+  const before = preceding(scene, arrivals(trace, byId));
   const arriving = arrivingDirections(trace);
   const statuses = new Map<string, AimStatus>();
   let changed = false;

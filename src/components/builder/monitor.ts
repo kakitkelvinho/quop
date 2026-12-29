@@ -33,6 +33,9 @@ export type GaussianReading = {
 export type MonitorSpot = {
   laserId: string;
   routeId?: string;
+  /** the laser or crystal its colour comes from, when not its laser */
+  lightFromId?: string;
+  harmonic?: number;
   /** the Components this light passed, from its laser, before reaching the card */
   path: string[];
   /** offset of the spot's centre on the card: x across (horizontal), y up */
@@ -223,6 +226,7 @@ export function readMonitor(
       spots.push({
         laserId: tree.laserId,
         routeId: segment.routeId,
+        ...(segment.harmonic ? { lightFromId: segment.lightFromId, harmonic: segment.harmonic } : {}),
         path: pathBefore(segment),
         offsetMm,
         power: segment.power,
@@ -239,8 +243,10 @@ export function readMonitor(
   }
 
   const pairs: MonitorPair[] = [];
-  for (const laserId of new Set(spots.map((spot) => spot.laserId))) {
-    const own = spots.filter((spot) => spot.laserId === laserId);
+  // Light of two wavelengths never makes steady fringes, so each harmonic is compared only with itself.
+  const lightKey = (spot: MonitorSpot) => `${spot.harmonic ?? 1}:${spot.laserId}`;
+  for (const key of new Set(spots.map(lightKey))) {
+    const own = spots.filter((spot) => lightKey(spot) === key);
     if (own.length < 2) continue;
     nameSpots(own, nameOf);
     const shortest = Math.min(...own.map((spot) => spot.pathLengthMm));
@@ -262,6 +268,11 @@ export function readMonitor(
         });
       }
     }
+  }
+  for (const spot of spots) {
+    if (!spot.gaussian || !spots.some((other) => other.laserId === spot.laserId && other.harmonic !== spot.harmonic)) continue;
+    const wavelength = `${Number(spot.gaussian.wavelengthNm.toPrecision(4))} nm`;
+    spot.name = spot.name ? `${wavelength} ${spot.name}` : wavelength;
   }
   return { spots, pairs, totalPower: spots.reduce((sum, spot) => sum + spot.power, 0) };
 }

@@ -90,3 +90,8 @@ drawn. The fixture draws it ×8. Older files draw at the default, ×4.
 v31 adds the `d-mirror` and its `edgeSide`. In the fixture two lasers run 10 mm
 apart: the D mirror sends one to a photodiode and the other passes its straight
 edge to a second. A file from before version 31 never held this kind, and drops one.
+
+v32 adds the `quarter-waveplate`, the `dichroic-mirror` with its cutoff and passing
+side, the `nonlinear-crystal` with its efficiency and colour, and a Beam's `harmonic`.
+In the fixture a 1064 nm laser is doubled, and the dichroic mirror sends the 532 nm
+light to one photodiode and lets the rest through a quarter-wave plate to another.

@@ -5,7 +5,7 @@ import fc from "fast-check";
 import { fromYawDeg, fromYawPitchRollDeg, type Vec3 } from "./quaternion.ts";
 import {
   component, faradayField, mirrorField, norm2, pbsFields, polarizationLabel, polarizationState,
-  polarizerField, sourceField, waveplateField,
+  polarizerField, sourceField, waveplateField, type Field,
 } from "./polarization.ts";
 import { traceScene } from "./trace-scene.ts";
 import { applyRule } from "./surface.ts";
@@ -123,6 +123,12 @@ describe("polarization across surfaces", () => {
     assert.equal(polarizationLabel(sourceField(X, Y, 0), Z), "horizontal");
     assert.equal(polarizationLabel(sourceField(X, Y, 90), Z), "vertical");
     assert.equal(polarizationLabel(sourceField(X, Y, 30), Z), "linear 30°");
+  });
+
+  it("sends any field back reversed from a mirror at normal incidence, so circular light changes hand", () => {
+    const circular: Field = [{ re: 0, im: 0 }, { re: Math.SQRT1_2, im: 0 }, { re: 0, im: Math.SQRT1_2 }];
+    const output = mirrorField(circular, X, [-1, 0, 0], X);
+    circular.forEach((value, index) => { near(output[index].re, -value.re); near(output[index].im, -value.im); });
   });
 
   it("turns the field through a vertical mirror bend and keeps it transverse", () => {

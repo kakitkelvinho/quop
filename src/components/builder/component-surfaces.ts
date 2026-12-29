@@ -4,6 +4,7 @@ import {
   AOM_CRYSTAL,
   DELAY_RAIL_DROP_MM,
   EOM_SIDE,
+  NONLINEAR_CRYSTAL_MM,
   FC_TIP_RADIUS_MM,
   OPTIC_DIAMETER_MM,
   PD_CHIP_SIDE_MM,
@@ -57,6 +58,10 @@ export function periscopeSurfaces(riseMm: number, turnDeg: number): Surface[] {
   ];
 }
 
+export function dichroicSurfaces(cutoffNm: number, passes: "longer" | "shorter", phaseDeg = 0): Surface[] {
+  return circularSurface(opticRadiusMm, { kind: "dichroic", cutoffNm, passes, phaseDeg });
+}
+
 export function beamCubeSurfaces(polarizing = false): Surface[] {
   const face = (x: number): Surface => makeSurface({
     positionMm: [x, 0, 0], normal: [1, 0, 0],
@@ -108,6 +113,7 @@ export function rectangularSurface(widthMm: number, heightMm: number, rule: Surf
 
 export const FIBRE_COLLIMATOR_SURFACES = () => circularSurface(4.5);
 export const WAVEPLATE_SURFACES = () => circularSurface(opticRadiusMm, { kind: "pass", jones: waveplate(Math.PI, 0), waveplate: { axis: [0, 0, -1], retardanceRad: Math.PI } });
+export const QUARTER_WAVEPLATE_SURFACES = () => circularSurface(opticRadiusMm, { kind: "pass", jones: waveplate(Math.PI / 2, 0), waveplate: { axis: [0, 0, -1], retardanceRad: Math.PI / 2 } });
 export const POLARIZER_SURFACES = () => circularSurface(opticRadiusMm, { kind: "polarizer", axis: [0, 0, -1] });
 export const FARADAY_ROTATOR_SURFACES = (angleDeg: number) => circularSurface(opticRadiusMm, { kind: "faraday", magneticAxis: [1, 0, 0], angleDeg });
 export const FILTER_SURFACES = () => circularSurface(12);
@@ -120,6 +126,8 @@ export const AOM_SURFACES = (efficiency: number, orderAngleDeg: number) => recta
   kind: "diffract", acousticAxis: [0, 0, -1], orderShift: Math.tan(orderAngleDeg * Math.PI / 180), efficiency,
 });
 export const EOM_SURFACES = () => rectangularSurface(EOM_SIDE, EOM_SIDE, { kind: "pass" });
+/** Its axis is level at no roll, along a new laser's polarization. */
+export const NONLINEAR_CRYSTAL_SURFACES = (efficiency: number) => rectangularSurface(NONLINEAR_CRYSTAL_MM[2], NONLINEAR_CRYSTAL_MM[1], { kind: "double", axis: [0, 0, -1], efficiency });
 export const ISOLATOR_SURFACES = () => circularSurface(3.5, { kind: "isolator", jones: rotator(Math.PI / 4) });
 /**
  * A Delay line stands across the line, so light crosses its port along local z (#360).

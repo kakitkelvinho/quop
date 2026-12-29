@@ -29,6 +29,7 @@ const BUILT: Record<ComponentType, BuilderComponent> = {
   "fiber-collimator": { id: "p", type: "fiber-collimator", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "mirror-mount": { id: "p", type: "mirror-mount", position: [10, 100, 20], orientation: fromYawDeg(0), color: MOUNT, label: undefined },
   "d-mirror": { id: "p", type: "d-mirror", position: [10, 100, 20], orientation: fromYawDeg(0), color: MOUNT, label: undefined },
+  "dichroic-mirror": { id: "p", type: "dichroic-mirror", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "beam-splitter": { id: "p", type: "beam-splitter", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   lens: {
     id: "p",
@@ -41,6 +42,7 @@ const BUILT: Record<ComponentType, BuilderComponent> = {
     focalLength: 100,
   },
   waveplate: { id: "p", type: "waveplate", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
+  "quarter-waveplate": { id: "p", type: "quarter-waveplate", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   polarizer: { id: "p", type: "polarizer", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   filter: { id: "p", type: "filter", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   iris: { id: "p", type: "iris", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
@@ -73,6 +75,7 @@ const BUILT: Record<ComponentType, BuilderComponent> = {
   },
   aom: { id: "p", type: "aom", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   eom: { id: "p", type: "eom", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
+  "nonlinear-crystal": { id: "p", type: "nonlinear-crystal", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "faraday-isolator": { id: "p", type: "faraday-isolator", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "faraday-rotator": { id: "p", type: "faraday-rotator", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "delay-line": { id: "p", type: "delay-line", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
@@ -131,8 +134,10 @@ describe("the kind table", () => {
     sameSet(MOUNTED_TYPES, [
       "mirror-mount",
       "d-mirror",
+      "dichroic-mirror",
       "beam-splitter",
       "waveplate",
+      "quarter-waveplate",
       "polarizer",
       "filter",
       "iris",
@@ -140,7 +145,7 @@ describe("the kind table", () => {
       "periscope",
     ]);
     sameSet(STAGED_TYPES, ["objective", "sample", "translation-stage"]);
-    sameSet(MIRROR_LIKE, ["mirror-mount", "d-mirror", "delay-line"]);
+    sameSet(MIRROR_LIKE, ["mirror-mount", "d-mirror", "dichroic-mirror", "delay-line"]);
     sameSet(AIMED_DETECTORS, ["photodiode", "camera", "spectrometer", "single-photon-detector"]);
     // connection-jacks.ts's stubs that take a cable as well as a fibre
     sameSet(kindsWhere((spec) => spec.stubTakesCable === true), ["photodiode"]);
@@ -157,9 +162,11 @@ describe("the kind table", () => {
       "laser-source": ["beamM2", "beamWaistMm", "beamWaistOffsetMm", "beamWavelengthNm", "internalPathMm", "laserLength", "lightColor", "on", "polarizationAngleDeg", "powerMw"],
       "mirror-mount": ["aim", "fold", "free", "mirrorPhaseDeg", "mountStage"],
       "d-mirror": ["aim", "edgeSide", "fold", "free", "mirrorPhaseDeg", "mountStage"],
+      "dichroic-mirror": ["aim", "dichroicCutoffNm", "dichroicPasses", "fold", "free", "mirrorPhaseDeg", "mountStage"],
       "beam-splitter": ["aim", "cubeMode", "fold", "free", "mountStage"],
       lens: ["focalLength", "lensShape", "mountStage"],
       waveplate: ["mountStage"],
+      "quarter-waveplate": ["mountStage"],
       polarizer: ["mountStage"],
       filter: ["mountStage"],
       iris: ["mountStage"],
@@ -170,6 +177,7 @@ describe("the kind table", () => {
       objective: ["mountStage", "objectiveLength", "stageColor"],
       block: ["size", "symbol"],
       aom: ["aomEfficiency", "aomOrderAngleDeg"],
+      "nonlinear-crystal": ["doubledColor", "doublingEfficiency", "mountStage"],
       "faraday-rotator": ["faradayAngleDeg"],
       "delay-line": ["delayMinPathMm", "delayStageMm", "delayTravelMm", "lightColor", "lightHidden"],
       periscope: ["aim", "free", "riseMm", "turnDeg"],

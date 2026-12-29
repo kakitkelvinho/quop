@@ -16,14 +16,14 @@ import { type TubeRing, SELECTED_HALO_MARGIN_MM, HALO_MARGIN_MM } from "@/compon
 import { polarizationMarkGeometry } from "@/components/builder/polarization-marks";
 import { beamForTracePath } from "@/components/builder/beam-branches";
 import {
-  type Beam, type BuilderComponent, laserLightColor, LASER_LIGHT_COLORS, BEAM_WIDTH_MM, type Vec3,
+  type Beam, type BuilderComponent, lightColorOf, LASER_LIGHT_COLORS, BEAM_WIDTH_MM, type Vec3,
 } from "@/components/builder/types";
 import { pressSlopPx } from "@/components/builder/canvas-table";
 
 export function TraceGuides({ trace, beams, components, blueprintInk }: { trace: TraceResult; beams: Beam[]; components: BuilderComponent[]; blueprintInk?: string }) {
   const guide = useMemo(() => {
     const data = traceGuideGeometry(trace, beams);
-    const laserColors = new Map(components.filter((component) => component.type === "laser-source").map((component) => [component.id, new Color(laserLightColor(component))]));
+    const laserColors = new Map([...new Set(data.laserIds)].map((id) => [id, new Color(lightColorOf(components, id))]));
     const points: [number, number, number][] = [];
     const colors: [number, number, number, number][] = [];
     for (let at = 0; at < data.opacity.length; at++) {
@@ -48,7 +48,7 @@ export function PolarizationMarks({ trace, beams, components, isDrawn, blueprint
       const beam = beamForTracePath(beams, segment.path, segment.toId === null);
       return Boolean(beam && !isDrawn(beam));
     });
-    const laserColors = new Map(components.filter((component) => component.type === "laser-source").map((component) => [component.id, new Color(laserLightColor(component))]));
+    const laserColors = new Map([...new Set(data.laserIds)].map((id) => [id, new Color(lightColorOf(components, id))]));
     const points: [number, number, number][] = [];
     const colors: [number, number, number][] = [];
     for (let at = 0; at < data.laserIds.length; at++) {

@@ -11,9 +11,9 @@ import { BLUEPRINT_STYLES, BlueprintPass } from "@/components/builder/blueprint-
 import { measureBeam, beamPoints } from "@/components/builder/beam-measurement";
 import { TabletopLabels } from "@/components/builder/tabletop-labels";
 import { ComponentMesh } from "@/components/builder/component-models";
-import type { TraceResult } from "@/components/builder/trace-scene";
+import type { TraceResult, TraceSegment } from "@/components/builder/trace-scene";
 import {
-  traceRoutes, branchLegs, type LightRoute, tracedDistanceLegs, branchSelectionId,
+  traceRoutes, branchLegs, legLight, type LightRoute, tracedDistanceLegs, branchSelectionId,
 } from "@/components/builder/trace-routes";
 import { beamLevel, tubeRings } from "@/components/builder/beam-drawing";
 import { leavesFromStub } from "@/components/builder/connection-jacks";
@@ -33,7 +33,7 @@ import { type GraphicsQuality, QUALITY_SETTINGS } from "@/components/builder/gra
 import type { ScenePalette, Lighting } from "@/components/builder/scene-theme";
 import {
   type BuilderComponent, type Beam, type Connection, type Frame, type Group, type Vec3, componentById,
-  bodyCentre, laserLightColor, LASER_LIGHT_COLORS, referencePoint, componentRadius, BEAM_WIDTH_MM,
+  bodyCentre, lightColorOf, referencePoint, componentRadius, BEAM_WIDTH_MM,
 } from "@/components/builder/types";
 import {
   CameraRig, type CameraView, type Insets, KeepSelectedClear, LabelZoom, OrbitPivot, tablePoint, TwoFingerOrbit,
@@ -388,10 +388,9 @@ export default function BuilderCanvas({
   const v2Legs = useMemo(() => v2Drawing
     ? branchLegs(routes, (route) => !route.beam || isBeamDrawn(route.beam, shown) || route.beam.id === ghostBeamId)
     : [], [v2Drawing, routes, shown, ghostBeamId]);
-  const routeColor = useCallback((route: LightRoute) => {
-    if (route.beam) return route.beam.color;
-    const laser = components.find((part) => part.id === route.laserId);
-    return laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0];
+  const legColor = useCallback((route: LightRoute, segment: TraceSegment) => {
+    const light = legLight(route, segment);
+    return "beam" in light ? light.beam.color : lightColorOf(components, light.lightFromId);
   }, [components]);
   const laserPowerMw = useMemo(() => new Map(components
     .filter((part) => part.type === "laser-source" && part.powerMw !== undefined)
@@ -416,7 +415,7 @@ export default function BuilderCanvas({
       for (const { key, segment, route } of v2Legs) {
         if (route.beam?.arrows === false) continue;
         const fade = route.beam && isBeamFaded(route.beam, shown) ? FADED_BEAM_FACTOR : 1;
-        add(`route:${key}`, [segment.fromMm, segment.toMm], fade, routeColor(route));
+        add(`route:${key}`, [segment.fromMm, segment.toMm], fade, legColor(route, segment));
       }
     } else {
       for (const route of routes) {
@@ -424,12 +423,12 @@ export default function BuilderCanvas({
         const reveal = !beam && (hoveredRouteId === route.id || hoveredRouteId === "*");
         if (beam ? beam.arrows === false || !isBeamDrawn(beam, shown) : !reveal) continue;
         const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
-        route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], fade, routeColor(route)));
+        route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], fade, legColor(route, segment)));
       }
     }
     if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), 1);
     return placeFloorArrows(legs);
-  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, v2Drawing, v2Legs, routeColor, targetLook]);
+  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, v2Drawing, v2Legs, legColor, targetLook]);
   // a sketched route already drawn as light needs no sketch: a lit laser's shown branches
   const sketchLegs = useMemo(() => {
     const lit = new Set(routes.map((route) => route.id));
@@ -613,7 +612,7 @@ export default function BuilderCanvas({
         key={`sketch-${key}`}
         points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]}
         blueprintInk={blueprintInk}
-        color={routeColor(route)}
+        color={legColor(route, segment)}
         opacity={SKETCH_OPACITY}
         core={false}
         selected
@@ -631,7 +630,7 @@ export default function BuilderCanvas({
               fromMm={segment.fromMm}
               toMm={segment.toMm}
               rings={tubeRings(segment.gaussian, Math.hypot(...segment.toMm.map((value, axis) => value - segment.fromMm[axis])), beamSize)}
-              color={routeColor(route)}
+              color={legColor(route, segment)}
               opacity={level.opacity * fade}
               haloStrength={level.halo}
               glowStrength={level.glow}
@@ -655,7 +654,7 @@ export default function BuilderCanvas({
           key={`${route.id}-${index}`}
           points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]}
           blueprintInk={blueprintInk}
-          color={routeColor(route)}
+          color={legColor(route, segment)}
           width={beam?.width}
           opacity={beam && isBeamFaded(beam, shown) ? (beam.opacity ?? 1) * FADED_BEAM_FACTOR : beam?.opacity}
           core={beam ? beam.arrows !== false : false}

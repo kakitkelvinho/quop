@@ -33,7 +33,7 @@ import { StatusPicker, ThemeMenu } from "@/components/builder/status-pickers";
 import { DEFAULT_BEAM_SIZE } from "@/components/builder/beam-drawing";
 import { tracedBeamLengthMm } from "@/components/builder/trace-scene";
 import { traceRoutes } from "@/components/builder/trace-routes";
-import { componentById, laserLightColor, LASER_LIGHT_COLORS } from "@/components/builder/types";
+import { lightColorOf } from "@/components/builder/types";
 import type { BuilderHudProps } from "@/components/builder/builder-hud-props";
 import { ModeBadge, modeHints } from "@/components/builder/mode-badge";
 import { BriefPanel, ImportChoiceDialog, ShareChoiceDialog } from "@/components/builder/hud-dialogs";
@@ -259,12 +259,11 @@ export default function BuilderHud(props: BuilderHudProps) {
     );
   } else if (props.selectedBranch) {
     const branch = props.selectedBranch;
-    const laser = componentById(components, branch.laserId);
     inspector = (
       <BranchInspector
         route={branch}
         components={components}
-        laserColor={laser ? laserLightColor(laser) : LASER_LIGHT_COLORS[0]}
+        laserColor={lightColorOf(components, branch.segments.at(-1)?.lightFromId ?? branch.laserId)}
         onOverride={(patch, record) => props.onBranchOverride(branch, patch, record)}
         onCheckpoint={props.onCheckpoint}
         onReset={() => props.onBranchReset(branch)}

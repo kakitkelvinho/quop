@@ -454,6 +454,13 @@ const PART_ICONS: Record<ComponentType, ReactNode> = {
       <path d="M17 20V7M14.5 9.5 17 7l2.5 2.5" />
     </>
   ),
+  "dichroic-mirror": (
+    <>
+      <path d="M6 18 18 6" />
+      <path d="M3 12h18" />
+      <path d="M12 12v8" strokeDasharray="2 2" />
+    </>
+  ),
   "beam-splitter": (
     <>
       <rect x="5" y="5" width="14" height="14" rx="1" />
@@ -466,6 +473,13 @@ const PART_ICONS: Record<ComponentType, ReactNode> = {
       <circle cx="12" cy="12" r="8" />
       <circle cx="12" cy="12" r="4" />
       <path d="M12 4v2.5M20 12h-2.5M12 20v-2.5M4 12h2.5" />
+    </>
+  ),
+  "quarter-waveplate": (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M15 12a3 3 0 1 1-3-3" />
+      <path d="m10.5 7.2 1.8 1.8-1.8 1.8" />
     </>
   ),
   polarizer: (
@@ -573,6 +587,13 @@ const PART_ICONS: Record<ComponentType, ReactNode> = {
       <rect x="4" y="9" width="16" height="10" rx="1" />
       <rect x="8" y="5" width="8" height="4" />
       <path d="M6 12.5h12M6 15.5h12" strokeDasharray="1.5 1.5" />
+    </>
+  ),
+  // one wave in, two out
+  "nonlinear-crystal": (
+    <>
+      <path d="M8 7h8l2 2v8H10l-2-2Z" />
+      <path d="M2 12h6M18 11.5h4M18 14.5h4" />
     </>
   ),
   // a crystal between two electrodes
