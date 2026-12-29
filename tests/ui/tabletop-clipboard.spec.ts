@@ -8,6 +8,20 @@ async function open(page: Page, query = "") {
   await page.locator("body").click({ position: { x: 5, y: 5 } });
 }
 
+/**
+ * Presses keys that belong together, as in 3j, with no wait between them. Before each key of its own,
+ * Playwright takes a snapshot of the page for its trace, and on a slow machine that can
+ * outlast the second quop waits for the next key.
+ */
+async function pressQuickly(page: Page, keys: string) {
+  const cdp = await page.context().newCDPSession(page);
+  await Promise.all([...keys].flatMap((key) => [
+    cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key, text: key }),
+    cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key }),
+  ]));
+  await cdp.detach();
+}
+
 test("⌘A, ⌘C, ⌘V paste copies of the parts one step over, and ⌘Z takes them back", async ({ page }) => {
   await open(page);
   const before = await page.locator(".builderLabel").count();
@@ -45,8 +59,7 @@ test("Vim keys, when asked for: yy, p, u", async ({ page }) => {
   const before = await page.locator(".builderLabel").count();
 
   await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.press("y");
-  await page.keyboard.press("y");
+  await pressQuickly(page, "yy");
   await shownMessage(page, /^Copied \d+ parts?\./m);
   await page.keyboard.press("p");
   await expect.poll(() => page.locator(".builderLabel").count()).toBe(before * 2);
@@ -85,10 +98,8 @@ test("the status bar's Keys menu switches to Vim and back, and a reload keeps th
 
   // V selects all, 2j moves them two steps, gg fits, and yy then p pastes without a "⌘Z" note
   await page.keyboard.press("V");
-  await page.keyboard.press("2");
-  await page.keyboard.press("j");
-  await page.keyboard.press("y");
-  await page.keyboard.press("y");
+  await pressQuickly(page, "2j");
+  await pressQuickly(page, "yy");
   await page.keyboard.press("p");
   expect(await shownMessage(page, /^Pasted \d+ parts?/m)).not.toContain("⌘Z");
   await expect.poll(() => page.locator(".builderLabel").count()).toBe(before * 2);
@@ -101,21 +112,18 @@ test("the status bar's Keys menu switches to Vim and back, and a reload keeps th
 
 test("Vim: 3j moves the parts three grid steps, J one fine step, and k one step back", async ({ page }) => {
   await open(page, "?keys=vim");
-  // the autosave is half a second behind the table
-  const zs = async () => {
-    await page.waitForTimeout(900);
-    return page.evaluate(() =>
-      (JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}").components as { position: number[] }[]).map((c) => c.position[2]),
-    );
-  };
-  const start = await zs();
+  const zs = () => page.evaluate(() =>
+    (JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}").components as { position: number[] }[] | undefined)?.map((c) => c.position[2]),
+  );
+  await expect.poll(zs, "the table is saved").toBeTruthy();
+  const start = (await zs())!;
+  // the autosave is behind the table
+  const expectMovedMm = (mm: number) => expect.poll(async () => (await zs())!.map((z, i) => z - start[i])).toEqual(start.map(() => mm));
   await page.keyboard.press("V");
-  // typed without waiting for the page in between, as a person does: a slow frame there would outlast the count
-  await Promise.all([page.keyboard.press("3"), page.keyboard.press("j")]);
-  const down = await zs();
-  expect(down.map((z, i) => z - start[i])).toEqual(start.map(() => 75));
+  await pressQuickly(page, "3j");
+  await expectMovedMm(75);
   await page.keyboard.press("J");
-  expect((await zs()).map((z, i) => z - start[i])).toEqual(start.map(() => 80));
+  await expectMovedMm(80);
   await page.keyboard.press("k");
-  expect((await zs()).map((z, i) => z - start[i])).toEqual(start.map(() => 55));
+  await expectMovedMm(55);
 });
