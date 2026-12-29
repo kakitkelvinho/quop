@@ -19,3 +19,6 @@ export function subscribeCameraOrientation(listener: () => void): () => void {
 }
 
 export const cameraOrientation = (): Quaternion => current;
+
+/** The camera looks straight down, whichever way round: its own backward axis points up. */
+export const looksStraightDown = ([x, y, z, w]: Quaternion): boolean => 2 * (y * z - w * x) > 0.9999;

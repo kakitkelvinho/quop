@@ -502,7 +502,7 @@ export default function BuilderScene() {
       // middle and right drags orbit the camera, even when they start on a part;
       // while a frame is drawn, a click on a part puts a corner on the table under it
       if (event.nativeEvent.button !== 0 || editMode.kind === "frame") return;
-      // a second finger is a pinch or a twist of the view, not a press on a part
+      // a second finger is a pinch, a twist or a tilt of the view, not a press on a part
       if (event.nativeEvent.pointerType === "touch" && touchCountRef.current > 1) return;
       const pressed = componentById(sceneRef.current.components, id);
       if (!pressed) return;
@@ -844,7 +844,7 @@ export default function BuilderScene() {
   // A second finger turns a drag into a view gesture, as on a map: the drag is
   // dropped, and the part goes back to where it was. It happens in the
   // capture phase with the controls re-enabled at once (flushSync), so they
-  // count this finger and pinch, pan or twist from here.
+  // count this finger and pinch, pan, twist or tilt from here.
   useEffect(() => {
     const onDown = (event: PointerEvent) => {
       if (event.pointerType !== "touch") return;

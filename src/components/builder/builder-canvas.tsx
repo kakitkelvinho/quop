@@ -36,7 +36,7 @@ import {
   bodyCentre, laserLightColor, LASER_LIGHT_COLORS, referencePoint, componentRadius, BEAM_WIDTH_MM,
 } from "@/components/builder/types";
 import {
-  CameraRig, type CameraView, type Insets, KeepSelectedClear, LabelZoom, OrbitPivot, tablePoint, TwistOrbit,
+  CameraRig, type CameraView, type Insets, KeepSelectedClear, LabelZoom, OrbitPivot, tablePoint, TwoFingerOrbit,
 } from "@/components/builder/canvas-camera";
 import {
   BeamHit, BeamPath, beamVectors, FADED_BEAM_FACTOR, GLOW_BLOOM_THRESHOLD, SKETCH_OPACITY, PolarizationMarks, TracedTube, TraceGuides,
@@ -744,7 +744,7 @@ export default function BuilderCanvas({
         touches={{ ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_PAN }}
       />
       <OrbitPivot pivotRef={pivotRef} selected={selectedPosition} />
-      <TwistOrbit pivotRef={pivotRef} />
+      <TwoFingerOrbit pivotRef={pivotRef} />
       <CameraRig
         view={view}
         fitToken={fitToken}

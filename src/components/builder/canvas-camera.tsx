@@ -9,6 +9,7 @@ import {
 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { type ScreenPoint, type Twist, startTwist, touchAngleRad, stepTwist } from "@/components/builder/twist-gesture";
+import { type Fingers, slideDownPx, tiltedRad, tiltIntent } from "@/components/builder/tilt-gesture";
 import {
   type BuilderComponent, type Frame, BEAM_HEIGHT_MM, bodyCentre, componentRadius, COMPONENT_SPECS, type Vec3,
 } from "@/components/builder/types";
@@ -409,12 +410,13 @@ export function OrbitPivot({
 
 /**
  * Two fingers twisting turn the view about the table point between them, as
- * on a map. OrbitControls' touch modes can't twist, so this listens beside
- * them: its pinch and two-finger pan keep working, as a twist moves neither
- * the fingers' midpoint nor their spread. The turn is about the vertical
- * only, so the tilt (and the floor limit on it) is untouched.
+ * on a map, and sliding up or down together tilt it. OrbitControls' touch modes
+ * can do neither, so this listens beside them. Its pinch and two-finger pan keep
+ * working through a twist, which moves neither the fingers' midpoint nor their
+ * spread, and which turns about the vertical only. A tilt does move the midpoint,
+ * so it stills both, and takes back the few pixels they panned before it was one.
  */
-export function TwistOrbit({ pivotRef }: { pivotRef: RefObject<Vector3 | null> }) {
+export function TwoFingerOrbit({ pivotRef }: { pivotRef: RefObject<Vector3 | null> }) {
   const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
   const get = useThree((state) => state.get);
 
@@ -427,25 +429,76 @@ export function TwistOrbit({ pivotRef }: { pivotRef: RefObject<Vector3 | null> }
     const up = new Vector3(0, 1, 0);
     let twist: Twist | null = null;
     let pivot: Vector3 | null = null;
+    let began: { fingers: Fingers; position: Vector3; target: Vector3; zoom: number } | null = null;
+    let intent: ReturnType<typeof tiltIntent> = "undecided";
+    let tiltFrom: Fingers | null = null;
+    const right = new Vector3();
 
-    const pair = (): [ScreenPoint, ScreenPoint] | null => {
+    const pair = (): Fingers | null => {
       if (touches.size !== 2) return null;
       const [a, b] = touches.values();
       return [a, b];
     };
 
+    /** The table at a point on screen, from −1 to 1 both ways with y up. */
+    const tablePointAt = (x: number, y: number): Vector3 => {
+      pointer.set(x, y);
+      const { camera } = get();
+      raycaster.setFromCamera(pointer, camera);
+      const onTable = raycaster.ray.intersectPlane(TABLE_PLANE, new Vector3());
+      // seen from low down, the table under the fingers can be metres off, and turning about it
+      // would throw the parts off the screen: then it is the middle of the view
+      const reachMm = element.clientHeight / 2 / camera.zoom;
+      return onTable && onTable.distanceTo(controls.target) <= reachMm ? onTable : controls.target.clone();
+    };
+
     const tablePointBetween = (a: ScreenPoint, b: ScreenPoint): Vector3 => {
       const rect = element.getBoundingClientRect();
-      pointer.set(
+      return tablePointAt(
         (((a.x + b.x) / 2 - rect.left) / rect.width) * 2 - 1,
         -(((a.y + b.y) / 2 - rect.top) / rect.height) * 2 + 1,
       );
-      raycaster.setFromCamera(pointer, get().camera);
-      return raycaster.ray.intersectPlane(TABLE_PLANE, new Vector3()) ?? controls.target.clone();
+    };
+
+    const endTilt = () => {
+      if (!tiltFrom) return;
+      tiltFrom = null;
+      controls.enablePan = true;
+      controls.enableZoom = true;
+    };
+
+    const tilt = (fingers: Fingers) => {
+      const { camera } = get();
+      if (!began) return;
+      if (!tiltFrom) {
+        tiltFrom = fingers;
+        controls.enablePan = false;
+        controls.enableZoom = false;
+        camera.position.copy(began.position);
+        controls.target.copy(began.target);
+        if (camera instanceof OrthographicCamera) camera.zoom = began.zoom;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+        // about the middle of the view, which stays where it is, wherever the fingers are
+        pivot = tablePointAt(0, 0);
+      }
+      if (!pivot) return;
+      const polarRad = controls.getPolarAngle();
+      const turnRad = tiltedRad(polarRad, slideDownPx(tiltFrom, fingers), element.clientHeight, controls.maxPolarAngle) - polarRad;
+      tiltFrom = fingers;
+      right.setFromMatrixColumn(camera.matrixWorld, 0);
+      camera.position.sub(pivot).applyAxisAngle(right, turnRad).add(pivot);
+      controls.target.sub(pivot).applyAxisAngle(right, turnRad).add(pivot);
+      pivotRef.current = null;
+      controls.update();
     };
 
     const restart = () => {
+      endTilt();
       const fingers = pair();
+      const { camera } = get();
+      intent = "undecided";
+      began = fingers && { fingers, position: camera.position.clone(), target: controls.target.clone(), zoom: camera.zoom };
       twist = fingers ? startTwist(touchAngleRad(...fingers)) : null;
       pivot = fingers ? tablePointBetween(...fingers) : null;
     };
@@ -460,7 +513,12 @@ export function TwistOrbit({ pivotRef }: { pivotRef: RefObject<Vector3 | null> }
       if (event.pointerType !== "touch" || !touches.has(event.pointerId)) return;
       touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       const fingers = pair();
-      if (!twist || !pivot || !fingers || !controls.enabled) return;
+      if (!twist || !pivot || !fingers || !began || !controls.enabled) return;
+      if (intent === "undecided") intent = twist.engaged ? "other" : tiltIntent(began.fingers, fingers);
+      if (intent === "tilt") {
+        tilt(fingers);
+        return;
+      }
       const next = stepTwist(twist, touchAngleRad(...fingers));
       twist = next.twist;
       if (next.turnRad === 0) return;
@@ -485,6 +543,7 @@ export function TwistOrbit({ pivotRef }: { pivotRef: RefObject<Vector3 | null> }
     element.addEventListener("pointerup", onUp, true);
     element.addEventListener("pointercancel", onUp, true);
     return () => {
+      endTilt();
       element.removeEventListener("pointerdown", onDown, true);
       element.removeEventListener("pointermove", onMove, true);
       element.removeEventListener("pointerup", onUp, true);

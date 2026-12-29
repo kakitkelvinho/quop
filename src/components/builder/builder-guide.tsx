@@ -316,7 +316,7 @@ export function CoachMarks({ layout, onClose, onShowCheatSheet }: { layout: Cont
         ) : (
           <>
             <p>
-              <kbd>drag</kbd> pan · <kbd>pinch</kbd> zoom · <kbd>twist</kbd> turn
+              <kbd>drag</kbd> pan · <kbd>pinch</kbd> zoom · <kbd>twist</kbd> turn · <kbd>two fingers up</kbd> tilt
             </p>
             <p>
               <kbd>tap</kbd> select, then drag to move · <kbd>hold, drag</kbd> select several

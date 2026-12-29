@@ -7,7 +7,7 @@ import { BEAM_SIZE_RANGE } from "@/components/builder/beam-drawing";
 import type { BuilderHudProps } from "@/components/builder/builder-hud-props";
 import { Icon, type IconName } from "@/components/builder/builder-icons";
 import { FINE_GRID_MM, GRID_SIZE_MM } from "@/components/builder/builder-constants";
-import { cameraOrientation, subscribeCameraOrientation } from "@/components/builder/camera-orientation";
+import { cameraOrientation, looksStraightDown, subscribeCameraOrientation } from "@/components/builder/camera-orientation";
 import { FRAME_MIN_CORNERS } from "@/components/builder/frame-drawing";
 import { GROUP_MIN_PARTS } from "@/components/builder/group-mode";
 import { SliderField } from "@/components/builder/inspector-fields";
@@ -166,9 +166,11 @@ export function StatusToast({ status }: { status: string | null }) {
 
 export function ViewRows(props: BuilderHudProps) {
   const { lighting, onLightingChange } = props;
+  // the camera's own turn, not the view last chosen: two fingers may have tilted it since
+  const fromAbove = useSyncExternalStore(subscribeCameraOrientation, () => looksStraightDown(cameraOrientation()), () => false);
   return (
     <Rows>
-      <SwitchRow label="From above" on={props.view === "top"} onToggle={() => props.onViewChange(props.view === "top" ? "iso" : "top")} />
+      <SwitchRow label="From above" on={fromAbove} onToggle={() => props.onViewChange(fromAbove ? "iso" : "top")} />
       <SwitchRow label="Labels" on={props.showLabels} onToggle={props.onToggleLabels} />
       <SwitchRow label="Grid holes" on={props.showGrid} onToggle={props.onToggleGrid} />
       <SwitchRow label="Lengths" on={props.showDistances} onToggle={props.onToggleDistances} />

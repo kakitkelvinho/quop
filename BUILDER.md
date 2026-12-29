@@ -896,7 +896,9 @@ screen, whichever way the phone is held. The bar is one thing at a time:
   in the view as it is turned, in 25 mm or 5 mm steps. Edit opens the inspector's fields.
   While parts are selected, the first three Monitors' readouts stand over the bar and follow
   every move. Show → Monitors hides them.
-- *Add*: a tab for each category over a row of tiles. A tap adds the part mid-view, and the
+- *Add*: a tab for each category over a row of tiles, each with a picture of its part in 3D. The
+  pictures are the computer's (`part-thumbnails.tsx`), made on the device one by one, the open
+  tab's first; a drawn icon stands in until each is ready. A tap adds the part mid-view, and the
   bar holds **Cancel**, Turn, Flip and **Place** until one is pressed. A tile pulled up off the
   shelf follows the finger, 40 px above it, and is placed where it is let go.
 - *Light*: a switch for each laser, each Monitor's readout, each detector's path length, and
@@ -906,6 +908,12 @@ screen, whichever way the phone is held. The bar is one thing at a time:
   instead. A part is picked when the finger lifts, so a swipe or pinch that starts on one moves
   the view. A frame also closes with a tap within 24 px of its first corner.
 - *Aiming or grouping*: what to tap, and the button that ends it.
+
+**Two fingers move the view as on a map.** A pinch zooms, a slide pans, a twist turns
+(`twist-gesture.ts`), and two fingers side by side sliding up or down together tilt
+(`tilt-gesture.ts`): up lowers the view to the table's side, down raises it to straight above. It
+tilts about the middle of the screen. The first 10 to 30 px decide which it is, until a finger
+lifts. Two fingers one above the other pan up and down instead.
 
 QUOP's menu holds the rest: search, drawing a beam, frame or cable, grouping, the lists of
 frames and groups, the setup file, the picture, the look, the guide and the AI brief. When the
@@ -966,7 +974,7 @@ every part whose optical centre falls inside it (hold Shift too to add them);
 while placing or drawing a beam, Ctrl/⌘ + drag orbits instead.
 
 **Selecting several parts on a touch screen** has two methods, since a finger has
-no `⌘` and a second finger is a pinch or a twist of the view. *Hold, then drag a
+no `⌘` and a second finger is a pinch, a twist or a tilt of the view. *Hold, then drag a
 box:* a finger that rests on bare table for 400 ms without moving shows a small
 ring (and a short buzz where the device has one); dragging it then draws the box,
 the view staying still, and letting go selects the parts whose optical centres are
