@@ -173,3 +173,47 @@ describe("aim settling", () => {
     }
   }
 });
+
+describe("a Mirror turned by hand", () => {
+  const turned = (orientation: BuilderComponent["orientation"]) => scene([
+    part("laser-source", "laser", -200, 100, 0),
+    { ...part("mirror-mount", "m", 0, 100, 0), orientation, free: true },
+  ]);
+  const angles = fc.record({
+    yawDeg: fc.integer({ min: -180, max: 180 }),
+    pitchDeg: fc.integer({ min: -20, max: 20 }),
+    rollDeg: fc.integer({ min: -180, max: 180 }),
+  });
+
+  it("turns its front to the light and changes nothing about where or how the light goes", () => {
+    fc.assert(fc.property(angles, (turn) => {
+      const before = turned(fromYawPitchRollDeg(turn));
+      const settled = settleAims(before);
+      const [front, old] = [settled.scene, before].map((data) => rotate(at(data, "m").orientation, [1, 0, 0]));
+      const legs = (data: BuilderSceneData) => traceScene(data).trees[0].segments;
+      // a Mirror edge-on to the light lets it by
+      fc.pre(legs(before)[0].toId === "m");
+      assert.ok(front[0] <= 1e-6, `front ${front}`);
+      near(front.map((value) => Math.abs(value)) as Vec3, old.map((value) => Math.abs(value)) as Vec3);
+      const [was, is] = [legs(before), legs(settled.scene)];
+      assert.equal(is.length, was.length);
+      was.forEach((leg, index) => {
+        near(is[index].fromMm, leg.fromMm, 1e-6);
+        near(is[index].toMm, leg.toMm, 1e-6);
+        assert.equal(is[index].arm, leg.arm);
+        assert.ok(leg.field && is[index].field);
+        leg.field.forEach((axis, i) => {
+          assert.ok(Math.hypot(is[index].field![i].re - axis.re, is[index].field![i].im - axis.im) < 1e-6, "polarization");
+        });
+      });
+      assert.equal(settleAims(settled.scene).scene, settled.scene);
+    }));
+  });
+
+  it("keeps the angle it was given when its front already faces the light, or no light reaches it", () => {
+    const facing = turned(fromYawDeg(150));
+    assert.deepEqual(at(settleAims(facing).scene, "m").orientation, fromYawDeg(150));
+    const dark = scene([{ ...part("mirror-mount", "m", 0, 100, 0), orientation: fromYawDeg(30), free: true }]);
+    assert.deepEqual(at(settleAims(dark).scene, "m").orientation, fromYawDeg(30));
+  });
+});
