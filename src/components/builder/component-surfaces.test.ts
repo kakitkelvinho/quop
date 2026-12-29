@@ -12,7 +12,7 @@ const opticalKinds: ComponentType[] = [
 ];
 
 const expectedRules: Record<ComponentType, Surface["rule"]["kind"][]> = {
-  "laser-source": [], "mirror-mount": ["reflect"], "beam-splitter": ["pass", "pass", "split"],
+  "laser-source": [], "mirror-mount": ["reflect"], "d-mirror": ["reflect"], "beam-splitter": ["pass", "pass", "split"],
   lens: ["thin-lens"], waveplate: ["pass"], polarizer: ["polarizer"], filter: ["pass"], iris: ["pass"],
   "fiber-collimator": ["pass"], "paul-trap": ["pass"], cavity: ["split"], particle: ["block"],
   photodiode: ["block"], camera: ["block"], spectrometer: ["block"], "single-photon-detector": ["block"],
@@ -35,9 +35,9 @@ function atCentre(surface: Surface): TracedBeam {
 
 function offsetBeam(surface: Surface): TracedBeam {
   const beam = atCentre(surface);
-  const outside = surface.aperture.kind === "circle"
-    ? surface.aperture.radiusMm + 1
-    : surface.aperture.heightMm / 2 + 1;
+  const outside = surface.aperture.kind === "rect"
+    ? surface.aperture.heightMm / 2 + 1
+    : surface.aperture.radiusMm + 1;
   return { ...beam, originMm: [beam.originMm[0], beam.originMm[1] + outside, beam.originMm[2]] };
 }
 
@@ -223,7 +223,7 @@ describe("Component surfaces", () => {
                   if (surface.rule.kind !== "split") assert.ok(Math.abs(back.outgoing[0].power - power) < 1e-9);
                 }
               }
-              const outsideMm = local.aperture.kind === "circle" ? local.aperture.radiusMm + 1 : local.aperture.widthMm / 2 + 1;
+              const outsideMm = local.aperture.kind === "rect" ? local.aperture.widthMm / 2 + 1 : local.aperture.radiusMm + 1;
               const outside = add(surface.positionMm, scale(tangent, outsideMm));
               assert.equal(interact(surface, { ...beam, originMm: add(outside, scale(direction, -30)) }), null);
             }

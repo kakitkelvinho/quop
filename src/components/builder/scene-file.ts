@@ -36,7 +36,7 @@ const KNOWN_TYPES = new Set<string>(Object.keys(COMPONENT_SPECS));
  * from before it keeps none: a version-18 `periscope` was the old part, which
  * legacy-periscope.ts has turned into a Mirror by now (ADR 0003).
  */
-const KIND_SINCE: Partial<Record<ComponentType, number>> = { periscope: 27, monitor: 28 };
+const KIND_SINCE: Partial<Record<ComponentType, number>> = { periscope: 27, monitor: 28, "d-mirror": 31 };
 
 /** The setup version a kind came in; a file from before it has none. */
 export function kindSince(type: ComponentType): number {

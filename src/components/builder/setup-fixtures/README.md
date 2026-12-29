@@ -86,3 +86,7 @@ Older lasers open on, with no power set.
 
 v30 adds the Setup's `beamSize`, how many times its real radius traced light is
 drawn. The fixture draws it ×8. Older files draw at the default, ×4.
+
+v31 adds the `d-mirror` and its `edgeSide`. In the fixture two lasers run 10 mm
+apart: the D mirror sends one to a photodiode and the other passes its straight
+edge to a second. A file from before version 31 never held this kind, and drops one.

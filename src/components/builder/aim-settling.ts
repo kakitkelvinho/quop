@@ -8,7 +8,7 @@ import {
 
 export type AimStatus = { kind: "aimed" | "snapped" | "free" | "waiting"; previousId?: string; reason?: string };
 
-const REDIRECTORS = new Set(["mirror-mount", "beam-splitter", "periscope"]);
+const REDIRECTORS = new Set(["mirror-mount", "d-mirror", "beam-splitter", "periscope"]);
 const MAX_PASSES = 8;
 const EPS = 1e-8;
 
@@ -220,7 +220,9 @@ export function flipFold(scene: BuilderSceneData, id: string): BuilderSceneData 
   return { ...scene, components: scene.components.map((component) => {
     if (component.id !== id || !canAim(component)) return component;
     if (component.type === "periscope") return { ...component, aim: undefined, turnDeg: nextPeriscopeTurn(periscopeTurnDeg(component)) };
-    return { ...component, aim: undefined, free: undefined, fold: component.fold === -1 ? 1 : -1 };
+    const fold = component.fold === -1 ? 1 : -1;
+    // A D mirror's straight edge stays on the side its reflected light leaves clear.
+    return { ...component, aim: undefined, free: undefined, fold, ...(component.type === "d-mirror" ? { edgeSide: fold } : {}) };
   }) };
 }
 

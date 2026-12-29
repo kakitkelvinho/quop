@@ -23,6 +23,7 @@ export type ComponentType =
   | "laser-source"
   | "fiber-collimator"
   | "mirror-mount"
+  | "d-mirror"
   | "beam-splitter"
   | "lens"
   | "waveplate"
@@ -108,11 +109,13 @@ export type BuilderComponent = {
   position: Vec3;
   /** unit quaternion [x, y, z, w], with w ≥ 0 */
   orientation: Quat;
-  /** mirror, Beam cube or periscope: the Component this one sends its reflected light toward */
+  /** mirror, D mirror, Beam cube or periscope: the Component this one sends its reflected light toward */
   aim?: string;
-  /** mirror or Beam cube: which side an unaimed 45° reflection takes */
+  /** mirror, D mirror or Beam cube: which side an unaimed 45° reflection takes */
   fold?: 1 | -1;
-  /** mirror, Beam cube or periscope: its orientation was turned by hand */
+  /** D mirror: which side its straight edge is on, seen facing the glass: 1 is left (local +z), -1 right */
+  edgeSide?: 1 | -1;
+  /** mirror, D mirror, Beam cube or periscope: its orientation was turned by hand */
   free?: true;
   /** periscope only: how far its top mirror sits above its lower one, negative for below; missing means DEFAULT_PERISCOPE_RISE_MM */
   riseMm?: number;
@@ -306,7 +309,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 30 as const;
+export const SCENE_VERSION = 31 as const;
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];

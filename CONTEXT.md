@@ -47,7 +47,7 @@ Light traced from a Laser source through Component surfaces in 3D. The trace fol
 _Avoid_: ray, trace
 
 **Aim**:
-The Component a Mirror or Beam cube sends reflected light toward. The Tabletop works out its orientation from the incoming direction and the target's Reference point. If the target is missing, the optic keeps its last orientation and waits.
+The Component a Mirror, D mirror or Beam cube sends reflected light toward. The Tabletop works out its orientation from the incoming direction and the target's Reference point. If the target is missing, the optic keeps its last orientation and waits.
 
 **Fold**:
 The side an unaimed Mirror or Beam cube sends incoming light toward at 45°. Its saved value is `1` or `-1`; F flips the side.
@@ -110,6 +110,10 @@ _Avoid_: link, wire, patch cord, fibre beam
 **Beam cube**:
 A cube that divides a beam in two, at the reflective plane across its diagonal. Polarizing and non-polarizing cubes look the same on a bench, so they are one kind of Component with an optical-rule setting. A non-polarizing cube divides power 50/50; a polarizing cube transmits P and reflects S. Older Setups keep the non-polarizing rule.
 _Avoid_: beam splitter, PBS, PBS cube, beamsplitter plate
+
+**D mirror**:
+Half a 1" Mirror cut along a diameter, for sending one Beam away while another passes close by its straight edge. Its Reference point is the middle of its glass.
+_Avoid_: pickoff, half mirror, edge mirror
 
 **Delay line**:
 A translation stage with a V of two mirrors on its carriage, standing across a beam line: two fold mirrors at its port send the light down the rail to the carriage's mirrors, across and back, and it leaves along the line it came in on. The beam is drawn through its port; its minimum delay (the path with the stage at 0, not drawn, like a laser's built-in path) plus twice its position (how far the stage has travelled) is added to the beam's path length.

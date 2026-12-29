@@ -38,6 +38,7 @@ const GOOD: Record<KindField, unknown> = {
   aomOrderAngleDeg: 3,
   aim: "host",
   fold: -1,
+  edgeSide: -1,
   free: true,
   lensShape: "biconvex",
   focalLength: 250,
@@ -137,6 +138,7 @@ describe("COMPONENT_FIELDS", () => {
     const unusable: Partial<Record<KindField, unknown>> = {
       aim: 7,
       fold: 0,
+      edgeSide: 0,
       free: false,
       focalLength: "100",
       cavityLength: Number.NaN,
@@ -193,7 +195,7 @@ describe("COMPONENT_FIELDS", () => {
 
   it("ignores a field in a file from before its version, and reads it from that version on", () => {
     const versioned = FIELDS.filter((field) => "since" in COMPONENT_FIELDS[field]);
-    assert.deepEqual(versioned, ["polarizationAngleDeg", "cubeMode", "mirrorPhaseDeg", "faradayAngleDeg", "aomEfficiency", "aomOrderAngleDeg", "aim", "fold", "free", "riseMm", "turnDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm", "on", "powerMw", "objectiveLength", "mountStage", "sampleStage", "stageColor", "stageAxes", "sampleStageLeft", "symbol"]);
+    assert.deepEqual(versioned, ["polarizationAngleDeg", "cubeMode", "mirrorPhaseDeg", "faradayAngleDeg", "aomEfficiency", "aomOrderAngleDeg", "aim", "fold", "edgeSide", "free", "riseMm", "turnDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm", "on", "powerMw", "objectiveLength", "mountStage", "sampleStage", "stageColor", "stageAxes", "sampleStageLeft", "symbol"]);
     for (const field of versioned) {
       const { since } = COMPONENT_FIELDS[field] as { since: number };
       const extra = field === "sampleStageLeft" ? { sampleStage: "side", [field]: GOOD[field] } : { [field]: GOOD[field] };

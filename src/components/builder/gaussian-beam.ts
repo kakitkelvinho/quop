@@ -72,3 +72,18 @@ export function radiusAfterMm(beam: GaussianBeam, distanceMm: number): number {
 export function fractionThroughCircle(beamRadiusMm: number, apertureRadiusMm: number): number {
   return 1 - Math.exp((-2 * apertureRadiusMm ** 2) / beamRadiusMm ** 2);
 }
+
+/**
+ * The share of a round Gaussian's power on the near side of a straight edge `clearanceMm` from its centre:
+ * ½·erfc(−√2·d/w), so half of it when the edge cuts the centre.
+ */
+export function fractionPastEdge(beamRadiusMm: number, clearanceMm: number): number {
+  return (1 + erf((Math.SQRT2 * clearanceMm) / beamRadiusMm)) / 2;
+}
+
+/** Abramowitz & Stegun 7.1.26, good to 1.5e-7. */
+function erf(x: number): number {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const tail = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+  return Math.sign(x) * (1 - tail * Math.exp(-x * x));
+}

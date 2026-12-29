@@ -28,6 +28,7 @@ const BUILT: Record<ComponentType, BuilderComponent> = {
   "laser-source": { id: "p", type: "laser-source", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "fiber-collimator": { id: "p", type: "fiber-collimator", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   "mirror-mount": { id: "p", type: "mirror-mount", position: [10, 100, 20], orientation: fromYawDeg(0), color: MOUNT, label: undefined },
+  "d-mirror": { id: "p", type: "d-mirror", position: [10, 100, 20], orientation: fromYawDeg(0), color: MOUNT, label: undefined },
   "beam-splitter": { id: "p", type: "beam-splitter", position: [10, 100, 20], orientation: fromYawDeg(0), color: undefined, label: undefined },
   lens: {
     id: "p",
@@ -129,6 +130,7 @@ describe("the kind table", () => {
     sameSet(HOST_TYPES, ["paul-trap", "cavity"]);
     sameSet(MOUNTED_TYPES, [
       "mirror-mount",
+      "d-mirror",
       "beam-splitter",
       "waveplate",
       "polarizer",
@@ -138,7 +140,7 @@ describe("the kind table", () => {
       "periscope",
     ]);
     sameSet(STAGED_TYPES, ["objective", "sample", "translation-stage"]);
-    sameSet(MIRROR_LIKE, ["mirror-mount", "delay-line"]);
+    sameSet(MIRROR_LIKE, ["mirror-mount", "d-mirror", "delay-line"]);
     sameSet(AIMED_DETECTORS, ["photodiode", "camera", "spectrometer", "single-photon-detector"]);
     // connection-jacks.ts's stubs that take a cable as well as a fibre
     sameSet(kindsWhere((spec) => spec.stubTakesCable === true), ["photodiode"]);
@@ -154,6 +156,7 @@ describe("the kind table", () => {
     assert.deepStrictEqual(fields, {
       "laser-source": ["beamM2", "beamWaistMm", "beamWaistOffsetMm", "beamWavelengthNm", "internalPathMm", "laserLength", "lightColor", "on", "polarizationAngleDeg", "powerMw"],
       "mirror-mount": ["aim", "fold", "free", "mirrorPhaseDeg", "mountStage"],
+      "d-mirror": ["aim", "edgeSide", "fold", "free", "mirrorPhaseDeg", "mountStage"],
       "beam-splitter": ["aim", "cubeMode", "fold", "free", "mountStage"],
       lens: ["focalLength", "lensShape", "mountStage"],
       waveplate: ["mountStage"],

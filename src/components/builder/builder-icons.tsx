@@ -448,6 +448,12 @@ const PART_ICONS: Record<ComponentType, ReactNode> = {
       <path d="M9 19.5 7 17.5M13 15.5 11 13.5M17 11.5 15 9.5" />
     </>
   ),
+  "d-mirror": (
+    <>
+      <path d="M12 4v16A8 8 0 0 1 12 4Z" />
+      <path d="M17 20V7M14.5 9.5 17 7l2.5 2.5" />
+    </>
+  ),
   "beam-splitter": (
     <>
       <rect x="5" y="5" width="14" height="14" rx="1" />
