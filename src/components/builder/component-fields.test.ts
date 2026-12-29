@@ -39,6 +39,10 @@ const GOOD: Record<KindField, unknown> = {
   aim: "host",
   fold: -1,
   edgeSide: -1,
+  dichroicCutoffNm: 900,
+  dichroicPasses: "shorter",
+  doublingEfficiency: 0.4,
+  doubledColor: "#00ff88",
   free: true,
   lensShape: "biconvex",
   focalLength: 250,
@@ -139,6 +143,10 @@ describe("COMPONENT_FIELDS", () => {
       aim: 7,
       fold: 0,
       edgeSide: 0,
+      dichroicCutoffNm: "600",
+      dichroicPasses: "both",
+      doublingEfficiency: "half",
+      doubledColor: "url(https://example.com)",
       free: false,
       focalLength: "100",
       cavityLength: Number.NaN,
@@ -195,7 +203,7 @@ describe("COMPONENT_FIELDS", () => {
 
   it("ignores a field in a file from before its version, and reads it from that version on", () => {
     const versioned = FIELDS.filter((field) => "since" in COMPONENT_FIELDS[field]);
-    assert.deepEqual(versioned, ["polarizationAngleDeg", "cubeMode", "mirrorPhaseDeg", "faradayAngleDeg", "aomEfficiency", "aomOrderAngleDeg", "aim", "fold", "edgeSide", "free", "riseMm", "turnDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm", "on", "powerMw", "objectiveLength", "mountStage", "sampleStage", "stageColor", "stageAxes", "sampleStageLeft", "symbol"]);
+    assert.deepEqual(versioned, ["polarizationAngleDeg", "cubeMode", "mirrorPhaseDeg", "faradayAngleDeg", "aomEfficiency", "aomOrderAngleDeg", "dichroicCutoffNm", "dichroicPasses", "doublingEfficiency", "doubledColor", "aim", "fold", "edgeSide", "free", "riseMm", "turnDeg", "laserLength", "beamWaistMm", "beamWavelengthNm", "beamM2", "beamWaistOffsetMm", "on", "powerMw", "objectiveLength", "mountStage", "sampleStage", "stageColor", "stageAxes", "sampleStageLeft", "symbol"]);
     for (const field of versioned) {
       const { since } = COMPONENT_FIELDS[field] as { since: number };
       const extra = field === "sampleStageLeft" ? { sampleStage: "side", [field]: GOOD[field] } : { [field]: GOOD[field] };

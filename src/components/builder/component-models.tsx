@@ -15,9 +15,9 @@ import {
   DEFAULT_SAMPLE_COLOR, DEFAULT_PARTICLE_COLOR, blockSize, yawOf, delayRailMm, delayArmMm, periscopeRiseMm,
   periscopeTurnDeg, stageAxes, componentTop, componentRadius, componentReferenceX, componentDisplayName,
 } from "@/components/builder/types";
-import { Stand, StandTransform, type ModelProps, MountedOnStage, PostsVisible, SpaceRendering } from "@/components/builder/model-kit";
+import { PLATE_ROSE, Stand, StandTransform, type ModelProps, MountedOnStage, PostsVisible, SpaceRendering } from "@/components/builder/model-kit";
 import { LaserSource } from "@/components/builder/model-lasers";
-import { Aom, Eom, FiberCollimator, Filter, Iris, Lens, Objective, Waveplate } from "@/components/builder/model-optics";
+import { Aom, DichroicMirror, Eom, FiberCollimator, NonlinearCrystal, Filter, Iris, Lens, Objective, Waveplate } from "@/components/builder/model-optics";
 import {
   BeamSplitter, DelayLine, DMirror, FaradayIsolator, FaradayRotator, MirrorMount, Periscope,
 } from "@/components/builder/model-steering";
@@ -139,6 +139,7 @@ const COMPONENT_MODELS: Record<
   ),
   "mirror-mount": (component, { modelProps }) => <MirrorMount {...modelProps} orientation={component.orientation} />,
   "d-mirror": (component, { modelProps }) => <DMirror {...modelProps} edgeSide={fieldValue(component, "edgeSide")} />,
+  "dichroic-mirror": (_, { modelProps }) => <DichroicMirror {...modelProps} />,
   "beam-splitter": (_, { modelProps }) => <BeamSplitter {...modelProps} />,
   lens: (component, { modelProps }) => (
     <Lens
@@ -148,6 +149,7 @@ const COMPONENT_MODELS: Record<
     />
   ),
   waveplate: (_, { modelProps }) => <Waveplate {...modelProps} />,
+  "quarter-waveplate": (_, { modelProps }) => <Waveplate {...modelProps} tint={PLATE_ROSE} />,
   polarizer: (_, { modelProps }) => <Waveplate {...modelProps} />,
   filter: (_, { modelProps }) => <Filter {...modelProps} />,
   iris: (_, { modelProps }) => <Iris {...modelProps} />,
@@ -191,6 +193,7 @@ const COMPONENT_MODELS: Record<
     <GenericBlock {...modelProps} size={blockSize(component)} symbol={component.symbol} yaw={yawOf(component)} />
   ),
   aom: (_, { modelProps }) => <Aom {...modelProps} />,
+  "nonlinear-crystal": (_, { modelProps }) => <NonlinearCrystal {...modelProps} />,
   eom: (_, { modelProps }) => <Eom {...modelProps} />,
   "faraday-isolator": (_, { modelProps }) => <FaradayIsolator {...modelProps} />,
   "faraday-rotator": (_, { modelProps }) => <FaradayRotator {...modelProps} />,

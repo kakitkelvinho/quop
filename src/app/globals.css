@@ -4087,6 +4087,7 @@ html[data-mode="dark"] .builderCoach {
 }
 
 .builderInspector {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: var(--space-3);
   padding: 0 var(--space-3) var(--space-4);
@@ -4103,11 +4104,12 @@ html[data-mode="dark"] .builderCoach {
 
 .builderInspector__head h2 {
   flex: 1 1 auto;
-  /* a long name gives way to the buttons beside it, so the head stays on one line */
+  /* a long name gives way to the buttons beside it: a second line, then an ellipsis */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   margin: 0;
   font-size: var(--step-0);
   font-weight: 700;

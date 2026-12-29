@@ -39,8 +39,8 @@ export function traceGuideGeometry(trace: TraceResult, beams: Beam[]): TraceGuid
       if (length <= 0) continue;
       const direction: Vec3 = delta.map((value) => value / length) as Vec3;
       const fade = Math.min(FADE_MM, length / 2);
-      stub(segment.fromMm, direction, fade, tree.laserId);
-      if (segment.toId) stub(segment.toMm, direction.map((value) => -value) as Vec3, fade, tree.laserId);
+      stub(segment.fromMm, direction, fade, segment.lightFromId ?? tree.laserId);
+      if (segment.toId) stub(segment.toMm, direction.map((value) => -value) as Vec3, fade, segment.lightFromId ?? tree.laserId);
     }
   }
   return { positions: new Float32Array(positions), opacity: new Float32Array(opacity), laserIds };

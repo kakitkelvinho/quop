@@ -47,6 +47,7 @@ const FIXTURES = [
   "setup-v29.json",
   "setup-v30.json",
   "setup-v31.json",
+  "setup-v32.json",
 ];
 
 /** Older files name beam cubes these ways; they open as beam cubes. */
@@ -222,6 +223,28 @@ describe("setup-v31.json, the first version with the D mirror", () => {
     const setup = parseScene({ ...saved, version: 30 });
     assert.ok(setup);
     assert.equal(setup.components.length, saved.components.length - 1);
+  });
+});
+
+describe("setup-v32.json, the first version with the quarter-wave plate, dichroic mirror and nonlinear crystal", () => {
+  it("keeps their settings, and each wavelength reaches its own detector", () => {
+    const setup = open("setup-v32.json");
+    const byId = new Map(setup.components.map((component) => [component.id, component]));
+    assert.deepEqual([byId.get("doubler")?.doublingEfficiency, byId.get("doubler")?.doubledColor], [0.3, "#22c55e"]);
+    assert.deepEqual([byId.get("parter")?.dichroicCutoffNm, byId.get("parter")?.dichroicPasses, byId.get("parter")?.aim], [800, "longer", "pd-green"]);
+    assert.deepEqual(setup.beams.find(({ id }) => id === "green")?.harmonic, 2);
+    const trace = traceScene(setup);
+    const ends = trace.trees.find(({ laserId }) => laserId === "laser-ir")!.segments.filter(({ toId }) => toId?.startsWith("pd-"));
+    assert.deepEqual(ends.map(({ toId, harmonic }) => [toId, harmonic]).sort(), [["pd-green", 2], ["pd-ir", undefined]]);
+    assert.ok(trace.matchedDrawnBeamIds.includes("green") && trace.matchedDrawnBeamIds.includes("infrared"));
+  });
+
+  it("drops all three from a file before version 32, and a Beam's `harmonic`", () => {
+    const saved = readSaved("setup-v32.json");
+    const setup = parseScene({ ...saved, version: 31 });
+    assert.ok(setup);
+    assert.equal(setup.components.length, saved.components.length - 3);
+    assert.ok(setup.beams.every((beam) => beam.harmonic === undefined));
   });
 });
 

@@ -9,7 +9,8 @@ import {
 } from "./model-dimensions.ts";
 import { fromYawDeg } from "./quaternion.ts";
 import {
-  noSurfaces, mirrorSurfaces, dMirrorSurfaces, beamCubeSurfaces, lensSurfaces, WAVEPLATE_SURFACES, POLARIZER_SURFACES,
+  noSurfaces, mirrorSurfaces, dMirrorSurfaces, dichroicSurfaces, beamCubeSurfaces, lensSurfaces, WAVEPLATE_SURFACES,
+  QUARTER_WAVEPLATE_SURFACES, NONLINEAR_CRYSTAL_SURFACES, POLARIZER_SURFACES,
   FILTER_SURFACES, IRIS_SURFACES, FIBRE_COLLIMATOR_SURFACES, TRAP_SURFACES, CAVITY_SURFACES,
   PARTICLE_SURFACES, detectorSurfaces, TIME_TAGGER_SURFACES, BEAM_BLOCK_SURFACES, OBJECTIVE_SURFACES,
   SAMPLE_SURFACES, rectangularSurface, AOM_SURFACES, EOM_SURFACES, ISOLATOR_SURFACES,
@@ -23,6 +24,7 @@ import {
 import {
   AOM_EFFICIENCY_RANGE, AOM_ORDER_ANGLE_RANGE_DEG, BEAM_M2_RANGE, BEAM_WAIST_OFFSET_RANGE_MM,
   BEAM_WAIST_RANGE_MM, BEAM_WAVELENGTH_RANGE_NM, BLOCK_SIZE_MM, BLOCK_SIZE_RANGE_MM, CAVITY_LENGTH_RANGE_MM,
+  DEFAULT_DICHROIC_CUTOFF_NM, DEFAULT_DOUBLED_COLOR, DEFAULT_DOUBLING_EFFICIENCY, DOUBLING_EFFICIENCY_RANGE,
   clamp, DEFAULT_AOM_EFFICIENCY, DEFAULT_AOM_ORDER_ANGLE_DEG, DEFAULT_BEAM_WAIST_MM,
   DEFAULT_BEAM_WAVELENGTH_NM, DEFAULT_BLOCK_COLOR, DEFAULT_CAVITY_LENGTH_MM, DEFAULT_FOCAL_LENGTH_MM,
   DEFAULT_LASER_LENGTH_MM, DEFAULT_LIGHT_COLOR, DEFAULT_MOUNT_COLOR, DEFAULT_OBJECTIVE_LENGTH_MM,
@@ -148,6 +150,18 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     mounted: true,
     angle: "mirror",
   },
+  "dichroic-mirror": {
+    label: "Dichroic mirror",
+    surfaces: (component) => dichroicSurfaces(fieldValue(component, "dichroicCutoffNm"), fieldValue(component, "dichroicPasses"), fieldValue(component, "mirrorPhaseDeg")),
+    tag: "DM",
+    aliases: ["dichroic", "dichroic beamsplitter", "long-pass", "short-pass", "wavelength combiner"],
+    top: 22,
+    minHeight: 28,
+    radius: 30,
+    fields: ["aim", "fold", "free", "mountStage", "mirrorPhaseDeg", "dichroicCutoffNm", "dichroicPasses"],
+    mounted: true,
+    angle: "mirror",
+  },
   "beam-splitter": {
     label: "Beam cube",
     surfaces: (component) => beamCubeSurfaces(fieldValue(component, "cubeMode") === "polarizing"),
@@ -170,9 +184,21 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     created: { lensShape: "plano-convex", focalLength: DEFAULT_FOCAL_LENGTH_MM },
   },
   waveplate: {
-    label: "Waveplate",
+    label: "Half-wave plate",
     surfaces: WAVEPLATE_SURFACES,
     tag: "λ/2",
+    aliases: ["waveplate", "HWP", "half waveplate"],
+    top: 30,
+    minHeight: 36,
+    radius: 26,
+    fields: ["mountStage"],
+    mounted: true,
+  },
+  "quarter-waveplate": {
+    label: "Quarter-wave plate",
+    surfaces: QUARTER_WAVEPLATE_SURFACES,
+    tag: "λ/4",
+    aliases: ["waveplate", "QWP", "quarter waveplate", "circular polarizer"],
     top: 30,
     minHeight: 36,
     radius: 26,
@@ -372,6 +398,16 @@ export const COMPONENT_SPECS: Record<ComponentType, ComponentSpec> = {
     radius: 40,
     fields: [],
   },
+  "nonlinear-crystal": {
+    label: "Nonlinear crystal",
+    surfaces: (component) => NONLINEAR_CRYSTAL_SURFACES(fieldValue(component, "doublingEfficiency")),
+    tag: "χ⁽²⁾",
+    aliases: ["BBO", "SHG", "second harmonic", "frequency doubling", "doubling crystal", "KDP", "LBO", "PPLN"],
+    top: 12,
+    minHeight: 20,
+    radius: 24,
+    fields: ["mountStage", "doublingEfficiency", "doubledColor"],
+  },
   "faraday-isolator": {
     label: "Faraday isolator",
     surfaces: ISOLATOR_SURFACES,
@@ -463,9 +499,9 @@ export type PartCategory = { name: string; types: ComponentType[] };
 /** Palette grouping — reads as a bench walk-through: make it, steer it, shape it, read it. */
 export const PART_CATEGORIES: PartCategory[] = [
   { name: "Source", types: ["laser-source", "fiber-collimator"] },
-  { name: "Steering", types: ["mirror-mount", "d-mirror", "beam-splitter", "periscope", "delay-line"] },
-  { name: "Shaping", types: ["lens", "objective", "waveplate", "polarizer", "filter", "iris"] },
-  { name: "Modulation", types: ["aom", "eom", "faraday-rotator", "faraday-isolator"] },
+  { name: "Steering", types: ["mirror-mount", "d-mirror", "dichroic-mirror", "beam-splitter", "periscope", "delay-line"] },
+  { name: "Shaping", types: ["lens", "objective", "waveplate", "quarter-waveplate", "polarizer", "filter", "iris"] },
+  { name: "Modulation", types: ["aom", "eom", "nonlinear-crystal", "faraday-rotator", "faraday-isolator"] },
   { name: "Target", types: ["sample", "paul-trap", "cavity", "particle"] },
   { name: "Detection", types: ["photodiode", "camera", "spectrometer", "single-photon-detector", "time-tagger", "beam-block", "monitor"] },
   { name: "Other", types: ["translation-stage", "block"] },
@@ -545,7 +581,7 @@ export const COMPONENT_FIELDS = {
     read: { as: "number", range: [-180, 180] },
     default: 0,
     since: 22,
-    brief: "degrees of relative S/P phase added by a Mirror or D mirror; default 0. Enter a measured value for the light and coating in use.",
+    brief: "degrees of relative S/P phase added by a Mirror, D mirror or Dichroic mirror, on top of what an ideal metal mirror does; default 0. Enter a measured value for the light and coating in use.",
   },
   faradayAngleDeg: {
     read: { as: "number", range: [-90, 90] },
@@ -565,10 +601,35 @@ export const COMPONENT_FIELDS = {
     since: 24,
     brief: `degrees between an AOM's straight and first orders, ${briefRange(AOM_ORDER_ANGLE_RANGE_DEG)}; default ${DEFAULT_AOM_ORDER_ANGLE_DEG}. The first order leaves toward -z in the AOM's own frame, the side opposite its transducer. Light sent back along the first order is diffracted again and leaves along the original input, which is how a double pass works.`,
   },
+  dichroicCutoffNm: {
+    read: { as: "number", range: BEAM_WAVELENGTH_RANGE_NM },
+    default: DEFAULT_DICHROIC_CUTOFF_NM,
+    since: 32,
+    brief: `nm, where a dichroic mirror turns from passing light to reflecting it, ${briefRange(BEAM_WAVELENGTH_RANGE_NM)}; default ${DEFAULT_DICHROIC_CUTOFF_NM}. The edge is ideal: all of the light goes one way or the other.`,
+  },
+  dichroicPasses: {
+    read: { as: "own", read: (raw: Record<string, unknown>) =>
+      raw.dichroicPasses === "longer" || raw.dichroicPasses === "shorter" ? { dichroicPasses: raw.dichroicPasses } : {} },
+    default: "longer",
+    since: 32,
+    brief: "`\"longer\"` (the default) passes wavelengths from the cutoff up and reflects shorter ones; `\"shorter\"` does the opposite.",
+  },
+  doublingEfficiency: {
+    read: { as: "number", range: DOUBLING_EFFICIENCY_RANGE },
+    default: DEFAULT_DOUBLING_EFFICIENCY,
+    since: 32,
+    brief: `the share of light polarized along a nonlinear crystal's axis that leaves at half the wavelength, ${briefRange(DOUBLING_EFFICIENCY_RANGE)}; default ${DEFAULT_DOUBLING_EFFICIENCY}. The rest goes on unchanged. The axis is level at no roll.`,
+  },
+  doubledColor: {
+    read: { as: "color" },
+    default: DEFAULT_DOUBLED_COLOR,
+    since: 32,
+    brief: `the hex colour a nonlinear crystal's doubled light is drawn in; default ${briefCode(DEFAULT_DOUBLED_COLOR)}.`,
+  },
   aim: {
     read: { as: "id" },
     since: 18,
-    brief: "the id of the Component this Mirror, D mirror, Beam cube or Periscope sends its reflected light toward. The Tabletop derives a Mirror's or Beam cube's orientation from incoming light and this target; leave it out to use a 45° fold. A Periscope's top mirror turns toward it in yaw only, overwriting `turnDeg`.",
+    brief: "the id of the Component this Mirror, D mirror, Dichroic mirror, Beam cube or Periscope sends its reflected light toward. The Tabletop derives a Mirror's or Beam cube's orientation from incoming light and this target; leave it out to use a 45° fold. A Periscope's top mirror turns toward it in yaw only, overwriting `turnDeg`.",
   },
   fold: {
     read: { as: "own", read: (raw: Record<string, unknown>) => raw.fold === -1 || raw.fold === 1 ? { fold: raw.fold } : {} },
@@ -585,7 +646,7 @@ export const COMPONENT_FIELDS = {
   free: {
     read: { as: "flag" },
     since: 18,
-    brief: "`true` keeps an unaimed Mirror, D mirror or Beam cube at its hand-turned orientation until it is aimed or snapped back to 45°. On a Periscope it keeps its hand-turned yaw instead of facing the Component before it.",
+    brief: "`true` keeps an unaimed Mirror, D mirror, Dichroic mirror or Beam cube at its hand-turned orientation until it is aimed or snapped back to 45°. On a Periscope it keeps its hand-turned yaw instead of facing the Component before it.",
   },
   riseMm: {
     read: { as: "number", range: PERISCOPE_RISE_RANGE_MM },
@@ -630,7 +691,7 @@ export const COMPONENT_FIELDS = {
     read: { as: "number", range: BEAM_WAVELENGTH_RANGE_NM },
     default: DEFAULT_BEAM_WAVELENGTH_NM,
     since: 26,
-    brief: `nm, the laser's wavelength in vacuum, ${briefRange(BEAM_WAVELENGTH_RANGE_NM)}; default ${DEFAULT_BEAM_WAVELENGTH_NM}. It sets how fast the beam spreads. It does not change the beam's drawn colour.`,
+    brief: `nm, the laser's wavelength in vacuum, ${briefRange(BEAM_WAVELENGTH_RANGE_NM)}; default ${DEFAULT_BEAM_WAVELENGTH_NM}. It sets how fast the beam spreads and which way a dichroic mirror sends it. It does not change the beam's drawn colour.`,
   },
   beamM2: {
     read: { as: "number", range: BEAM_M2_RANGE },

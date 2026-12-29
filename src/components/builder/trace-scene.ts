@@ -3,7 +3,7 @@ import { OPTIC_DIAMETER_MM } from "./model-dimensions.ts";
 import { fractionPastEdge, fractionThroughCircle, gaussianFromLaser, propagate, radiusAfterMm, radiusMm, type GaussianBeam } from "./gaussian-beam.ts";
 import { D_MIRROR_EDGE_MM } from "./component-surfaces.ts";
 import { legThrough } from "./monitor.ts";
-import { applyRule, edgeClearance, intersect, placeSurface, type Surface, type TracedBeam } from "./surface.ts";
+import { applyRule, dichroicReflects, edgeClearance, intersect, placeSurface, type Surface, type TracedBeam } from "./surface.ts";
 import { sourceField, type Field } from "./polarization.ts";
 import {
   AIMED_DETECTORS, COMPONENT_SPECS, componentRadius, fieldValue, laserBeam, referencePoint,
@@ -22,6 +22,10 @@ export type TraceSegment = {
   field?: Field;
   /** the beam's size and curvature at `fromMm`; `radiusAfterMm` gives its radius further along */
   gaussian?: GaussianBeam;
+  /** the laser or nonlinear crystal this light's colour comes from; missing means the tree's laser */
+  lightFromId?: string;
+  /** how many times the laser's frequency this light has; missing means once */
+  harmonic?: number;
   /** path length from the laser to `toMm`, including any extra path inside the part it ends in */
   pathLengthMm: number;
   /** path length from the laser to `fromMm` */
@@ -57,10 +61,10 @@ export function tracePathContains(actual: string[], expected: string[]): boolean
   return false;
 }
 
-export function tracedBeamLengthMm(trace: TraceResult, beam: { id: string; path: string[] }): number | undefined {
+export function tracedBeamLengthMm(trace: TraceResult, beam: { id: string; path: string[]; harmonic?: number }): number | undefined {
   if (!trace.matchedDrawnBeamIds.includes(beam.id)) return undefined;
   return trace.trees.flatMap((tree) => tree.segments).findLast((segment) =>
-    segment.toId === beam.path.at(-1) && tracePathContains(segment.path, beam.path),
+    segment.toId === beam.path.at(-1) && segment.harmonic === beam.harmonic && tracePathContains(segment.path, beam.path),
   )?.pathLengthMm;
 }
 
@@ -75,6 +79,8 @@ type TraceState = {
   pathLengthMm: number;
   bounces: number;
   depth: number;
+  lightFromId?: string;
+  harmonic?: number;
   arm: "through" | "reflected";
 };
 
@@ -82,7 +88,7 @@ const OPEN_BEAM_MM = 500;
 // Below this share of power through an optic's aperture the beam counts as clipped: 1% is about a 1.5 beam radii to the edge.
 const CLIP_LOSS_LIMIT = 0.01;
 // While settling, these catch light passing near their Reference point whichever way they face, so they can be turned toward it.
-const SETTLED_TYPES = new Set<BuilderComponent["type"]>(["mirror-mount", "d-mirror", "beam-splitter", "delay-line", "beam-block", "periscope"]);
+const SETTLED_TYPES = new Set<BuilderComponent["type"]>(["mirror-mount", "d-mirror", "dichroic-mirror", "beam-splitter", "delay-line", "beam-block", "periscope"]);
 // A D mirror settling must not catch the neighbouring light it is there to let by: at a 45° fold its edge stands this far from its centre.
 const D_MIRROR_CATCH_MM = D_MIRROR_EDGE_MM * Math.SQRT1_2;
 const HIT_EPSILON_MM = 1e-7;
@@ -238,7 +244,7 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
       const toId = hit?.located.component.id ?? null;
       const path = toId && toId !== state.path.at(-1) ? [...state.path, toId] : state.path;
       const pathLengthMm = state.pathLengthMm + distanceMm + (hit?.located.surface.extraPathMm ?? 0);
-      segments.push({ routeId: state.routeId, fromMm: state.beam.originMm, toMm, direction: state.beam.direction, fromId: state.fromId, toId, path, power: state.beam.power, field: state.beam.field, gaussian: state.beam.gaussian, pathLengthMm, startPathLengthMm: state.pathLengthMm, arm: state.arm });
+      segments.push({ routeId: state.routeId, fromMm: state.beam.originMm, toMm, direction: state.beam.direction, fromId: state.fromId, toId, path, power: state.beam.power, field: state.beam.field, gaussian: state.beam.gaussian, ...(state.harmonic ? { lightFromId: state.lightFromId, harmonic: state.harmonic } : {}), pathLengthMm, startPathLengthMm: state.pathLengthMm, arm: state.arm });
       if (!hit) continue;
       reached.add(toId!);
       const { component, surface } = hit.located;
@@ -267,12 +273,20 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
       }
       for (let index = outgoing.length - 1; index >= 0; index--) {
         const next = outgoing[index];
-        const branching = surface.rule.kind === "split" || surface.rule.kind === "diffract";
+        const branching = ["split", "diffract", "double"].includes(surface.rule.kind);
         const turned = branching && length(add(next.direction, scale(state.beam.direction, -1))) > 1e-9;
-        const bounced = surface.rule.kind === "reflect" || surface.rule.kind === "split" && turned;
+        const doubledHere = surface.rule.kind === "double" && next.gaussian?.wavelengthMm !== arrived?.wavelengthMm;
+        const dichroicTurn = surface.rule.kind === "dichroic" && arrived !== undefined && dichroicReflects(surface.rule, arrived);
+        const bounced = dichroicTurn || surface.rule.kind === "reflect" || surface.rule.kind === "split" && turned;
         if (state.bounces + Number(bounced) > maxBounces) continue;
-        const arm = surface.rule.kind === "reflect" || turned ? "reflected" : "through";
-        states.push({ routeId: branching ? `${state.routeId}/${encodeURIComponent(component.id)}:${turned ? surface.rule.kind === "diffract" ? "diffracted" : "reflected" : "through"}` : state.routeId, beam: next, fromId: component.id, path, pathLengthMm, bounces: state.bounces + Number(bounced), depth: state.depth + 1, arm });
+        const arm = dichroicTurn || surface.rule.kind === "reflect" || turned ? "reflected" : "through";
+        const branch = doubledHere ? "doubled" : !turned ? "through" : surface.rule.kind === "diffract" ? "diffracted" : "reflected";
+        states.push({
+          routeId: branching ? `${state.routeId}/${encodeURIComponent(component.id)}:${branch}` : state.routeId,
+          beam: next, fromId: component.id, path, pathLengthMm, bounces: state.bounces + Number(bounced), depth: state.depth + 1, arm,
+          lightFromId: doubledHere ? component.id : state.lightFromId,
+          harmonic: doubledHere ? 2 * (state.harmonic ?? 1) : state.harmonic,
+        });
       }
     }
     if (states.length > 0) addCheck({ kind: "segment-limit", routeId: states[0].routeId, componentId: laser.id, message: `${laser.label || laser.id}: trace limit reached` });
@@ -288,7 +302,7 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
       darkBeamIds.push(drawn.id);
       continue;
     }
-    if (allSegments.some((segment) => tracePathContains(segment.path, drawn.path))) {
+    if (allSegments.some((segment) => segment.harmonic === drawn.harmonic && tracePathContains(segment.path, drawn.path))) {
       matchedDrawnBeamIds.push(drawn.id);
       continue;
     }
@@ -306,7 +320,7 @@ export function traceScene(scene: BuilderSceneData, options: TraceOptions = {}):
     if (component.type === "monitor" && !legThrough(result, component.position)) {
       addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: no light here` });
     }
-    if ((component.type === "mirror-mount" || component.type === "d-mirror" || component.type === "beam-splitter" || component.type === "periscope") && !reached.has(component.id)) {
+    if ((component.type === "mirror-mount" || component.type === "d-mirror" || component.type === "dichroic-mirror" || component.type === "beam-splitter" || component.type === "periscope") && !reached.has(component.id)) {
       addCheck({ kind: "waiting-for-light", componentId: component.id, message: `${component.label || component.id}: waiting for light` });
     }
   }

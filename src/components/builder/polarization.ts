@@ -68,12 +68,40 @@ export function polarizerField(field: Field, direction: Vec3, axis: Vec3): { fie
   return { field: fraction > 1e-12 ? normalized(along(pass, projected)) : null, fraction };
 }
 
+/**
+ * Type-I frequency doubling: only the field along the crystal's axis converts, and the harmonic leaves crossed to it.
+ * `efficiency` is the share converted of light polarized fully along the axis. The harmonic goes as the square of the
+ * share along the axis, as it does of the intensity.
+ */
+export function doubledFields(field: Field, direction: Vec3, axis: Vec3, efficiency: number): {
+  rest: { field: Field; fraction: number } | null;
+  harmonic: { field: Field; fraction: number } | null;
+} {
+  const driving = transverseAxis(direction, axis);
+  const crossed = cross(direction, driving);
+  const amplitude = component(field, driving);
+  const share = magnitude2(amplitude);
+  const converted = efficiency * share * share;
+  const rest = sum(
+    along(driving, scaled(amplitude, Math.sqrt(1 - efficiency * share))),
+    along(crossed, component(field, crossed)),
+  );
+  return {
+    rest: 1 - converted > 1e-12 ? { field: normalized(rest), fraction: 1 - converted } : null,
+    harmonic: converted > 1e-12 ? { field: along(crossed, complex(1)), fraction: converted } : null,
+  };
+}
+
+/**
+ * A mirror cancels the field along its glass, so S returns opposite to how it came. At normal incidence the
+ * whole field then does, whatever its direction, and circular light changes hand. `phaseDeg` is on top of this.
+ */
 export function mirrorField(field: Field, incoming: Vec3, outgoing: Vec3, normal: Vec3, phaseDeg = 0): Field {
   const { s, p } = incidenceAxes(incoming, normal);
   const pOut = cross(s, outgoing);
   const half = phaseDeg * Math.PI / 360;
   return normalized(sum(
-    along(s, times(component(field, s), phase(-half))),
+    along(s, scaled(times(component(field, s), phase(-half)), -1)),
     along(pOut, times(component(field, p), phase(half))),
   ));
 }

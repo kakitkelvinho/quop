@@ -15,6 +15,10 @@ import { OPTIC_DIAMETER_MM } from "@/components/builder/model-dimensions";
 export const GLASS_BLUE = "#bfe3ff";
 export const GLASS_CYAN = "#9fd8e0";
 export const PLATE_AMBER = "#f4e2b0";
+/** a quarter-wave plate, told from a half-wave plate's amber */
+export const PLATE_ROSE = "#e9a9c4";
+export const DICHROIC_VIOLET = "#9f86ff";
+export const CRYSTAL_GREEN = "#b9f2cf";
 export const FILTER_TEAL = "#79b5a4";
 export const EMITTER_RED = "#ff5c5c";
 export const SAMPLE_COPPER = "#c98a53";

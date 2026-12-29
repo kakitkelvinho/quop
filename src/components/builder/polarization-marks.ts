@@ -111,7 +111,7 @@ export function polarizationMarkGeometry(trace: TraceResult, skip: (segment: Tra
       for (const centre of centres) {
         for (const point of polarizationMarkSegments(ellipse, centre, direction)) {
           positions.push(...point);
-          laserIds.push(tree.laserId);
+          laserIds.push(segment.lightFromId ?? tree.laserId);
         }
       }
     }

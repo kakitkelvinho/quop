@@ -47,7 +47,7 @@ Light traced from a Laser source through Component surfaces in 3D. The trace fol
 _Avoid_: ray, trace
 
 **Aim**:
-The Component a Mirror, D mirror or Beam cube sends reflected light toward. The Tabletop works out its orientation from the incoming direction and the target's Reference point. If the target is missing, the optic keeps its last orientation and waits.
+The Component a Mirror, D mirror, Dichroic mirror or Beam cube sends reflected light toward. The Tabletop works out its orientation from the incoming direction and the target's Reference point. If the target is missing, the optic keeps its last orientation and waits.
 
 **Fold**:
 The side an unaimed Mirror or Beam cube sends incoming light toward at 45°. Its saved value is `1` or `-1`; F flips the side.
@@ -114,6 +114,18 @@ _Avoid_: beam splitter, PBS, PBS cube, beamsplitter plate
 **D mirror**:
 Half a 1" Mirror cut along a diameter, for sending one Beam away while another passes close by its straight edge. Its Reference point is the middle of its glass.
 _Avoid_: pickoff, half mirror, edge mirror
+
+**Dichroic mirror**:
+A Mirror that reflects light on one side of its cutoff wavelength and passes the other. It joins two Beams on one line, or parts them.
+_Avoid_: dichroic beam splitter, wavelength filter, hot mirror
+
+**Quarter-wave plate**:
+A waveplate that turns linear light at 45° to its fast axis circular. The half-wave plate, which turns linear light to another angle, is a separate kind of Component.
+_Avoid_: retarder, λ/4 filter
+
+**Nonlinear crystal**:
+A crystal that sends part of the light on at half its wavelength, along the same line. That part is its **doubled light**, and is a Beam of its own.
+_Avoid_: BBO, frequency doubler, SHG stage
 
 **Delay line**:
 A translation stage with a V of two mirrors on its carriage, standing across a beam line: two fold mirrors at its port send the light down the rail to the carriage's mirrors, across and back, and it leaves along the line it came in on. The beam is drawn through its port; its minimum delay (the path with the stage at 0, not drawn, like a laser's built-in path) plus twice its position (how far the stage has travelled) is added to the beam's path length.

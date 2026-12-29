@@ -54,6 +54,18 @@ export function throughThinLens(beam: GaussianBeam, focalLengthMm: number): Gaus
   return { ...beam, zMm: (numRe * re + numIm * im) / norm, rayleighMm: (numIm * re - numRe * im) / norm };
 }
 
+/**
+ * The second harmonic made where the beam is: half the wavelength and the same wavefronts. The harmonic follows the
+ * intensity squared, so it is √2 narrower everywhere, which with λ/2 leaves z and the Rayleigh range as they were.
+ */
+export function doubled(beam: GaussianBeam): GaussianBeam {
+  return { ...beam, wavelengthMm: beam.wavelengthMm / 2 };
+}
+
+export function wavelengthNm(beam: GaussianBeam): number {
+  return beam.wavelengthMm / MM_PER_NM;
+}
+
 /** The 1/e² intensity radius at this plane, mm. */
 export function radiusMm(beam: GaussianBeam): number {
   return waistRadiusMm(beam) * Math.hypot(1, beam.zMm / beam.rayleighMm);

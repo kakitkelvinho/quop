@@ -94,7 +94,7 @@ test("the inspector stays within a narrow viewport and its disclosures remain re
 });
 
 test("a waveplate keeps its fast axis in Optics and rotation preserves its setting", async ({ page }) => {
-  const inspector = await openInspector(page, "waveplate", "Waveplate");
+  const inspector = await openInspector(page, "waveplate", "Half-wave plate");
   const axis = inspector.getByRole("slider", { name: /^Fast axis/ });
   await expect(axis).toBeVisible();
   await axis.press("End");

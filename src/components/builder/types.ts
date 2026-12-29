@@ -15,12 +15,13 @@
 export {
   yawOf, withYaw, type ComponentType, type LensShape, STAGE_AXIS_OPTIONS, type StageAxis,
   type StageAxisSelection, stageAxes, toggleStageAxis, BLOCK_SYMBOLS, type BlockSymbol, SYMBOL_BLOCK_SIZE_MM,
-  SCOPE_BLOCK_SIZE_MM, BLOCK_SYMBOL_LABELS, blockSize, laserLightColor, nextLaserLightColor, type Vec3,
+  SCOPE_BLOCK_SIZE_MM, BLOCK_SYMBOL_LABELS, blockSize, laserLightColor, lightColorOf, nextLaserLightColor, type Vec3,
   type BuilderComponent, type Beam, type ConnectionKind, type Connection, type Corner, type Frame,
   type Group, GROUP_LIMIT, SCENE_VERSION, LABEL_SCALE_RANGE, type BuilderSceneData, type BuilderSceneFile,
 } from "./scene-model.ts";
 export {
   DEFAULT_LIGHT_COLOR, LASER_LIGHT_COLORS, DEFAULT_MOUNT_COLOR, DEFAULT_FOCAL_LENGTH_MM,
+  DEFAULT_DICHROIC_CUTOFF_NM, DEFAULT_DOUBLING_EFFICIENCY, DOUBLING_EFFICIENCY_RANGE, DEFAULT_DOUBLED_COLOR,
   DEFAULT_AOM_EFFICIENCY, DEFAULT_AOM_ORDER_ANGLE_DEG, AOM_EFFICIENCY_RANGE, AOM_ORDER_ANGLE_RANGE_DEG,
   DEFAULT_CAVITY_LENGTH_MM, DEFAULT_BLOCK_COLOR, DEFAULT_PERISCOPE_RISE_MM, PERISCOPE_RISE_RANGE_MM,
   PERISCOPE_MIN_RISE_MM, PERISCOPE_TURN_RANGE_DEG, BLOCK_SIZE_MM, GRID_SIZE_MM, FINE_GRID_MM, TABLE_GUARD_MM,

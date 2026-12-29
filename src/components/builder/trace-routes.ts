@@ -9,6 +9,8 @@ export type LightRoute = {
   endId: string | null;
   lengthMm: number;
   power: number;
+  /** how many times its laser's frequency the light at its end has; missing means once */
+  harmonic?: number;
   beam: Beam | null;
   checks: TraceCheck[];
 };
@@ -28,7 +30,7 @@ export function traceRoutes(trace: TraceResult, beams: Beam[]): LightRoute[] {
       const last = segments.at(-1)!;
       return {
         id, laserId: tree.laserId, segments, path: last.path, endId: last.toId,
-        lengthMm: last.pathLengthMm, power: last.power, beam: null,
+        lengthMm: last.pathLengthMm, power: last.power, ...(last.harmonic ? { harmonic: last.harmonic } : {}), beam: null,
         checks: trace.checks.filter((check) => check.routeId && onRoute(id, check.routeId)),
       };
     });
@@ -38,7 +40,7 @@ export function traceRoutes(trace: TraceResult, beams: Beam[]): LightRoute[] {
     for (const route of routes) {
       if (route.beam) continue;
       const beam = beams
-        .filter((entry) => matched.has(entry.id) && (sourceFirst || !used.has(entry.id))
+        .filter((entry) => matched.has(entry.id) && entry.harmonic === route.harmonic && (sourceFirst || !used.has(entry.id))
           && (!sourceFirst || entry.path[0] === route.laserId)
           && tracePathContains(route.path, entry.path))
         .sort((a, b) => b.path.length - a.path.length)[0];
@@ -103,6 +105,12 @@ export function selectedBranch(routes: LightRoute[], selectionId: string | null)
 
 export function isBranchSelectionId(selectionId: string | null): boolean {
   return Boolean(selectionId?.startsWith(BRANCH_SELECTION_PREFIX));
+}
+
+/** What a leg is coloured from: its branch's saved Beam, unless the leg is the trunk's light before a crystal doubled it. */
+export function legLight(route: LightRoute, segment: TraceSegment): { beam: Beam } | { lightFromId: string } {
+  if (route.beam && segment.harmonic === route.harmonic) return { beam: route.beam };
+  return { lightFromId: segment.lightFromId ?? route.laserId };
 }
 
 export type BranchLeg = { key: string; segment: TraceSegment; route: LightRoute };

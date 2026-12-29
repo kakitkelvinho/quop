@@ -61,6 +61,9 @@ export const AOM_CRYSTAL: [number, number, number] = [30, 14, 12];
 /** How far above the crystal's top its SMA stands: on the transducer bonded there. */
 export const AOM_SMA_RISE_MM = 3.5;
 
+/** A nonlinear crystal: length along the beam, height, width. */
+export const NONLINEAR_CRYSTAL_MM: [number, number, number] = [12, 8, 8];
+
 /** An EOM's crystal bar: its length along the beam, and its square side. */
 export const EOM_LENGTH = 44;
 export const EOM_SIDE = 9;

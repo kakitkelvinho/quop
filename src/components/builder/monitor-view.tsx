@@ -311,7 +311,7 @@ export function MonitorView({
   laserPowerMw: (laserId: string) => number | undefined;
 }) {
   const { spots, pairs } = reading;
-  const colorOf = useMemo(() => (spot: MonitorSpot) => laserColor(spot.laserId), [laserColor]);
+  const colorOf = useMemo(() => (spot: MonitorSpot) => laserColor(spot.lightFromId ?? spot.laserId), [laserColor]);
   if (spots.length === 0) {
     return (
       <p className="builderInspector__hint" role="status">
