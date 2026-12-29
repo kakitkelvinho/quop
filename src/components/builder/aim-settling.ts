@@ -1,4 +1,4 @@
-import { cross, length, normalize, scale, canonical, compose, fromYawDeg, type Quat, type Vec3 } from "./quaternion.ts";
+import { cross, dot, length, normalize, rotate, scale, canonical, compose, fromYawDeg, type Quat, type Vec3 } from "./quaternion.ts";
 import { legThrough } from "./monitor.ts";
 import { traceScene, type TraceResult } from "./trace-scene.ts";
 import {
@@ -66,6 +66,28 @@ function arrivals(trace: TraceResult): Map<string, string> {
   return first;
 }
 
+/** The direction of the first light to reach each Component. */
+function arrivingDirections(trace: TraceResult): Map<string, Vec3> {
+  const first = new Map<string, Vec3>();
+  for (const { toId, direction } of trace.trees.flatMap((tree) => tree.segments)) {
+    if (toId && direction && !first.has(toId)) first.set(toId, direction);
+  }
+  return first;
+}
+
+/**
+ * A hand-turned Mirror with light on its back turns half round, so its glass is what the light
+ * meets. The turn is about its own upright axis, which reverses the normal exactly: the same
+ * plane reflects the light the same way, tilted or not.
+ */
+function facingLight(component: BuilderComponent, direction: Vec3 | undefined): BuilderComponent {
+  if (!direction) return component;
+  const along = dot(rotate(component.orientation, [1, 0, 0]), direction);
+  // light that only grazes the glass must not turn it back and forth
+  if (along < 1e-6) return component;
+  return { ...component, orientation: canonical(compose(component.orientation, fromYawDeg(180))) };
+}
+
 function preceding(scene: BuilderSceneData, reachedFrom: Map<string, string>): Map<string, string> {
   const rank = new Map<string, number>();
   scene.beams.forEach((beam, index) => beam.path.forEach((id) => {
@@ -90,6 +112,7 @@ function onePass(scene: BuilderSceneData): { scene: BuilderSceneData; statuses: 
   const byId = new Map(scene.components.map((component) => [component.id, component]));
   const trace = traceScene(scene, { settling: true });
   const before = preceding(scene, arrivals(trace));
+  const arriving = arrivingDirections(trace);
   const statuses = new Map<string, AimStatus>();
   let changed = false;
   const components = scene.components.map((component) => {
@@ -141,7 +164,9 @@ function onePass(scene: BuilderSceneData): { scene: BuilderSceneData; statuses: 
     if (!canAim(component)) return component;
     if (component.free && !component.aim) {
       statuses.set(component.id, { kind: "free" });
-      return component;
+      const faced = component.type === "mirror-mount" ? facingLight(component, arriving.get(component.id)) : component;
+      if (faced !== component) changed = true;
+      return faced;
     }
     const previousId = before.get(component.id);
     const previous = previousId && byId.get(previousId);
