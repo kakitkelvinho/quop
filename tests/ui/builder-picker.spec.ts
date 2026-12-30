@@ -4,9 +4,10 @@ test("Builder lets you pick between its tools", async ({ page }) => {
   await page.goto("builder/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Builder");
   const tools = page.locator(".toolGrid").getByRole("link");
-  await expect(tools).toHaveCount(2);
+  await expect(tools).toHaveCount(3);
   await expect(tools.nth(0)).toContainText("Tabletop");
   await expect(tools.nth(1)).toContainText("Thin Film");
+  await expect(tools.nth(2)).toContainText("Slides");
 });
 
 test("the header's builder link opens the picker", async ({ page }) => {

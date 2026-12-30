@@ -101,7 +101,7 @@ html .builderWorkspace :is(
   .tabletTool,
   .touchTop .builderShare > .builderIconBtn
 ),
-html .builderWorkspace :is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode) :is(
+html .builderWorkspace :is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode, .slidesBar) :is(
   .touchAct,
   .touchHead__title,
   .touchHead__buttons > button
@@ -265,7 +265,7 @@ html .builderWorkspace :is(
 }
 
 /* the step that finishes: the whole square in the accent, so its lamp is white, or black on a pale accent */
-html .builderWorkspace .touchAct.is-main {
+html .builderWorkspace :is(.touchAct, .tabletTool).is-main {
   --plate-fill: var(--accent);
   --plate-edge: var(--accent);
   --plate-shine: 0 0 transparent;
@@ -274,7 +274,7 @@ html .builderWorkspace .touchAct.is-main {
   color: var(--on-accent);
 }
 
-html[data-mode="dark"]:is([data-theme="space"], [data-theme="blueprint"]) .builderWorkspace .touchAct.is-main {
+html[data-mode="dark"]:is([data-theme="space"], [data-theme="blueprint"]) .builderWorkspace :is(.touchAct, .tabletTool).is-main {
   --lamp-rgb: 0 0 0;
 }
 
@@ -286,7 +286,7 @@ html[data-mode="dark"]:is([data-theme="space"], [data-theme="blueprint"]) .build
   .touchBrand,
   .tabletTool,
   .touchTop .builderShare > .builderIconBtn,
-  :is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode) :is(.touchAct, .touchHead__buttons > button)
+  :is(.phoneBar--rest, .phoneBar--actions, .phoneBar--draw, .phoneBar--mode, .tabletMode, .slidesBar) :is(.touchAct, .touchHead__buttons > button)
 ):active:not(:disabled),
 html .builderWorkspace .builderStatusBar > :has(> button:active:not(:disabled)),
 .builderWorkspace .builderIsland:not(.builderRail, .builderHud__history, .builderPlaceIsland):has(> button:active:not(:disabled), > * > button:active:not(:disabled)) {

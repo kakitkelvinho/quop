@@ -95,3 +95,7 @@ v32 adds the `quarter-waveplate`, the `dichroic-mirror` with its cutoff and pass
 side, the `nonlinear-crystal` with its efficiency and colour, and a Beam's `harmonic`.
 In the fixture a 1064 nm laser is doubled, and the dichroic mirror sends the 532 nm
 light to one photodiode and lets the rest through a quarter-wave plate to another.
+
+v33 adds the Setup's `slides` (ADR 0004). The fixture has two: one framed on a wide
+screen with a title and a wrapped text, and one framed on an upright phone with none.
+Older files have none.

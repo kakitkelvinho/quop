@@ -5,7 +5,7 @@
 import { useThree, useFrame } from "@react-three/fiber";
 import { useRef, type RefObject, useLayoutEffect, useEffect } from "react";
 import {
-  Vector3, Box3, OrthographicCamera, Matrix4, type Object3D, Plane, type Ray, Raycaster, Vector2, Quaternion,
+  Vector3, Box3, OrthographicCamera, PerspectiveCamera, Matrix4, type Object3D, Plane, type Ray, Raycaster, Vector2, Quaternion,
 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { type ScreenPoint, type Twist, startTwist, touchAngleRad, stepTwist } from "@/components/builder/twist-gesture";
@@ -448,7 +448,9 @@ export function TwoFingerOrbit({ pivotRef }: { pivotRef: RefObject<Vector3 | nul
       const onTable = raycaster.ray.intersectPlane(TABLE_PLANE, new Vector3());
       // seen from low down, the table under the fingers can be metres off, and turning about it
       // would throw the parts off the screen: then it is the middle of the view
-      const reachMm = element.clientHeight / 2 / camera.zoom;
+      const reachMm = camera instanceof PerspectiveCamera
+        ? camera.position.distanceTo(controls.target) * Math.tan((camera.fov * Math.PI) / 360)
+        : element.clientHeight / 2 / camera.zoom;
       return onTable && onTable.distanceTo(controls.target) <= reachMm ? onTable : controls.target.clone();
     };
 

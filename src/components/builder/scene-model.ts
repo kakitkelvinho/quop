@@ -329,7 +329,32 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 32 as const;
+export const SCENE_VERSION = 33 as const;
+
+/** Where a slide looks from. */
+export type SlideView = {
+  positionMm: Vec3;
+  targetMm: Vec3;
+  /** width over height of the screen it was framed on, so another shape of screen can show the same parts */
+  aspect: number;
+};
+
+export type SlideText = {
+  id: string;
+  text: string;
+  /**
+   * Where it sits in the room its box leaves on the slide, 0 to 1: 0 is against the left (or top)
+   * margin and 1 against the right (or bottom), so it stays on the slide whatever the screen.
+   */
+  x: number;
+  y: number;
+  /** letter height in slide units, see slideUnitPx */
+  size: number;
+  /** box width in slide units; without one the box is as wide as its longest line */
+  width?: number;
+};
+
+export type Slide = { id: string; view: SlideView; texts: SlideText[] };
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];
@@ -353,6 +378,8 @@ export type BuilderSceneData = {
    * stored only when it isn't DEFAULT_BEAM_SIZE, missing in setups from before version 30
    */
   beamSize?: number;
+  /** in the order they are shown (ADR 0004); stored only when there are some, missing in setups from before version 33 */
+  slides?: Slide[];
 };
 
 export type BuilderSceneFile = BuilderSceneData & { schemaVersion: number };

@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import fc from "fast-check";
+
+import { hashToScene, hasWork, sceneToHash } from "./share-link.ts";
+import { editedSlide, slideMarginPx, snapBox, textRect, textSpot } from "./slide-layout.ts";
+import { flightPose, openingView, poseOn, samePose, SLIDE_FOV_DEG, type Box, type Pose } from "./slide-view.ts";
+import { insertSlide, moveSlide, newSlide, newText, parseSlides, SLIDE_LIMIT, steppedSize, TEXT_SIZE_RANGE, updateSlide, updateText, withSlides } from "./slides.ts";
+import { DEFAULT_SCENE, EMPTY_SCENE, parseScene, serializeScene, type Slide, type SlideView, type Vec3 } from "./types.ts";
+
+const VIEW: SlideView = { positionMm: [620, 620, 1250], targetMm: [30, 45, 0], aspect: 16 / 9 };
+const PARTS: Box[] = [
+  { min: [-340, 0, -190], max: [-260, 130, -110] },
+  { min: [-170, 0, 80], max: [-130, 130, 120] },
+  { min: [250, 0, -220], max: [390, 150, -80] },
+];
+const PHONE = 390 / 780;
+
+/** A point on screen, from the middle, in half-widths and half-heights. */
+function project(point: Vec3, { positionMm, targetMm }: Pose, aspect: number): [number, number] {
+  const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (a: Vec3): Vec3 => { const n = Math.hypot(...a); return [a[0] / n, a[1] / n, a[2] / n]; };
+  const forward = unit(sub(targetMm, positionMm));
+  const right = unit(cross(forward, [0, 1, 0]));
+  const from = sub(point, positionMm);
+  const half = dot(from, forward) * Math.tan((SLIDE_FOV_DEG * Math.PI) / 360);
+  return [dot(from, right) / half / aspect, dot(from, cross(right, forward)) / half];
+}
+
+const middle = ({ min, max }: Box): Vec3 => [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+const near = (a: Vec3, b: Vec3, tolerance = 1e-6) => a.every((value, index) => Math.abs(value - b[index]) < tolerance);
+
+const slides: Slide[] = [
+  { id: "a", view: VIEW, texts: [{ id: "t", text: "One laser,\ntwo paths", x: 0, y: 0, size: 58 }] },
+  { id: "b", view: { ...VIEW, aspect: PHONE }, texts: [{ id: "u", text: "λ/2 → ½", x: 1, y: 0.25, size: 28, width: 330 }] },
+];
+
+describe("a Setup's Slides", () => {
+  it("come back unchanged from a file and from a share link", () => {
+    const setup = parseScene({ ...DEFAULT_SCENE, slides })!;
+    assert.deepEqual(setup.slides, slides);
+    assert.deepEqual(parseScene(JSON.parse(serializeScene(setup)))?.slides, slides);
+    assert.deepEqual(hashToScene(sceneToHash(setup))?.slides, slides);
+  });
+
+  it("are absent from a Setup without any, and from a file older than version 33", () => {
+    assert.ok(!("slides" in parseScene({ ...DEFAULT_SCENE, slides: [] })!));
+    assert.ok(!("slides" in parseScene({ ...DEFAULT_SCENE, version: 32, slides })!));
+    assert.ok(!("slides" in withSlides({ ...DEFAULT_SCENE, slides }, [])));
+  });
+
+  it("count as work that opening a shared Setup would lose", () => {
+    assert.equal(hasWork({ ...EMPTY_SCENE, slides }), true);
+    assert.equal(hasWork({ ...parseScene(DEFAULT_SCENE)!, slides }), true);
+  });
+
+  it("drop what can't be shown and hold numbers to their ranges", () => {
+    const parsed = parseSlides([
+      null, { id: "no view" }, { id: "nowhere", view: { ...VIEW, positionMm: VIEW.targetMm } },
+      { id: "a", view: VIEW, texts: [{ id: "blank", text: " " }, { id: "far", text: "x", x: 9, y: -1, size: 9999, width: 1 }, 4] },
+      { id: "a", view: VIEW },
+    ]);
+    assert.deepEqual(parsed, [{ id: "a", view: VIEW, texts: [{ id: "far", text: "x", x: 1, y: 0, size: TEXT_SIZE_RANGE[1], width: 60 }] }]);
+    assert.equal(parseSlides(Array.from({ length: 150 }, (_, id) => ({ id: `${id}`, view: VIEW }))).length, SLIDE_LIMIT);
+  });
+
+  it("move, take their place in the list, and change one at a time", () => {
+    const list = ["a", "b", "c"].map((id) => ({ ...newSlide(VIEW), id }));
+    const order = (moved: Slide[]) => moved.map(({ id }) => id).join("");
+    assert.equal(order(moveSlide(list, 0, 2)), "bca");
+    assert.equal(order(moveSlide(list, 2, 0)), "cab");
+    assert.equal(moveSlide(list, 1, 3), list);
+    assert.equal(order(insertSlide(list, { ...newSlide(VIEW), id: "d" }, 1)), "adbc");
+    const changed = updateSlide(slides, "a", (slide) => updateText(slide, "t", { text: "New" }));
+    assert.equal(changed[0].texts[0].text, "New");
+    assert.equal(changed[1], slides[1]);
+  });
+
+  it("start with a title at the top left, and give the next text a free spot", () => {
+    const empty = newSlide(VIEW);
+    const title = newText(empty)!;
+    assert.deepEqual([title.x, title.y], [0, 0]);
+    const second = newText({ ...empty, texts: [title] })!;
+    assert.ok(second.size < title.size);
+    assert.notDeepEqual([second.x, second.y], [0, 0]);
+    assert.equal(newText({ ...empty, texts: Array.from({ length: 20 }, () => title) }), null);
+    assert.equal(steppedSize(TEXT_SIZE_RANGE[1], 1), TEXT_SIZE_RANGE[1]);
+  });
+});
+
+describe("a slide's camera", () => {
+  it("is the author's own on the author's shape of screen", () => {
+    for (const boxes of [PARTS, []]) {
+      const pose = poseOn(VIEW, boxes, VIEW.aspect);
+      assert.ok(near(pose.positionMm, VIEW.positionMm) && near(pose.targetMm, VIEW.targetMm));
+    }
+  });
+
+  it("keeps the parts on screen whatever its shape, from any side", () => {
+    fc.assert(fc.property(
+      fc.double({ min: 0.4, max: 2.6, noNaN: true }), fc.double({ min: 0.4, max: 2.6, noNaN: true }),
+      fc.double({ min: 0, max: 2 * Math.PI, noNaN: true }), fc.double({ min: 0.1, max: 1.4, noNaN: true }),
+      (made, shown, azimuth, elevation) => {
+        // far enough away that every part is on the author's screen
+        const distance = 4200 / Math.min(1, made);
+        const view: SlideView = {
+          targetMm: [20, 40, -40], aspect: made,
+          positionMm: [20 + distance * Math.cos(elevation) * Math.sin(azimuth), 40 + distance * Math.sin(elevation), -40 + distance * Math.cos(elevation) * Math.cos(azimuth)],
+        };
+        const pose = poseOn(view, PARTS, shown);
+        return PARTS.every((part) => project(middle(part), pose, shown).every((at) => Math.abs(at) <= 1));
+      },
+    ));
+  });
+
+  it("steps back for an upright phone, looking the same way", () => {
+    const pose = poseOn(VIEW, PARTS, PHONE);
+    const direction = ({ positionMm: p, targetMm: t }: Pose) => { const d = Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2]); return { d, way: [(p[0] - t[0]) / d, (p[1] - t[1]) / d, (p[2] - t[2]) / d] as Vec3 }; };
+    assert.ok(direction(pose).d > direction(VIEW).d * 1.5);
+    assert.ok(near(direction(pose).way, direction(VIEW).way));
+  });
+
+  it("starts, on a setup without slides, with every part on screen and filling it", () => {
+    for (const aspect of [PHONE, 16 / 9]) {
+      const view = openingView(PARTS, aspect);
+      const at = PARTS.flatMap((part) => [part.min, part.max, middle(part)].flatMap((point) => project(point, view, aspect)));
+      assert.ok(at.every((value) => Math.abs(value) < 0.95));
+      assert.ok(at.some((value) => Math.abs(value) > 0.5));
+      assert.ok(samePose(view, poseOn(view, PARTS, aspect)));
+    }
+  });
+
+  it("flies from one view to the next by the shorter way round", () => {
+    const from: Pose = { positionMm: [-10, 100, -500], targetMm: [0, 0, 0] };
+    const to: Pose = { positionMm: [10, 100, -500], targetMm: [0, 0, 0] };
+    assert.equal(flightPose(from, to, 0), from);
+    assert.equal(flightPose(from, to, 1), to);
+    const half = flightPose(from, to, 0.5);
+    assert.ok(Math.abs(half.positionMm[0]) < 1e-6 && half.positionMm[2] < -500);
+  });
+});
+
+describe("a slide's texts", () => {
+  const size = fc.record({ width: fc.integer({ min: 200, max: 2560 }), height: fc.integer({ min: 200, max: 1600 }) });
+
+  it("stay inside the margins on every screen", () => {
+    fc.assert(fc.property(size, fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (slide, x, y) => {
+      const margin = slideMarginPx(slide);
+      const box = textRect({ x, y }, { width: 60, height: 40 }, slide);
+      return box.left >= margin - 1e-6 && box.left + 60 <= slide.width - margin + 1e-6 && box.top >= margin - 1e-6 && box.top + 40 <= slide.height - margin + 1e-6;
+    }));
+  });
+
+  it("are read back from where they were put", () => {
+    const slide = { width: 1280, height: 720 };
+    const spot = textSpot(textRect({ x: 0.3, y: 0.8 }, { width: 200, height: 60 }, slide), slide);
+    assert.ok(Math.abs(spot.x - 0.3) < 1e-9 && Math.abs(spot.y - 0.8) < 1e-9);
+  });
+
+  it("line up with the margin and with another text, and only when close", () => {
+    const slide = { width: 1280, height: 720 };
+    const other = { left: 400, top: 100, width: 300, height: 50 };
+    const near = snapBox({ left: 404, top: 330, width: 200, height: 40 }, [other], slide);
+    assert.equal(near.box.left, 400);
+    assert.deepEqual(near.guides.filter(({ axis }) => axis === "x"), [{ axis: "x", atPx: 400 }]);
+    const margin = slideMarginPx(slide);
+    assert.equal(snapBox({ left: margin - 5, top: 250, width: 200, height: 40 }, [], slide).box.left, margin);
+    assert.deepEqual(snapBox({ left: 230, top: 230, width: 100, height: 40 }, [other], slide).guides, []);
+  });
+
+  it("are edited on a slide of the screen's own shape, clear of the buttons", () => {
+    const slide = editedSlide({ width: 390, height: 780 }, 62, 110, 8);
+    assert.ok(Math.abs(slide.width / slide.height - 0.5) < 0.01);
+    assert.ok(slide.top >= 62 && slide.top + slide.height <= 670);
+  });
+});

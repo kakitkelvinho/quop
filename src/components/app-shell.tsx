@@ -193,7 +193,7 @@ export function AppShell({
   footer?: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const isBuilderRoute = pathname.startsWith("/builder/tabletop") || pathname.startsWith("/builder/thinfilm");
+  const isBuilderRoute = ["/builder/tabletop", "/builder/thinfilm", "/builder/slides"].some((tool) => pathname.startsWith(tool));
 
   return (
     <div className="min-h-screen">

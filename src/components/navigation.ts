@@ -135,6 +135,12 @@ export const navSections: NavSection[] = [
         description: "Reflectance and transmittance of a layered stack.",
         status: "beta",
       },
+      {
+        href: "/builder/slides",
+        label: "Slides",
+        description: "Turn your Tabletop setup into a talk, one view per slide.",
+        status: "beta",
+      },
     ],
   },
 ];

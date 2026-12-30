@@ -71,6 +71,9 @@ const FILE_FIELDS: FieldDocs<BuilderSceneFile> = {
   beamSize: {
     text: `how many times its real 1/e² radius traced light is drawn, ${range(BEAM_SIZE_RANGE)}; leave it out for the default, ${DEFAULT_BEAM_SIZE}. It changes only the drawing: read real sizes on a Monitor.`,
   },
+  slides: {
+    text: "the talk made from this setup in the Slides tool: each slide's camera view and texts. Leave it out of a setup you write, and keep it unchanged in one you edit.",
+  },
 };
 
 /** The fields every component has; those only some kinds have are in COMPONENT_FIELDS. */
