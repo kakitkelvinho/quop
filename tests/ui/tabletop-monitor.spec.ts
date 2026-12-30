@@ -95,9 +95,9 @@ test("a laser switched off leaves its Monitor dark, and stays off after a reload
   await expect(row).toContainText("100% · r");
   await page.getByRole("region", { name: "Lasers" }).getByRole("button", { name: "Laser", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Laser source", exact: true })).toBeVisible();
-  const laser = page.getByRole("group", { name: "Laser", exact: true });
-  await laser.getByRole("button", { name: "Off" }).click();
-  await expect(laser.getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+  const power = page.getByRole("complementary", { name: "Inspector" }).getByRole("switch", { name: "Laser on" });
+  await power.click();
+  await expect(power).not.toBeChecked();
   await expect(row).toContainText("no light here");
   await page.reload();
   await expect(page.getByRole("region", { name: "Monitors" }).getByRole("button", { name: /^Monitor 1\b/ })).toContainText("no light here");

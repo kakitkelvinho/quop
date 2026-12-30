@@ -723,7 +723,7 @@ export default function BuilderHud(props: BuilderHudProps) {
             aria-label="Inspector"
             data-guide="inspector"
           >
-            {panelsMove ? <PanelBar title="Inspector" {...inspectorPanel.bar} /> : null}
+            {panelsMove ? <PanelBar title="Inspector" titleHidden {...inspectorPanel.bar} /> : null}
             {sheetFolds ? (
               <button
                 type="button"

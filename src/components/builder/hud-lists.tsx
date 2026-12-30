@@ -17,6 +17,7 @@ import { lengthLabel, powerLabel, timeLabel } from "@/components/builder/monitor
 import { rotate } from "@/components/builder/quaternion";
 import { laserBeam } from "@/components/builder/component-geometry";
 import { formatSignificant } from "@/components/calculators/format-quantity";
+import { OnOffSwitch } from "@/components/builder/on-off-switch";
 import {
   type BuilderComponent, type Beam, componentDisplayName, laserLightColor, beamDisplayName,
   type Frame, frameDisplayName, LABEL_MAX_LENGTH, type Group,
@@ -114,15 +115,7 @@ export function LaserLightList({
         const name = componentDisplayName(laser);
         const hidden = routes.filter((route) => route.laserId === laser.id && route.beam?.hidden);
         return <div key={laser.id} className={`builderLightList__laserRow${on ? "" : " is-off"}`} {...hover(laser.id)}>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={on}
-            aria-label={`${name} on`}
-            title={on ? `Switch ${name} off` : `Switch ${name} on`}
-            className="builderLightList__switch"
-            onClick={() => onToggleLaser(laser.id)}
-          ><span /></button>
+          <OnOffSwitch name={name} on={on} onToggle={() => onToggleLaser(laser.id)} />
           <button type="button" className="builderLightList__laserName" onClick={() => onSelectComponent(laser.id)}>
             <span className="builderBeamRow__dot" style={{ background: laserLightColor(laser) }} />
             <span>{name}</span>

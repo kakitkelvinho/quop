@@ -3338,13 +3338,11 @@ html[data-mode="dark"] .fitsColorControl__select {
   position: relative;
 }
 
-/* a button dressed as a text field, as tall as the other islands. Just above
-   640px it narrows to stay clear of the top-left row, which ends 16.2rem in */
+/* as tall as the other islands */
 .builderSearchField {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: clamp(5.8rem, 100vw - 33.5rem, 13rem);
   height: 2rem;
   padding: 0 var(--space-2);
   border: 0;
@@ -3353,7 +3351,7 @@ html[data-mode="dark"] .fitsColorControl__select {
   color: var(--muted);
   font: inherit;
   font-size: var(--step--1);
-  cursor: text;
+  cursor: pointer;
   transition:
     background-color 120ms ease,
     color 120ms ease;
@@ -3362,11 +3360,6 @@ html[data-mode="dark"] .fitsColorControl__select {
 .builderSearchField:hover {
   background: var(--builder-hover);
   color: var(--foreground);
-}
-
-.builderSearchField__text {
-  flex: 1;
-  text-align: left;
 }
 
 .builderSearchField__key {
@@ -4469,6 +4462,12 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   min-width: 0;
 }
 
+/* a switch on the same line as its name */
+.builderField--inline {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
 .builderField__label {
   color: var(--muted);
   font-size: var(--step--2);
@@ -4991,7 +4990,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
 }
 
 /* a small slide switch, as on the laser's housing: lit while on */
-.builderLightList__switch {
+.builderSwitch {
   position: relative;
   flex: none;
   width: 1.7rem;
@@ -5003,7 +5002,7 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   cursor: pointer;
 }
 
-.builderLightList__switch > span {
+.builderSwitch > span {
   position: absolute;
   top: 50%;
   left: 0.1rem;
@@ -5015,22 +5014,22 @@ html[data-theme="station"] .builderInspectorSection > summary:is(:hover, :focus-
   transition: left 120ms ease, background 120ms ease;
 }
 
-.builderLightList__switch[aria-checked="true"] {
+.builderSwitch[aria-checked="true"] {
   border-color: var(--accent);
 }
 
-.builderLightList__switch[aria-checked="true"] > span {
+.builderSwitch[aria-checked="true"] > span {
   left: calc(100% - 0.75rem);
   background: var(--accent);
 }
 
-.builderLightList__switch:focus-visible {
+.builderSwitch:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .builderLightList__switch > span {
+  .builderSwitch > span {
     transition: none;
   }
 }
@@ -6171,11 +6170,6 @@ html[data-mode="dark"] .builderStatusBar__checks {
     justify-content: center;
     width: 2rem;
     padding: 0;
-  }
-
-  .builderSearchField__text,
-  .builderSearchField__key {
-    display: none;
   }
 
   /* six squares a full gap apart are wider than a 375 px row */

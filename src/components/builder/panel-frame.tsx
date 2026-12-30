@@ -18,6 +18,7 @@ import type { PanelEdge } from "@/components/builder/panel-geometry";
  */
 export function PanelBar({
   title,
+  titleHidden = false,
   titleId,
   subtitle,
   onPointerDown,
@@ -31,6 +32,8 @@ export function PanelBar({
   onClose,
 }: {
   title: string;
+  /** read out but not shown, for a panel whose own head already says what it holds */
+  titleHidden?: boolean;
   titleId?: string;
   /** shown after the title while minimised, e.g. what the Inspector has selected */
   subtitle?: string;
@@ -60,7 +63,7 @@ export function PanelBar({
           <Icon name="grip" size={14} />
         </span>
       ) : null}
-      <h2 id={titleId} className="builderPanelBar__title">
+      <h2 id={titleId} className={titleHidden ? "sr-only" : "builderPanelBar__title"}>
         {title}
         {minimised && subtitle ? `: ${subtitle}` : null}
       </h2>

@@ -576,18 +576,25 @@ html[data-mode="dark"] .touchAct.is-danger {
   font-size: 16px;
 }
 
-.touchList .builderLightList__switch {
+:is(.touchList, .touchFields) .builderSwitch {
   width: 52px;
   height: 30px;
 }
 
-.touchList .builderLightList__switch > span {
+:is(.touchList, .touchFields) .builderSwitch > span {
   width: 20px;
   height: 20px;
 }
 
-.touchList .builderLightList__switch[aria-checked="true"] > span {
+:is(.touchList, .touchFields) .builderSwitch[aria-checked="true"] > span {
   left: calc(100% - 23px);
+}
+
+/* 48px to the finger, as the list's whole row is */
+.touchFields .builderSwitch::before {
+  position: absolute;
+  inset: -9px 0;
+  content: "";
 }
 
 /* the bar's or the panel's own head names what the fields are for, and its actions turn, copy and delete */

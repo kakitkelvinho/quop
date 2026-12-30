@@ -20,8 +20,8 @@ function noSubscription() {
 }
 
 /**
- * The search field, top centre: a button dressed as a text field, which opens
- * the Spotlight dialog as ⌘K and / do. Below 640 px it is the magnifier alone.
+ * The search field, top centre: the magnifier and its shortcut, on a button that opens
+ * the Spotlight dialog as ⌘K and / do. Below 760 px it is the magnifier alone.
  */
 export function SearchField({ onOpen }: { onOpen: () => void }) {
   const shortcut = useCommandKeyLabel();
@@ -30,7 +30,6 @@ export function SearchField({ onOpen }: { onOpen: () => void }) {
     <div className="builderIsland builderHud__search" data-guide="search">
       <button type="button" className="builderSearchField" aria-label="Search" title={keys ? `Search (${shortcut})` : "Search"} onClick={onOpen}>
         <Icon name="search" size={16} />
-        <span className="builderSearchField__text" aria-hidden="true">Search</span>
         {keys ? <kbd className="builderSearchField__key" aria-hidden="true">{shortcut}</kbd> : null}
       </button>
     </div>
