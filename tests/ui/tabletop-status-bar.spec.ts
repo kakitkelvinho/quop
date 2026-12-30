@@ -29,6 +29,22 @@ test("mode hints move to the bar and Select shows at rest", async ({ page }) => 
   await expect(bar.locator(".builderStatusBar__mode kbd")).toContainText(["Click", "Esc"]);
 });
 
+test("a part is picked even when its picture arrives during the press", async ({ page }) => {
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const parts = page.getByRole("complementary", { name: "Parts" });
+  // the list keeps its drawn icons, so the swap can be timed
+  await parts.getByRole("button", { name: "Parts view" }).click();
+  await parts.getByRole("menuitemradio", { name: "List" }).click();
+  const part = parts.getByRole("button", { name: "Laser source" });
+  const box = (await part.locator("svg").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await part.locator("svg").evaluate((icon) => icon.replaceWith(document.createElement("img")));
+  await page.mouse.up();
+  await expect(statusBar(page).locator(".builderStatusBar__mode")).toContainText("place");
+});
+
 test("checks popover closes with Esc and selects its Component", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "QUOP" }).click();
