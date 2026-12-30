@@ -24,6 +24,7 @@ import { pathWithout } from "./beam-edits.ts";
 import { cornerBounds, isValidOutline, normaliseCorners, rectangleCorners } from "./frame-outlines.ts";
 import { CONNECTION_KIND_IDS, CONNECTION_KINDS, CONNECTION_LENGTH_RANGE_M } from "./connection-kinds.ts";
 import { settleAngles } from "./aim-angles.ts";
+import { parseSlides } from "./slides.ts";
 
 // ---------------------------------------------------------------------------
 // Serialisation
@@ -241,6 +242,7 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
  * Version 28 adds the Monitor, which has no fields of its own; older files have none.
  * Version 29 adds a laser's `on` and `powerMw`; older lasers open on, with no power set.
  * Version 30 adds the Setup's `beamSize`; older files draw traced light at the default, ×4.
+ * Version 33 adds the Setup's `slides`; older files have none.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 
@@ -295,6 +297,8 @@ export function parseScene(value: unknown): BuilderSceneData | null {
   const labelScale = parseLabelScale(raw.labelScale);
   const beamSize = version >= 30 ? parseBeamSize(raw.beamSize) : undefined;
 
+  const slides = version >= 33 ? parseSlides(raw.slides) : [];
+
   const scene = settleStageMounts(null, settleHosts({
       version: SCENE_VERSION,
       components,
@@ -304,6 +308,7 @@ export function parseScene(value: unknown): BuilderSceneData | null {
       groups,
       ...(labelScale !== undefined ? { labelScale } : {}),
       ...(beamSize !== undefined ? { beamSize } : {}),
+      ...(slides.length ? { slides } : {}),
     }));
   if (version >= 19) return scene;
   if (version === 18) {

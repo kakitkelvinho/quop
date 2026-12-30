@@ -66,7 +66,7 @@ export function useShareLinks({ arrival, openingScene, sceneRef, announce, apply
     return () => window.clearTimeout(timer);
   }, [announce, arrival, openingScene]);
 
-  // a link pasted into the address of an open Tabletop opens too
+  // a link pasted into the address of an open Tabletop or Slides opens too
   useEffect(() => {
     const onHashChange = () => {
       const hash = window.location.hash;

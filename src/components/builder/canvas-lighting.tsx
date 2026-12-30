@@ -6,7 +6,7 @@ import { Environment, Lightformer } from "@react-three/drei";
 import { useThree, useFrame } from "@react-three/fiber";
 import { useRef, useEffect, useMemo, useLayoutEffect, memo } from "react";
 import {
-  Vector3, Quaternion, OrthographicCamera, type DirectionalLight, BackSide, CanvasTexture, SRGBColorSpace,
+  Vector3, Quaternion, OrthographicCamera, PerspectiveCamera, type DirectionalLight, BackSide, CanvasTexture, SRGBColorSpace,
   type Mesh,
 } from "three";
 import { motionShade } from "@/components/builder/motion-shading";
@@ -333,17 +333,19 @@ export function Backdrop({ stops }: { stops: ScenePalette["backdrop"] }) {
   const forward = useMemo(() => new Vector3(), []);
   useFrame(({ camera }) => {
     const mesh = plane.current;
-    if (!mesh || !(camera instanceof OrthographicCamera)) return;
+    if (!mesh) return;
+    const awayMm = camera.far * 0.9;
     camera.getWorldDirection(forward);
     mesh.position
       .copy(camera.position)
-      .addScaledVector(forward, camera.far * 0.9);
+      .addScaledVector(forward, awayMm);
     mesh.quaternion.copy(camera.quaternion);
-    mesh.scale.set(
-      (camera.right - camera.left) / camera.zoom,
-      (camera.top - camera.bottom) / camera.zoom,
-      1,
-    );
+    if (camera instanceof PerspectiveCamera) {
+      const heightMm = 2 * awayMm * Math.tan((camera.fov * Math.PI) / 360);
+      mesh.scale.set(heightMm * camera.aspect, heightMm, 1);
+    } else {
+      mesh.scale.set((camera.right - camera.left) / camera.zoom, (camera.top - camera.bottom) / camera.zoom, 1);
+    }
   });
 
   return (

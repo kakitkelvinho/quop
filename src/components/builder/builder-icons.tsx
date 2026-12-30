@@ -34,6 +34,13 @@ const ICONS = {
   ),
   arrow: <path d="M4 12h15M13 6l6 6-6 6" />,
   select: <path d="m5 3 14 7-6 2-2 6-6-15Z" />,
+  play: <path d="M7.5 4.5v15l12-7.5Z" />,
+  text: <path d="M5 7.5V5h14v2.5M12 5v14M9 19h6" />,
+  // the letter a text's size is changed by, small and large
+  textSmaller: <path d="M3 18 8 6l5 12M4.7 14h6.6M16 12h5" />,
+  textLarger: <path d="M3 18 8 6l5 12M4.7 14h6.6M16 12h5M18.5 9.5v5" />,
+  // a slide with its place in the row
+  slide: <path d="M3.5 5.5h17v11h-17zM9 20h6" />,
   add: <path d="M12 5v14M5 12h14" />,
   // a laser spot: a starburst of rays round a bright dot, the beam coming in
   // level from the left where the left-hand ray would be

@@ -40,11 +40,11 @@ export function hashToScene(hash: string): BuilderSceneData | null {
 let example: string | undefined;
 
 /**
- * Whether a table holds something a shared setup would lose: any part or
- * frame, unless it is just the untouched example.
+ * Whether a table holds something a shared setup would lose: any part,
+ * frame or Slide, unless it is just the untouched example.
  */
 export function hasWork(scene: BuilderSceneData): boolean {
-  if (scene.components.length === 0 && scene.frames.length === 0) return false;
+  if (scene.components.length === 0 && scene.frames.length === 0 && !scene.slides) return false;
   example ??= serializeScene(parseScene(DEFAULT_SCENE)!);
   return serializeScene(scene) !== example;
 }

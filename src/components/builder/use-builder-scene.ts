@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 
 import * as groupEdits from "@/components/builder/group-edits";
 import * as groups from "@/components/builder/groups";
+import { withSlides } from "@/components/builder/slides";
 import { removeBeamBranch } from "@/components/builder/beam-branches";
 import { snapMovedMonitors } from "@/components/builder/monitor-snap";
 import { aimAt, canAim, catchAims, flipFold, insertIntoAimedPath, settleAims, turnedByHand } from "@/components/builder/aim-settling";
@@ -42,6 +43,7 @@ import {
   type ConnectionKind,
   type Corner,
   type Frame,
+  type Slide,
   type Vec3,
 } from "@/components/builder/types";
 
@@ -145,8 +147,15 @@ function initialState(opening: BuilderSceneData | null): HistoryState {
   return { scene, past: [], future: [] };
 }
 
-/** `opening` is a setup the table opens with in place of the autosaved one, such as a shared link's. */
-export function useBuilderScene(opening: BuilderSceneData | null = null) {
+const sameTable = (a: BuilderSceneData, b: BuilderSceneData) =>
+  JSON.stringify(withSlides(a, [])) === JSON.stringify(withSlides(b, []));
+
+/**
+ * `opening` is a setup the table opens with in place of the autosaved one, such as a shared link's.
+ * The Tabletop and Slides save to the same place, so each `follows` what the other saves in another tab:
+ * Slides the whole setup, and the Tabletop only new slides for the table it has.
+ */
+export function useBuilderScene(opening: BuilderSceneData | null = null, follows: "setup" | "slides" = "slides") {
   const [state, dispatch] = useReducer(reducer, opening, initialState);
   const { scene } = state;
 
@@ -197,6 +206,25 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
     (snapshot: BuilderSceneData) => dispatch({ kind: "checkpoint", snapshot }),
     [],
   );
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== SCENE_KEY) return;
+      const saved = readStoredScene();
+      if (!saved) return;
+      dispatch({
+        kind: "commit",
+        mutate: (current) => {
+          if (JSON.stringify(saved) === JSON.stringify(current)) return current;
+          if (follows === "setup") return saved;
+          return sameTable(saved, current) ? withSlides(current, saved.slides ?? []) : current;
+        },
+      });
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [follows]);
+
   const undo = useCallback(() => dispatch({ kind: "undo" }), []);
   const redo = useCallback(() => dispatch({ kind: "redo" }), []);
 
@@ -559,6 +587,11 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
     [commit, preview],
   );
 
+  const editSlides = useCallback(
+    (change: (slides: Slide[]) => Slide[]) => commit((current) => withSlides(current, change(current.slides ?? []))),
+    [commit],
+  );
+
   const replaceScene = useCallback((next: BuilderSceneData) => commit(() => next), [commit]);
   const clearScene = useCallback(() => commit(() => EMPTY_SCENE), [commit]);
   const resetToExample = useCallback(() => commit(() => DEFAULT_SCENE), [commit]);
@@ -646,6 +679,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
       setGroupHidden,
       setGroupMembership,
       deleteGroup,
+      editSlides,
       replaceScene,
       clearScene,
       resetToExample,
@@ -695,6 +729,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null) {
       setGroupHidden,
       setGroupMembership,
       deleteGroup,
+      editSlides,
       replaceScene,
       clearScene,
       resetToExample,

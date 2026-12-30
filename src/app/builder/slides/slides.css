@@ -1,0 +1,323 @@
+/* Slides: the Tabletop's canvas with words over it. The buttons are the touch controls' (touch.css, glass.css) on every screen. */
+
+.slideStage {
+  outline: 1px solid var(--builder-hairline);
+}
+
+.is-presenting .slideStage {
+  outline: 0;
+}
+
+/* names are read here, not pressed or dragged */
+.slidesTool .slideStage :is(.builderHtmlLayer, .builderLabel) {
+  pointer-events: none !important;
+}
+
+.slideOver {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.slideTexts {
+  position: absolute;
+}
+
+.slideText {
+  position: absolute;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  color: var(--foreground);
+  font-family: var(--font-label);
+  /* Gillius joins every "oe" and "ae" into one letter, so "goes" reads "gœs" */
+  font-feature-settings: "rlig" 0;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.slideText:is(.is-movable, .is-editing) {
+  pointer-events: auto;
+}
+
+.slideText.is-movable {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (hover: hover) {
+  .slideText.is-movable:hover {
+    outline: 1px dashed var(--builder-hairline);
+    outline-offset: 4px;
+  }
+}
+
+.slideText:is(.is-selected, .is-editing, :focus-visible) {
+  outline: 2px solid rgb(var(--lamp-rgb));
+  outline-offset: 4px;
+}
+
+.slideText.is-editing {
+  min-width: 2ch;
+  cursor: text;
+}
+
+.slideText.is-editing:empty::before {
+  opacity: 0.45;
+  content: attr(data-placeholder);
+}
+
+/* a finger's width to press, round a dot that marks it */
+.slideText__edge {
+  position: absolute;
+  top: calc(50% - 22px);
+  right: -27px;
+  width: 44px;
+  height: 44px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.slideText__edge::after {
+  position: absolute;
+  inset: 15px;
+  border: 2px solid var(--background);
+  border-radius: 50%;
+  background: rgb(var(--lamp-rgb));
+  content: "";
+}
+
+.slideGuide {
+  position: absolute;
+  background: rgb(var(--lamp-rgb));
+}
+
+.slideGuide.is-x {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.slideGuide.is-y {
+  right: 0;
+  left: 0;
+  height: 1px;
+}
+
+.slideCorner {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.slideRing {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--foreground);
+  font-family: var(--font-label);
+  line-height: 1;
+}
+
+.slideRing svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+
+.slideRing circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.slideRing__track {
+  stroke: var(--builder-hairline);
+}
+
+.slideRing__done {
+  stroke: rgb(var(--lamp-rgb));
+  transition: stroke-dashoffset 600ms ease-out;
+}
+
+.slidesHint {
+  position: absolute;
+  right: 16px;
+  bottom: 20px;
+  left: 16px;
+  z-index: 2;
+  max-width: 30rem;
+  margin: 0 auto;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+  text-shadow: 0 0 5px var(--background), 0 0 2px var(--background);
+  pointer-events: none;
+}
+
+/* --- the buttons --- */
+
+.slidesTool .touchBrand {
+  padding: 0 14px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.slidesPresent {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+
+.slidesPresent span {
+  display: none;
+}
+
+.is-wide .slidesPresent {
+  width: auto;
+  padding: 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.is-wide .slidesPresent span {
+  display: inline;
+}
+
+.slidesBar {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--foreground);
+}
+
+.slidesTool.is-wide .slidesBar {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.slidesBar .touchActs {
+  gap: 8px;
+}
+
+.is-wide .slidesBar .touchActs {
+  grid-auto-columns: 88px;
+}
+
+.slidesStrip {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
+  height: var(--phone-bar-height);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.slidesStrip li {
+  flex: none;
+}
+
+.slidesThumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 100%;
+  padding: 0;
+  border: 2px solid var(--builder-hairline);
+  border-radius: var(--builder-radius);
+  background: var(--background);
+  color: inherit;
+}
+
+.slidesThumb[aria-current="true"] {
+  border-color: rgb(var(--lamp-rgb));
+}
+
+.slidesThumb:focus-visible {
+  outline-offset: -4px;
+}
+
+.slidesThumb__picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background-size: cover;
+}
+
+.slidesThumb__number {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  min-width: 18px;
+  padding: 0 4px;
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* --- presenting --- */
+
+.slidesPresser {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  touch-action: none;
+}
+
+.slidesPresser.is-idle {
+  cursor: none;
+}
+
+.slidesPresenter {
+  transition: opacity 200ms;
+}
+
+.slidesPresenter.is-idle:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* the words of the next slide wait for the camera to be on its way */
+.is-presenting .slideOver {
+  animation: slideWordsIn 500ms 450ms ease-out backwards;
+}
+
+@keyframes slideWordsIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-presenting .slideOver {
+    animation: none;
+  }
+
+  .slideRing__done,
+  .slidesPresenter {
+    transition: none;
+  }
+}

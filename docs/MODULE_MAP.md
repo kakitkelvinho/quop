@@ -68,6 +68,7 @@ graph LR
 | `app/plotters/page.tsx` | Plotters section index, listed from the navigation registry. |
 | `app/plotters/*/page.tsx` (5) | One route per plotter: tool intro and the plotter. |
 | `app/builder/tabletop/page.tsx` | The Tabletop route; mounts the builder through its client-only loader. |
+| `app/builder/slides/page.tsx` | The Slides route; mounts `slides-tool.tsx`. |
 | `app/builder`, `app/experiment`, `app/experiment/builder` | Redirects to `/builder/tabletop`. |
 | `app/theory`, `app/lidt`, `app/energy-wavelength-calculator` | Legacy redirects to Notes and to the calculators' current addresses. |
 
@@ -199,6 +200,8 @@ graph LR
 | `scene-text.ts` | Validates setup text (size, JSON, schema) before it can replace the table. |
 | `share-link.ts` | Encodes a setup into a compressed URL hash and back. |
 | `share-menu.tsx` | The Share menu (copy link). |
+| `slides.ts`, `slide-view.ts`, `slide-layout.ts` | Pure modules for Slides: parsing and list edits; camera poses and flights; text placement and snapping. |
+| `slides-tool.tsx`, `slides-presenter.tsx`, `slide-texts.tsx`, `slide-camera.tsx` | The Slides tool: editor, presenter, texts on a slide, and the perspective camera on the shared canvas. |
 | `setup-brief.ts` | Generates the Markdown brief an author pastes into an AI assistant to write a setup file. |
 | `json-panel-text.ts` | What the JSON panel shows: the live table until the author edits it. |
 | `json-panel-files.tsx` | The replace-or-add prompt after opening a `.json`. |

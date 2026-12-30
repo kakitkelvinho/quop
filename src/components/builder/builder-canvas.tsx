@@ -47,6 +47,7 @@ import {
 import { TableSurface } from "@/components/builder/canvas-table";
 import { PartPress } from "@/components/builder/part-press";
 import { nearestPart } from "@/components/builder/part-reach";
+import { SlideCamera, SLIDE_CAMERA, type SlideCameraProps } from "@/components/builder/slide-camera";
 import { OpeningPicture } from "@/components/builder/opening-picture";
 import { GroupOutline } from "@/components/builder/group-outline";
 
@@ -146,6 +147,8 @@ export type BuilderCanvasProps = {
   sketchRoutes: LightRoute[];
   /** how many times its real radius v2 draws traced light */
   beamSize: number;
+  /** Slides: a perspective camera that stands where the slide says, in place of the Tabletop's flat one. Fixed for as long as the canvas lives */
+  slideCamera?: Omit<SlideCameraProps, "components" | "frames" | "drawing">;
   view: CameraView;
   fitToken: number;
   /** on a touch screen: what the view is fitted into, and what the controls cover now */
@@ -290,6 +293,7 @@ export default function BuilderCanvas({
   targetLook = false,
   sketchRoutes,
   beamSize,
+  slideCamera,
   view,
   fitToken,
   touchInsets,
@@ -442,6 +446,11 @@ export default function BuilderCanvas({
     [components, shown, showMonitors],
   );
   const shownFrames = useMemo(() => frames.filter((frame) => isFrameDrawn(frame, shown)), [frames, shown]);
+  // a new object whenever the slides' thumbnails no longer show what the canvas draws
+  const drawing = useMemo(
+    () => ({ components, beams, trace, connections, frames, groups, palette, lighting, quality }),
+    [components, beams, trace, connections, frames, groups, palette, lighting, quality],
+  );
   const blueprint = palette.theme === "blueprint";
   const blueprintInk = blueprint ? BLUEPRINT_STYLES[palette.mode].ink : undefined;
   const settings = blueprint ? QUALITY_SETTINGS.light : QUALITY_SETTINGS[quality];
@@ -452,12 +461,12 @@ export default function BuilderCanvas({
   const aoPass = useCallback(() => aoRef.current, []);
   return (
     <Canvas
-      orthographic
+      orthographic={!slideCamera}
       // PCF: three r18x dropped PCFSoftShadowMap (R3F's "soft"); PCF is now the soft one.
       shadows={blueprint ? false : "percentage"}
       frameloop="demand"
       // deep enough for a layout reaching the guard, in any view
-      camera={{ position: [1400, 1150, 1400], near: -16000, far: 20000, zoom: 1 }}
+      camera={slideCamera ? SLIDE_CAMERA : { position: [1400, 1150, 1400], near: -16000, far: 20000, zoom: 1 }}
       gl={{
         alpha: false,
         // the composer's MSAA smooths the edges; the context's own would pay for it twice
@@ -720,6 +729,7 @@ export default function BuilderCanvas({
 
       <OrbitControls
         makeDefault
+        enabled={slideCamera?.steerable ?? true}
         // A drag stills the controls without disabling them: disabled, they ignore a finger that
         // presses a part, so when a second finger turns the drag into a view gesture they track
         // that finger alone, as a one-finger pan, and the view slides under a twist.
@@ -733,6 +743,9 @@ export default function BuilderCanvas({
         zoomSpeed={0.9}
         minZoom={0.2}
         maxZoom={14}
+        // the same limits for the slides' camera, which moves instead of zooming
+        minDistance={slideCamera ? 60 : 0}
+        maxDistance={slideCamera ? 20000 : Infinity}
         // left pans; Shift + left orbits (the controls' own modifier swap),
         // which is the one orbit a Magic Mouse can make. Middle and right orbit.
         mouseButtons={{
@@ -744,6 +757,7 @@ export default function BuilderCanvas({
       />
       <OrbitPivot pivotRef={pivotRef} selected={selectedPosition} />
       <TwoFingerOrbit pivotRef={pivotRef} />
+      {slideCamera ? <SlideCamera {...slideCamera} components={shownComponents} frames={shownFrames} drawing={drawing} /> : <>
       <CameraRig
         view={view}
         fitToken={fitToken}
@@ -753,6 +767,7 @@ export default function BuilderCanvas({
         touchInsets={touchInsets?.fit}
       />
       <OpeningPicture components={shownComponents} frames={shownFrames} touchInsets={touchInsets?.fit} />
+      </>}
       {touchInsets ? (
         <KeepSelectedClear position={selectedPosition} radiusMm={primaryPart ? componentRadius(primaryPart) : 0} cover={touchInsets.cover} dragging={dragging} />
       ) : null}

@@ -30,6 +30,10 @@ _Avoid_: board, bench, grid
 Everything placed on the table, its components and beams, as saved to or opened from a setup file. A setup file saved by any release from 1.0 on keeps opening, with nothing dropped, in every later release.
 _Avoid_: layout, scene, project
 
+**Slide**:
+One view of the table with words over it, saved in the setup in the order they are presented. Every slide shows the same components, so moving one on the table moves it on all of them.
+_Avoid_: page, scene, frame (a frame is an outline on the table)
+
 **Component**:
 One piece of bench hardware placed on the table: a laser, a mirror, a lens, a detector.
 _Avoid_: part, element, object

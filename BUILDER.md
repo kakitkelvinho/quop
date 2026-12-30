@@ -1,8 +1,8 @@
 # Tabletop (the builder) — design brief
 
-The builder is called the **Tabletop** on the site, one of the two tools in its
-Builder section (the other is Thin Film, `/builder/thinfilm`; `/builder` lets
-you pick), and lives at `/builder/tabletop` (the old `/experiment` and
+The builder is called the **Tabletop** on the site, one of the three tools in its
+Builder section (the others are Thin Film, `/builder/thinfilm`, and Slides,
+`/builder/slides`, described under [Slides](#slides); `/builder` lets you pick), and lives at `/builder/tabletop` (the old `/experiment` and
 `/experiment/builder` redirect there). In code and in this brief it is still
 "the builder". It is a layout notebook for an
 optical table, not a simulator: you place real bench parts on a millimetre
@@ -1124,6 +1124,30 @@ later. Bumping the schema version must keep every older version importable,
 exactly as for files (ADR 0001 and `setup-fixtures/`): a link is a setup
 file in another wrapping.
 
+## Slides
+
+`/builder/slides` turns the setup on the Tabletop into a talk. A slide is a saved view
+of the table with words over it, and every slide shows the same setup
+([ADR 0004](docs/adr/0004-slides-are-saved-in-the-setup.md)). It uses the Tabletop's
+canvas, themes and touch buttons on every screen, so it has one layout, not three.
+
+- **The view.** The camera has perspective, unlike the Tabletop's. It turns and zooms
+  with the Tabletop's own gestures. **Add slide** saves the view as it stands, after the
+  slide on screen. Turning the table never changes a slide until **Keep view** is pressed.
+- **The slide being edited** has the shape of the window, so it looks as it will when it
+  is presented there. On another shape of screen the camera steps back until the same
+  parts fit, and text scales with the slide's area.
+- **Text** is typed on the slide. A drag moves it, and it lines up with the margins, the
+  middle and other texts; a press selects it and a second press edits it; the dot at its
+  right sets its width; the arrow keys nudge it.
+- **Arrange** moves a slide earlier or later, or deletes it, without a drag.
+- **Presenting** fills the screen where the browser allows it. The arrow keys, Space and a
+  clicker's Page Up and Page Down go through the slides; on a phone, a swipe or a press
+  at either side does. The ring in the corner fills with the talk and is whole on the
+  last slide.
+- **A link** copied here opens as a talk. When the visitor's table holds other work, the
+  talk plays first, and only closing it asks whether to replace that work.
+
 ## Files
 
 | File | What it holds |
@@ -1171,6 +1195,9 @@ file in another wrapping.
 | `src/components/builder/file-fan.tsx` | The QUOP mark's file menu |
 | `src/components/builder/show-boxes.tsx` | Show's row of boxes under the search field, and the slider each box pops |
 | `src/components/builder/share-link.ts` | A setup to and from a share link's `#s=` hash |
+| `src/components/builder/slides-tool.tsx`, `slides-presenter.tsx`, `slide-texts.tsx` | Slides: the editor, presenting, and the texts on a slide (`src/app/builder/slides/slides.css`) |
+| `src/components/builder/slides.ts`, `slide-view.ts`, `slide-layout.ts` | A setup's slides and their edits; the camera on any shape of screen and its flight; where texts go and snap |
+| `src/components/builder/slide-camera.tsx` | The slides' camera on the canvas, and their thumbnails |
 | `src/components/builder/share-menu.tsx` | The Share button and its column of boxes |
 | `src/components/builder/panel-rail.tsx` | The panel rail's slots; what a press does is `rail-slots.ts`, group mode `group-mode.ts` |
 | `src/components/builder/setup-brief.ts` | The setup brief: Markdown for an AI assistant to write a setup file, built from `types.ts` |
