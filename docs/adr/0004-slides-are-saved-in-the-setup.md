@@ -2,13 +2,13 @@
 
 _Status: accepted._
 
-Slides is a tool of its own in the Builder section, at `/builder/slides`. A talk is made from one Setup: each slide is a saved view of the table with words over it. The talk had to be stored somewhere: in a file of its own that holds or names a Setup, or in the Setup itself.
+Slides is a tool of its own in the Builder section, at `/builder/slides`. A talk is made from one Setup: each slide is a saved view of the table with words over it, or since version 34 words alone. The talk had to be stored somewhere: in a file of its own that holds or names a Setup, or in the Setup itself.
 
 It is saved in the Setup, as an optional `slides` list. Setup version 33 adds it.
 
 ## Why
 
-- A slide means nothing without the Components it looks at. In a file of its own it would need a copy of the Setup, and the two would drift apart as the table is edited.
+- A slide that shows the Setup means nothing without its Components. In a file of its own it would need a copy of the Setup, and the two would drift apart as the table is edited.
 - Undo, autosave, the `.json` file and share links carry whatever is in a Setup, so a talk gets all four without a second kind of file or link.
 - A Component moved on the Tabletop moves on every slide.
 

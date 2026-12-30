@@ -26,6 +26,8 @@ export type SlideCameraHandle = { view: () => SlideView; settle: () => void };
 export type SlideCameraProps = {
   /** the slide on screen; null on a setup without slides */
   view: SlideView | null;
+  /** the slide shows no setup, so the camera waits where it is */
+  hidden: boolean;
   /** counts the presses that ask to go back to the slide's view */
   returns: number;
   /** the pointer may turn the view */
@@ -55,7 +57,7 @@ function stopGliding(orbit: OrbitControlsImpl) {
 }
 
 /** Stands the camera where the slide says, flies it from one slide to the next, and photographs each for its thumbnail. */
-export function SlideCamera({ view, returns, presenting, onTurned, slides, onPhoto, onReady, components, frames, drawing }: Omit<SlideCameraProps, "steerable">) {
+export function SlideCamera({ view, hidden, returns, presenting, onTurned, slides, onPhoto, onReady, components, frames, drawing }: Omit<SlideCameraProps, "steerable">) {
   const get = useThree((state) => state.get);
   const invalidate = useThree((state) => state.invalidate);
   const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
@@ -67,6 +69,7 @@ export function SlideCamera({ view, returns, presenting, onTurned, slides, onPho
   const turnRest = useRef(0);
   const pressed = useRef(false);
   const placedAt = useRef<string | null>(null);
+  const wasHidden = useRef(true);
   const photographed = useRef(new Map<string, { view: SlideView; drawing: object; aspect: number }>());
   const latest = useRef({ components, frames, onTurned, onPhoto });
   useLayoutEffect(() => {
@@ -84,6 +87,11 @@ export function SlideCamera({ view, returns, presenting, onTurned, slides, onPho
 
   useEffect(() => {
     if (!controls || !width || !height) return;
+    const size = `${width}x${height}`;
+    // nobody saw the way here, so the setup fades in where it belongs
+    const unseen = wasHidden.current;
+    wasHidden.current = hidden;
+    if (hidden && placedAt.current === size) return;
     const aspect = width / height;
     const boxes = toBoxes(latest.current.components, latest.current.frames);
     const to = poseOn(view ?? openingView(boxes, aspect), boxes, aspect);
@@ -92,14 +100,13 @@ export function SlideCamera({ view, returns, presenting, onTurned, slides, onPho
     window.clearTimeout(turnRest.current);
 
     const from = poseNow(controls);
-    const size = `${width}x${height}`;
-    const jump = placedAt.current !== size || window.matchMedia("(prefers-reduced-motion: reduce)").matches || samePose(from, to);
+    const jump = unseen || placedAt.current !== size || window.matchMedia("(prefers-reduced-motion: reduce)").matches || samePose(from, to);
     placedAt.current = size;
     flight.current = jump ? null : { from, to, startMs: null };
     if (jump) place(controls, to);
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get`
-  }, [view, returns, width, height, controls, get, invalidate]);
+  }, [view, hidden, returns, width, height, controls, get, invalidate]);
 
   // before the labels and the controls, so they follow the camera in the same frame
   useFrame(() => {
@@ -188,7 +195,7 @@ export function SlideCamera({ view, returns, presenting, onTurned, slides, onPho
     };
     let timer = 0;
     const next = () => {
-      const slide = slides.find(isDue);
+      const slide = slides.find((slide) => slide.layout !== "words" && isDue(slide));
       if (!slide) return;
       const busy = flight.current !== null || pressed.current || turnFrom.current !== null;
       if (!busy) take(slide);

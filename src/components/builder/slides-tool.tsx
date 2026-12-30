@@ -16,12 +16,12 @@ import { editedSlide, type Size, slideMarginPx, slideUnitPx } from "@/components
 import { EditableTexts, nudgedPlace, SlideTexts, type TextPlace } from "@/components/builder/slide-texts";
 import { insertSlide, moveSlide, newSlide, newText, SLIDE_LIMIT, steppedSize, updateSlide, updateText } from "@/components/builder/slides";
 import type { SlideCameraHandle } from "@/components/builder/slide-camera";
-import { ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
+import { LayoutMenu, ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
 import { SlideStrip } from "@/components/builder/slide-strip";
 import { ProgressRing, SlidesPresenter } from "@/components/builder/slides-presenter";
 import { Act, StatusToast } from "@/components/builder/touch-controls";
 import { traceScene } from "@/components/builder/trace-scene";
-import type { BuilderSceneData, Slide, SlideText, SlideView } from "@/components/builder/types";
+import type { BuilderSceneData, Slide, SlideLayout, SlideText, SlideView } from "@/components/builder/types";
 import { isTypingTarget } from "@/components/builder/typing-target";
 import { useBuilderScene } from "@/components/builder/use-builder-scene";
 import { useControlsLayout } from "@/components/builder/use-controls-layout";
@@ -119,6 +119,9 @@ function SlidesTool() {
   // an undo may have taken away the slide on screen
   const shownIndex = Math.min(index, slides.length - 1);
   const slide = slides[shownIndex] as Slide | undefined;
+  // a talk opens on words
+  const layout: SlideLayout = slide?.layout ?? "words";
+  const wordsOnly = layout === "words";
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -145,8 +148,7 @@ function SlidesTool() {
   }, []);
   const wide = (screen?.width ?? 0) >= WIDE_SCREEN_PX;
   const barPx = (screen?.height ?? 0) < LOW_SCREEN_PX ? 52 : 68;
-  const layout = useControlsLayout();
-  const desk = layout === "computer";
+  const desk = useControlsLayout() === "computer";
   const [showLabels, setShowLabels] = useStoredFlag("quop.slides.labels");
   const [trayPinned, setTrayPinned] = useStoredFlag("quop.slides.tray");
   const [trayHovered, setTrayHovered] = useState(false);
@@ -190,14 +192,27 @@ function SlidesTool() {
   }, [camera, letGo]);
 
   const addSlide = () => {
-    if (!camera) return;
+    if (!camera) return null;
     camera.settle();
     const view = camera.view();
     const at = slides.length ? shownIndex + 1 : 0;
-    const added = newSlide(view);
+    const added = newSlide(view, slides.length ? "setup" : "words");
     letGo();
     editSlides((current) => insertSlide(current, added, at));
     setIndex(at);
+    return added;
+  };
+  const typeInto = (into: Slide | null | undefined) => {
+    const text = into && newText(into);
+    if (!text) return;
+    setDraft(text);
+    setSelectedId(text.id);
+    setEditingId(text.id);
+  };
+  const changeLayout = (next: SlideLayout) => {
+    camera?.settle();
+    letGo();
+    if (slide && slide.layout !== next) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, layout: next })));
   };
   const deleteSlide = useCallback((at = shownIndex) => {
     const gone = slides[at];
@@ -224,7 +239,7 @@ function SlidesTool() {
 
   const lockedDrag = useRef<{ x: number; y: number } | null>(null);
   const offerCamera = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
-    if (!slide) return;
+    if (!slide || wordsOnly) return;
     const { left, top } = event.currentTarget.getBoundingClientRect();
     setLockedAt({ x: event.clientX - left, y: event.clientY - top });
   };
@@ -237,11 +252,7 @@ function SlidesTool() {
   const addText = () => {
     camera?.settle();
     letGo();
-    const text = slide && newText(slide);
-    if (!text) return;
-    setDraft(text);
-    setSelectedId(text.id);
-    setEditingId(text.id);
+    typeInto(slide);
   };
   const changeText = useCallback((id: string, patch: Partial<Omit<SlideText, "id">>) => {
     if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => updateText(kept, id, patch)));
@@ -319,7 +330,7 @@ function SlidesTool() {
     <div
       ref={rootRef}
       className={`builderWorkspace slidesTool${desk ? " is-desk" : " is-touch"}${quality === "full" ? " is-glass" : ""}${presenting ? " is-presenting" : ""}${wide ? " is-wide" : ""}`}
-      style={{ "--phone-bar-height": `${desk ? thumbHeightPx + 4 : barPx}px`, "--strip-height": `${STRIP_PX}px`, "--tray-height": `${TRAY_PX}px` } as CSSProperties}
+      style={{ "--slide-ground": `radial-gradient(farthest-corner, ${palette.backdrop.join()})`, "--phone-bar-height": `${desk ? thumbHeightPx + 4 : barPx}px`, "--strip-height": `${STRIP_PX}px`, "--tray-height": `${TRAY_PX}px` } as CSSProperties}
       onPointerDownCapture={(event) => {
         // a press anywhere else ends typing before it acts: Safari leaves the field focused when a button is
         // pressed, and a press on the table takes the field away with its words
@@ -329,7 +340,7 @@ function SlidesTool() {
     >
       {stage ? (
         <div
-          className={`builderCanvasHost is-targetLook slideStage${steering && !presenting ? " is-steering" : ""}`}
+          className={`builderCanvasHost is-targetLook slideStage${steering && !presenting ? " is-steering" : ""}${wordsOnly ? " is-words" : ""}`}
           role="group"
           aria-label={slide ? `Slide ${shownIndex + 1}` : "The setup on your Tabletop"}
           style={{ ...stage, right: "auto", bottom: "auto", "--label-scale": scene.labelScale ?? 1, "--zoom-scale": LABEL_SIZE * unit } as CSSProperties}
@@ -364,7 +375,7 @@ function SlidesTool() {
             palette={steadyPalette}
             quality={quality}
             beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
-            slideCamera={{ view: slide?.view ?? null, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
+            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
           />
           {slide ? (
             <div className="slideOver" key={slide.id}>
@@ -385,9 +396,7 @@ function SlidesTool() {
               )}
             </div>
           ) : (
-            <p className="slidesHint">
-              {desk ? "Press + in the strip below to make the first slide." : "Press Add slide to make the first one."}
-            </p>
+            <button type="button" className="slidesOpening" disabled={!camera} onClick={() => typeInto(addSlide())}>Add a title</button>
           )}
           {lockedAt && !presenting ? (
             <button type="button" className="slideAsk" style={{ left: `clamp(100px, ${lockedAt.x}px, 100% - 100px)`, top: `clamp(30px, ${lockedAt.y - 40}px, 100% - 30px)` }} onClick={() => steer(true)}>
@@ -414,6 +423,9 @@ function SlidesTool() {
               </div>
               <div className="builderIsland builderHud__add">
                 <button type="button" className="builderIconBtn" aria-label="Add text" title="Add text" disabled={!slide} onClick={addText}><Icon name="add" /></button>
+              </div>
+              <div className="builderIsland builderHud__add">
+                <LayoutMenu layout={layout} disabled={!slide} onChange={changeLayout} />
               </div>
               <div className="builderIsland builderHud__history" role="toolbar" aria-label="Undo, redo">
                 <IconButton icon="undo" label="Undo (⌘Z)" onClick={undo} disabled={!api.canUndo} />
@@ -496,7 +508,8 @@ function SlidesTool() {
               </div>
             </div>
             <div className="touchActs" role="group" aria-label="On the slide">
-              <Act icon="viewCamera" label={steering ? "Done" : "Camera"} tone={steering ? "main" : undefined} disabled={!slide} onClick={() => steer(!steering)} />
+              <Act icon="viewCamera" label={steering ? "Done" : "Camera"} tone={steering ? "main" : undefined} disabled={!slide || wordsOnly} onClick={() => steer(!steering)} />
+              <Act icon={wordsOnly ? "layoutSetup" : "layoutWords"} label={wordsOnly ? "Show setup" : "Hide setup"} disabled={!slide} onClick={() => changeLayout(wordsOnly ? "setup" : "words")} />
               <Act icon="text" label="Add text" disabled={!slide} onClick={addText} />
               <Act icon="textSmaller" label="Smaller" disabled={!selected} onClick={() => resizeText(-1)} />
               <Act icon="textLarger" label="Larger" disabled={!selected} onClick={() => resizeText(1)} />

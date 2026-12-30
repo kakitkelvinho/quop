@@ -1083,8 +1083,9 @@ file in another wrapping.
 
 ## Slides
 
-`/builder/slides` turns the setup on the Tabletop into a talk. A slide is a saved view
-of the table with words over it, and every slide shows the same setup
+`/builder/slides` makes a talk that can show the setup on the Tabletop. A slide is words,
+with a saved view of the table behind them or without. There is one table, so a part moved
+on it moves on every slide that shows it
 ([ADR 0004](docs/adr/0004-slides-are-saved-in-the-setup.md)). On a computer it is a mode
 of the Tabletop: the button that says **Select** opens a menu with **Slides**. Each mode has
 its own address, so a link copied in Slides opens as a talk, and undo in one mode never
@@ -1095,6 +1096,9 @@ touches the other. Parts can't be moved in Slides.
 - **The parts' names** are hidden until the tag button shows them, and the browser
   remembers that.
 
+- **Layout** picks what a slide shows beside its words: nothing, or the setup. A new talk
+  opens on words only, and the setup fades in and out between slides. A slide of words keeps
+  its view for when it shows the setup again.
 - **The view.** The camera has perspective, unlike the Tabletop's. It turns and zooms
   with the Tabletop's own gestures. **Add slide** saves the view as it stands, after the
   slide on screen. The view is locked until the camera button on its thumbnail is on, and a

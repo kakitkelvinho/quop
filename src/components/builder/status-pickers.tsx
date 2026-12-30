@@ -3,30 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { Icon } from "@/components/builder/builder-icons";
+import { Icon, type IconName } from "@/components/builder/builder-icons";
+import { SLIDE_LAYOUTS } from "@/components/builder/scene-model";
+import type { SlideLayout } from "@/components/builder/types";
 import { SITE_THEME_NAMES, SITE_THEMES, useTheme } from "@/components/site-theme";
 
-/**
- * A picker in the status bar: the current choice's name, and a menu that opens
- * upward from it, so more choices can join without widening the bar. Esc
- * closes it without also deselecting on the table.
- */
-export function StatusPicker<T extends string>({
-  id,
-  name,
-  value,
-  options,
-  onChange,
-  heading = false,
-}: {
-  id: string;
-  name: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-  /** at the bar's left end, where it says the mode: the choice alone, and a menu that opens to the right */
-  heading?: boolean;
-}) {
+/** A menu that closes on a press elsewhere, and on Esc without also deselecting on the table. */
+function useMenu() {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -47,6 +30,30 @@ export function StatusPicker<T extends string>({
       window.removeEventListener("pointerdown", onPointer, true);
     };
   }, [open]);
+  return { open, setOpen, wrapRef };
+}
+
+/**
+ * A picker in the status bar: the current choice's name, and a menu that opens
+ * upward from it, so more choices can join without widening the bar.
+ */
+export function StatusPicker<T extends string>({
+  id,
+  name,
+  value,
+  options,
+  onChange,
+  heading = false,
+}: {
+  id: string;
+  name: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+  /** at the bar's left end, where it says the mode: the choice alone, and a menu that opens to the right */
+  heading?: boolean;
+}) {
+  const { open, setOpen, wrapRef } = useMenu();
   const chosen = options.find((option) => option.value === value)?.label;
   return <div className={`builderStatusBar__theme${heading ? " builderStatusBar__mode is-picker" : ""}`} ref={wrapRef}>
     <button type="button" className="builderStatusBar__themeTrigger" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen((current) => !current)}>
@@ -74,4 +81,25 @@ const MODE_PATHS = { select: "/builder/tabletop", slides: "/builder/slides" };
 export function ModeMenu({ mode }: { mode: keyof typeof MODE_PATHS }) {
   const router = useRouter();
   return <StatusPicker id="builder-mode-menu" name="Mode" heading value={mode} options={[...MODE_OPTIONS]} onChange={(next) => { if (next !== mode) router.push(MODE_PATHS[next]); }} />;
+}
+
+const LAYOUTS: Record<SlideLayout, { label: string; icon: IconName }> = {
+  words: { label: "Words only", icon: "layoutWords" },
+  setup: { label: "Setup", icon: "layoutSetup" },
+};
+/** What the slide shows, on a button at the top that has the current layout's picture. */
+export function LayoutMenu({ layout, disabled, onChange }: { layout: SlideLayout; disabled: boolean; onChange: (layout: SlideLayout) => void }) {
+  const { open, setOpen, wrapRef } = useMenu();
+  return <div className="builderMenu slidesLayout" ref={wrapRef}>
+    <button type="button" className="builderMenu__trigger" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
+      <Icon name={LAYOUTS[layout].icon} size={20} /> Layout
+    </button>
+    {open ? <div className="builderMenu__list" role="menu" aria-label="Layout">
+      {SLIDE_LAYOUTS.map((value) => (
+        <button type="button" role="menuitemradio" key={value} aria-checked={value === layout} onClick={() => { onChange(value); setOpen(false); }}>
+          <Icon name={LAYOUTS[value].icon} size={24} /> {LAYOUTS[value].label}
+        </button>
+      ))}
+    </div> : null}
+  </div>;
 }
