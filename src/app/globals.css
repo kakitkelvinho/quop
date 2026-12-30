@@ -3634,6 +3634,11 @@ html[data-mode="dark"] .fitsColorControl__select {
   border-color: transparent;
 }
 
+/* a press must land on the button: its icon is replaced when its picture is made, and a click is lost with it */
+.builderPart__icon svg {
+  pointer-events: none;
+}
+
 .builderParts--gallery .builderPart__icon img {
   width: 100%;
   height: 100%;

@@ -15,6 +15,7 @@ import { ShareMenu } from "@/components/builder/share-menu";
 import { editedSlide, type Size, slideMarginPx, slideUnitPx } from "@/components/builder/slide-layout";
 import { EditableTexts, nudgedPlace, SlideTexts, type TextPlace } from "@/components/builder/slide-texts";
 import { insertSlide, moveSlide, newSlide, newText, SLIDE_LIMIT, steppedSize, updateSlide, updateText } from "@/components/builder/slides";
+import type { SlideCameraHandle } from "@/components/builder/slide-camera";
 import { ProgressRing, SlidesPresenter } from "@/components/builder/slides-presenter";
 import { Act, StatusToast } from "@/components/builder/touch-controls";
 import { traceScene } from "@/components/builder/trace-scene";
@@ -92,11 +93,10 @@ function SlidesTool() {
   /** a text that has no words yet: it joins the slide with its first ones */
   const [draft, setDraft] = useState<SlideText | null>(null);
   const [arranging, setArranging] = useState(false);
-  const [steered, setSteered] = useState(false);
   const [returns, setReturns] = useState(0);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const texts = useMemo(() => [...(slide?.texts ?? []), ...(draft ? [draft] : [])], [slide, draft]);
-  const selected = slide?.texts.find((text) => text.id === selectedId);
+  const selected = texts.find((text) => text.id === selectedId);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const [screen, setScreen] = useState<Size | null>(null);
@@ -125,7 +125,7 @@ function SlidesTool() {
   const beams = useMemo(() => effectiveBeams(scene.beams), [scene.beams]);
 
   // null until the canvas is up, and Add slide waits for it
-  const [camera, setCamera] = useState<{ view: () => SlideView } | null>(null);
+  const [camera, setCamera] = useState<SlideCameraHandle | null>(null);
   const onPhoto = useCallback((id: string, url: string) => setPhotos((current) => ({ ...current, [id]: url })), []);
 
   const letGo = useCallback(() => {
@@ -134,27 +134,27 @@ function SlidesTool() {
     setDraft(null);
   }, []);
 
+  const { editSlides } = api;
+  const saveTurn = (view: SlideView) => {
+    if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, view })));
+  };
+
   const goTo = useCallback((to: number) => {
+    camera?.settle();
     letGo();
     setIndex(to);
     setReturns((count) => count + 1);
-  }, [letGo]);
+  }, [camera, letGo]);
 
-  const { editSlides } = api;
   const addSlide = () => {
     if (!camera) return;
+    camera.settle();
     const view = camera.view();
     const at = slides.length ? shownIndex + 1 : 0;
     const added = newSlide(view);
     letGo();
     editSlides((current) => insertSlide(current, added, at));
     setIndex(at);
-  };
-  const keepView = () => {
-    if (!camera || !slide) return;
-    const view = camera.view();
-    editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, view })));
-    announce("View kept. ⌘Z undoes.");
   };
   const deleteSlide = () => {
     if (!slide) return;
@@ -170,6 +170,7 @@ function SlidesTool() {
   };
 
   const addText = () => {
+    camera?.settle();
     const text = slide && newText(slide);
     if (!text) return;
     setDraft(text);
@@ -195,6 +196,7 @@ function SlidesTool() {
   };
 
   const present = () => {
+    camera?.settle();
     letGo();
     setArranging(false);
     setPresenting(true);
@@ -206,7 +208,11 @@ function SlidesTool() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   }, []);
 
-  const { undo, redo } = api;
+  const { undo: undoEdit, redo } = api;
+  const undo = useCallback(() => {
+    camera?.settle();
+    undoEdit();
+  }, [camera, undoEdit]);
   useEffect(() => {
     if (presenting) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -248,6 +254,12 @@ function SlidesTool() {
       ref={rootRef}
       className={`builderWorkspace slidesTool is-touch${quality === "full" ? " is-glass" : ""}${presenting ? " is-presenting" : ""}${wide ? " is-wide" : ""}`}
       style={{ "--phone-bar-height": `${barPx}px` } as CSSProperties}
+      onPointerDownCapture={(event) => {
+        // a press anywhere else ends typing before it acts: Safari leaves the field focused when a button is
+        // pressed, and a press on the table takes the field away with its words
+        const field = document.activeElement;
+        if (field instanceof HTMLElement && field.isContentEditable && !field.contains(event.target as Node)) field.blur();
+      }}
     >
       {stage ? (
         <div
@@ -270,7 +282,7 @@ function SlidesTool() {
             palette={steadyPalette}
             quality={quality}
             beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
-            slideCamera={{ view: slide?.view ?? null, returns, steerable: !presenting, onSteered: setSteered, slides, onPhoto, onReady: setCamera }}
+            slideCamera={{ view: slide?.view ?? null, returns, steerable: !presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
           />
           {slide ? (
             <div className="slideOver" key={slide.id}>
@@ -340,6 +352,7 @@ function SlidesTool() {
               <div className="touchActs" role="group" aria-label="Text">
                 <Act icon="textSmaller" label="Smaller" onClick={() => changeText(selected.id, { size: steppedSize(selected.size, -1) })} />
                 <Act icon="textLarger" label="Larger" onClick={() => changeText(selected.id, { size: steppedSize(selected.size, 1) })} />
+                <Act icon="add" label="Add text" onClick={addText} />
                 <Act icon="text" label="Edit" onClick={() => setEditingId(selected.id)} />
                 <Act icon="trash" label="Delete" tone="danger" onClick={() => deleteText(selected.id)} />
               </div>
@@ -354,7 +367,6 @@ function SlidesTool() {
               <div className="touchActs" role="group" aria-label="Slide">
                 <Act icon="add" label="Add slide" disabled={!camera || slides.length >= SLIDE_LIMIT} onClick={addSlide} />
                 <Act icon="text" label="Add text" disabled={!slide} onClick={addText} />
-                <Act icon="check" label="Keep view" disabled={!slide || !steered} onClick={keepView} />
                 <Act icon="slide" label="Arrange" disabled={!slide} onClick={() => setArranging(true)} />
               </div>
             )}

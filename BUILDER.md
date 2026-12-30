@@ -1133,13 +1133,14 @@ canvas, themes and touch buttons on every screen, so it has one layout, not thre
 
 - **The view.** The camera has perspective, unlike the Tabletop's. It turns and zooms
   with the Tabletop's own gestures. **Add slide** saves the view as it stands, after the
-  slide on screen. Turning the table never changes a slide until **Keep view** is pressed.
+  slide on screen. Turning the table changes the view of the slide on screen, as one undo
+  step once it comes to rest, so nothing that returns to the slide loses it.
 - **The slide being edited** has the shape of the window, so it looks as it will when it
   is presented there. On another shape of screen the camera steps back until the same
   parts fit, and text scales with the slide's area.
 - **Text** is typed on the slide. A drag moves it, and it lines up with the margins, the
   middle and other texts; a press selects it and a second press edits it; the dot at its
-  right sets its width; the arrow keys nudge it.
+  corner sets its size, and the bar at its right its width; the arrow keys nudge it.
 - **Arrange** moves a slide earlier or later, or deletes it, without a drag.
 - **Presenting** fills the screen where the browser allows it. The arrow keys, Space and a
   clicker's Page Up and Page Down go through the slides; on a phone, a swipe or a press

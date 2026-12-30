@@ -75,24 +75,39 @@
   content: attr(data-placeholder);
 }
 
-/* a finger's width to press, round a dot that marks it */
-.slideText__edge {
+/* a finger's width to press, round the mark in its middle */
+.slideText__handle {
   position: absolute;
-  top: calc(50% - 22px);
-  right: -27px;
+  right: -26px;
   width: 44px;
-  height: 44px;
-  cursor: ew-resize;
+  height: 40px;
+  translate: 0 -50%;
   touch-action: none;
 }
 
-.slideText__edge::after {
+/* on a short text the two part, so that neither covers the other */
+.slideText__handle.is-edge {
+  top: min(50%, 75% - 20px);
+  cursor: ew-resize;
+}
+
+.slideText__handle.is-corner {
+  top: max(100% + 4px, 75% + 20px);
+  cursor: nwse-resize;
+}
+
+.slideText__handle::after {
   position: absolute;
-  inset: 15px;
+  inset: 13px 15px;
   border: 2px solid var(--background);
   border-radius: 50%;
   background: rgb(var(--lamp-rgb));
   content: "";
+}
+
+.slideText__handle.is-edge::after {
+  inset: 10px 17px;
+  border-radius: 5px;
 }
 
 .slideGuide {
