@@ -124,10 +124,8 @@ function SlidesTool() {
   const trace = useMemo(() => traceScene(scene), [scene]);
   const beams = useMemo(() => effectiveBeams(scene.beams), [scene.beams]);
 
-  const cameraRef = useRef<{ view: () => SlideView } | null>(null);
-  const onCameraReady = useCallback((camera: { view: () => SlideView }) => {
-    cameraRef.current = camera;
-  }, []);
+  // null until the canvas is up, and Add slide waits for it
+  const [camera, setCamera] = useState<{ view: () => SlideView } | null>(null);
   const onPhoto = useCallback((id: string, url: string) => setPhotos((current) => ({ ...current, [id]: url })), []);
 
   const letGo = useCallback(() => {
@@ -144,8 +142,8 @@ function SlidesTool() {
 
   const { editSlides } = api;
   const addSlide = () => {
-    const view = cameraRef.current?.view();
-    if (!view) return;
+    if (!camera) return;
+    const view = camera.view();
     const at = slides.length ? shownIndex + 1 : 0;
     const added = newSlide(view);
     letGo();
@@ -153,8 +151,8 @@ function SlidesTool() {
     setIndex(at);
   };
   const keepView = () => {
-    const view = cameraRef.current?.view();
-    if (!view || !slide) return;
+    if (!camera || !slide) return;
+    const view = camera.view();
     editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, view })));
     announce("View kept. ⌘Z undoes.");
   };
@@ -272,7 +270,7 @@ function SlidesTool() {
             palette={steadyPalette}
             quality={quality}
             beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
-            slideCamera={{ view: slide?.view ?? null, returns, steerable: !presenting, onSteered: setSteered, slides, onPhoto, onReady: onCameraReady }}
+            slideCamera={{ view: slide?.view ?? null, returns, steerable: !presenting, onSteered: setSteered, slides, onPhoto, onReady: setCamera }}
           />
           {slide ? (
             <div className="slideOver" key={slide.id}>
@@ -354,7 +352,7 @@ function SlidesTool() {
               </div>
             ) : (
               <div className="touchActs" role="group" aria-label="Slide">
-                <Act icon="add" label="Add slide" disabled={slides.length >= SLIDE_LIMIT} onClick={addSlide} />
+                <Act icon="add" label="Add slide" disabled={!camera || slides.length >= SLIDE_LIMIT} onClick={addSlide} />
                 <Act icon="text" label="Add text" disabled={!slide} onClick={addText} />
                 <Act icon="check" label="Keep view" disabled={!slide || !steered} onClick={keepView} />
                 <Act icon="slide" label="Arrange" disabled={!slide} onClick={() => setArranging(true)} />

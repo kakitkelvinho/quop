@@ -140,3 +140,30 @@ test("Slides: the Tabletop keeps the slides, and a part it takes away leaves the
   await expect(texts(page)).toHaveText(["One laser goes", "two ways"]);
   await expect(page.locator(".builderLabel")).toHaveCount(names - 1);
 });
+
+test("Slides: a slide added just before leaving for the Tabletop is kept", async ({ page }) => {
+  await makeTalk(page);
+  // sooner than the autosave, and with nothing drawn in between
+  await page.evaluate(() => {
+    const press = (selector: string, words: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((element) => element.textContent?.includes(words))!.click();
+    press("button", "Add slide");
+    press("a", "Tabletop");
+  });
+  await expect(page).toHaveURL(/tabletop\/$/);
+  await expect(page.locator(".builderLabel").first()).toBeVisible();
+  await page.goto("builder/slides/");
+  await expect(page.getByRole("button", { name: "Slide 3", exact: true })).toBeVisible();
+});
+
+test("Slides: a tab beside the Tabletop's shows what is changed there", async ({ page, context }) => {
+  await makeTalk(page);
+  const tabletop = await context.newPage();
+  await tabletop.goto("builder/tabletop/");
+  await expect(tabletop.locator(".builderLabel").first()).toBeVisible();
+  const names = await tabletop.locator(".builderLabel").count();
+  await tabletop.locator(".builderLabel", { hasText: "Laser" }).click();
+  await tabletop.keyboard.press("Delete");
+  await expect(tabletop.locator(".builderLabel")).toHaveCount(names - 1);
+  await expect(page.locator(".builderLabel")).toHaveCount(names - 1);
+  await expect(page.getByRole("button", { name: "Slide 2", exact: true })).toBeVisible();
+});

@@ -126,15 +126,23 @@ function reducer(state: HistoryState, action: Action): HistoryState {
   }
 }
 
+const parseSaved = (stored: string | null) => (stored ? parseScene(JSON.parse(stored)) : null);
+
+/**
+ * Autosaves still waiting on this page. A link between the Tabletop and Slides draws the new tool, which reads
+ * the autosave, before the old one unmounts, so reading writes these first.
+ */
+const waitingSaves = new Set<() => void>();
+
 /**
  * The autosaved table, or null for none. The builder only ever renders on the
  * client (builder-scene-loader.tsx), so it can be read straight
  * into the initial state — no hydration mismatch, no flash of the example layout.
  */
 export function readStoredScene(): BuilderSceneData | null {
+  waitingSaves.forEach((save) => save());
   try {
-    const stored = window.localStorage.getItem(SCENE_KEY);
-    if (stored) return parseScene(JSON.parse(stored));
+    return parseSaved(window.localStorage.getItem(SCENE_KEY));
   } catch {
     // A corrupt autosave should never block the page — fall back to the example.
   }
@@ -185,9 +193,11 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, follows
     const onHidden = () => {
       if (document.visibilityState === "hidden") flush();
     };
+    waitingSaves.add(flush);
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onHidden);
     return () => {
+      waitingSaves.delete(flush);
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onHidden);
       flush();
@@ -210,7 +220,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, follows
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== SCENE_KEY) return;
-      const saved = readStoredScene();
+      const saved = parseSaved(event.newValue);
       if (!saved) return;
       dispatch({
         kind: "commit",
