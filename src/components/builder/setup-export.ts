@@ -1,6 +1,7 @@
 // Setup files and PNGs out of the Tabletop: their names, the PNG's drawing, and the download.
 
-import { type BuilderSceneData, serializeScene } from "@/components/builder/types";
+import { setupFileText } from "@/components/builder/picture-store";
+import type { BuilderSceneData } from "@/components/builder/types";
 
 /** quop-setup-YYYYMMDD (ISO 8601 basic) on the local date, so files sort by day. */
 export function setupFileName(extension: "json" | "png"): string {
@@ -156,9 +157,9 @@ export function exportViewPng(canvas: HTMLCanvasElement): string {
   return out.toDataURL("image/png");
 }
 
-/** Download a setup as a `.json` file. */
-export function downloadSetup(scene: BuilderSceneData, fileName: string) {
-  const blob = new Blob([serializeScene(scene)], { type: "application/json" });
+/** Download a setup as a `.json` file, with its slides' pictures in it. */
+export async function downloadSetup(scene: BuilderSceneData, fileName: string) {
+  const blob = new Blob([await setupFileText(scene)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

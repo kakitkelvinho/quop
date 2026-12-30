@@ -244,6 +244,7 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
  * Version 30 adds the Setup's `beamSize`; older files draw traced light at the default, ×4.
  * Version 33 adds the Setup's `slides`; older files have none.
  * Version 34 adds a slide's `layout`; older slides all show the setup.
+ * Version 35 adds a slide's `pictures`; older slides have none.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 

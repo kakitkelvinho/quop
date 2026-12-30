@@ -5,6 +5,7 @@
 import { useState, useEffect, useDeferredValue, useMemo, useCallback, useRef } from "react";
 import { Icon } from "@/components/builder/builder-icons";
 import { checkSceneText, SCENE_TEXT_MAX_BYTES } from "@/components/builder/scene-text";
+import { readSetupFile } from "@/components/builder/picture-store";
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
 import { usePanel } from "@/components/builder/use-panel-drag";
 import { JsonPanelFiles } from "@/components/builder/json-panel-files";
@@ -92,11 +93,11 @@ export function JsonPanel({
   };
   // the folder's Replace applies a checked file in one undo step
   const replaceFrom = async (file: File) => {
-    if (file.size > SCENE_TEXT_MAX_BYTES) {
+    const fileText = await readSetupFile(file);
+    if (fileText === null) {
       setNote(`${file.name} is over ${SCENE_TEXT_MAX_BYTES / 1_000_000} MB.`);
       return;
     }
-    const fileText = await file.text();
     const opened = checkSceneText(fileText);
     if (!opened.ok) {
       edit(fileText);
@@ -110,11 +111,7 @@ export function JsonPanel({
   };
   // the folder's Add: merged into the table as it stands (merge-setup)
   const addFrom = async (file: File) => {
-    if (file.size > SCENE_TEXT_MAX_BYTES) {
-      onImport(null, file.name);
-      return;
-    }
-    onImport(await file.text(), file.name);
+    onImport(await readSetupFile(file), file.name);
   };
   const panel = usePanel("json", { keepHeight: true, opensRestored: true });
 

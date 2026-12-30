@@ -3,9 +3,9 @@ import { describe, it } from "node:test";
 import fc from "fast-check";
 
 import { hashToScene, hasWork, sceneToHash } from "./share-link.ts";
-import { editedSlide, slideMarginPx, snapBox, textRect, textSpot } from "./slide-layout.ts";
+import { editedSlide, pictureRect, pictureSpot, slideMarginPx, snapBox, textRect, textSpot } from "./slide-layout.ts";
 import { flightPose, openingView, poseOn, samePose, SLIDE_FOV_DEG, type Box, type Pose } from "./slide-view.ts";
-import { insertSlide, moveSlide, newSlide, newText, parseSlides, SLIDE_LIMIT, steppedSize, TEXT_SIZE_RANGE, updateSlide, updateText, withSlides } from "./slides.ts";
+import { insertSlide, moveSlide, newSlide, newText, parseSlides, PICTURE_WIDTH_RANGE, pictureNames, removeItem, SLIDE_LIMIT, steppedSize, TEXT_SIZE_RANGE, updateSlide, updateText, withSlides } from "./slides.ts";
 import { DEFAULT_SCENE, EMPTY_SCENE, parseScene, serializeScene, type Slide, type SlideView, type Vec3 } from "./types.ts";
 
 const VIEW: SlideView = { positionMm: [620, 620, 1250], targetMm: [30, 45, 0], aspect: 16 / 9 };
@@ -33,8 +33,8 @@ const middle = ({ min, max }: Box): Vec3 => [(min[0] + max[0]) / 2, (min[1] + ma
 const near = (a: Vec3, b: Vec3, tolerance = 1e-6) => a.every((value, index) => Math.abs(value - b[index]) < tolerance);
 
 const slides: Slide[] = [
-  { id: "a", layout: "words", view: VIEW, texts: [{ id: "t", text: "One laser,\ntwo paths", x: 0, y: 0, size: 58 }] },
-  { id: "b", layout: "setup", view: { ...VIEW, aspect: PHONE }, texts: [{ id: "u", text: "λ/2 → ½", x: 1, y: 0.25, size: 28, width: 330 }] },
+  { id: "a", layout: "words", view: VIEW, texts: [{ id: "t", text: "One laser,\ntwo paths", x: 0, y: 0, size: 58 }], pictures: [] },
+  { id: "b", layout: "setup", view: { ...VIEW, aspect: PHONE }, texts: [{ id: "u", text: "λ/2 → ½", x: 1, y: 0.25, size: 28, width: 330 }], pictures: [{ id: "p", picture: "0123456789abcdef0123456789abcdef", x: 0.5, y: 1, width: 560, ratio: 1.5 }] },
 ];
 
 describe("a Setup's Slides", () => {
@@ -59,10 +59,10 @@ describe("a Setup's Slides", () => {
   it("drop what can't be shown and hold numbers to their ranges", () => {
     const parsed = parseSlides([
       null, { id: "no view" }, { id: "nowhere", view: { ...VIEW, positionMm: VIEW.targetMm } },
-      { id: "a", view: VIEW, texts: [{ id: "blank", text: " " }, { id: "far", text: "x", x: 9, y: -1, size: 9999, width: 1 }, 4] },
+      { id: "a", view: VIEW, texts: [{ id: "blank", text: " " }, { id: "far", text: "x", x: 9, y: -1, size: 9999, width: 1 }, 4], pictures: [{ id: "elsewhere", picture: "https://example.com/a.png", width: 100, ratio: 1 }, { ...slides[1].pictures[0], x: 7, width: 1 }] },
       { id: "a", view: VIEW },
     ]);
-    assert.deepEqual(parsed, [{ id: "a", layout: "setup", view: VIEW, texts: [{ id: "far", text: "x", x: 1, y: 0, size: TEXT_SIZE_RANGE[1], width: 60 }] }]);
+    assert.deepEqual(parsed, [{ id: "a", layout: "setup", view: VIEW, texts: [{ id: "far", text: "x", x: 1, y: 0, size: TEXT_SIZE_RANGE[1], width: 60 }], pictures: [{ ...slides[1].pictures[0], x: 1, width: PICTURE_WIDTH_RANGE[0] }] }]);
     assert.equal(parseSlides(Array.from({ length: 150 }, (_, id) => ({ id: `${id}`, view: VIEW }))).length, SLIDE_LIMIT);
   });
 
@@ -87,6 +87,32 @@ describe("a Setup's Slides", () => {
     assert.notDeepEqual([second.x, second.y], [0, 0]);
     assert.equal(newText({ ...empty, texts: Array.from({ length: 20 }, () => title) }), null);
     assert.equal(steppedSize(TEXT_SIZE_RANGE[1], 1), TEXT_SIZE_RANGE[1]);
+  });
+});
+
+describe("a slide's pictures", () => {
+  const size = fc.record({ width: fc.integer({ min: 200, max: 2560 }), height: fc.integer({ min: 200, max: 1600 }) });
+  const fraction = fc.double({ min: 0, max: 1, noNaN: true });
+  const picture = fc.record({ x: fraction, y: fraction, width: fc.integer({ min: 30, max: 4000 }), ratio: fc.double({ min: 0.05, max: 20, noNaN: true }) });
+
+  it("stay whole on every screen, in their own shape", () => {
+    fc.assert(fc.property(size, picture, (slide, placed) => {
+      const { left, top, width, height } = pictureRect(placed, slide);
+      return left >= -1e-6 && top >= -1e-6 && left + width <= slide.width + 1e-6 && top + height <= slide.height + 1e-6 && Math.abs(width / height / placed.ratio - 1) < 1e-6;
+    }));
+  });
+
+  it("are read back from where they were put", () => {
+    const slide = { width: 1280, height: 720 };
+    const spot = pictureSpot(pictureRect({ x: 0.3, y: 0.8, width: 400, ratio: 2 }, slide), slide);
+    assert.ok(Math.abs(spot.x - 0.3) < 1e-9 && Math.abs(spot.y - 0.8) < 1e-9);
+  });
+
+  it("are named once each, and leave a slide without its texts", () => {
+    const twice = [slides[1], { ...slides[1], id: "c" }];
+    assert.deepEqual(pictureNames({ ...EMPTY_SCENE, slides: twice }), [slides[1].pictures[0].picture]);
+    const without = removeItem(slides[1], "p");
+    assert.deepEqual([without.pictures.length, without.texts.length], [0, 1]);
   });
 });
 

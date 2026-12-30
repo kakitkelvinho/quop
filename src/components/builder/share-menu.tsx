@@ -19,11 +19,13 @@ export function ShareMenu({
   getShareUrl,
   onCopyLink,
   onDownload,
+  hasPictures,
 }: {
   /** the page's address with the setup in its hash, as it stands now */
   getShareUrl: () => string;
   onCopyLink: () => void;
   onDownload: () => void;
+  hasPictures: boolean;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -38,6 +40,10 @@ export function ShareMenu({
   };
 
   const long = url !== null && url.length > SHARE_URL_SAFE_LENGTH;
+  const notes = [
+    ...(hasPictures ? ["A link leaves the pictures out; the .json has them."] : []),
+    ...(long ? ["Large setup: the link may break in some apps; .json is safer."] : []),
+  ];
   const items: CornerFanItem[] =
     url === null
       ? []
@@ -88,7 +94,7 @@ export function ShareMenu({
           corner="tr"
           label="Share this setup"
           items={items}
-          note={long ? "Large setup: the link may break in some apps; .json is safer." : undefined}
+          note={notes.length ? notes.join(" ") : undefined}
           onPick={(item) => {
             item.run();
             closeToButton();

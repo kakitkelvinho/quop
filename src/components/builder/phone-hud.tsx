@@ -7,6 +7,7 @@ import type { BuilderHudProps } from "@/components/builder/builder-hud-props";
 import { Icon, IconButton } from "@/components/builder/builder-icons";
 import { MonitorReadings } from "@/components/builder/monitor-readings";
 import { PhonePartsShelf } from "@/components/builder/phone-parts-shelf";
+import { pictureNames } from "@/components/builder/slides";
 import { ShareMenu } from "@/components/builder/share-menu";
 import {
   Act, DrawingBar, drawingOf, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, useClosingTray, ViewRows,
@@ -226,7 +227,7 @@ export function PhoneHud({
     <>
       <TouchMenu {...props} onShowLists={() => setSheet("lists")} />
       <div className="touchTop touchTop--right">
-        <ShareMenu getShareUrl={props.getShareUrl} onCopyLink={props.onCopyLink} onDownload={props.onSave} />
+        <ShareMenu getShareUrl={props.getShareUrl} onCopyLink={props.onCopyLink} onDownload={props.onSave} hasPictures={pictureNames(props.scene).length > 0} />
       </div>
       <StatusToast status={props.status} />
       {turnHint && kind === "rest" && !covered ? (

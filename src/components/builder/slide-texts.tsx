@@ -7,8 +7,8 @@ import { TEXT_SIZE_RANGE, TEXT_WIDTH_RANGE } from "@/components/builder/slides";
 import { clamp } from "@/components/builder/builder-constants";
 import type { SlideText } from "@/components/builder/types";
 
-const CLICK_SLOP_PX = 4;
-const TAP_SLOP_PX = 9;
+export const CLICK_SLOP_PX = 4;
+export const TAP_SLOP_PX = 9;
 
 function textStyle({ x, y, size, width }: SlideText, slide: Size): CSSProperties {
   const unit = slideUnitPx(slide);
@@ -19,6 +19,12 @@ function textStyle({ x, y, size, width }: SlideText, slide: Size): CSSProperties
     fontSize: size * unit,
     width: width === undefined ? undefined : width * unit,
   };
+}
+
+/** What a drag can line up with: the other texts and pictures on the slide. */
+export function boxesBeside(own: Element, boxOf: (element: Element) => PxRect): PxRect[] {
+  const items = own.closest(".slideOver")!.querySelectorAll("[data-text-id], [data-picture-id]");
+  return [...items].filter((item) => item !== own).map(boxOf);
 }
 
 /** A slide's words, on the slide itself and on its thumbnail. */
@@ -62,7 +68,7 @@ function TextField({ text, slide, placeholder, onDone }: { text: SlideText; slid
   );
 }
 
-function Handle({ part, onDown, onMove, onUp }: {
+export function Handle({ part, onDown, onMove, onUp }: {
   part: "edge" | "corner";
   onDown: (event: ReactPointerEvent<HTMLElement>) => void;
   onMove: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -140,12 +146,11 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
   const down = (event: ReactPointerEvent<HTMLElement>, id: string, part: Press["part"]) => {
     if (event.button !== 0 || press.current) return;
     event.stopPropagation();
-    const elements = [...layer.current!.querySelectorAll("[data-text-id]")] as HTMLElement[];
-    const own = elements.find((element) => element.getAttribute("data-text-id") === id)!;
+    const own = layer.current!.querySelector<HTMLElement>(`[data-text-id="${CSS.escape(id)}"]`)!;
     event.currentTarget.setPointerCapture(event.pointerId);
     press.current = {
       id, part, text: texts.find((text) => text.id === id)!, element: own, startX: event.clientX, startY: event.clientY, box: boxOf(own),
-      others: elements.filter((element) => element !== own).map(boxOf), wasSelected: id === selectedId, moved: false,
+      others: boxesBeside(own, boxOf), wasSelected: id === selectedId, moved: false,
     };
   };
 

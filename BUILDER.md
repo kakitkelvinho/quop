@@ -1116,6 +1116,11 @@ touches the other. Parts can't be moved in Slides.
 - **Text** is typed on the slide. A drag moves it, and it lines up with the margins, the
   middle and other texts; a press selects it and a second press edits it; the dot at its
   corner sets its size, and the bar at its right its width; the arrow keys nudge it.
+- **Pictures** are pasted, dropped on the slide, or picked with the +. A drag moves one, up to the
+  slide's edges, and it lines up as a text does; the dot at its corner resizes it. They lie
+  under the texts. The setup only names them: the browser keeps them in IndexedDB, and one
+  wider or taller than 2560 px is shrunk to that. A downloaded `.json` has them in it, which
+  **Open a .json** in the Tabletop's Setup JSON panel reads. A link leaves them out.
 - **The buttons** never change places. On a touch screen **Add slide** and **Delete slide** are beside the
   slides, the text's are in a group of their own, and one with nothing to act on is grey.
   The Delete key takes away the selected text, or the slide when no text is selected.
@@ -1142,6 +1147,7 @@ touches the other. Parts can't be moved in Slides.
 | `src/components/builder/connection-kinds.ts` | Fibre and cable kinds, indices and delays |
 | `src/components/builder/frame-outlines.ts` | Frame outlines and frame list edits |
 | `src/components/builder/scene-file.ts` | Reading and writing setup files |
+| `src/components/builder/picture-store.ts` | The pictures on slides: IndexedDB, and in and out of setup files |
 | `src/components/builder/use-builder-scene.ts` | Scene state, undo/redo, autosave |
 | `src/components/builder/group-edits.ts` | Edits to several components at once: move, turn, copy, delete, height, mount colour |
 | `src/components/builder/use-box-select.ts` | Ctrl/⌘ + click and box select on the canvas, and the touch hold-then-drag box |

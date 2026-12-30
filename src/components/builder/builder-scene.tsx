@@ -1228,8 +1228,7 @@ export default function BuilderScene() {
   // ---- file & image --------------------------------------------------------
 
   const handleSave = useCallback(() => {
-    downloadSetup(sceneRef.current, setupFileName("json"));
-    announce("Saved.");
+    void downloadSetup(sceneRef.current, setupFileName("json")).then(() => announce("Saved."));
   }, [announce]);
 
   /** an import waiting on what to do with a group the table already has */
@@ -1292,7 +1291,7 @@ export default function BuilderScene() {
       const group = scene.groups.find((entry) => entry.id === id);
       const subset = groupSubset(scene, id);
       if (!group || !subset) return;
-      downloadSetup(subset.scene, `${groupFileName(group.name)}.json`);
+      void downloadSetup(subset.scene, `${groupFileName(group.name)}.json`);
       announce(
         leftOutNotice(scene, group.name, subset.leftOut, subset.loosened) ?? `Exported ${group.name}.`,
       );

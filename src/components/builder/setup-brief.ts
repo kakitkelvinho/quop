@@ -72,7 +72,7 @@ const FILE_FIELDS: FieldDocs<BuilderSceneFile> = {
     text: `how many times its real 1/e² radius traced light is drawn, ${range(BEAM_SIZE_RANGE)}; leave it out for the default, ${DEFAULT_BEAM_SIZE}. It changes only the drawing: read real sizes on a Monitor.`,
   },
   slides: {
-    text: "the talk made from this setup in the Slides tool: each slide's camera view, texts and whether it shows the setup. Leave it out of a setup you write, and keep it unchanged in one you edit.",
+    text: "the talk made from this setup in the Slides tool: each slide's camera view, texts, pictures and whether it shows the setup. Leave it out of a setup you write, and keep it unchanged in one you edit.",
   },
 };
 

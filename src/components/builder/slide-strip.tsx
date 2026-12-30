@@ -4,6 +4,7 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } f
 
 import { Icon } from "@/components/builder/builder-icons";
 import type { Size } from "@/components/builder/slide-layout";
+import { SlidePictures } from "@/components/builder/slide-pictures";
 import { SlideTexts } from "@/components/builder/slide-texts";
 import type { Slide } from "@/components/builder/types";
 
@@ -126,6 +127,7 @@ export function SlideStrip({ slides, shownIndex, photos, thumb, onShow, onMove, 
             onPointerCancel={() => end(false)}
           >
             <span className="slidesThumb__picture" style={{ ...thumb, backgroundImage: photos[slide.id] && slide.layout !== "words" ? `url(${photos[slide.id]})` : undefined }} aria-hidden="true">
+              <SlidePictures pictures={slide.pictures} slide={thumb} />
               <SlideTexts texts={slide.texts} slide={thumb} />
             </span>
             <span className="slidesThumb__number" aria-hidden="true">{place + 1}</span>

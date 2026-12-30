@@ -1,6 +1,6 @@
 // Where a Slide and its texts sit on the screen, in pixels.
 
-import type { SlideText } from "./scene-model.ts";
+import type { SlidePicture, SlideText } from "./scene-model.ts";
 
 export type Size = { width: number; height: number };
 export type PxRect = { left: number; top: number; width: number; height: number };
@@ -36,8 +36,19 @@ export function textRect({ x, y }: Pick<SlideText, "x" | "y">, box: Size, slide:
 }
 
 /** The other way: a box's place as a text keeps it, held inside the margins. */
-export function textSpot({ left, top, width, height }: PxRect, slide: Size): Pick<SlideText, "x" | "y"> {
-  const margin = slideMarginPx(slide);
+export const textSpot = (box: PxRect, slide: Size) => spotWithin(box, slide, slideMarginPx(slide));
+
+/** Where a picture goes. One made on a wider screen shrinks to fit an upright one. */
+export function pictureRect({ x, y, width, ratio }: Pick<SlidePicture, "x" | "y" | "width" | "ratio">, slide: Size): PxRect {
+  const widthPx = Math.min(width * slideUnitPx(slide), slide.width, slide.height * ratio);
+  const heightPx = widthPx / ratio;
+  return { left: x * (slide.width - widthPx), top: y * (slide.height - heightPx), width: widthPx, height: heightPx };
+}
+
+/** A box's place as a picture keeps it, held on the slide. */
+export const pictureSpot = (box: PxRect, slide: Size) => spotWithin(box, slide, 0);
+
+function spotWithin({ left, top, width, height }: PxRect, slide: Size, margin: number): { x: number; y: number } {
   const fraction = (from: number, room: number) => (room > 0 ? Math.min(1, Math.max(0, (from - margin) / room)) : 0);
   return { x: fraction(left, slide.width - 2 * margin - width), y: fraction(top, slide.height - 2 * margin - height) };
 }
