@@ -1091,14 +1091,15 @@ its own address, so a link copied in Slides opens as a talk, and undo in one mod
 touches the other. Parts can't be moved in Slides.
 
 - **On a computer** the strip at the bottom opens into the tray of slides under the pointer,
-  and a press keeps it open. The + at the top left adds a text.
+  and a press keeps it open. It has the theme's colour, and the theme menu is in it. The + at the top left adds a text.
 - **The parts' names** are hidden until the tag button shows them, and the browser
   remembers that.
 
 - **The view.** The camera has perspective, unlike the Tabletop's. It turns and zooms
   with the Tabletop's own gestures. **Add slide** saves the view as it stands, after the
-  slide on screen. Turning the table changes the view of the slide on screen, as one undo
-  step once it comes to rest, so nothing that returns to the slide loses it.
+  slide on screen. The view is locked until the camera button is on. While it is, the slide's
+  edges glow, the texts can't be pressed, and every move is saved to the slide as one undo
+  step once it comes to rest. The button, Esc or going to another slide locks it again.
 - **The slide being edited** has the shape of the window, so it looks as it will when it
   is presented there. On another shape of screen the camera steps back until the same
   parts fit, and text scales with the slide's area.

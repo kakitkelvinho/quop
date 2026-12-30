@@ -39,6 +39,7 @@ const ICONS = {
   textSmaller: <path d="M3 18 8 6l5 12M4.7 14h6.6M16 12h5" />,
   textLarger: <path d="M3 18 8 6l5 12M4.7 14h6.6M16 12h5M18.5 9.5v5" />,
   // a slide with its place in the row
+  viewCamera: <path d="M3.5 7.5h4l1.5-2.5h6l1.5 2.5h4v11h-17zM12 9.5a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z" />,
   slide: <path d="M3.5 5.5h17v11h-17zM9 20h6" />,
   add: <path d="M12 5v14M5 12h14" />,
   // a laser spot: a starburst of rays round a bright dot, the beam coming in

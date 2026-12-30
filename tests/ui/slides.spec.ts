@@ -73,8 +73,15 @@ test("Slides: a turned view stays with its slide through typing and going to oth
   await expect.poll(async () => (await savedViews(page)).length).toBe(2);
   const before = await savedViews(page);
   await turn(page);
+  await expect(page.locator(".builderStatusBar__message")).toContainText("locked");
+  await page.waitForTimeout(600);
+  expect(await savedViews(page)).toEqual(before);
+  await press(page, "Move the camera of this slide");
+  await expect(page.locator(".slideStage.is-steering")).toBeVisible();
+  await turn(page);
   // pressed while the view may still be gliding
   await press(page, "Add text");
+  await expect(page.locator(".slideStage.is-steering")).toHaveCount(0);
   await page.keyboard.type("Seen from the side");
   await page.keyboard.press("Escape");
   await press(page, "Slide 2");
@@ -327,6 +334,14 @@ test("Slides: the Tabletop's Select button leads here, and the strip opens under
   await expect(page).toHaveURL(/slides\/$/);
   const tray = page.locator(".slidesDock__tray");
   const strip = page.locator(".slidesDock__strip");
+  // Station's blue, then Space's yellow, on the strip and on Present
+  const bar = page.locator(".slidesDock__bar");
+  await expect(bar).toHaveCSS("background-color", "rgb(26, 95, 180)");
+  await page.getByRole("button", { name: "Theme: Station" }).click();
+  await page.getByRole("menuitemradio", { name: "Space" }).click();
+  await expect(bar).toHaveCSS("background-color", "rgb(255, 210, 63)");
+  await expect(page.getByRole("button", { name: "Present" })).toHaveCSS("color", "rgb(0, 0, 0)");
+  await page.mouse.move(600, 300);
   await expect(tray).toHaveCSS("height", "0px");
   await strip.hover();
   await expect(tray).toHaveCSS("height", "112px");
