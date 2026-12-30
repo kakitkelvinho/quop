@@ -1,5 +1,5 @@
 {
-  "version": 33,
+  "version": 34,
   "components": [
     {
       "id": "laser",
@@ -489,6 +489,7 @@
   "slides": [
     {
       "id": "slide-1",
+      "layout": "setup",
       "view": {
         "positionMm": [
           620,
@@ -522,6 +523,7 @@
     },
     {
       "id": "slide-2",
+      "layout": "setup",
       "view": {
         "positionMm": [
           260,

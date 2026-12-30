@@ -243,6 +243,7 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
  * Version 29 adds a laser's `on` and `powerMw`; older lasers open on, with no power set.
  * Version 30 adds the Setup's `beamSize`; older files draw traced light at the default, ×4.
  * Version 33 adds the Setup's `slides`; older files have none.
+ * Version 34 adds a slide's `layout`; older slides all show the setup.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 

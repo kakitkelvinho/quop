@@ -33,8 +33,8 @@ const middle = ({ min, max }: Box): Vec3 => [(min[0] + max[0]) / 2, (min[1] + ma
 const near = (a: Vec3, b: Vec3, tolerance = 1e-6) => a.every((value, index) => Math.abs(value - b[index]) < tolerance);
 
 const slides: Slide[] = [
-  { id: "a", view: VIEW, texts: [{ id: "t", text: "One laser,\ntwo paths", x: 0, y: 0, size: 58 }] },
-  { id: "b", view: { ...VIEW, aspect: PHONE }, texts: [{ id: "u", text: "λ/2 → ½", x: 1, y: 0.25, size: 28, width: 330 }] },
+  { id: "a", layout: "words", view: VIEW, texts: [{ id: "t", text: "One laser,\ntwo paths", x: 0, y: 0, size: 58 }] },
+  { id: "b", layout: "setup", view: { ...VIEW, aspect: PHONE }, texts: [{ id: "u", text: "λ/2 → ½", x: 1, y: 0.25, size: 28, width: 330 }] },
 ];
 
 describe("a Setup's Slides", () => {
@@ -62,7 +62,7 @@ describe("a Setup's Slides", () => {
       { id: "a", view: VIEW, texts: [{ id: "blank", text: " " }, { id: "far", text: "x", x: 9, y: -1, size: 9999, width: 1 }, 4] },
       { id: "a", view: VIEW },
     ]);
-    assert.deepEqual(parsed, [{ id: "a", view: VIEW, texts: [{ id: "far", text: "x", x: 1, y: 0, size: TEXT_SIZE_RANGE[1], width: 60 }] }]);
+    assert.deepEqual(parsed, [{ id: "a", layout: "setup", view: VIEW, texts: [{ id: "far", text: "x", x: 1, y: 0, size: TEXT_SIZE_RANGE[1], width: 60 }] }]);
     assert.equal(parseSlides(Array.from({ length: 150 }, (_, id) => ({ id: `${id}`, view: VIEW }))).length, SLIDE_LIMIT);
   });
 
@@ -138,7 +138,18 @@ describe("a slide's camera", () => {
     assert.equal(flightPose(from, to, 0), from);
     assert.equal(flightPose(from, to, 1), to);
     const half = flightPose(from, to, 0.5);
-    assert.ok(Math.abs(half.positionMm[0]) < 1e-6 && half.positionMm[2] < -500);
+    assert.ok(Math.abs(half.positionMm[0]) < 1e-6 && Math.abs(half.positionMm[2] + Math.hypot(10, 500)) < 1e-6);
+  });
+
+  it("flies without zooming past either view", () => {
+    const place = fc.tuple(fc.integer({ min: -900, max: 900 }), fc.integer({ min: 200, max: 900 }), fc.integer({ min: -900, max: 900 })) as fc.Arbitrary<Vec3>;
+    const distance = ({ positionMm: p, targetMm: t }: Pose) => Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2]);
+    fc.assert(fc.property(place, place, fc.double({ min: 0, max: 1, noNaN: true }), (a, b, t) => {
+      const from: Pose = { positionMm: a, targetMm: [0, 0, 0] };
+      const to: Pose = { positionMm: b, targetMm: [100, 0, 50] };
+      const now = distance(flightPose(from, to, t));
+      return now > Math.min(distance(from), distance(to)) - 1e-6 && now < Math.max(distance(from), distance(to)) + 1e-6;
+    }));
   });
 });
 

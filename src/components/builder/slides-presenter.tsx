@@ -11,7 +11,7 @@ const IDLE_MS = 2500;
 /** The slide's number in a ring that fills as the talk goes on, whole on the last slide. */
 export function ProgressRing({ index, count, sizePx }: { index: number; count: number; sizePx: number }) {
   return (
-    <div className="slideRing" style={{ width: sizePx, height: sizePx, fontSize: sizePx * 0.4 }} role="img" aria-label={`Slide ${index + 1} of ${count}`}>
+    <div className="slideRing" style={{ width: sizePx, height: sizePx, fontSize: sizePx * 0.5 }} role="img" aria-label={`Slide ${index + 1} of ${count}`}>
       <svg viewBox="0 0 40 40" aria-hidden="true">
         <circle className="slideRing__track" cx="20" cy="20" r="18" />
         <circle className="slideRing__done" cx="20" cy="20" r="18" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - (index + 1) / count} />

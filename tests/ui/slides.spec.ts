@@ -5,6 +5,11 @@ import { expect, test } from "./checks";
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const texts = (page: Page) => page.locator(".slideStage .slideText");
 
+async function pickLayout(page: Page, name: string) {
+  await press(page, "Layout");
+  await page.getByRole("menuitemradio", { name }).click();
+}
+
 /** Two slides on the example setup, the first with a title and a second text. */
 async function makeTalk(page: Page) {
   await page.goto("builder/slides/");
@@ -12,6 +17,7 @@ async function makeTalk(page: Page) {
   await page.locator(".slidesDock__strip").click();
   await expect(page.getByRole("button", { name: "Present" })).toBeDisabled();
   await press(page, "Add slide");
+  await pickLayout(page, "Setup");
   await press(page, "Add text");
   await page.keyboard.type("One laser goes");
   await page.keyboard.press("Escape");
@@ -73,11 +79,14 @@ test("Slides: a turned view stays with its slide through typing and going to oth
   await expect.poll(async () => (await savedViews(page)).length).toBe(2);
   const before = await savedViews(page);
   await turn(page);
-  await expect(page.locator(".builderStatusBar__message")).toContainText("locked");
   await page.waitForTimeout(600);
   expect(await savedViews(page)).toEqual(before);
-  await press(page, "Move the camera of this slide");
+  await press(page, "Move the camera");
   await expect(page.locator(".slideStage.is-steering")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Move the camera of slide 2" })).toHaveAttribute("aria-pressed", "true");
+  await press(page, "Done");
+  await expect(page.locator(".slideStage.is-steering")).toHaveCount(0);
+  await press(page, "Move the camera of slide 2");
   await turn(page);
   // pressed while the view may still be gliding
   await press(page, "Add text");
@@ -99,6 +108,35 @@ test("Slides: a turned view stays with its slide through typing and going to oth
   await expect(texts(page)).toHaveCount(0);
   await press(page, "Undo (⌘Z)");
   await expect.poll(() => savedViews(page)).toEqual(before);
+});
+
+test("Slides: a talk opens on words, and each slide shows the setup or not", async ({ page }) => {
+  await page.goto("builder/slides/");
+  await page.locator(".slidesDock__strip").click();
+  const setup = page.locator(".slideStage canvas");
+  await expect(setup).toHaveCSS("opacity", "0");
+  await press(page, "Add a title");
+  await page.keyboard.type("My talk");
+  await page.keyboard.press("Escape");
+  await expect(texts(page)).toHaveText(["My talk"]);
+  await expect(page.getByRole("button", { name: "Move the camera of slide 1" })).toHaveCount(0);
+
+  await press(page, "Add slide");
+  await expect(setup).toHaveCSS("opacity", "1");
+  await expect(page.getByRole("button", { name: "Move the camera of slide 2" })).toBeVisible();
+  await expect.poll(async () => (await savedViews(page)).length).toBe(2);
+  const before = await savedViews(page);
+  await pickLayout(page, "Words only");
+  await expect(setup).toHaveCSS("opacity", "0");
+  await pickLayout(page, "Setup");
+  await expect(setup).toHaveCSS("opacity", "1");
+  await page.waitForTimeout(600);
+  expect(await savedViews(page)).toEqual(before);
+
+  await page.reload();
+  await expect(setup).toHaveCSS("opacity", "0");
+  await press(page, "Slide 2");
+  await expect(setup).toHaveCSS("opacity", "1");
 });
 
 test("Slides: a press on the table ends typing, keeps the words and leaves the view", async ({ page }) => {

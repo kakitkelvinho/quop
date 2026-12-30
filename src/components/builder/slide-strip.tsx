@@ -16,15 +16,15 @@ const EDGE_SCROLL_PX = 12;
 type Press = { from: number; startX: number; startScroll: number; pitchPx: number; lifted: boolean; hold: number };
 
 /** The slides in order: a press shows one, and a drag moves it. */
-export function SlideStrip({ slides, shownIndex, photos, thumb, onShow, onMove, onDelete }: {
+export function SlideStrip({ slides, shownIndex, photos, thumb, onShow, onMove, own }: {
   slides: Slide[];
   shownIndex: number;
   photos: Record<string, string>;
   thumb: Size;
   onShow: (index: number) => void;
   onMove: (from: number, to: number) => void;
-  /** gives each slide a delete button of its own */
-  onDelete?: (index: number) => void;
+  /** gives each slide a camera and a delete button of its own */
+  own?: { steering: boolean; onSteer: (index: number) => void; onDelete: (index: number) => void };
 }) {
   const strip = useRef<HTMLOListElement>(null);
   const press = useRef<Press | null>(null);
@@ -125,15 +125,20 @@ export function SlideStrip({ slides, shownIndex, photos, thumb, onShow, onMove, 
             onPointerUp={() => end(true)}
             onPointerCancel={() => end(false)}
           >
-            <span className="slidesThumb__picture" style={{ ...thumb, backgroundImage: photos[slide.id] ? `url(${photos[slide.id]})` : undefined }} aria-hidden="true">
+            <span className="slidesThumb__picture" style={{ ...thumb, backgroundImage: photos[slide.id] && slide.layout !== "words" ? `url(${photos[slide.id]})` : undefined }} aria-hidden="true">
               <SlideTexts texts={slide.texts} slide={thumb} />
             </span>
             <span className="slidesThumb__number" aria-hidden="true">{place + 1}</span>
           </button>
-          {onDelete ? (
-            <button type="button" className="slidesThumb__delete" aria-label={`Delete slide ${place + 1}`} title="Delete slide" onClick={() => onDelete(place)}>
-              <Icon name="close" size={14} />
-            </button>
+          {own ? (
+            <span className="slidesThumb__own">
+              {slide.layout === "words" ? null : <button type="button" aria-label={`Move the camera of slide ${place + 1}`} title="Move the camera" aria-pressed={own.steering && place === shownIndex} onClick={() => own.onSteer(place)}>
+                <Icon name="viewCamera" size={16} />
+              </button>}
+              <button type="button" aria-label={`Delete slide ${place + 1}`} title="Delete slide" onClick={() => own.onDelete(place)}>
+                <Icon name="close" size={14} />
+              </button>
+            </span>
           ) : null}
         </li>
       ))}

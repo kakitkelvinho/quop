@@ -127,9 +127,7 @@ export function poseOn(view: SlideView, boxes: Box[], aspect: number): Pose {
   return { positionMm: along(targetMm, forward, -distance), targetMm };
 }
 
-export const FLIGHT_MS = 1400;
-/** The camera pulls back this much at mid-flight, so it seems to travel rather than slide. */
-const FLIGHT_LIFT = 0.12;
+export const FLIGHT_MS = 1500;
 
 function orbitOf({ positionMm, targetMm }: Pose) {
   const [x, y, z] = minus(positionMm, targetMm);
@@ -141,14 +139,15 @@ function orbitOf({ positionMm, targetMm }: Pose) {
 export function flightPose(from: Pose, to: Pose, t: number): Pose {
   if (t <= 0) return from;
   if (t >= 1) return to;
-  const k = t * t * (3 - 2 * t);
+  // minimum jerk: the smoothest way to leave one view at rest and reach the next at rest
+  const k = t ** 3 * (10 - 15 * t + 6 * t * t);
   const mix = (a: number, b: number) => a + (b - a) * k;
   const a = orbitOf(from);
   const b = orbitOf(to);
   const turn = Math.atan2(Math.sin(b.azimuth - a.azimuth), Math.cos(b.azimuth - a.azimuth));
   const azimuth = a.azimuth + turn * k;
   const elevation = mix(a.elevation, b.elevation);
-  const distance = Math.exp(mix(Math.log(a.distance), Math.log(b.distance))) * (1 + FLIGHT_LIFT * Math.sin(Math.PI * t));
+  const distance = Math.exp(mix(Math.log(a.distance), Math.log(b.distance)));
   const targetMm: Vec3 = [
     mix(from.targetMm[0], to.targetMm[0]), mix(from.targetMm[1], to.targetMm[1]), mix(from.targetMm[2], to.targetMm[2]),
   ];

@@ -16,12 +16,12 @@ import { editedSlide, type Size, slideMarginPx, slideUnitPx } from "@/components
 import { EditableTexts, nudgedPlace, SlideTexts, type TextPlace } from "@/components/builder/slide-texts";
 import { insertSlide, moveSlide, newSlide, newText, SLIDE_LIMIT, steppedSize, updateSlide, updateText } from "@/components/builder/slides";
 import type { SlideCameraHandle } from "@/components/builder/slide-camera";
-import { ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
+import { LayoutMenu, ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
 import { SlideStrip } from "@/components/builder/slide-strip";
 import { ProgressRing, SlidesPresenter } from "@/components/builder/slides-presenter";
 import { Act, StatusToast } from "@/components/builder/touch-controls";
 import { traceScene } from "@/components/builder/trace-scene";
-import type { BuilderSceneData, Slide, SlideText, SlideView } from "@/components/builder/types";
+import type { BuilderSceneData, Slide, SlideLayout, SlideText, SlideView } from "@/components/builder/types";
 import { isTypingTarget } from "@/components/builder/typing-target";
 import { useBuilderScene } from "@/components/builder/use-builder-scene";
 import { useControlsLayout } from "@/components/builder/use-controls-layout";
@@ -38,7 +38,9 @@ const DESK_BAR_PX = 52;
 const STRIP_PX = 26;
 const TRAY_PX = 112;
 const TRAY_CLOSE_MS = 250;
-const RING_SIZE = 58;
+const RING_SIZE = 29;
+/** Below this the number can't be read, as on the small slide being edited on a phone. */
+const RING_MIN_PX = 18;
 /** How large the parts' names are on a slide, as a multiple of their size on the Tabletop, to be read from the back of a room. */
 const LABEL_SIZE = 1.6;
 const NUDGE_PX = 10;
@@ -117,11 +119,16 @@ function SlidesTool() {
   // an undo may have taken away the slide on screen
   const shownIndex = Math.min(index, slides.length - 1);
   const slide = slides[shownIndex] as Slide | undefined;
+  // a talk opens on words
+  const layout: SlideLayout = slide?.layout ?? "words";
+  const wordsOnly = layout === "words";
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   /** the camera is in hand: the pointer turns the view, which is saved to the slide, and leaves the texts alone */
   const [steering, setSteering] = useState(false);
+  /** where a hand tried to turn the locked view, px on the slide: the button that unlocks it shows there */
+  const [lockedAt, setLockedAt] = useState<{ x: number; y: number } | null>(null);
   /** a text that has no words yet: it joins the slide with its first ones */
   const [draft, setDraft] = useState<SlideText | null>(null);
   const [returns, setReturns] = useState(0);
@@ -141,8 +148,7 @@ function SlidesTool() {
   }, []);
   const wide = (screen?.width ?? 0) >= WIDE_SCREEN_PX;
   const barPx = (screen?.height ?? 0) < LOW_SCREEN_PX ? 52 : 68;
-  const layout = useControlsLayout();
-  const desk = layout === "computer";
+  const desk = useControlsLayout() === "computer";
   const [showLabels, setShowLabels] = useStoredFlag("quop.slides.labels");
   const [trayPinned, setTrayPinned] = useStoredFlag("quop.slides.tray");
   const [trayHovered, setTrayHovered] = useState(false);
@@ -167,6 +173,7 @@ function SlidesTool() {
 
   const letGo = useCallback(() => {
     setSteering(false);
+    setLockedAt(null);
     setSelectedId(null);
     setEditingId(null);
     setDraft(null);
@@ -185,14 +192,27 @@ function SlidesTool() {
   }, [camera, letGo]);
 
   const addSlide = () => {
-    if (!camera) return;
+    if (!camera) return null;
     camera.settle();
     const view = camera.view();
     const at = slides.length ? shownIndex + 1 : 0;
-    const added = newSlide(view);
+    const added = newSlide(view, slides.length ? "setup" : "words");
     letGo();
     editSlides((current) => insertSlide(current, added, at));
     setIndex(at);
+    return added;
+  };
+  const typeInto = (into: Slide | null | undefined) => {
+    const text = into && newText(into);
+    if (!text) return;
+    setDraft(text);
+    setSelectedId(text.id);
+    setEditingId(text.id);
+  };
+  const changeLayout = (next: SlideLayout) => {
+    camera?.settle();
+    letGo();
+    if (slide && slide.layout !== next) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, layout: next })));
   };
   const deleteSlide = useCallback((at = shownIndex) => {
     const gone = slides[at];
@@ -218,18 +238,21 @@ function SlidesTool() {
   }, [camera, letGo]);
 
   const lockedDrag = useRef<{ x: number; y: number } | null>(null);
-  const sayLocked = () => {
-    if (slide) announce("The view is locked. Press the camera to move it.");
+  const offerCamera = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
+    if (!slide || wordsOnly) return;
+    const { left, top } = event.currentTarget.getBoundingClientRect();
+    setLockedAt({ x: event.clientX - left, y: event.clientY - top });
+  };
+  const steerSlide = (at: number) => {
+    const isOn = steering && at === shownIndex;
+    if (at !== shownIndex) goTo(at);
+    steer(!isOn);
   };
 
   const addText = () => {
     camera?.settle();
-    setSteering(false);
-    const text = slide && newText(slide);
-    if (!text) return;
-    setDraft(text);
-    setSelectedId(text.id);
-    setEditingId(text.id);
+    letGo();
+    typeInto(slide);
   };
   const changeText = useCallback((id: string, patch: Partial<Omit<SlideText, "id">>) => {
     if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => updateText(kept, id, patch)));
@@ -284,7 +307,7 @@ function SlidesTool() {
       else if (slide && (key === "Delete" || key === "Backspace")) deleteSlide();
       else if (selected && key === "Enter" && !(event.target instanceof HTMLButtonElement)) setEditingId(selected.id);
       else if (steering && (key === "Escape" || key === "Enter") && !(key === "Enter" && event.target instanceof HTMLButtonElement)) steer(false);
-      else if (selected && key === "Escape") letGo();
+      else if ((selected || lockedAt) && key === "Escape") letGo();
       else if (selected && arrow && stage) {
         const element = rootRef.current?.querySelector(`[data-text-id="${CSS.escape(selected.id)}"]`);
         if (element) changeText(selected.id, nudgedPlace(selected, element, stage, arrow[0] * nudgePx, arrow[1] * nudgePx));
@@ -295,7 +318,7 @@ function SlidesTool() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [presenting, pendingShare, undo, redo, slide, steering, steer, selected, deleteText, deleteSlide, letGo, changeText, stage, shownIndex, slides.length, goTo]);
+  }, [presenting, pendingShare, undo, redo, slide, steering, steer, lockedAt, selected, deleteText, deleteSlide, letGo, changeText, stage, shownIndex, slides.length, goTo]);
 
   const thumbHeightPx = (desk ? TRAY_PX - 24 : barPx) - 4;
   const thumb: Size = { width: stage ? (thumbHeightPx * stage.width) / stage.height : 0, height: thumbHeightPx };
@@ -307,7 +330,7 @@ function SlidesTool() {
     <div
       ref={rootRef}
       className={`builderWorkspace slidesTool${desk ? " is-desk" : " is-touch"}${quality === "full" ? " is-glass" : ""}${presenting ? " is-presenting" : ""}${wide ? " is-wide" : ""}`}
-      style={{ "--phone-bar-height": `${desk ? thumbHeightPx + 4 : barPx}px`, "--strip-height": `${STRIP_PX}px`, "--tray-height": `${TRAY_PX}px` } as CSSProperties}
+      style={{ "--slide-ground": `radial-gradient(farthest-corner, ${palette.backdrop.join()})`, "--phone-bar-height": `${desk ? thumbHeightPx + 4 : barPx}px`, "--strip-height": `${STRIP_PX}px`, "--tray-height": `${TRAY_PX}px` } as CSSProperties}
       onPointerDownCapture={(event) => {
         // a press anywhere else ends typing before it acts: Safari leaves the field focused when a button is
         // pressed, and a press on the table takes the field away with its words
@@ -317,7 +340,7 @@ function SlidesTool() {
     >
       {stage ? (
         <div
-          className={`builderCanvasHost is-targetLook slideStage${steering && !presenting ? " is-steering" : ""}`}
+          className={`builderCanvasHost is-targetLook slideStage${steering && !presenting ? " is-steering" : ""}${wordsOnly ? " is-words" : ""}`}
           role="group"
           aria-label={slide ? `Slide ${shownIndex + 1}` : "The setup on your Tabletop"}
           style={{ ...stage, right: "auto", bottom: "auto", "--label-scale": scene.labelScale ?? 1, "--zoom-scale": LABEL_SIZE * unit } as CSSProperties}
@@ -330,13 +353,13 @@ function SlidesTool() {
             const from = lockedDrag.current;
             if (!from || !event.buttons || Math.hypot(event.clientX - from.x, event.clientY - from.y) < LOCKED_DRAG_PX) return;
             lockedDrag.current = null;
-            sayLocked();
+            offerCamera(event);
           }}
           onPointerUp={() => {
             lockedDrag.current = null;
           }}
-          onWheel={() => {
-            if (!steering && !presenting && !status) sayLocked();
+          onWheel={(event) => {
+            if (!steering && !presenting && !lockedAt) offerCamera(event);
           }}
           onContextMenu={(event) => event.preventDefault()}
         >
@@ -352,7 +375,7 @@ function SlidesTool() {
             palette={steadyPalette}
             quality={quality}
             beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
-            slideCamera={{ view: slide?.view ?? null, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
+            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
           />
           {slide ? (
             <div className="slideOver" key={slide.id}>
@@ -373,13 +396,17 @@ function SlidesTool() {
               )}
             </div>
           ) : (
-            <p className="slidesHint">
-              {desk ? "Press + in the strip below to make the first slide." : "Press Add slide to make the first one."}
-            </p>
+            <button type="button" className="slidesOpening" disabled={!camera} onClick={() => typeInto(addSlide())}>Add a title</button>
           )}
+          {lockedAt && !presenting ? (
+            <button type="button" className="slideAsk" style={{ left: `clamp(100px, ${lockedAt.x}px, 100% - 100px)`, top: `clamp(30px, ${lockedAt.y - 40}px, 100% - 30px)` }} onClick={() => steer(true)}>
+              <Icon name="viewCamera" size={18} /> Move the camera
+            </button>
+          ) : null}
+          {desk && steering && !presenting ? <button type="button" className="slideAsk slideAsk--done" onClick={() => steer(false)}>Done</button> : null}
           {slide ? (
             <div className="slideCorner" style={{ right: slideMarginPx(stage) / 2, bottom: slideMarginPx(stage) / 2 }}>
-              <ProgressRing index={shownIndex} count={slides.length} sizePx={RING_SIZE * unit} />
+              <ProgressRing index={shownIndex} count={slides.length} sizePx={Math.max(RING_MIN_PX, RING_SIZE * unit)} />
             </div>
           ) : null}
         </div>
@@ -398,7 +425,7 @@ function SlidesTool() {
                 <button type="button" className="builderIconBtn" aria-label="Add text" title="Add text" disabled={!slide} onClick={addText}><Icon name="add" /></button>
               </div>
               <div className="builderIsland builderHud__add">
-                <IconButton icon="viewCamera" label={steering ? "Done with the camera (Esc)" : "Move the camera of this slide"} active={steering} disabled={!slide} onClick={() => steer(!steering)} />
+                <LayoutMenu layout={layout} disabled={!slide} onChange={changeLayout} />
               </div>
               <div className="builderIsland builderHud__history" role="toolbar" aria-label="Undo, redo">
                 <IconButton icon="undo" label="Undo (⌘Z)" onClick={undo} disabled={!api.canUndo} />
@@ -449,7 +476,7 @@ function SlidesTool() {
                   <ThemeMenu />
                 </div>
                 <div className="slidesDock__tray" inert={!trayPinned && !trayHovered}>
-                  <SlideStrip slides={slides} shownIndex={shownIndex} photos={photos} thumb={thumb} onShow={goTo} onMove={dragSlide} onDelete={deleteSlide} />
+                  <SlideStrip slides={slides} shownIndex={shownIndex} photos={photos} thumb={thumb} onShow={goTo} onMove={dragSlide} own={{ steering, onSteer: steerSlide, onDelete: deleteSlide }} />
                   <button type="button" className="slidesDock__add" aria-label="Add slide" title="Add a slide with this view" disabled={!camera || slides.length >= SLIDE_LIMIT} onClick={addSlide}><Icon name="add" size={24} /></button>
                 </div>
               </div>
@@ -481,7 +508,8 @@ function SlidesTool() {
               </div>
             </div>
             <div className="touchActs" role="group" aria-label="On the slide">
-              <Act icon="viewCamera" label={steering ? "Done" : "Camera"} tone={steering ? "main" : undefined} disabled={!slide} onClick={() => steer(!steering)} />
+              <Act icon="viewCamera" label={steering ? "Done" : "Camera"} tone={steering ? "main" : undefined} disabled={!slide || wordsOnly} onClick={() => steer(!steering)} />
+              <Act icon={wordsOnly ? "layoutSetup" : "layoutWords"} label={wordsOnly ? "Show setup" : "Hide setup"} disabled={!slide} onClick={() => changeLayout(wordsOnly ? "setup" : "words")} />
               <Act icon="text" label="Add text" disabled={!slide} onClick={addText} />
               <Act icon="textSmaller" label="Smaller" disabled={!selected} onClick={() => resizeText(-1)} />
               <Act icon="textLarger" label="Larger" disabled={!selected} onClick={() => resizeText(1)} />

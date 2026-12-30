@@ -1,6 +1,7 @@
 /* Slides: the Tabletop's canvas with words over it. The buttons are the touch controls' (touch.css, glass.css) on every screen. */
 
 .slideStage {
+  background: var(--slide-ground);
   outline: 1px solid var(--builder-hairline);
 }
 
@@ -22,6 +23,14 @@
 
 .slideTexts {
   position: absolute;
+}
+
+.slideStage :is(canvas, .builderHtmlLayer) {
+  transition: opacity 700ms ease;
+}
+
+.slideStage.is-words :is(canvas, .builderHtmlLayer) {
+  opacity: 0;
 }
 
 /* the camera is in hand: the glow falls outside the slide, so its own colours stay true */
@@ -167,23 +176,82 @@
   transition: stroke-dashoffset 600ms ease-out;
 }
 
-.slidesHint {
+.slideAsk {
   position: absolute;
-  right: 16px;
-  bottom: 20px;
-  left: 16px;
-  z-index: 2;
-  max-width: 30rem;
-  margin: 0 auto;
+  z-index: 4;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid rgb(var(--lamp-rgb));
+  border-radius: var(--builder-radius);
+  background: var(--background);
   color: var(--foreground);
-  font-size: 16px;
-  font-weight: 600;
-  text-align: center;
-  text-shadow: 0 0 5px var(--background), 0 0 2px var(--background);
-  pointer-events: none;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  translate: -50% -50%;
+}
+
+.slideAsk--done {
+  top: 12px;
+  right: 12px;
+  border-color: var(--theme-fill);
+  background: var(--theme-fill);
+  color: var(--on-theme);
+  translate: none;
+}
+
+.slidesOpening {
+  position: absolute;
+  top: 42%;
+  left: 5%;
+  z-index: 2;
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 1px dashed var(--builder-hairline);
+  border-radius: var(--builder-radius);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: clamp(24px, 4vw, 52px);
+  cursor: pointer;
+}
+
+.slidesOpening:hover:not(:disabled) {
+  border-color: var(--foreground);
+  color: var(--foreground);
 }
 
 /* --- the buttons --- */
+
+.slidesLayout .builderMenu__trigger {
+  gap: var(--space-2);
+}
+
+html .builderWorkspace .slidesLayout .builderMenu__trigger {
+  background: none;
+  color: var(--foreground);
+}
+
+.slidesLayout .builderMenu__trigger:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.slidesLayout .builderMenu__list button {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 48px;
+}
+
+.slidesLayout [aria-checked="true"] {
+  background: var(--builder-hover);
+}
+
 
 .slidesTool .touchBrand {
   padding: 0 14px 0 8px;
@@ -311,6 +379,7 @@
   position: relative;
   display: block;
   overflow: hidden;
+  background: var(--slide-ground);
   background-size: cover;
 }
 
@@ -338,20 +407,23 @@
   text-decoration: none;
 }
 
-.slidesFoot {
+.slidesTool {
   --theme-fill: var(--accent);
   --on-theme: var(--on-accent);
+}
+
+.slidesFoot {
   position: absolute;
   inset: auto 0 0;
   z-index: 30;
 }
 
-html[data-theme="space"] .slidesFoot {
+html[data-theme="space"] .slidesTool {
   --theme-fill: rgb(var(--lamp-rgb));
   --on-theme: #000;
 }
 
-html[data-theme="blueprint"] .slidesFoot {
+html[data-theme="blueprint"] .slidesTool {
   --theme-fill: rgb(var(--lamp-rgb));
   --on-theme: var(--background);
 }
@@ -465,26 +537,40 @@ html .builderWorkspace .slidesFoot .slidesDock__bar .builderStatusBar__themeTrig
   position: relative;
 }
 
-.slidesThumb__delete {
+.slidesThumb__own {
   position: absolute;
   top: 2px;
   right: 2px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+}
+
+.slidesThumb__own button {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid var(--builder-hairline);
   border-radius: var(--builder-radius);
   background: var(--background);
   color: var(--foreground);
   cursor: pointer;
-  opacity: 0;
 }
 
-.slidesStrip li:hover .slidesThumb__delete,
-.slidesThumb[aria-current="true"] + .slidesThumb__delete,
-.slidesThumb__delete:focus-visible {
+.slidesThumb__own button:hover {
+  border-color: var(--foreground);
+}
+
+.slidesThumb__own button[aria-pressed="true"] {
+  background: var(--theme-fill);
+  color: var(--on-theme);
+}
+
+.slidesStrip li:hover .slidesThumb__own,
+.slidesThumb[aria-current="true"] + .slidesThumb__own,
+.slidesThumb__own:focus-within {
   opacity: 1;
 }
 
@@ -544,6 +630,7 @@ html .builderWorkspace .slidesFoot .slidesDock__bar .builderStatusBar__themeTrig
   }
 
   .slideRing__done,
+  .slideStage :is(canvas, .builderHtmlLayer),
   .slidesStrip.is-dragging li:not(.is-lifted),
   .slidesDock__tray,
   .slidesPresenter {
