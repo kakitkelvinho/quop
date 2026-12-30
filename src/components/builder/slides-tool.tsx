@@ -317,7 +317,7 @@ function SlidesTool() {
     >
       {stage ? (
         <div
-          className="builderCanvasHost is-targetLook slideStage"
+          className={`builderCanvasHost is-targetLook slideStage${steering && !presenting ? " is-steering" : ""}`}
           role="group"
           aria-label={slide ? `Slide ${shownIndex + 1}` : "The setup on your Tabletop"}
           style={{ ...stage, right: "auto", bottom: "auto", "--label-scale": scene.labelScale ?? 1, "--zoom-scale": LABEL_SIZE * unit } as CSSProperties}
@@ -377,7 +377,6 @@ function SlidesTool() {
               {desk ? "Press + in the strip below to make the first slide." : "Press Add slide to make the first one."}
             </p>
           )}
-          {steering && !presenting ? <div className="slideVignette" aria-hidden="true" /> : null}
           {slide ? (
             <div className="slideCorner" style={{ right: slideMarginPx(stage) / 2, bottom: slideMarginPx(stage) / 2 }}>
               <ProgressRing index={shownIndex} count={slides.length} sizePx={RING_SIZE * unit} />
@@ -398,7 +397,7 @@ function SlidesTool() {
               <div className="builderIsland builderHud__add">
                 <button type="button" className="builderIconBtn" aria-label="Add text" title="Add text" disabled={!slide} onClick={addText}><Icon name="add" /></button>
               </div>
-              <div className="builderIsland">
+              <div className="builderIsland builderHud__add">
                 <IconButton icon="viewCamera" label={steering ? "Done with the camera (Esc)" : "Move the camera of this slide"} active={steering} disabled={!slide} onClick={() => steer(!steering)} />
               </div>
               <div className="builderIsland builderHud__history" role="toolbar" aria-label="Undo, redo">
