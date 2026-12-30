@@ -29,7 +29,7 @@ import { ComponentInspector } from "@/components/builder/component-inspector";
 import { ConnectionDraftInspector, ConnectionInspector } from "@/components/builder/connection-inspector";
 import { FrameInspector } from "@/components/builder/frame-inspector";
 import { GroupInspector, GroupsMenu } from "@/components/builder/group-inspector";
-import { StatusPicker, ThemeMenu } from "@/components/builder/status-pickers";
+import { ModeMenu, StatusPicker, ThemeMenu } from "@/components/builder/status-pickers";
 import { DEFAULT_BEAM_SIZE } from "@/components/builder/beam-drawing";
 import { tracedBeamLengthMm } from "@/components/builder/trace-scene";
 import { traceRoutes } from "@/components/builder/trace-routes";
@@ -784,10 +784,12 @@ export default function BuilderHud(props: BuilderHudProps) {
       {whatsNew}
 
       <div className="builderStatusBar" role="toolbar" aria-label="Tabletop status">
-        <div className="builderStatusBar__mode">
-          <strong>{mode?.label ?? "Select"}</strong>
-          {mode ? <span className="builderStatusBar__hints">{mode.hints.map(([key, action]) => <span key={`${key} ${action}`}><kbd>{key}</kbd> {action}</span>)}</span> : null}
-        </div>
+        {mode ? (
+          <div className="builderStatusBar__mode">
+            <strong>{mode.label}</strong>
+            <span className="builderStatusBar__hints">{mode.hints.map(([key, action]) => <span key={`${key} ${action}`}><kbd>{key}</kbd> {action}</span>)}</span>
+          </div>
+        ) : <ModeMenu mode="select" />}
         {props.trace.checks.length === 0 ? (
           <span className="builderStatusBar__clear" role="img" aria-label="Light reaches every stop" title="Light reaches every stop">
             <Icon name="check" size={16} />

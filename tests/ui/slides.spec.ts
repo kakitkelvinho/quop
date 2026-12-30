@@ -9,6 +9,7 @@ const texts = (page: Page) => page.locator(".slideStage .slideText");
 async function makeTalk(page: Page) {
   await page.goto("builder/slides/");
   await expect(page.locator("canvas")).toBeVisible();
+  await page.locator(".slidesDock__strip").click();
   await expect(page.getByRole("button", { name: "Present" })).toBeDisabled();
   await press(page, "Add slide");
   await press(page, "Add text");
@@ -44,7 +45,7 @@ test("Slides: a text is typed on the slide, dragged into line with the title, an
   // each slide's thumbnail shows its view
   for (const slide of [0, 1]) await expect(page.locator(".slidesThumb__picture").nth(slide)).toHaveCSS("background-image", /data:image/);
 
-  await press(page, "Undo");
+  await press(page, "Undo (⌘Z)");
   expect(Math.abs((await second.boundingBox())!.y - before.y)).toBeLessThan(1);
 
   // a second press types in it, and a text left without words goes
@@ -87,9 +88,9 @@ test("Slides: a turned view stays with its slide through typing and going to oth
   await page.waitForTimeout(1000);
   expect(await savedViews(page)).toEqual(turned);
 
-  await press(page, "Undo");
+  await press(page, "Undo (⌘Z)");
   await expect(texts(page)).toHaveCount(0);
-  await press(page, "Undo");
+  await press(page, "Undo (⌘Z)");
   await expect.poll(() => savedViews(page)).toEqual(before);
 });
 
@@ -109,6 +110,7 @@ test("Slides: a press on the table ends typing, keeps the words and leaves the v
 
 test("Slides: a second text is added straight after typing the first", async ({ page }) => {
   await page.goto("builder/slides/");
+  await page.locator(".slidesDock__strip").click();
   await press(page, "Add slide");
   await press(page, "Add text");
   await page.keyboard.type("One");
@@ -118,6 +120,53 @@ test("Slides: a second text is added straight after typing the first", async ({ 
   await expect(texts(page)).toHaveText(["One", "Two"]);
   const [one, two] = [(await texts(page).nth(0).boundingBox())!, (await texts(page).nth(1).boundingBox())!];
   expect(two.y).toBeGreaterThan(one.y + one.height);
+});
+
+test("Slides: a slide is deleted while a text is selected, and by the Delete key once none is", async ({ page }) => {
+  await makeTalk(page);
+  await press(page, "Slide 1");
+  await texts(page).nth(1).click();
+  await page.keyboard.press("Delete");
+  await expect(texts(page)).toHaveText(["One laser goes"]);
+  await texts(page).nth(0).click();
+  await press(page, "Delete slide 1");
+  const thumbs = page.locator(".slidesThumb");
+  await expect(thumbs).toHaveCount(1);
+  await expect(texts(page)).toHaveCount(0);
+  await press(page, "Undo (⌘Z)");
+  await expect(thumbs).toHaveCount(2);
+  await page.keyboard.press("Delete");
+  await expect(thumbs).toHaveCount(1);
+});
+
+test("Slides: a dragged thumbnail moves its slide, by mouse, key and a held finger", async ({ page }) => {
+  await makeTalk(page);
+  const order = () => page.locator(".slidesThumb__picture").allTextContents();
+  const middle = async (place: number) => {
+    const box = (await page.locator(".slidesThumb").nth(place).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  expect(await order()).toEqual(["One laser goestwo ways", ""]);
+  const [first, second] = [await middle(0), await middle(1)];
+  await page.mouse.move(first.x, first.y);
+  await page.mouse.down();
+  await page.mouse.move(second.x, second.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(order).toEqual(["", "One laser goestwo ways"]);
+  await expect(page.getByRole("button", { name: "Slide 2", exact: true })).toHaveAttribute("aria-current", "true");
+
+  await page.getByRole("button", { name: "Slide 2", exact: true }).focus();
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect.poll(order).toEqual(["One laser goestwo ways", ""]);
+
+  const finger = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) =>
+    finger.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+  await touch("touchStart", first);
+  await expect(page.locator(".slidesStrip .is-lifted")).toHaveCount(1);
+  for (const part of [0.3, 0.6, 1]) await touch("touchMove", { x: first.x + (second.x - first.x) * part, y: first.y });
+  await touch("touchEnd");
+  await expect.poll(order).toEqual(["", "One laser goestwo ways"]);
 });
 
 test("Slides: a text is resized by its corner and wrapped by its side, from its top left", async ({ page }) => {
@@ -154,8 +203,8 @@ test("Slides: a text is resized by its corner and wrapped by its side, from its 
   expect(wrapped.height).toBeGreaterThan(grown.height * 1.8);
   expect(Math.hypot(wrapped.x - grown.x, wrapped.y - grown.y)).toBeLessThan(1);
 
-  await press(page, "Undo");
-  await press(page, "Undo");
+  await press(page, "Undo (⌘Z)");
+  await press(page, "Undo (⌘Z)");
   expect(await fontPx()).toBeCloseTo(font, 1);
 });
 
@@ -221,7 +270,11 @@ test("Slides: a link opens the talk on a phone, which keeps its own setup", asyn
 
 test("Slides: the Tabletop keeps the slides, and a part it takes away leaves them", async ({ page }) => {
   await makeTalk(page);
-  await page.getByRole("link", { name: "Tabletop" }).click();
+  await expect(page.locator(".builderLabel")).toHaveCount(0);
+  await press(page, "Show the parts' names");
+  await press(page, "Slides");
+  await page.getByRole("menuitemradio", { name: "Select" }).click();
+  await expect(page).toHaveURL(/tabletop\/$/);
   // Slides stays on screen, names and all, until the Tabletop is ready
   await expect(page.getByRole("toolbar", { name: "Tabletop status" })).toBeVisible();
   await expect(page.locator(".builderLabel").first()).toBeVisible();
@@ -237,11 +290,15 @@ test("Slides: the Tabletop keeps the slides, and a part it takes away leaves the
 
 test("Slides: a slide added just before leaving for the Tabletop is kept", async ({ page }) => {
   await makeTalk(page);
-  // sooner than the autosave, and with nothing drawn in between
-  await page.evaluate(() => {
-    const press = (selector: string, words: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((element) => element.textContent?.includes(words))!.click();
-    press("button", "Add slide");
-    press("a", "Tabletop");
+  // sooner than the autosave
+  await page.evaluate(async () => {
+    const press = async (selector: string) => {
+      document.querySelector<HTMLElement>(selector)!.click();
+      await new Promise((done) => setTimeout(done));
+    };
+    await press(".builderStatusBar__mode button");
+    await press('[aria-label="Add slide"]');
+    await press('#builder-mode-menu [aria-checked="false"]');
   });
   await expect(page).toHaveURL(/tabletop\/$/);
   await expect(page.locator(".builderLabel").first()).toBeVisible();
@@ -251,6 +308,7 @@ test("Slides: a slide added just before leaving for the Tabletop is kept", async
 
 test("Slides: a tab beside the Tabletop's shows what is changed there", async ({ page, context }) => {
   await makeTalk(page);
+  await press(page, "Show the parts' names");
   const tabletop = await context.newPage();
   await tabletop.goto("builder/tabletop/");
   await expect(tabletop.locator(".builderLabel").first()).toBeVisible();
@@ -260,4 +318,22 @@ test("Slides: a tab beside the Tabletop's shows what is changed there", async ({
   await expect(tabletop.locator(".builderLabel")).toHaveCount(names - 1);
   await expect(page.locator(".builderLabel")).toHaveCount(names - 1);
   await expect(page.getByRole("button", { name: "Slide 2", exact: true })).toBeVisible();
+});
+
+test("Slides: the Tabletop's Select button leads here, and the strip opens under the pointer or stays open", async ({ page }) => {
+  await page.goto("builder/tabletop/");
+  await press(page, "Select");
+  await page.getByRole("menuitemradio", { name: "Slides" }).click();
+  await expect(page).toHaveURL(/slides\/$/);
+  const tray = page.locator(".slidesDock__tray");
+  const strip = page.locator(".slidesDock__strip");
+  await expect(tray).toHaveCSS("height", "0px");
+  await strip.hover();
+  await expect(tray).toHaveCSS("height", "112px");
+  await page.mouse.move(600, 300);
+  await expect(tray).toHaveCSS("height", "0px");
+  await strip.click();
+  await page.mouse.move(600, 300);
+  await page.reload();
+  await expect(tray).toHaveCSS("height", "112px");
 });
