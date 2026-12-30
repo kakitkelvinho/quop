@@ -33,7 +33,6 @@ export type BuilderHudProps = {
   /** the selected parts, in the order they were picked */
   selected: BuilderComponent[];
   selectedBeam: Beam | null;
-  /** set only under Beam drawing v2, where a click on light selects its branch */
   selectedBranch: LightRoute | null;
   onBranchOverride: (route: LightRoute, patch: Partial<Omit<Beam, "id">>, record?: boolean) => void;
   onBranchReset: (route: LightRoute) => void;
@@ -105,9 +104,6 @@ export type BuilderHudProps = {
   onUpdateConnection: (id: string, patch: Partial<Omit<Connection, "id">>) => void;
   onDeleteConnection: (id: string) => void;
   onSelectBeam: (id: string) => void;
-  onPinRoute: (route: LightRoute) => void;
-  onUnpinRoute: (id: string) => void;
-  onHoverRoute: (id: string | null) => void;
   /** a laser's row in the v2 Light panel is under the pointer or focused */
   onHoverLaser: (id: string | null) => void;
   onToggleLaser: (id: string) => void;
@@ -178,8 +174,6 @@ export type BuilderHudProps = {
   onLightingChange: (patch: Partial<Lighting>) => void;
   /** unrecorded: a drag is made one undo step by onCheckpoint at its start */
   onLabelScaleChange: (scale: number) => void;
-  /** Beam drawing v2 (#463) is on: Show offers Beam size, and the bar names one off the default */
-  beamsV2: boolean;
   beamSize: number;
   /** unrecorded, like onLabelScaleChange */
   onBeamSizeChange: (size: number) => void;

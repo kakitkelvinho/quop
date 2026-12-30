@@ -5,7 +5,7 @@ import fc from "fast-check";
 import { settleAims } from "./aim-settling.ts";
 import { radiusMm, wavelengthNm } from "./gaussian-beam.ts";
 import { readMonitor } from "./monitor.ts";
-import { polarizationEllipse } from "./polarization-marks.ts";
+import { polarizationEllipse } from "./polarization-ellipse.ts";
 import { fromYawDeg, fromYawPitchRollDeg } from "./quaternion.ts";
 import { parseScene } from "./scene-file.ts";
 import { legLight, traceRoutes } from "./trace-routes.ts";

@@ -78,7 +78,7 @@ html[data-theme="blueprint"] :is(.builderWhatsNew h2, .builderCoach__title, .bui
   letter-spacing: 0.04em;
 }
 
-html[data-theme="blueprint"] :is(.builderReadout, .builderLightList__readouts) {
+html[data-theme="blueprint"] .builderReadout {
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
 }

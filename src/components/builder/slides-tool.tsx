@@ -39,10 +39,10 @@ const NO_SLIDES: Slide[] = [];
 const nothing = () => {};
 /** Slides only shows the table, so the canvas has nothing to pick, place or drag. */
 const LOOK_ONLY = {
-  outlinedGroup: null, selection: [], selectedBeamId: null, hoveredRouteId: null, ghostBeamId: null, selectedConnectionId: null,
+  outlinedGroup: null, selection: [], selectedBeamId: null, ghostBeamId: null, selectedConnectionId: null,
   selectedFrameId: null, ghostFrameId: null, framesInteractive: false, beamsInteractive: false, onBeamClick: nothing, frameDraft: null,
   hoveredId: null, beamDraft: [], showLabels: true, showDistances: false, showGrid: false, showPosts: true, showMonitors: true,
-  beamsV2: true, targetLook: true, sketchRoutes: [], view: "iso", fitToken: 0, touchInsets: null, placeIsland: false, dragging: false,
+  sketchRoutes: [], view: "iso", fitToken: 0, touchInsets: null, placeIsland: false, dragging: false,
   snapGuide: null, onSurfaceClick: nothing, onPressNearSelected: () => false, onPartPress: nothing, onSurfaceDrag: nothing,
   onComponentPointerDown: nothing, onComponentHover: nothing, rotationHandle: null, onRotationHandlePointerDown: nothing, placeGhost: null,
   pendingPlaceId: null, onPlacePending: nothing, onCancelPending: nothing, stageHandle: null, onStageHandlePointerDown: nothing,

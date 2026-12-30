@@ -2,15 +2,9 @@ import { expect, footOnceStill, test } from "./checks";
 
 const statusBar = (page: import("@playwright/test").Page) => page.getByRole("toolbar", { name: "Tabletop status" });
 
-test("the plain URL opens the newest view with Beam size, and ?beams=1 keeps the earlier view", async ({ page }) => {
+test("Beam size is set from Show, also from an old link to the retired ?beams=1 view", async ({ page }) => {
   await page.goto("builder/tabletop/?beams=1");
-  await expect(page.locator(".builderCanvasHost")).not.toHaveClass(/is-targetLook/);
-  await page.getByRole("button", { name: /^Show: / }).click();
   const show = page.getByRole("toolbar", { name: "Show" });
-  await expect(show.getByRole("button", { name: "How many times its real size traced light is drawn" })).toHaveCount(0);
-
-  await page.goto("builder/tabletop/");
-  await expect(page.locator(".builderCanvasHost")).toHaveClass(/is-targetLook/);
   await page.getByRole("button", { name: /^Show: / }).click();
   await show.getByRole("button", { name: "How many times its real size traced light is drawn" }).click();
   const slider = page.getByRole("slider", { name: "Beam size" });

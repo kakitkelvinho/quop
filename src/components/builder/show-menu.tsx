@@ -110,8 +110,7 @@ export function ShowMenu({
   onLightingChange: (patch: Partial<Lighting>) => void;
   lightGraphics: boolean;
   onToggleQuality: () => void;
-  /** Beam drawing v2's Beam size, shown only while v2 is on */
-  beamSize?: { value: number; onChange: (size: number) => void };
+  beamSize: { value: number; onChange: (size: number) => void };
 }) {
   const stripRef = useRef<HTMLButtonElement>(null);
   // the strip is hidden while the row is open, so focus can only go back to it once it shows again
@@ -185,7 +184,7 @@ export function ShowMenu({
     },
   };
   // the slider runs on ln(size), so each step is the same ratio, ×1 to ×20
-  const beamSizeBox: ShowBox | null = beamSize ? {
+  const beamSizeBox: ShowBox = {
     id: "beam-size",
     label: "Beam size",
     description: "How many times its real size traced light is drawn",
@@ -200,12 +199,12 @@ export function ShowMenu({
       onChange: (logSize) => beamSize.onChange(Math.round(Math.exp(logSize) * 10) / 10),
       display: (logSize) => `×${formatSignificant(Math.exp(logSize), 2)}`,
     },
-  } : null;
+  };
   const items = [
     ...SHOW_ORDER.slice(0, SHOW_BREAK).map((id) => toggles[id]),
     lightingBox,
     ...SHOW_ORDER.slice(SHOW_BREAK).map((id) => toggles[id]),
-    ...beamSizeBox ? [beamSizeBox] : [],
+    beamSizeBox,
   ];
 
   return (

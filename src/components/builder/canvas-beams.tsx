@@ -1,6 +1,6 @@
 "use client";
 
-// Beams on the table: drawn paths with their halo, hit targets, trace guides and polarization marks.
+// Beams on the table: drawn paths with their halo, hit targets and trace guides.
 
 import { Line } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
@@ -13,8 +13,6 @@ import { useLabelObstaclePath } from "@/components/builder/tabletop-labels";
 import type { TraceResult } from "@/components/builder/trace-scene";
 import { traceGuideGeometry } from "@/components/builder/trace-guide";
 import { type TubeRing, SELECTED_HALO_MARGIN_MM, HALO_MARGIN_MM } from "@/components/builder/beam-drawing";
-import { polarizationMarkGeometry } from "@/components/builder/polarization-marks";
-import { beamForTracePath } from "@/components/builder/beam-branches";
 import {
   type Beam, type BuilderComponent, lightColorOf, LASER_LIGHT_COLORS, BEAM_WIDTH_MM, type Vec3,
 } from "@/components/builder/types";
@@ -36,31 +34,6 @@ export function TraceGuides({ trace, beams, components, blueprintInk }: { trace:
   if (guide.points.length === 0) return null;
   if (blueprintInk) return <Line segments points={guide.points} color={blueprintInk} lineWidth={1} dashed dashSize={6} gapSize={4} depthTest depthWrite={false} />;
   return <Line segments points={guide.points} vertexColors={guide.colors} lineWidth={2.5} depthTest depthWrite={false} />;
-}
-
-/**
- * The polarization marks on the guides, in the laser's colour. A hidden
- * Beam's segments carry none.
- */
-export function PolarizationMarks({ trace, beams, components, isDrawn, blueprintInk }: { trace: TraceResult; beams: Beam[]; components: BuilderComponent[]; isDrawn: (beam: Beam) => boolean; blueprintInk?: string }) {
-  const marks = useMemo(() => {
-    const data = polarizationMarkGeometry(trace, (segment) => {
-      const beam = beamForTracePath(beams, segment.path, segment.toId === null);
-      return Boolean(beam && !isDrawn(beam));
-    });
-    const laserColors = new Map([...new Set(data.laserIds)].map((id) => [id, new Color(lightColorOf(components, id))]));
-    const points: [number, number, number][] = [];
-    const colors: [number, number, number][] = [];
-    for (let at = 0; at < data.laserIds.length; at++) {
-      const color = laserColors.get(data.laserIds[at]) ?? new Color(LASER_LIGHT_COLORS[0]);
-      points.push([data.positions[at * 3], data.positions[at * 3 + 1], data.positions[at * 3 + 2]]);
-      colors.push([color.r, color.g, color.b]);
-    }
-    return { points, colors };
-  }, [trace, beams, components, isDrawn]);
-  if (marks.points.length === 0) return null;
-  if (blueprintInk) return <Line segments points={marks.points} color={blueprintInk} lineWidth={1.2} depthTest depthWrite={false} />;
-  return <Line segments points={marks.points} vertexColors={marks.colors} lineWidth={1.8} depthTest depthWrite={false} />;
 }
 
 // ---------------------------------------------------------------------------

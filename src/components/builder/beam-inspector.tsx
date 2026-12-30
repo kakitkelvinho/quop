@@ -149,7 +149,6 @@ export function BeamInspector({
   beam,
   components,
   tracedLengthMm,
-  pinned = false,
   onUpdate,
   onCheckpoint,
   onDelete,
@@ -159,7 +158,6 @@ export function BeamInspector({
   beam: Beam;
   components: BuilderComponent[];
   tracedLengthMm?: number;
-  pinned?: boolean;
   onUpdate: (patch: Partial<Omit<Beam, "id">>, record?: boolean) => void;
   onCheckpoint: () => void;
   onDelete: () => void;
@@ -177,8 +175,8 @@ export function BeamInspector({
   return (
     <div className="builderInspector">
       <div className="builderInspector__head">
-        <h2>{pinned ? "Pinned route" : "Beam"}</h2>
-        <IconButton icon="trash" label={pinned ? "Unpin route" : "Delete beam"} onClick={onDelete} />
+        <h2>Beam</h2>
+        <IconButton icon="trash" label="Delete beam" onClick={onDelete} />
       </div>
       <label className="builderField">
         <span className="builderField__label">Name</span>
@@ -333,7 +331,7 @@ export function BeamDraftInspector({
 }
 
 /**
- * A branch of traced light under Beam drawing v2 (#463). Lasers on and off
+ * A branch of traced light (#463). Lasers on and off
  * replace pinning, so a branch is selected by clicking its light; a hide,
  * colour or name set here is saved as a Beam along where the branch goes.
  */

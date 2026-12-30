@@ -61,16 +61,16 @@ test("Group mode picks with plain clicks and additive box drags, then restores n
   await expect(page.getByRole("heading", { name: "2 parts selected" })).toHaveCount(0);
 });
 
-test("a selected traced Beam keeps its width, opacity and arrow controls", async ({ page }) => {
-  await page.goto("builder/tabletop/?beams=1");
-  // the wider Light panel runs under the centred what's-new card at this width
-  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
-  await page.getByRole("region", { name: "Light", exact: true }).getByRole("button", { name: /^Pin route to/ }).first().click();
+test("a hand-drawn Beam keeps its width, opacity and arrow controls, and Add stops ends when another is picked", async ({ page }) => {
+  const setup = readFileSync("src/components/builder/setup-fixtures/setup-v1.json", "utf8");
+  await page.addInitScript((setup) => localStorage.setItem("quop.builder.scene.v1", setup), setup);
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  const rows = page.getByRole("region", { name: "Drawn" }).locator(".builderLightList__drawnRow > button:first-child");
+  await rows.first().click();
   await page.locator(".builderInspector").getByText("Appearance", { exact: true }).click();
   const width = page.getByRole("slider", { name: /Width/ });
   const opacity = page.getByRole("slider", { name: /Opacity/ });
-  await expect(width).toBeVisible();
-  await expect(opacity).toBeVisible();
   await width.press("End");
   await expect(width).toHaveValue("10");
   await opacity.press("Home");
@@ -78,7 +78,11 @@ test("a selected traced Beam keeps its width, opacity and arrow controls", async
   const arrowOff = page.getByRole("group", { name: "Direction arrow" }).getByRole("button", { name: "Off" });
   await arrowOff.click();
   await expect(arrowOff).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Traced length")).toBeVisible();
+
+  await page.getByRole("button", { name: "Add stops" }).click();
+  await expect(page.getByRole("button", { name: "Done adding stops" })).toBeVisible();
+  await rows.nth(1).click();
+  await expect(page.getByRole("button", { name: "Add stops" })).toBeVisible();
 });
 
 test("Flip in the panel acts on the selected Mirror without dismissing it", async ({ page }) => {
@@ -225,28 +229,7 @@ test("replacing the setup clears Place", async ({ page }) => {
   await expect.poll(async () => JSON.parse(await json.inputValue()).components.length).toBe(0);
 });
 
-test("Add stops ends when another beam is selected", async ({ page }) => {
-  await page.goto("builder/tabletop/?beams=1");
-  // the wider Light panel runs under the centred what's-new card at this width
-  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
-  const light = page.getByRole("region", { name: "Light", exact: true });
-  await light.getByRole("button", { name: /^Pin route to/ }).first().click();
-  await light.getByRole("button", { name: /^Pin route to/ }).first().click();
-  const rows = light.locator(".builderLightList__beam");
-  await rows.first().click();
-  await page.getByRole("button", { name: "Add stops" }).click();
-  await expect(page.getByRole("button", { name: "Done adding stops" })).toBeVisible();
-  await rows.nth(1).click();
-  await expect(page.getByRole("button", { name: "Add stops" })).toBeVisible();
-  await rows.first().click();
-  await expect(page.getByRole("button", { name: "Add stops" })).toBeVisible();
-});
-
-test("Light reveals an unpinned route, pins it for export, and labels distances without pins", async ({ page }) => {
-  await page.goto("builder/tabletop/?beams=1");
-  await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
-  await page.getByRole("button", { name: "QUOP" }).click();
-  await page.getByRole("menuitem", { name: /^\.json/ }).click();
+test("Show → Lengths labels the distance traced light runs", async ({ page }) => {
   const setup = {
     version: 21,
     components: [
@@ -255,76 +238,12 @@ test("Light reveals an unpinned route, pins it for export, and labels distances 
     ],
     beams: [], connections: [], frames: [], groups: [],
   };
-  await page.locator('input[type="file"]').setInputFiles({ name: "unsaved.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(setup)) });
-  await page.getByRole("button", { name: "Replace the table" }).click();
-  const light = page.getByRole("region", { name: "Light", exact: true });
-  const route = light.locator(".builderLightList__route");
-  await expect(route).toHaveCount(1);
-  const pin = route.getByRole("button", { name: "Pin route to Dump" });
-  await expect(pin).toHaveAttribute("aria-pressed", "false");
-  await expect(pin.locator("svg mask")).toHaveCount(1);
+  await page.addInitScript((setup) => localStorage.setItem("quop.builder.scene.v1", setup), JSON.stringify(setup));
+  await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: /^Show: / }).click();
   await page.getByRole("toolbar", { name: "Show" }).getByRole("button", { name: "Distances between Components reached by light" }).click();
   await expect(page.locator(".builderDistance")).toHaveText("200 mm");
   await expect(page.locator(".builderDistance")).toBeVisible();
-  await page.keyboard.press("Escape");
-  const panel = light;
-  const pathLength = route.getByRole("button", { name: /^Path length:/ });
-  const closedWidth = await panel.evaluate((element) => element.getBoundingClientRect().width);
-  await expect(pathLength).toHaveAttribute("aria-pressed", "false");
-  await pathLength.click();
-  await expect(pathLength).toHaveAttribute("aria-pressed", "true");
-  await expect(route.locator(".builderLightList__readoutValue").nth(1)).toContainText("mm");
-  await expect.poll(() => panel.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(closedWidth);
-  await pathLength.click();
-  await expect(pathLength).toHaveAttribute("aria-pressed", "false");
-  // polarization is an icon in the readouts, its word shown only on a click
-  await expect(route).not.toContainText("Polarization:");
-  const polarization = route.getByRole("button", { name: /^Polarization: / });
-  await polarization.click();
-  await expect(polarization).toHaveAttribute("aria-pressed", "true");
-  await expect(polarization.locator(".builderLightList__readoutValue")).toBeVisible();
-  await polarization.click();
-  const canvas = page.locator("canvas").first();
-  // the clicks above left the focus in the route's row, which highlights it: leave the row first
-  const leaveRow = async () => {
-    await page.getByRole("button", { name: /^Show: / }).focus();
-    await page.mouse.move(640, 250);
-  };
-  await leaveRow();
-  let before = await canvas.screenshot();
-  await expect.poll(async () => {
-    const last = before;
-    before = await canvas.screenshot();
-    return before.equals(last);
-  }, { message: "the table is still", intervals: [1000] }).toBe(true);
-  const isHighlighted = async () => !(await canvas.screenshot()).equals(before);
-  await route.getByRole("button", { name: "Highlight route to Dump" }).focus();
-  await expect.poll(isHighlighted).toBe(true);
-  await leaveRow();
-  await expect.poll(isHighlighted).toBe(false);
-  await route.hover();
-  await expect.poll(isHighlighted).toBe(true);
-  await pin.click();
-  await expect(route).toContainText("Laser → Dump");
-  const unpin = route.getByRole("button", { name: "Unpin Laser → Dump" });
-  await expect(unpin).toHaveAttribute("aria-pressed", "true");
-  await expect(unpin.locator("svg mask")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Pinned route" })).toBeVisible();
-  await expect.poll(async () => JSON.parse(await page.evaluate(() => localStorage.getItem("quop.builder.scene.v1")) || "{}").beams?.length).toBe(1);
-  const saved = JSON.parse((await page.evaluate(() => localStorage.getItem("quop.builder.scene.v1")))!);
-  expect(saved.beams[0].path).toEqual(["laser", "stop"]);
-  expect(saved.beams[0].color).toMatch(/^#/);
-  await route.getByRole("button", { name: "Hide Laser → Dump" }).click();
-  await expect(route.getByRole("button", { name: "Show Laser → Dump" })).toBeVisible();
-  await expect(page.locator(".builderDistance")).toBeVisible();
-  await route.getByRole("button", { name: "Show Laser → Dump" }).click();
-  await unpin.click();
-  await expect(route.getByRole("button", { name: "Pin route to Dump" })).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator(".builderDistance")).toBeVisible();
-  await expect.poll(async () => JSON.parse(await page.evaluate(() => localStorage.getItem("quop.builder.scene.v1")) || "{}").beams?.length).toBe(0);
-  await route.getByRole("button", { name: "Blocked by stop" }).click();
-  await expect(page.locator(".builderInspector")).toContainText("Beam block");
 });
 
 test("the oldest and the newest saved Setup open with Light, including hand-drawn Beams", async ({ page }) => {
