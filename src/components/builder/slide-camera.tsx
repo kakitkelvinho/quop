@@ -28,8 +28,9 @@ export type SlideCameraProps = {
   view: SlideView | null;
   /** counts the presses that ask to go back to the slide's view */
   returns: number;
-  /** the pointer may turn the view: off while presenting */
+  /** the pointer may turn the view */
   steerable: boolean;
+  presenting: boolean;
   /** the view was turned by hand and has come to rest */
   onTurned: (view: SlideView) => void;
   /** the slides to take thumbnails of */
@@ -54,7 +55,7 @@ function stopGliding(orbit: OrbitControlsImpl) {
 }
 
 /** Stands the camera where the slide says, flies it from one slide to the next, and photographs each for its thumbnail. */
-export function SlideCamera({ view, returns, steerable, onTurned, slides, onPhoto, onReady, components, frames, drawing }: SlideCameraProps) {
+export function SlideCamera({ view, returns, presenting, onTurned, slides, onPhoto, onReady, components, frames, drawing }: Omit<SlideCameraProps, "steerable">) {
   const get = useThree((state) => state.get);
   const invalidate = useThree((state) => state.invalidate);
   const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
@@ -153,7 +154,7 @@ export function SlideCamera({ view, returns, steerable, onTurned, slides, onPhot
   }, [controls, get, invalidate, onReady]);
 
   useEffect(() => {
-    if (!controls || !steerable || !width || !height) return;
+    if (!controls || presenting || !width || !height) return;
     const aspect = width / height;
     const isDue = ({ id, view: slideView }: Slide) => {
       const last = photographed.current.get(id);
@@ -194,7 +195,7 @@ export function SlideCamera({ view, returns, steerable, onTurned, slides, onPhot
     timer = window.setTimeout(next, PHOTO_DELAY_MS);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get`
-  }, [controls, steerable, slides, drawing, width, height, get]);
+  }, [controls, presenting, slides, drawing, width, height, get]);
 
   return null;
 }

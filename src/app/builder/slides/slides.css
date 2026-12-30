@@ -24,6 +24,15 @@
   position: absolute;
 }
 
+/* the camera is in hand */
+.slideVignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-shadow: inset 0 0 0 3px rgb(var(--lamp-rgb)), inset 0 0 min(14vh, 110px) rgb(var(--lamp-rgb) / 0.55);
+  pointer-events: none;
+}
+
 .slideText {
   position: absolute;
   box-sizing: border-box;

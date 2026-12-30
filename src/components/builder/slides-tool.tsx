@@ -44,6 +44,8 @@ const LABEL_SIZE = 1.6;
 const NUDGE_PX = 10;
 const FINE_NUDGE_PX = 1;
 const NO_SLIDES: Slide[] = [];
+/** A drag this long over a locked view was meant to turn it. */
+const LOCKED_DRAG_PX = 8;
 
 const nothing = () => {};
 /** Slides only shows the table, so the canvas has nothing to pick, place or drag. */
@@ -118,6 +120,8 @@ function SlidesTool() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** the camera is in hand: the pointer turns the view, which is saved to the slide, and leaves the texts alone */
+  const [steering, setSteering] = useState(false);
   /** a text that has no words yet: it joins the slide with its first ones */
   const [draft, setDraft] = useState<SlideText | null>(null);
   const [returns, setReturns] = useState(0);
@@ -162,6 +166,7 @@ function SlidesTool() {
   const onPhoto = useCallback((id: string, url: string) => setPhotos((current) => ({ ...current, [id]: url })), []);
 
   const letGo = useCallback(() => {
+    setSteering(false);
     setSelectedId(null);
     setEditingId(null);
     setDraft(null);
@@ -206,8 +211,20 @@ function SlidesTool() {
     setIndex(to);
   };
 
+  const steer = useCallback((next: boolean) => {
+    camera?.settle();
+    letGo();
+    setSteering(next);
+  }, [camera, letGo]);
+
+  const lockedDrag = useRef<{ x: number; y: number } | null>(null);
+  const sayLocked = () => {
+    if (slide) announce("The view is locked. Press the camera to move it.");
+  };
+
   const addText = () => {
     camera?.settle();
+    setSteering(false);
     const text = slide && newText(slide);
     if (!text) return;
     setDraft(text);
@@ -266,6 +283,7 @@ function SlidesTool() {
       else if (selected && (key === "Delete" || key === "Backspace")) deleteText(selected.id);
       else if (slide && (key === "Delete" || key === "Backspace")) deleteSlide();
       else if (selected && key === "Enter" && !(event.target instanceof HTMLButtonElement)) setEditingId(selected.id);
+      else if (steering && (key === "Escape" || key === "Enter") && !(key === "Enter" && event.target instanceof HTMLButtonElement)) steer(false);
       else if (selected && key === "Escape") letGo();
       else if (selected && arrow && stage) {
         const element = rootRef.current?.querySelector(`[data-text-id="${CSS.escape(selected.id)}"]`);
@@ -277,7 +295,7 @@ function SlidesTool() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [presenting, pendingShare, undo, redo, slide, selected, deleteText, deleteSlide, letGo, changeText, stage, shownIndex, slides.length, goTo]);
+  }, [presenting, pendingShare, undo, redo, slide, steering, steer, selected, deleteText, deleteSlide, letGo, changeText, stage, shownIndex, slides.length, goTo]);
 
   const thumbHeightPx = (desk ? TRAY_PX - 24 : barPx) - 4;
   const thumb: Size = { width: stage ? (thumbHeightPx * stage.width) / stage.height : 0, height: thumbHeightPx };
@@ -304,8 +322,23 @@ function SlidesTool() {
           aria-label={slide ? `Slide ${shownIndex + 1}` : "The setup on your Tabletop"}
           style={{ ...stage, right: "auto", bottom: "auto", "--label-scale": scene.labelScale ?? 1, "--zoom-scale": LABEL_SIZE * unit } as CSSProperties}
           onPointerDown={(event) => {
-            if (event.target instanceof HTMLCanvasElement) letGo();
+            if (steering || !(event.target instanceof HTMLCanvasElement)) return;
+            letGo();
+            lockedDrag.current = { x: event.clientX, y: event.clientY };
           }}
+          onPointerMove={(event) => {
+            const from = lockedDrag.current;
+            if (!from || !event.buttons || Math.hypot(event.clientX - from.x, event.clientY - from.y) < LOCKED_DRAG_PX) return;
+            lockedDrag.current = null;
+            sayLocked();
+          }}
+          onPointerUp={() => {
+            lockedDrag.current = null;
+          }}
+          onWheel={() => {
+            if (!steering && !presenting && !status) sayLocked();
+          }}
+          onContextMenu={(event) => event.preventDefault()}
         >
           <BuilderCanvas
             {...LOOK_ONLY}
@@ -319,11 +352,11 @@ function SlidesTool() {
             palette={steadyPalette}
             quality={quality}
             beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
-            slideCamera={{ view: slide?.view ?? null, returns, steerable: !presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
+            slideCamera={{ view: slide?.view ?? null, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
           />
           {slide ? (
             <div className="slideOver" key={slide.id}>
-              {presenting ? <SlideTexts texts={slide.texts} slide={stage} /> : (
+              {presenting || steering ? <SlideTexts texts={slide.texts} slide={stage} /> : (
                 <EditableTexts
                   texts={texts}
                   slide={stage}
@@ -341,9 +374,10 @@ function SlidesTool() {
             </div>
           ) : (
             <p className="slidesHint">
-              {desk ? "Shift and drag turns the table, and scrolling zooms. Find a view you like, then press + in the strip below." : "Turn the table with two fingers to a view you like, then press Add slide."}
+              {desk ? "Press + in the strip below to make the first slide." : "Press Add slide to make the first one."}
             </p>
           )}
+          {steering && !presenting ? <div className="slideVignette" aria-hidden="true" /> : null}
           {slide ? (
             <div className="slideCorner" style={{ right: slideMarginPx(stage) / 2, bottom: slideMarginPx(stage) / 2 }}>
               <ProgressRing index={shownIndex} count={slides.length} sizePx={RING_SIZE * unit} />
@@ -364,6 +398,9 @@ function SlidesTool() {
               <div className="builderIsland builderHud__add">
                 <button type="button" className="builderIconBtn" aria-label="Add text" title="Add text" disabled={!slide} onClick={addText}><Icon name="add" /></button>
               </div>
+              <div className="builderIsland">
+                <IconButton icon="viewCamera" label={steering ? "Done with the camera (Esc)" : "Move the camera of this slide"} active={steering} disabled={!slide} onClick={() => steer(!steering)} />
+              </div>
               <div className="builderIsland builderHud__history" role="toolbar" aria-label="Undo, redo">
                 <IconButton icon="undo" label="Undo (⌘Z)" onClick={undo} disabled={!api.canUndo} />
                 <IconButton icon="redo" label="Redo (⇧⌘Z)" onClick={redo} disabled={!api.canRedo} />
@@ -378,6 +415,7 @@ function SlidesTool() {
             <div className={`slidesFoot${trayPinned ? " is-pinned" : ""}`}>
               <div className="builderStatusBar" role="toolbar" aria-label="Slides status">
                 <ModeMenu mode="slides" />
+                {steering ? <div className="builderStatusBar__mode"><strong>Camera</strong><span className="builderStatusBar__hints"><span><kbd>Drag</kbd> move</span><span><kbd>Shift + drag</kbd> turn</span><span><kbd>Scroll</kbd> zoom</span><span><kbd>Esc</kbd> done</span></span></div> : null}
                 {selected && !editingId ? <div className="builderStatusBar__mode"><strong>Text</strong><span className="builderStatusBar__hints"><span><kbd>Click</kbd> type</span><span><kbd>⌫</kbd> delete</span><span><kbd>Esc</kbd> let go</span></span></div> : null}
                 <span className="builderStatusBar__message" role="status">{status}</span>
                 <span className="slidesFoot__gap" />
@@ -443,7 +481,8 @@ function SlidesTool() {
                 <Act icon="trash" label="Delete slide" tone="danger" disabled={!slide} onClick={() => deleteSlide()} />
               </div>
             </div>
-            <div className="touchActs" role="group" aria-label="Text">
+            <div className="touchActs" role="group" aria-label="On the slide">
+              <Act icon="viewCamera" label={steering ? "Done" : "Camera"} tone={steering ? "main" : undefined} disabled={!slide} onClick={() => steer(!steering)} />
               <Act icon="text" label="Add text" disabled={!slide} onClick={addText} />
               <Act icon="textSmaller" label="Smaller" disabled={!selected} onClick={() => resizeText(-1)} />
               <Act icon="textLarger" label="Larger" disabled={!selected} onClick={() => resizeText(1)} />
