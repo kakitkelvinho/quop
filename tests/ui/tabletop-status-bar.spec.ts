@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const statusBar = (page: import("@playwright/test").Page) => page.getByRole("toolbar", { name: "Tabletop status" });
 
-test("what's new appears once", async ({ page }) => {
+test("what's new appears once", { tag: "@bothModes" }, async ({ page }) => {
   await page.goto("builder/tabletop/");
   const card = page.getByRole("region", { name: "See the beam on a Monitor" });
   await expect(card).toBeVisible();
@@ -118,7 +118,7 @@ test("a theme saved as 2001 opens as Space", async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem("site-theme"))).toBe("space");
 });
 
-test("saved preferences migrate without resetting night mode or the Space theme", async ({ page }, testInfo) => {
+test("saved preferences migrate without resetting night mode or the Space theme", { tag: "@bothModes" }, async ({ page }, testInfo) => {
   await page.goto("./");
   await page.evaluate(() => {
     localStorage.setItem(["theme", "preference"].join("-"), "dark");

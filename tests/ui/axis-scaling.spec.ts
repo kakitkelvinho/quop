@@ -102,7 +102,7 @@ test("clock axes keep time-of-day ticks", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Chart features" }).getByRole("button", { name: "x-axis scale" })).toBeDisabled();
 });
 
-test("titles and axis labels edit in place", async ({ page }) => {
+test("titles and axis labels edit in place", { tag: "@bothModes" }, async ({ page }) => {
   await page.goto("plotters/array-plotter/");
   const chart = page.locator(".interactiveChart");
   const stage = chart.locator(".interactiveChart__stage");
@@ -143,7 +143,7 @@ test("FITS image titles and labels also edit in place", async ({ page }) => {
   await expect(figure.getByRole("button", { name: "Edit image title", exact: true })).toHaveText("Camera frame");
 });
 
-test("axis scaling and feature search previews", async ({ page }) => {
+test("axis scaling and feature search previews", { tag: "@bothModes" }, async ({ page }) => {
   await page.goto("plotters/array-plotter/");
   await page.addStyleTag({ content: ".interactiveChart__stage { height: 420px; }" });
   await page.getByLabel("x array input").fill("[0, 500, 1000, 1500, 2000, 2500]");

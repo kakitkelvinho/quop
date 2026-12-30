@@ -17,7 +17,7 @@ const plotters = [
 ];
 
 for (const plotter of plotters) {
-  test(`${plotter.path} plots its sample`, async ({ page }) => {
+  test(`${plotter.path} plots its sample`, { tag: "@bothModes" }, async ({ page }) => {
     await page.goto(plotter.path);
     for (const text of plotter.status) {
       await expect(page.locator(".resultCard", { hasText: text })).toBeVisible();
