@@ -73,11 +73,14 @@ test("Slides: a turned view stays with its slide through typing and going to oth
   await expect.poll(async () => (await savedViews(page)).length).toBe(2);
   const before = await savedViews(page);
   await turn(page);
-  await expect(page.locator(".builderStatusBar__message")).toContainText("locked");
   await page.waitForTimeout(600);
   expect(await savedViews(page)).toEqual(before);
-  await press(page, "Move the camera of this slide");
+  await press(page, "Move the camera");
   await expect(page.locator(".slideStage.is-steering")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Move the camera of slide 2" })).toHaveAttribute("aria-pressed", "true");
+  await press(page, "Done");
+  await expect(page.locator(".slideStage.is-steering")).toHaveCount(0);
+  await press(page, "Move the camera of slide 2");
   await turn(page);
   // pressed while the view may still be gliding
   await press(page, "Add text");

@@ -61,7 +61,7 @@ export function SlideCamera({ view, returns, presenting, onTurned, slides, onPho
   const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
   const width = useThree((state) => state.size.width);
   const height = useThree((state) => state.size.height);
-  const flight = useRef<{ from: Pose; to: Pose; startMs: number } | null>(null);
+  const flight = useRef<{ from: Pose; to: Pose; startMs: number | null } | null>(null);
   /** where the view stood when a hand took it; null when none has since the last rest */
   const turnFrom = useRef<Pose | null>(null);
   const turnRest = useRef(0);
@@ -95,7 +95,7 @@ export function SlideCamera({ view, returns, presenting, onTurned, slides, onPho
     const size = `${width}x${height}`;
     const jump = placedAt.current !== size || window.matchMedia("(prefers-reduced-motion: reduce)").matches || samePose(from, to);
     placedAt.current = size;
-    flight.current = jump ? null : { from, to, startMs: performance.now() };
+    flight.current = jump ? null : { from, to, startMs: null };
     if (jump) place(controls, to);
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get`
@@ -104,8 +104,10 @@ export function SlideCamera({ view, returns, presenting, onTurned, slides, onPho
   // before the labels and the controls, so they follow the camera in the same frame
   useFrame(() => {
     if (!flight.current || !controls) return;
-    const { from, to, startMs } = flight.current;
-    const t = (performance.now() - startMs) / FLIGHT_MS;
+    const { from, to } = flight.current;
+    // counted from the first frame drawn, or a slow one would skip the start
+    flight.current.startMs ??= performance.now();
+    const t = (performance.now() - flight.current.startMs) / FLIGHT_MS;
     place(controls, flightPose(from, to, t));
     if (t >= 1) flight.current = null;
     else invalidate();

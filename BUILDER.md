@@ -1097,9 +1097,13 @@ touches the other. Parts can't be moved in Slides.
 
 - **The view.** The camera has perspective, unlike the Tabletop's. It turns and zooms
   with the Tabletop's own gestures. **Add slide** saves the view as it stands, after the
-  slide on screen. The view is locked until the camera button is on. While it is, the slide's
+  slide on screen. The view is locked until the camera button on its thumbnail is on, and a
+  drag on a locked slide offers the same button under the pointer. While it is on, the slide's
   edges glow, the texts can't be pressed, and every move is saved to the slide as one undo
-  step once it comes to rest. The button, Esc or going to another slide locks it again.
+  step once it comes to rest. **Done**, Esc or going to another slide locks it again.
+- **Between slides** the camera flies from one saved view to the next, starting and ending
+  at rest (a minimum-jerk path). The path is worked out from the two views as it flies, so
+  nothing about it is saved.
 - **The slide being edited** has the shape of the window, so it looks as it will when it
   is presented there. On another shape of screen the camera steps back until the same
   parts fit, and text scales with the slide's area.

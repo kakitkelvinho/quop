@@ -138,7 +138,18 @@ describe("a slide's camera", () => {
     assert.equal(flightPose(from, to, 0), from);
     assert.equal(flightPose(from, to, 1), to);
     const half = flightPose(from, to, 0.5);
-    assert.ok(Math.abs(half.positionMm[0]) < 1e-6 && half.positionMm[2] < -500);
+    assert.ok(Math.abs(half.positionMm[0]) < 1e-6 && Math.abs(half.positionMm[2] + Math.hypot(10, 500)) < 1e-6);
+  });
+
+  it("flies without zooming past either view", () => {
+    const place = fc.tuple(fc.integer({ min: -900, max: 900 }), fc.integer({ min: 200, max: 900 }), fc.integer({ min: -900, max: 900 })) as fc.Arbitrary<Vec3>;
+    const distance = ({ positionMm: p, targetMm: t }: Pose) => Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2]);
+    fc.assert(fc.property(place, place, fc.double({ min: 0, max: 1, noNaN: true }), (a, b, t) => {
+      const from: Pose = { positionMm: a, targetMm: [0, 0, 0] };
+      const to: Pose = { positionMm: b, targetMm: [100, 0, 50] };
+      const now = distance(flightPose(from, to, t));
+      return now > Math.min(distance(from), distance(to)) - 1e-6 && now < Math.max(distance(from), distance(to)) + 1e-6;
+    }));
   });
 });
 

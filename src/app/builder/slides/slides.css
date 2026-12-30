@@ -167,6 +167,34 @@
   transition: stroke-dashoffset 600ms ease-out;
 }
 
+.slideAsk {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid rgb(var(--lamp-rgb));
+  border-radius: var(--builder-radius);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  translate: -50% -50%;
+}
+
+.slideAsk--done {
+  top: 12px;
+  right: 12px;
+  border-color: var(--theme-fill);
+  background: var(--theme-fill);
+  color: var(--on-theme);
+  translate: none;
+}
+
 .slidesHint {
   position: absolute;
   right: 16px;
@@ -338,20 +366,23 @@
   text-decoration: none;
 }
 
-.slidesFoot {
+.slidesTool {
   --theme-fill: var(--accent);
   --on-theme: var(--on-accent);
+}
+
+.slidesFoot {
   position: absolute;
   inset: auto 0 0;
   z-index: 30;
 }
 
-html[data-theme="space"] .slidesFoot {
+html[data-theme="space"] .slidesTool {
   --theme-fill: rgb(var(--lamp-rgb));
   --on-theme: #000;
 }
 
-html[data-theme="blueprint"] .slidesFoot {
+html[data-theme="blueprint"] .slidesTool {
   --theme-fill: rgb(var(--lamp-rgb));
   --on-theme: var(--background);
 }
@@ -465,26 +496,40 @@ html .builderWorkspace .slidesFoot .slidesDock__bar .builderStatusBar__themeTrig
   position: relative;
 }
 
-.slidesThumb__delete {
+.slidesThumb__own {
   position: absolute;
   top: 2px;
   right: 2px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+}
+
+.slidesThumb__own button {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid var(--builder-hairline);
   border-radius: var(--builder-radius);
   background: var(--background);
   color: var(--foreground);
   cursor: pointer;
-  opacity: 0;
 }
 
-.slidesStrip li:hover .slidesThumb__delete,
-.slidesThumb[aria-current="true"] + .slidesThumb__delete,
-.slidesThumb__delete:focus-visible {
+.slidesThumb__own button:hover {
+  border-color: var(--foreground);
+}
+
+.slidesThumb__own button[aria-pressed="true"] {
+  background: var(--theme-fill);
+  color: var(--on-theme);
+}
+
+.slidesStrip li:hover .slidesThumb__own,
+.slidesThumb[aria-current="true"] + .slidesThumb__own,
+.slidesThumb__own:focus-within {
   opacity: 1;
 }
 
