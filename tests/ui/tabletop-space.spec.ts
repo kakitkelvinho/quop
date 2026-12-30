@@ -1,6 +1,6 @@
 import { expect, footOnceStill, test } from "./checks";
 
-test("Space sets labels in Gillius and keeps the Light panel's buttons on the screen", async ({ page }, testInfo) => {
+test("Space sets labels in Gillius and keeps the Light panel's buttons on the screen", { tag: "@bothModes" }, async ({ page }, testInfo) => {
   await page.goto("builder/tabletop/?beams=1");
   await page.evaluate(() => localStorage.setItem("site-theme", "space"));
   await page.reload();

@@ -50,10 +50,13 @@ export default defineConfig({
     reducedMotion: "reduce",
     trace: "retain-on-failure",
   },
-  // Every test runs twice, once per theme. The site follows the system theme
-  // until someone picks one, so colorScheme sets html[data-theme].
+  // Every test runs in dark mode, the one used most. Only tests whose result depends on the mode
+  // (screenshots, colours, the saved mode) also run in light: running the rest
+  // twice doubled CI's time.
+  // The site follows the system's mode until someone picks one, so colorScheme
+  // sets html[data-mode].
   projects: [
-    { name: "light", use: { colorScheme: "light" } },
+    { name: "light", grep: /@bothModes/, use: { colorScheme: "light" } },
     { name: "dark", use: { colorScheme: "dark" } },
   ],
   webServer: {

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "./checks";
 
 for (const theme of ["Space", "Blueprint"] as const) {
-  test(`${theme} draws and selects pitched Mirrors on upright posts`, async ({ page }, testInfo) => {
+  test(`${theme} draws and selects pitched Mirrors on upright posts`, { tag: "@bothModes" }, async ({ page }, testInfo) => {
     const setup = JSON.parse(readFileSync("tests/ui/fixtures/pitched-periscope.json", "utf8"));
     await page.addInitScript(({ setup, theme }) => {
       localStorage.setItem("site-theme", theme.toLowerCase());
@@ -55,7 +55,7 @@ for (const theme of ["Space", "Blueprint"] as const) {
 }
 
 for (const theme of ["Space", "Blueprint"] as const) {
-  test(`${theme} keeps the dedicated Periscope on its RS99 support`, async ({ page }) => {
+  test(`${theme} keeps the dedicated Periscope on its RS99 support`, { tag: "@bothModes" }, async ({ page }) => {
     const setup = JSON.parse(readFileSync("docs/reviews/periscope-one-part/setup.json", "utf8"));
     setup.components = setup.components.filter((part: { id: string }) => ["laser", "p0", "dump"].includes(part.id));
     setup.beams = setup.beams.filter((beam: { id: string }) => beam.id === "b1");

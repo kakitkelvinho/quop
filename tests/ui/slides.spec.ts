@@ -222,6 +222,8 @@ test("Slides: a link opens the talk on a phone, which keeps its own setup", asyn
 test("Slides: the Tabletop keeps the slides, and a part it takes away leaves them", async ({ page }) => {
   await makeTalk(page);
   await page.getByRole("link", { name: "Tabletop" }).click();
+  // Slides stays on screen, names and all, until the Tabletop is ready
+  await expect(page.getByRole("toolbar", { name: "Tabletop status" })).toBeVisible();
   await expect(page.locator(".builderLabel").first()).toBeVisible();
   const names = await page.locator(".builderLabel").count();
   await page.locator(".builderLabel", { hasText: "Laser" }).click();

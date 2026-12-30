@@ -2,7 +2,7 @@ import { expect, test } from "./checks";
 import { zoomAction } from "./zoom-tools";
 
 for (const path of ["plotters/array-plotter/", "plotters/fits-plotter/"]) {
-  test(`${path} has one zoom dropdown with axis modes and Ctrl switching`, async ({ page }) => {
+  test(`${path} has one zoom dropdown with axis modes and Ctrl switching`, { tag: "@bothModes" }, async ({ page }) => {
     await page.goto(path);
     const chart = page.locator(path.includes("fits") ? ".fitsImageFrame" : ".interactiveChart");
     const tools = chart.getByRole("group", { name: "Quick chart tools" });
@@ -66,7 +66,7 @@ for (const path of ["plotters/array-plotter/", "plotters/fits-plotter/"]) {
 
 test.describe("on mobile", () => {
   test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
-  test("box zoom is the default and the dropdown fits on screen", async ({ page }) => {
+  test("box zoom is the default and the dropdown fits on screen", { tag: "@bothModes" }, async ({ page }) => {
     await page.goto("plotters/array-plotter/");
     await page.getByRole("button", { name: "Zoom", exact: true }).click();
     const menu = page.getByRole("group", { name: "Zoom options" });

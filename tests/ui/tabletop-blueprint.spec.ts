@@ -8,7 +8,7 @@ async function chooseTheme(page: import("@playwright/test").Page, name: "Bluepri
   await themeMenu(page).getByRole("menuitemradio", { name }).click();
 }
 
-test("Blueprint draws the example in day and night", async ({ page }, testInfo) => {
+test("Blueprint draws the example in day and night", { tag: "@bothModes" }, async ({ page }, testInfo) => {
   await page.goto("builder/tabletop/");
   await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await chooseTheme(page, "Blueprint");
@@ -40,7 +40,7 @@ test("switching from Space to Blueprint keeps the canvas drawing", async ({ page
   expect(blitErrors).toEqual([]);
 });
 
-test("Blueprint persists, exports the drawing, and restores the lit scene", async ({ page }, testInfo) => {
+test("Blueprint persists, exports the drawing, and restores the lit scene", { tag: "@bothModes" }, async ({ page }, testInfo) => {
   await page.goto("builder/tabletop/");
   await page.getByRole("region", { name: "See the beam on a Monitor" }).getByRole("button", { name: "Got it" }).click();
   await chooseTheme(page, "Blueprint");
