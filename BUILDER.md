@@ -1085,8 +1085,15 @@ file in another wrapping.
 
 `/builder/slides` turns the setup on the Tabletop into a talk. A slide is a saved view
 of the table with words over it, and every slide shows the same setup
-([ADR 0004](docs/adr/0004-slides-are-saved-in-the-setup.md)). It uses the Tabletop's
-canvas, themes and touch buttons on every screen, so it has one layout, not three.
+([ADR 0004](docs/adr/0004-slides-are-saved-in-the-setup.md)). On a computer it is a mode
+of the Tabletop: the button that says **Select** opens a menu with **Slides**. Each mode has
+its own address, so a link copied in Slides opens as a talk, and undo in one mode never
+touches the other. Parts can't be moved in Slides.
+
+- **On a computer** the strip at the bottom opens into the tray of slides under the pointer,
+  and a press keeps it open. The + at the top left adds a text.
+- **The parts' names** are hidden until the tag button shows them, and the browser
+  remembers that.
 
 - **The view.** The camera has perspective, unlike the Tabletop's. It turns and zooms
   with the Tabletop's own gestures. **Add slide** saves the view as it stands, after the
@@ -1098,7 +1105,11 @@ canvas, themes and touch buttons on every screen, so it has one layout, not thre
 - **Text** is typed on the slide. A drag moves it, and it lines up with the margins, the
   middle and other texts; a press selects it and a second press edits it; the dot at its
   corner sets its size, and the bar at its right its width; the arrow keys nudge it.
-- **Arrange** moves a slide earlier or later, or deletes it, without a drag.
+- **The buttons** never change places. On a touch screen **Add slide** and **Delete slide** are beside the
+  slides, the text's are in a group of their own, and one with nothing to act on is grey.
+  The Delete key takes away the selected text, or the slide when no text is selected.
+- **The order** changes by dragging a slide's thumbnail, held first on a touch screen, or
+  with Alt and the left and right arrow keys.
 - **Presenting** fills the screen where the browser allows it. The arrow keys, Space and a
   clicker's Page Up and Page Down go through the slides; on a phone, a swipe or a press
   at either side does. The ring in the corner fills with the talk and is whole on the

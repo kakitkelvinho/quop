@@ -187,6 +187,10 @@
   text-decoration: none;
 }
 
+.slidesTool:not(.is-wide) .touchBrand span {
+  display: none;
+}
+
 .slidesPresent {
   display: flex;
   gap: 8px;
@@ -224,14 +228,22 @@
 .slidesTool.is-wide .slidesBar {
   flex-direction: row;
   align-items: stretch;
+  gap: 24px;
+}
+
+.slidesRow {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
 }
 
 .slidesBar .touchActs {
   gap: 8px;
 }
 
-.is-wide .slidesBar .touchActs {
-  grid-auto-columns: 88px;
+:is(.slidesRow, .is-wide .slidesBar) .touchActs {
+  grid-auto-columns: 82px;
 }
 
 .slidesStrip {
@@ -252,6 +264,20 @@
   flex: none;
 }
 
+.slidesStrip.is-dragging li:not(.is-lifted) {
+  transition: translate 150ms;
+}
+
+.slidesStrip .is-lifted {
+  position: relative;
+  z-index: 1;
+}
+
+.slidesStrip .is-lifted .slidesThumb {
+  cursor: grabbing;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.5);
+}
+
 .slidesThumb {
   position: relative;
   display: grid;
@@ -263,6 +289,9 @@
   border-radius: var(--builder-radius);
   background: var(--background);
   color: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .slidesThumb[aria-current="true"] {
@@ -291,6 +320,145 @@
   font-weight: 700;
   line-height: 18px;
   text-align: center;
+}
+
+/* --- the computer's: the Tabletop's own buttons, over a strip that opens into the tray of slides --- */
+
+.slidesMark {
+  display: grid;
+  place-items: center;
+  height: 2rem;
+  padding: 0 var(--space-3);
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.slidesFoot {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 30;
+}
+
+.slidesFoot .builderStatusBar {
+  inset: auto 0 calc(var(--strip-height) + 10px);
+}
+
+.slidesFoot.is-pinned .builderStatusBar {
+  bottom: calc(var(--strip-height) + var(--tray-height) + 10px);
+}
+
+.slidesFoot__gap {
+  flex: 1;
+}
+
+.builderStatusBar > .slidesFoot__present {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--builder-radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.slidesFoot__present:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.slidesDock {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 31;
+  border-top: 1px solid var(--builder-hairline);
+  background: var(--surface-strong);
+  color: var(--foreground);
+}
+
+.slidesDock__strip {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  height: calc(var(--strip-height) - 1px);
+  padding: 0 0.9rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--step--2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.slidesDock__strip:hover {
+  background: var(--builder-hover);
+}
+
+.slidesDock__tray {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 0;
+  padding: 0 0.9rem;
+  overflow: hidden;
+  transition: height 160ms ease-out;
+}
+
+.slidesDock.is-open .slidesDock__tray {
+  height: var(--tray-height);
+}
+
+.slidesDock .slidesStrip {
+  flex: 0 1 auto;
+}
+
+.slidesStrip li {
+  position: relative;
+}
+
+.slidesThumb__delete {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--builder-hairline);
+  border-radius: var(--builder-radius);
+  background: var(--background);
+  color: var(--foreground);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.slidesStrip li:hover .slidesThumb__delete,
+.slidesThumb[aria-current="true"] + .slidesThumb__delete,
+.slidesThumb__delete:focus-visible {
+  opacity: 1;
+}
+
+.slidesDock__add {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 72px;
+  height: var(--phone-bar-height);
+  border: 1px dashed var(--builder-hairline);
+  border-radius: var(--builder-radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.slidesDock__add:hover:not(:disabled) {
+  background: var(--builder-hover);
 }
 
 /* --- presenting --- */
@@ -332,6 +500,8 @@
   }
 
   .slideRing__done,
+  .slidesStrip.is-dragging li:not(.is-lifted),
+  .slidesDock__tray,
   .slidesPresenter {
     transition: none;
   }

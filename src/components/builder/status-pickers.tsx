@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/builder/builder-icons";
@@ -16,12 +17,15 @@ export function StatusPicker<T extends string>({
   value,
   options,
   onChange,
+  heading = false,
 }: {
   id: string;
   name: string;
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
+  /** at the bar's left end, where it says the mode: the choice alone, and a menu that opens to the right */
+  heading?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -43,9 +47,10 @@ export function StatusPicker<T extends string>({
       window.removeEventListener("pointerdown", onPointer, true);
     };
   }, [open]);
-  return <div className="builderStatusBar__theme" ref={wrapRef}>
+  const chosen = options.find((option) => option.value === value)?.label;
+  return <div className={`builderStatusBar__theme${heading ? " builderStatusBar__mode is-picker" : ""}`} ref={wrapRef}>
     <button type="button" className="builderStatusBar__themeTrigger" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen((current) => !current)}>
-      {name}: {options.find((option) => option.value === value)?.label} <Icon name="up" size={12} />
+      {heading ? <strong>{chosen}</strong> : `${name}: ${chosen}`} <Icon name="up" size={12} />
     </button>
     {open ? <div id={id} className="builderStatusBar__popover builderStatusBar__themeMenu" role="menu" aria-label={name}>
       {options.map((option) => (
@@ -61,4 +66,12 @@ const THEME_OPTIONS = SITE_THEMES.map((value) => ({ value, label: SITE_THEME_NAM
 export function ThemeMenu() {
   const [theme, setTheme] = useTheme();
   return <StatusPicker id="builder-theme-menu" name="Theme" value={theme} options={THEME_OPTIONS} onChange={setTheme} />;
+}
+
+const MODE_OPTIONS = [{ value: "select", label: "Select" }, { value: "slides", label: "Slides" }] as const;
+const MODE_PATHS = { select: "/builder/tabletop", slides: "/builder/slides" };
+/** Building the table or its slides. Each has its own address, and so its own undo and share links (ADR 0004). */
+export function ModeMenu({ mode }: { mode: keyof typeof MODE_PATHS }) {
+  const router = useRouter();
+  return <StatusPicker id="builder-mode-menu" name="Mode" heading value={mode} options={[...MODE_OPTIONS]} onChange={(next) => { if (next !== mode) router.push(MODE_PATHS[next]); }} />;
 }

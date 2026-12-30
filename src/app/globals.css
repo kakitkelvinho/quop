@@ -5998,6 +5998,16 @@ html[data-mode="dark"] .builderStatusBar__checks {
   width: 10rem;
 }
 
+.builderStatusBar > .builderStatusBar__mode.is-picker {
+  padding: 0;
+  line-height: 1;
+}
+
+.is-picker > .builderStatusBar__popover.builderStatusBar__themeMenu {
+  right: auto;
+  left: 0;
+}
+
 /* the current look is pressed in neutrally, wash and foot bar, never the ink */
 .builderStatusBar__themeMenu [aria-checked="true"] {
   background: var(--builder-hover);

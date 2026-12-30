@@ -6,7 +6,7 @@ import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, u
 import { DEFAULT_BEAM_SIZE } from "@/components/builder/beam-drawing";
 import { effectiveBeams } from "@/components/builder/beam-branches";
 import BuilderCanvas, { type BuilderCanvasProps } from "@/components/builder/builder-canvas";
-import { Icon } from "@/components/builder/builder-icons";
+import { Icon, IconButton } from "@/components/builder/builder-icons";
 import { type GraphicsQuality, readStoredQuality } from "@/components/builder/graphics-quality";
 import { ShareChoiceDialog } from "@/components/builder/hud-dialogs";
 import { DEFAULT_LIGHTING, useScenePalette, withTargetLook } from "@/components/builder/scene-theme";
@@ -16,6 +16,8 @@ import { editedSlide, type Size, slideMarginPx, slideUnitPx } from "@/components
 import { EditableTexts, nudgedPlace, SlideTexts, type TextPlace } from "@/components/builder/slide-texts";
 import { insertSlide, moveSlide, newSlide, newText, SLIDE_LIMIT, steppedSize, updateSlide, updateText } from "@/components/builder/slides";
 import type { SlideCameraHandle } from "@/components/builder/slide-camera";
+import { ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
+import { SlideStrip } from "@/components/builder/slide-strip";
 import { ProgressRing, SlidesPresenter } from "@/components/builder/slides-presenter";
 import { Act, StatusToast } from "@/components/builder/touch-controls";
 import { traceScene } from "@/components/builder/trace-scene";
@@ -30,6 +32,12 @@ const TOP_PX = 62;
 const GAP_PX = 8;
 const WIDE_SCREEN_PX = 760;
 const LOW_SCREEN_PX = 480;
+/** The computer's: the buttons over the slide, the status bar under it, and the strip that opens into the tray of slides. */
+const DESK_TOP_PX = 70;
+const DESK_BAR_PX = 52;
+const STRIP_PX = 26;
+const TRAY_PX = 112;
+const TRAY_CLOSE_MS = 250;
 const RING_SIZE = 58;
 /** How large the parts' names are on a slide, as a multiple of their size on the Tabletop, to be read from the back of a room. */
 const LABEL_SIZE = 1.6;
@@ -42,7 +50,7 @@ const nothing = () => {};
 const LOOK_ONLY = {
   outlinedGroup: null, selection: [], selectedBeamId: null, ghostBeamId: null, selectedConnectionId: null,
   selectedFrameId: null, ghostFrameId: null, framesInteractive: false, beamsInteractive: false, onBeamClick: nothing, frameDraft: null,
-  hoveredId: null, beamDraft: [], showLabels: true, showDistances: false, showGrid: false, showPosts: true, showMonitors: true,
+  hoveredId: null, beamDraft: [], showDistances: false, showGrid: false, showPosts: true, showMonitors: true,
   sketchRoutes: [], view: "iso", fitToken: 0, touchInsets: null, placeIsland: false, dragging: false,
   snapGuide: null, onSurfaceClick: nothing, onPressNearSelected: () => false, onPartPress: nothing, onSurfaceDrag: nothing,
   onComponentPointerDown: nothing, onComponentHover: nothing, rotationHandle: null, onRotationHandlePointerDown: nothing, placeGhost: null,
@@ -50,6 +58,26 @@ const LOOK_ONLY = {
   onToggleLaser: nothing, onConnectionPointerDown: nothing, onFramePointerDown: nothing, onCanvasReady: nothing,
   lighting: DEFAULT_LIGHTING,
 } satisfies Partial<BuilderCanvasProps>;
+
+/** A choice this browser remembers, off until it is made. */
+function useStoredFlag(key: string) {
+  const [on, setOn] = useState(() => {
+    try {
+      return window.localStorage.getItem(key) === "on";
+    } catch {
+      return false;
+    }
+  });
+  const choose = (next: boolean) => {
+    setOn(next);
+    try {
+      window.localStorage.setItem(key, next ? "on" : "off");
+    } catch {
+      // private mode: the choice lasts until the page is closed
+    }
+  };
+  return [on, choose] as const;
+}
 
 function SlidesTool() {
   const [arrival] = useState(arrive);
@@ -92,7 +120,6 @@ function SlidesTool() {
   const [editingId, setEditingId] = useState<string | null>(null);
   /** a text that has no words yet: it joins the slide with its first ones */
   const [draft, setDraft] = useState<SlideText | null>(null);
-  const [arranging, setArranging] = useState(false);
   const [returns, setReturns] = useState(0);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const texts = useMemo(() => [...(slide?.texts ?? []), ...(draft ? [draft] : [])], [slide, draft]);
@@ -110,11 +137,17 @@ function SlidesTool() {
   }, []);
   const wide = (screen?.width ?? 0) >= WIDE_SCREEN_PX;
   const barPx = (screen?.height ?? 0) < LOW_SCREEN_PX ? 52 : 68;
-  const footPx = (wide ? barPx : 2 * barPx + GAP_PX) + 2 * GAP_PX;
+  const layout = useControlsLayout();
+  const desk = layout === "computer";
+  const [showLabels, setShowLabels] = useStoredFlag("quop.slides.labels");
+  const [trayPinned, setTrayPinned] = useStoredFlag("quop.slides.tray");
+  const [trayHovered, setTrayHovered] = useState(false);
+  const trayTimer = useRef(0);
+  const footPx = desk ? DESK_BAR_PX + STRIP_PX + (trayPinned ? TRAY_PX : 0) : (wide ? barPx : 2 * barPx + GAP_PX) + 2 * GAP_PX;
   const stage = useMemo(() => {
     if (!screen) return null;
-    return presenting ? { left: 0, top: 0, ...screen } : editedSlide(screen, TOP_PX, footPx, GAP_PX);
-  }, [screen, presenting, footPx]);
+    return presenting ? { left: 0, top: 0, ...screen } : editedSlide(screen, desk ? DESK_TOP_PX : TOP_PX, footPx, GAP_PX);
+  }, [screen, presenting, footPx, desk]);
 
   const palette = withTargetLook(useScenePalette());
   const { theme, mode } = palette;
@@ -156,17 +189,21 @@ function SlidesTool() {
     editSlides((current) => insertSlide(current, added, at));
     setIndex(at);
   };
-  const deleteSlide = () => {
-    if (!slide) return;
+  const deleteSlide = useCallback((at = shownIndex) => {
+    const gone = slides[at];
+    if (!gone) return;
+    camera?.settle();
     letGo();
-    editSlides((current) => current.filter(({ id }) => id !== slide.id));
-    setIndex(Math.max(0, Math.min(shownIndex, slides.length - 2)));
-    if (slides.length === 1) setArranging(false);
+    editSlides((current) => current.filter(({ id }) => id !== gone.id));
+    setIndex(Math.max(0, Math.min(at < shownIndex ? shownIndex - 1 : shownIndex, slides.length - 2)));
     announce("Slide deleted. ⌘Z undoes.");
-  };
-  const shiftSlide = (by: 1 | -1) => {
-    editSlides((current) => moveSlide(current, shownIndex, shownIndex + by));
-    setIndex(shownIndex + by);
+  }, [camera, letGo, editSlides, shownIndex, slides, announce]);
+  const dragSlide = (from: number, to: number) => {
+    if (to < 0 || to >= slides.length) return;
+    camera?.settle();
+    letGo();
+    editSlides((current) => moveSlide(current, from, to));
+    setIndex(to);
   };
 
   const addText = () => {
@@ -185,6 +222,9 @@ function SlidesTool() {
     editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, texts: kept.texts.filter((text) => text.id !== id) })));
     setSelectedId(null);
   }, [editSlides, slide]);
+  const resizeText = (direction: 1 | -1) => {
+    if (selected) changeText(selected.id, { size: steppedSize(selected.size, direction) });
+  };
   const finishWords = (id: string, words: string) => {
     setEditingId((current) => (current === id ? null : current));
     if (draft?.id === id) {
@@ -198,7 +238,6 @@ function SlidesTool() {
   const present = () => {
     camera?.settle();
     letGo();
-    setArranging(false);
     setPresenting(true);
     // iPhones have no full screen for a page, and a refusal still leaves the talk in the window
     void rootRef.current?.requestFullscreen?.().catch(() => {});
@@ -225,6 +264,7 @@ function SlidesTool() {
       else if (command && key.toLowerCase() === "y") redo();
       else if (command || event.altKey) return;
       else if (selected && (key === "Delete" || key === "Backspace")) deleteText(selected.id);
+      else if (slide && (key === "Delete" || key === "Backspace")) deleteSlide();
       else if (selected && key === "Enter" && !(event.target instanceof HTMLButtonElement)) setEditingId(selected.id);
       else if (selected && key === "Escape") letGo();
       else if (selected && arrow && stage) {
@@ -237,23 +277,19 @@ function SlidesTool() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [presenting, pendingShare, undo, redo, selected, deleteText, letGo, changeText, stage, shownIndex, slides.length, goTo]);
+  }, [presenting, pendingShare, undo, redo, slide, selected, deleteText, deleteSlide, letGo, changeText, stage, shownIndex, slides.length, goTo]);
 
-  const strip = useRef<HTMLOListElement>(null);
-  useEffect(() => {
-    strip.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [shownIndex, slides.length, wide]);
-
-  const touch = useControlsLayout() !== "computer";
-  const thumbHeightPx = barPx - 4;
+  const thumbHeightPx = (desk ? TRAY_PX - 24 : barPx) - 4;
   const thumb: Size = { width: stage ? (thumbHeightPx * stage.width) / stage.height : 0, height: thumbHeightPx };
   const unit = stage ? slideUnitPx(stage) : 1;
+
+  const share = <ShareMenu getShareUrl={getShareUrl} onCopyLink={handleCopyLink} onDownload={() => downloadSetup(api.scene, setupFileName("json"))} />;
 
   return (
     <div
       ref={rootRef}
-      className={`builderWorkspace slidesTool is-touch${quality === "full" ? " is-glass" : ""}${presenting ? " is-presenting" : ""}${wide ? " is-wide" : ""}`}
-      style={{ "--phone-bar-height": `${barPx}px` } as CSSProperties}
+      className={`builderWorkspace slidesTool${desk ? " is-desk" : " is-touch"}${quality === "full" ? " is-glass" : ""}${presenting ? " is-presenting" : ""}${wide ? " is-wide" : ""}`}
+      style={{ "--phone-bar-height": `${desk ? thumbHeightPx + 4 : barPx}px`, "--strip-height": `${STRIP_PX}px`, "--tray-height": `${TRAY_PX}px` } as CSSProperties}
       onPointerDownCapture={(event) => {
         // a press anywhere else ends typing before it acts: Safari leaves the field focused when a button is
         // pressed, and a press on the table takes the field away with its words
@@ -273,6 +309,7 @@ function SlidesTool() {
         >
           <BuilderCanvas
             {...LOOK_ONLY}
+            showLabels={showLabels}
             components={scene.components}
             beams={beams}
             trace={trace}
@@ -304,7 +341,7 @@ function SlidesTool() {
             </div>
           ) : (
             <p className="slidesHint">
-              {touch ? "Turn the table with two fingers to a view you like, then press Add slide." : "Shift and drag turns the table, and scrolling zooms. Find a view you like, then press Add slide."}
+              {desk ? "Shift and drag turns the table, and scrolling zooms. Find a view you like, then press + in the strip below." : "Turn the table with two fingers to a view you like, then press Add slide."}
             </p>
           )}
           {slide ? (
@@ -319,8 +356,68 @@ function SlidesTool() {
         <SlidesPresenter index={shownIndex} count={slides.length} rootRef={rootRef} onGo={setIndex} onClose={stopPresenting} />
       ) : (
         <>
+          {desk ? <>
+            <div className="builderHud__topLeft">
+              <div className="builderIsland builderHud__file">
+                <Link className="slidesMark" href="/" title="Home"><span className="builderBrand__mark">QUOP</span></Link>
+              </div>
+              <div className="builderIsland builderHud__add">
+                <button type="button" className="builderIconBtn" aria-label="Add text" title="Add text" disabled={!slide} onClick={addText}><Icon name="add" /></button>
+              </div>
+              <div className="builderIsland builderHud__history" role="toolbar" aria-label="Undo, redo">
+                <IconButton icon="undo" label="Undo (⌘Z)" onClick={undo} disabled={!api.canUndo} />
+                <IconButton icon="redo" label="Redo (⇧⌘Z)" onClick={redo} disabled={!api.canRedo} />
+              </div>
+            </div>
+            <div className="builderHud__topRight">
+              <div className="builderIsland">
+                <IconButton icon="labels" label={showLabels ? "Hide the parts' names" : "Show the parts' names"} active={showLabels} onClick={() => setShowLabels(!showLabels)} />
+              </div>
+              <div className="builderIsland">{share}</div>
+            </div>
+            <div className={`slidesFoot${trayPinned ? " is-pinned" : ""}`}>
+              <div className="builderStatusBar" role="toolbar" aria-label="Slides status">
+                <ModeMenu mode="slides" />
+                {selected && !editingId ? <div className="builderStatusBar__mode"><strong>Text</strong><span className="builderStatusBar__hints"><span><kbd>Click</kbd> type</span><span><kbd>⌫</kbd> delete</span><span><kbd>Esc</kbd> let go</span></span></div> : null}
+                <span className="builderStatusBar__message" role="status">{status}</span>
+                <span className="slidesFoot__gap" />
+                <ThemeMenu />
+                <button type="button" className="slidesFoot__present" aria-label="Present" title="Present from this slide" disabled={!slide} onClick={present}>
+                  <Icon name="play" size={16} /> Present
+                </button>
+              </div>
+              <div
+                className={`slidesDock${trayPinned || trayHovered ? " is-open" : ""}`}
+                onPointerEnter={(event) => {
+                  window.clearTimeout(trayTimer.current);
+                  if (event.pointerType === "mouse") setTrayHovered(true);
+                }}
+                onPointerLeave={() => {
+                  trayTimer.current = window.setTimeout(() => setTrayHovered(false), TRAY_CLOSE_MS);
+                }}
+              >
+                <button
+                  type="button"
+                  className="slidesDock__strip"
+                  aria-expanded={trayPinned}
+                  title={trayPinned ? "Let the slides close" : "Keep the slides open"}
+                  onClick={() => {
+                    setTrayPinned(!trayPinned);
+                    setTrayHovered(false);
+                  }}
+                >
+                  <span>{slide ? `Slide ${shownIndex + 1} of ${slides.length}` : "No slides yet"}</span>
+                  <Icon name={trayPinned ? "chevron" : "up"} size={12} />
+                </button>
+                <div className="slidesDock__tray" inert={!trayPinned && !trayHovered}>
+                  <SlideStrip slides={slides} shownIndex={shownIndex} photos={photos} thumb={thumb} onShow={goTo} onMove={dragSlide} onDelete={deleteSlide} />
+                  <button type="button" className="slidesDock__add" aria-label="Add slide" title="Add a slide with this view" disabled={!camera || slides.length >= SLIDE_LIMIT} onClick={addSlide}><Icon name="add" size={24} /></button>
+                </div>
+              </div>
+            </div>
+          </> : <>
           <div className="touchTop touchTop--left">
-            <Link className="touchBrand" href="/builder/tabletop" title="Change the setup on the Tabletop">
+            <Link className="touchBrand" href="/builder/tabletop" aria-label="Tabletop" title="Change the setup on the Tabletop">
               <Icon name="back" size={18} />
               <span>Tabletop</span>
             </Link>
@@ -328,7 +425,8 @@ function SlidesTool() {
           <div className="touchTop touchTop--right">
             <button type="button" className="tabletTool" aria-label="Undo" title="Undo" disabled={!api.canUndo} onClick={undo}><Icon name="undo" size={24} /></button>
             <button type="button" className="tabletTool" aria-label="Redo" title="Redo" disabled={!api.canRedo} onClick={redo}><Icon name="redo" size={24} /></button>
-            <ShareMenu getShareUrl={getShareUrl} onCopyLink={handleCopyLink} onDownload={() => downloadSetup(api.scene, setupFileName("json"))} />
+            <button type="button" className="tabletTool" aria-label="Names" title="Show the parts' names" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}><Icon name="labels" size={22} /></button>
+            {share}
             <button type="button" className="tabletTool is-main slidesPresent" aria-label="Present" title="Present from this slide" disabled={!slide} onClick={present}>
               <Icon name="play" size={22} />
               <span>Present</span>
@@ -336,42 +434,22 @@ function SlidesTool() {
           </div>
 
           <div className="slidesBar">
-            <ol className="slidesStrip" ref={strip} aria-label="Slides">
-              {slides.map((entry, place) => (
-                <li key={entry.id}>
-                  <button type="button" className="slidesThumb" aria-label={`Slide ${place + 1}`} aria-current={place === shownIndex} onClick={() => goTo(place)}>
-                    <span className="slidesThumb__picture" style={{ ...thumb, backgroundImage: photos[entry.id] ? `url(${photos[entry.id]})` : undefined }} aria-hidden="true">
-                      <SlideTexts texts={entry.texts} slide={thumb} />
-                    </span>
-                    <span className="slidesThumb__number" aria-hidden="true">{place + 1}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            {selected ? (
-              <div className="touchActs" role="group" aria-label="Text">
-                <Act icon="textSmaller" label="Smaller" onClick={() => changeText(selected.id, { size: steppedSize(selected.size, -1) })} />
-                <Act icon="textLarger" label="Larger" onClick={() => changeText(selected.id, { size: steppedSize(selected.size, 1) })} />
-                <Act icon="add" label="Add text" onClick={addText} />
-                <Act icon="text" label="Edit" onClick={() => setEditingId(selected.id)} />
-                <Act icon="trash" label="Delete" tone="danger" onClick={() => deleteText(selected.id)} />
-              </div>
-            ) : arranging ? (
-              <div className="touchActs" role="group" aria-label="Arrange">
-                <Act icon="back" label="Earlier" disabled={shownIndex <= 0} onClick={() => shiftSlide(-1)} />
-                <Act icon="arrow" label="Later" disabled={shownIndex >= slides.length - 1} onClick={() => shiftSlide(1)} />
-                <Act icon="trash" label="Delete" tone="danger" disabled={!slide} onClick={deleteSlide} />
-                <Act icon="check" label="Done" onClick={() => setArranging(false)} />
-              </div>
-            ) : (
+            <div className="slidesRow">
+              <SlideStrip slides={slides} shownIndex={shownIndex} photos={photos} thumb={thumb} onShow={goTo} onMove={dragSlide} />
               <div className="touchActs" role="group" aria-label="Slide">
                 <Act icon="add" label="Add slide" disabled={!camera || slides.length >= SLIDE_LIMIT} onClick={addSlide} />
-                <Act icon="text" label="Add text" disabled={!slide} onClick={addText} />
-                <Act icon="slide" label="Arrange" disabled={!slide} onClick={() => setArranging(true)} />
+                <Act icon="trash" label="Delete slide" tone="danger" disabled={!slide} onClick={() => deleteSlide()} />
               </div>
-            )}
+            </div>
+            <div className="touchActs" role="group" aria-label="Text">
+              <Act icon="text" label="Add text" disabled={!slide} onClick={addText} />
+              <Act icon="textSmaller" label="Smaller" disabled={!selected} onClick={() => resizeText(-1)} />
+              <Act icon="textLarger" label="Larger" disabled={!selected} onClick={() => resizeText(1)} />
+              <Act icon="trash" label="Delete text" tone="danger" disabled={!selected} onClick={() => selected && deleteText(selected.id)} />
+            </div>
           </div>
-          <StatusToast status={status} />
+            <StatusToast status={status} />
+          </>}
           {pendingShare ? <ShareChoiceDialog onChoose={handleShareChoice} /> : null}
         </>
       )}
