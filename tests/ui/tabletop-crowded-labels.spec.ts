@@ -9,7 +9,7 @@ setup.components.find((part: { type: string }) => part.type === "laser-source").
 setup.beams[0].color = "#ff00ff";
 
 for (const theme of ["space", "station", "blueprint"] as const) {
-  test(`${theme} labels on a crowded bench do not overlap${theme === "space" ? ", cover the Beam or cover parts" : ""}`, async ({ page }, testInfo) => {
+  test(`${theme} labels on a crowded bench do not overlap${theme === "space" ? ", cover the Beam or cover parts" : ""}`, { tag: theme === "space" ? "@bothModes" : [] }, async ({ page }, testInfo) => {
     await page.addInitScript(({ setup, theme }) => {
       localStorage.setItem("site-theme", theme);
       localStorage.setItem("quop.builder.scene.v1", JSON.stringify(setup));

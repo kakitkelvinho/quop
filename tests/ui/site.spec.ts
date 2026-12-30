@@ -3,7 +3,7 @@ import { expect, test } from "./checks";
 // The pages around the plotters. Addresses have no leading slash so they
 // stay under the base path.
 
-test("homepage", async ({ page }) => {
+test("homepage", { tag: "@bothModes" }, async ({ page }) => {
   await page.goto("./");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Quantum optics, in the browser.",
@@ -15,13 +15,13 @@ test("homepage", async ({ page }) => {
   await expect(page).toHaveScreenshot({ fullPage: true });
 });
 
-test("plotters index", async ({ page }) => {
+test("plotters index", { tag: "@bothModes" }, async ({ page }) => {
   await page.goto("plotters/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Plotters");
   await expect(page).toHaveScreenshot({ fullPage: true });
 });
 
-test("Builder opens with its table", async ({ page }) => {
+test("Builder opens with its table", { tag: "@bothModes" }, async ({ page }) => {
   await page.goto("builder/tabletop/");
   const table = page.locator("canvas");
   await expect(table).toBeVisible();
@@ -34,7 +34,7 @@ test("Builder opens with its table", async ({ page }) => {
   await expect(page).toHaveScreenshot();
 });
 
-test("an unknown address shows the 404 page", async ({ page }) => {
+test("an unknown address shows the 404 page", { tag: "@bothModes" }, async ({ page }) => {
   const response = await page.goto("no-such-page/");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("No page at this address.");

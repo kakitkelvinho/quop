@@ -39,10 +39,12 @@ Our oscilloscope data are recorded primarily in `.csv`, and our spectrometer dat
 
 ### UI tests
 
-`tests/ui/` holds browser tests written with [Playwright](https://playwright.dev). They build the site, open the homepage, the plotters, the Tabletop and a 404 page in Chromium, once in light and once in dark, and check two things:
+`tests/ui/` holds browser tests written with [Playwright](https://playwright.dev). They build the site, open the homepage, the plotters, the Tabletop and a 404 page in Chromium, and check two things:
 
 - **behaviour**: the page loads, each plotter plots its sample (the status line shows the right row count), the Time CSV Plotter plots an uploaded file, a FITS plotter says when its sample can't be loaded, typing in the CSV Plotter keeps its column filter, and a file held over a file picker keeps it outlined;
 - **looks**: a screenshot of each page matches its saved copy in `tests/ui/*-snapshots/`.
+
+Every test runs in dark mode. A test whose result depends on the mode, such as one that takes a screenshot or reads a colour, also runs in light: give it `{ tag: "@bothModes" }`.
 
 CI runs them on every pull request, and again on main after each merge, split into 16 parts that run at the same time. The `ci` check passes only when all 16 parts, lint, the unit tests and the build pass.
 

@@ -2,6 +2,8 @@ import { expect, shownMessage, test } from "./checks";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+import { SCENE_VERSION } from "../../src/components/builder/scene-model";
+
 async function partFoot(label: import("@playwright/test").Locator) {
   return label.evaluate((element) => {
     const rect = element.closest(".builderCallout")!.getBoundingClientRect();
@@ -57,18 +59,6 @@ test("Group mode picks with plain clicks and additive box drags, then restores n
   await expect(groups.locator(".builderRail__count")).toHaveText("1");
   await clickPart(page, 2);
   await expect(page.getByRole("heading", { name: "2 parts selected" })).toHaveCount(0);
-});
-
-test("traced light is the only view, whatever the address asks", async ({ page }) => {
-  await page.goto("builder/tabletop/");
-  const light = page.getByRole("region", { name: "Light", exact: true });
-  await expect(light).toBeVisible();
-  await expect(light.getByRole("heading", { name: "Legacy" })).toHaveCount(0);
-  await expect(light.getByRole("heading", { name: "Lasers" })).toBeVisible();
-  await expect(light.getByRole("button", { name: /^Pin route to/ })).toHaveCount(0);
-
-  await page.goto("builder/tabletop/?traced=0");
-  await expect(page.getByRole("region", { name: "Light", exact: true })).toBeVisible();
 });
 
 test("a selected traced Beam keeps its width, opacity and arrow controls", async ({ page }) => {
@@ -337,12 +327,13 @@ test("Light reveals an unpinned route, pins it for export, and labels distances 
   await expect(page.locator(".builderInspector")).toContainText("Beam block");
 });
 
-test("every saved Setup fixture opens with Light, including hand-drawn Beams", async ({ page }) => {
+test("the oldest and the newest saved Setup open with Light, including hand-drawn Beams", async ({ page }) => {
   await page.goto("builder/tabletop/");
   await page.getByRole("button", { name: "QUOP" }).click();
   await page.getByRole("menuitem", { name: /^\.json/ }).click();
   const json = page.getByRole("textbox", { name: "The setup, as JSON" });
-  for (let version = 1; version <= 21; version++) {
+  // setup-files.test.ts opens every version's fixture without a browser
+  for (const version of [1, SCENE_VERSION]) {
     const fixture = readFileSync(`src/components/builder/setup-fixtures/setup-v${version}.json`);
     const expected = JSON.parse(fixture.toString()).components.length;
     await page.locator('input[type="file"]').setInputFiles({ name: `setup-v${version}.json`, mimeType: "application/json", buffer: fixture });

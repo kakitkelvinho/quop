@@ -82,7 +82,7 @@ test("a press lights the lamp behind that button only, and it goes out on releas
 });
 
 for (const theme of ["station", "space", "blueprint"]) {
-  test(`a button that is on differs from one at rest in lightness, in ${theme}`, async ({ page }) => {
+  test(`a button that is on differs from one at rest in lightness, in ${theme}`, { tag: "@bothModes" }, async ({ page }) => {
     await page.addInitScript((name) => localStorage.setItem("site-theme", name), theme);
     await open(page);
     const [beams, frames] = await page.locator(".builderRail__slot").all();
