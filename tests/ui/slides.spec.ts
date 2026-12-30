@@ -118,8 +118,16 @@ test("Slides: a link opens the talk on a phone, which keeps its own setup", asyn
   await expect(ring).toHaveAccessibleName("Slide 2 of 2");
   await visitor.touchscreen.tap(20, 400);
   await expect(ring).toHaveAccessibleName("Slide 1 of 2");
-  await visitor.touchscreen.tap(195, 400);
-  await visitor.getByRole("button", { name: "Stop presenting" }).tap();
+  const stop = visitor.getByRole("button", { name: "Stop presenting" });
+  const { x, y, width, height } = (await stop.boundingBox())!;
+  // the buttons leave again after a rest, which a slow machine can outlast, so press again as a person would
+  await expect(async () => {
+    if (await stop.count()) {
+      await visitor.touchscreen.tap(195, 400);
+      await visitor.touchscreen.tap(x + width / 2, y + height / 2);
+    }
+    await expect(stop).toHaveCount(0, { timeout: 2000 });
+  }).toPass();
   await visitor.getByRole("button", { name: "Keep mine" }).tap();
   const kept = await visitor.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1")!));
   expect(kept.components.map(({ id }: { id: string }) => id)).toEqual(["lens-1"]);
