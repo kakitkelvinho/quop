@@ -381,7 +381,6 @@ function SlidesTool() {
                 {selected && !editingId ? <div className="builderStatusBar__mode"><strong>Text</strong><span className="builderStatusBar__hints"><span><kbd>Click</kbd> type</span><span><kbd>⌫</kbd> delete</span><span><kbd>Esc</kbd> let go</span></span></div> : null}
                 <span className="builderStatusBar__message" role="status">{status}</span>
                 <span className="slidesFoot__gap" />
-                <ThemeMenu />
                 <button type="button" className="slidesFoot__present" aria-label="Present" title="Present from this slide" disabled={!slide} onClick={present}>
                   <Icon name="play" size={16} /> Present
                 </button>
@@ -396,19 +395,22 @@ function SlidesTool() {
                   trayTimer.current = window.setTimeout(() => setTrayHovered(false), TRAY_CLOSE_MS);
                 }}
               >
-                <button
-                  type="button"
-                  className="slidesDock__strip"
-                  aria-expanded={trayPinned}
-                  title={trayPinned ? "Let the slides close" : "Keep the slides open"}
-                  onClick={() => {
-                    setTrayPinned(!trayPinned);
-                    setTrayHovered(false);
-                  }}
-                >
-                  <span>{slide ? `Slide ${shownIndex + 1} of ${slides.length}` : "No slides yet"}</span>
-                  <Icon name={trayPinned ? "chevron" : "up"} size={12} />
-                </button>
+                <div className="slidesDock__bar">
+                  <button
+                    type="button"
+                    className="slidesDock__strip"
+                    aria-expanded={trayPinned}
+                    title={trayPinned ? "Let the slides close" : "Keep the slides open"}
+                    onClick={() => {
+                      setTrayPinned(!trayPinned);
+                      setTrayHovered(false);
+                    }}
+                  >
+                    <span>{slide ? `Slide ${shownIndex + 1} of ${slides.length}` : "No slides yet"}</span>
+                    <Icon name={trayPinned ? "chevron" : "up"} size={12} />
+                  </button>
+                  <ThemeMenu />
+                </div>
                 <div className="slidesDock__tray" inert={!trayPinned && !trayHovered}>
                   <SlideStrip slides={slides} shownIndex={shownIndex} photos={photos} thumb={thumb} onShow={goTo} onMove={dragSlide} onDelete={deleteSlide} />
                   <button type="button" className="slidesDock__add" aria-label="Add slide" title="Add a slide with this view" disabled={!camera || slides.length >= SLIDE_LIMIT} onClick={addSlide}><Icon name="add" size={24} /></button>

@@ -1091,7 +1091,7 @@ its own address, so a link copied in Slides opens as a talk, and undo in one mod
 touches the other. Parts can't be moved in Slides.
 
 - **On a computer** the strip at the bottom opens into the tray of slides under the pointer,
-  and a press keeps it open. The + at the top left adds a text.
+  and a press keeps it open. It has the theme's colour, and the theme menu is in it. The + at the top left adds a text.
 - **The parts' names** are hidden until the tag button shows them, and the browser
   remembers that.
 

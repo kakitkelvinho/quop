@@ -334,9 +334,21 @@
 }
 
 .slidesFoot {
+  --theme-fill: var(--accent);
+  --on-theme: var(--on-accent);
   position: absolute;
   inset: auto 0 0;
   z-index: 30;
+}
+
+html[data-theme="space"] .slidesFoot {
+  --theme-fill: rgb(var(--lamp-rgb));
+  --on-theme: #000;
+}
+
+html[data-theme="blueprint"] .slidesFoot {
+  --theme-fill: rgb(var(--lamp-rgb));
+  --on-theme: var(--background);
 }
 
 .slidesFoot .builderStatusBar {
@@ -358,11 +370,17 @@
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--builder-radius);
-  background: var(--accent);
-  color: var(--on-accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+}
+
+html .builderWorkspace .builderStatusBar > .slidesFoot__present {
+  --plate-fill: var(--theme-fill);
+  --plate-edge: var(--theme-fill);
+  --plate-shine: 0 0 transparent;
+  background-color: var(--theme-fill);
+  color: var(--on-theme);
 }
 
 .slidesFoot__present:disabled {
@@ -374,17 +392,38 @@
   position: absolute;
   inset: auto 0 0;
   z-index: 31;
-  border-top: 1px solid var(--builder-hairline);
   background: var(--surface-strong);
+  color: var(--foreground);
+}
+
+.slidesDock__bar {
+  display: flex;
+  height: var(--strip-height);
+  background: var(--theme-fill);
+  color: var(--on-theme);
+}
+
+html .builderWorkspace .slidesFoot .slidesDock__bar .builderStatusBar__themeTrigger {
+  color: inherit;
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  height: 100%;
+  padding: 0 0.9rem;
+  font-size: var(--step--2);
+  font-weight: 600;
+}
+
+.slidesDock__bar .builderStatusBar__popover {
   color: var(--foreground);
 }
 
 .slidesDock__strip {
   display: flex;
+  flex: 1;
   gap: var(--space-3);
   align-items: center;
-  width: 100%;
-  height: calc(var(--strip-height) - 1px);
+  height: 100%;
   padding: 0 0.9rem;
   border: 0;
   background: transparent;
@@ -395,8 +434,8 @@
   cursor: pointer;
 }
 
-.slidesDock__strip:hover {
-  background: var(--builder-hover);
+.slidesDock__bar :is(.slidesDock__strip, .builderStatusBar__themeTrigger):is(:hover, [aria-haspopup][aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--on-theme) 16%, transparent);
 }
 
 .slidesDock__tray {

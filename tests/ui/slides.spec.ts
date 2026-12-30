@@ -327,6 +327,14 @@ test("Slides: the Tabletop's Select button leads here, and the strip opens under
   await expect(page).toHaveURL(/slides\/$/);
   const tray = page.locator(".slidesDock__tray");
   const strip = page.locator(".slidesDock__strip");
+  // Station's blue, then Space's yellow, on the strip and on Present
+  const bar = page.locator(".slidesDock__bar");
+  await expect(bar).toHaveCSS("background-color", "rgb(26, 95, 180)");
+  await page.getByRole("button", { name: "Theme: Station" }).click();
+  await page.getByRole("menuitemradio", { name: "Space" }).click();
+  await expect(bar).toHaveCSS("background-color", "rgb(255, 210, 63)");
+  await expect(page.getByRole("button", { name: "Present" })).toHaveCSS("color", "rgb(0, 0, 0)");
+  await page.mouse.move(600, 300);
   await expect(tray).toHaveCSS("height", "0px");
   await strip.hover();
   await expect(tray).toHaveCSS("height", "112px");
