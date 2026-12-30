@@ -56,23 +56,107 @@ test("Slides: a text is typed on the slide, dragged into line with the title, an
   await expect(texts(page)).toHaveText(["One laser goes"]);
 });
 
-test("Slides: turning the table changes a slide only once the view is kept", async ({ page }) => {
-  await makeTalk(page);
-  const keep = page.getByRole("button", { name: "Keep view" });
-  await expect(keep).toBeDisabled();
-  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}").slides?.[1]?.view.positionMm);
-  await expect.poll(saved).toBeTruthy();
-  const before = await saved();
+/** A right-button drag over the table, which turns it. */
+async function turn(page: Page) {
   const stage = (await page.locator("canvas").boundingBox())!;
   await page.mouse.move(stage.x + stage.width * 0.8, stage.y + stage.height * 0.8);
   await page.mouse.down({ button: "right" });
-  await page.mouse.move(stage.x + stage.width * 0.6, stage.y + stage.height * 0.8, { steps: 4 });
+  await page.mouse.move(stage.x + stage.width * 0.7, stage.y + stage.height * 0.8, { steps: 4 });
   await page.mouse.up({ button: "right" });
-  await expect(keep).toBeEnabled();
-  expect(await saved()).toEqual(before);
-  await keep.click();
-  await expect(keep).toBeDisabled();
-  await expect.poll(saved).not.toEqual(before);
+}
+const savedViews = (page: Page) => page.evaluate(() =>
+  (JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}").slides ?? []).map((slide: { view: { positionMm: number[] } }) => slide.view.positionMm.map(Math.round).join()) as string[]);
+
+test("Slides: a turned view stays with its slide through typing and going to other slides, and is undone", async ({ page }) => {
+  await makeTalk(page);
+  await expect.poll(async () => (await savedViews(page)).length).toBe(2);
+  const before = await savedViews(page);
+  await turn(page);
+  // pressed while the view may still be gliding
+  await press(page, "Add text");
+  await page.keyboard.type("Seen from the side");
+  await page.keyboard.press("Escape");
+  await press(page, "Slide 2");
+  await expect.poll(async () => (await savedViews(page))[1]).not.toBe(before[1]);
+  const turned = await savedViews(page);
+  expect(turned[0]).toBe(before[0]);
+
+  await press(page, "Slide 1");
+  await press(page, "Slide 2");
+  await expect(texts(page)).toHaveText(["Seen from the side"]);
+  await page.waitForTimeout(1000);
+  expect(await savedViews(page)).toEqual(turned);
+
+  await press(page, "Undo");
+  await expect(texts(page)).toHaveCount(0);
+  await press(page, "Undo");
+  await expect.poll(() => savedViews(page)).toEqual(before);
+});
+
+test("Slides: a press on the table ends typing, keeps the words and leaves the view", async ({ page }) => {
+  await makeTalk(page);
+  await expect.poll(async () => (await savedViews(page)).length).toBe(2);
+  const before = await savedViews(page);
+  await press(page, "Add text");
+  await page.keyboard.type("Kept");
+  const stage = (await page.locator("canvas").boundingBox())!;
+  await page.mouse.click(stage.x + stage.width * 0.8, stage.y + stage.height * 0.8);
+  await expect(texts(page)).toHaveText(["Kept"]);
+  await expect(page.locator(".is-editing")).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  expect(await savedViews(page)).toEqual(before);
+});
+
+test("Slides: a second text is added straight after typing the first", async ({ page }) => {
+  await page.goto("builder/slides/");
+  await press(page, "Add slide");
+  await press(page, "Add text");
+  await page.keyboard.type("One");
+  await press(page, "Add text");
+  await page.keyboard.type("Two");
+  await page.keyboard.press("Escape");
+  await expect(texts(page)).toHaveText(["One", "Two"]);
+  const [one, two] = [(await texts(page).nth(0).boundingBox())!, (await texts(page).nth(1).boundingBox())!];
+  expect(two.y).toBeGreaterThan(one.y + one.height);
+});
+
+test("Slides: a text is resized by its corner and wrapped by its side, from its top left", async ({ page }) => {
+  await makeTalk(page);
+  await press(page, "Slide 1");
+  const second = texts(page).nth(1);
+  await second.click();
+  const fontPx = () => second.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+  const pull = async (handle: string, dx: number, dy: number) => {
+    const box = (await page.locator(handle).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+  // away from the bottom, where it has room to grow
+  const start = (await second.boundingBox())!;
+  await page.mouse.move(start.x + 10, start.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 60, start.y - 190, { steps: 4 });
+  await page.mouse.up();
+
+  const before = (await second.boundingBox())!;
+  const font = await fontPx();
+  await pull(".slideText__handle.is-corner", before.width, before.height);
+  const grown = (await second.boundingBox())!;
+  expect((await fontPx()) / font).toBeCloseTo(2, 1);
+  expect(grown.width / before.width).toBeCloseTo(2, 1);
+  expect(Math.hypot(grown.x - before.x, grown.y - before.y)).toBeLessThan(1);
+
+  await pull(".slideText__handle.is-edge", -grown.width * 0.4, 0);
+  const wrapped = (await second.boundingBox())!;
+  expect(wrapped.width / grown.width).toBeCloseTo(0.6, 1);
+  expect(wrapped.height).toBeGreaterThan(grown.height * 1.8);
+  expect(Math.hypot(wrapped.x - grown.x, wrapped.y - grown.y)).toBeLessThan(1);
+
+  await press(page, "Undo");
+  await press(page, "Undo");
+  expect(await fontPx()).toBeCloseTo(font, 1);
 });
 
 test("Slides: a talk is presented with the arrow keys, and its ring is whole on the last slide", async ({ page }) => {

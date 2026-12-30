@@ -3,7 +3,8 @@
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 
 import { type PxRect, type Size, slideMarginPx, slideUnitPx, type SnapGuide, snapBox, textRect, textSpot } from "@/components/builder/slide-layout";
-import { TEXT_WIDTH_RANGE } from "@/components/builder/slides";
+import { TEXT_SIZE_RANGE, TEXT_WIDTH_RANGE } from "@/components/builder/slides";
+import { clamp } from "@/components/builder/builder-constants";
 import type { SlideText } from "@/components/builder/types";
 
 const CLICK_SLOP_PX = 4;
@@ -61,9 +62,34 @@ function TextField({ text, slide, placeholder, onDone }: { text: SlideText; slid
   );
 }
 
+function Handle({ part, onDown, onMove, onUp }: {
+  part: "edge" | "corner";
+  onDown: (event: ReactPointerEvent<HTMLElement>) => void;
+  onMove: (event: ReactPointerEvent<HTMLElement>) => void;
+  onUp: () => void;
+}) {
+  return (
+    <span
+      className={`slideText__handle is-${part}`}
+      aria-hidden="true"
+      onPointerDown={onDown}
+      onPointerMove={(event) => {
+        event.stopPropagation();
+        onMove(event);
+      }}
+      onPointerUp={(event) => {
+        event.stopPropagation();
+        onUp();
+      }}
+    />
+  );
+}
+
 type Press = {
   id: string;
-  part: "text" | "edge";
+  part: "text" | "edge" | "corner";
+  text: SlideText;
+  element: HTMLElement;
   startX: number;
   startY: number;
   box: PxRect;
@@ -72,7 +98,22 @@ type Press = {
   moved: boolean;
 };
 
-export type TextPlace = Pick<SlideText, "x" | "y" | "width">;
+export type TextPlace = Pick<SlideText, "x" | "y" | "width"> & Partial<Pick<SlideText, "size">>;
+
+/** A text with its right side dragged: its words wrap to the new width. */
+function widened(text: SlideText, box: PxRect, dxPx: number, slide: Size): SlideText {
+  const unit = slideUnitPx(slide);
+  const roomPx = slide.width - slideMarginPx(slide) - box.left;
+  return { ...text, width: Math.min(roomPx / unit, clamp((box.width + dxPx) / unit, TEXT_WIDTH_RANGE)) };
+}
+
+/** A text with its corner dragged: words and box grow together, as far as the drag goes along the box's diagonal. */
+function scaled(text: SlideText, box: PxRect, dxPx: number, dyPx: number): SlideText {
+  const { width, height } = box;
+  const factor = 1 + (dxPx * width + dyPx * height) / (width ** 2 + height ** 2);
+  const size = Math.round(clamp(text.size * factor, TEXT_SIZE_RANGE) * 10) / 10;
+  return { ...text, size, width: text.width === undefined ? undefined : clamp((text.width * size) / text.size, TEXT_WIDTH_RANGE) };
+}
 
 /** The words of the slide being edited: a drag moves a text, a press selects it, and a second press types in it. */
 export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, onEdit, onPlace, onWords }: {
@@ -99,11 +140,11 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
   const down = (event: ReactPointerEvent<HTMLElement>, id: string, part: Press["part"]) => {
     if (event.button !== 0 || press.current) return;
     event.stopPropagation();
-    const elements = [...layer.current!.querySelectorAll("[data-text-id]")];
+    const elements = [...layer.current!.querySelectorAll("[data-text-id]")] as HTMLElement[];
     const own = elements.find((element) => element.getAttribute("data-text-id") === id)!;
     event.currentTarget.setPointerCapture(event.pointerId);
     press.current = {
-      id, part, startX: event.clientX, startY: event.clientY, box: boxOf(own),
+      id, part, text: texts.find((text) => text.id === id)!, element: own, startX: event.clientX, startY: event.clientY, box: boxOf(own),
       others: elements.filter((element) => element !== own).map(boxOf), wasSelected: id === selectedId, moved: false,
     };
   };
@@ -115,18 +156,20 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
     const dy = event.clientY - current.startY;
     current.moved ||= Math.hypot(dx, dy) > (event.pointerType === "touch" ? TAP_SLOP_PX : CLICK_SLOP_PX);
     if (!current.moved) return;
-    const width = texts.find((text) => text.id === current.id)?.width;
+    const { text, element } = current;
     if (current.part === "text") {
       const { box, guides } = snapBox({ ...current.box, left: current.box.left + dx, top: current.box.top + dy }, current.others, slide);
-      setMoving({ id: current.id, place: { ...textSpot(box, slide), width }, guides });
+      setMoving({ id: current.id, place: { ...textSpot(box, slide), width: text.width }, guides });
       return;
     }
-    const unit = slideUnitPx(slide);
-    const room = slide.width - margin - current.box.left;
-    const widthPx = Math.min(room, Math.max(TEXT_WIDTH_RANGE[0] * unit, current.box.width + dx));
-    // the left edge stays put, whatever the text was lined up with
-    const { x } = textSpot({ ...current.box, width: widthPx }, slide);
-    setMoving({ id: current.id, place: { x, y: texts.find((text) => text.id === current.id)?.y ?? 0, width: widthPx / unit }, guides: [] });
+    const resized = current.part === "edge" ? widened(text, current.box, dx, slide) : scaled(text, current.box, dx, dy);
+    // the words wrap anew, and only the browser knows how tall that makes them
+    const { width, fontSize } = textStyle(resized, slide);
+    element.style.fontSize = `${fontSize}px`;
+    element.style.width = width === undefined ? "" : `${width}px`;
+    const wrapped = boxOf(element);
+    const spot = textSpot({ ...wrapped, left: current.box.left, top: current.box.top }, slide);
+    setMoving({ id: current.id, place: { ...spot, width: resized.width, size: resized.size }, guides: [] });
   };
 
   const up = () => {
@@ -174,19 +217,10 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
             >
               {text.text}
               {selected ? (
-                <span
-                  className="slideText__edge"
-                  aria-hidden="true"
-                  onPointerDown={(event) => down(event, text.id, "edge")}
-                  onPointerMove={(event) => {
-                    event.stopPropagation();
-                    move(event);
-                  }}
-                  onPointerUp={(event) => {
-                    event.stopPropagation();
-                    up();
-                  }}
-                />
+                <>
+                  <Handle part="edge" onDown={(event) => down(event, text.id, "edge")} onMove={move} onUp={up} />
+                  <Handle part="corner" onDown={(event) => down(event, text.id, "corner")} onMove={move} onUp={up} />
+                </>
               ) : null}
             </div>
           );

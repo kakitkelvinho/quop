@@ -167,3 +167,9 @@ export function samePose(a: Pose, b: Pose): boolean {
   const slackMm = Math.hypot(...minus(a.positionMm, a.targetMm)) * 1e-4;
   return Math.hypot(...minus(a.positionMm, b.positionMm)) < slackMm && Math.hypot(...minus(a.targetMm, b.targetMm)) < slackMm;
 }
+
+/** Whether a view moved no further than a press that slips: about 3 px on a slide 500 px high. */
+export function nudgedByTap(from: Pose, to: Pose): boolean {
+  const slipMm = Math.hypot(...minus(from.positionMm, from.targetMm)) * 0.002;
+  return Math.hypot(...minus(from.positionMm, to.positionMm)) < slipMm && Math.hypot(...minus(from.targetMm, to.targetMm)) < slipMm;
+}

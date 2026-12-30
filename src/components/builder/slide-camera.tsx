@@ -6,7 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
 import { itemBoxes } from "@/components/builder/canvas-camera";
 import {
-  type Box, FLIGHT_MS, flightPose, openingView, type Pose, poseOn, samePose, SLIDE_FOV_DEG,
+  type Box, FLIGHT_MS, flightPose, nudgedByTap, openingView, type Pose, poseOn, samePose, SLIDE_FOV_DEG,
 } from "@/components/builder/slide-view";
 import type { BuilderComponent, Frame, Slide, SlideView } from "@/components/builder/types";
 
@@ -17,6 +17,11 @@ const PHOTO_QUALITY = 0.75;
 /** Thumbnails are taken once the slides have been still for this long, ms, and then one at a time. */
 const PHOTO_DELAY_MS = 500;
 const PHOTO_GAP_MS = 60;
+/** A turn is over once the view has been still for this long, ms: it glides on after the pointer lifts, and a wheel turns in steps. */
+const TURN_REST_MS = 250;
+
+/** `settle` ends a turn at once, for whatever is about to read or replace the slide's view. */
+export type SlideCameraHandle = { view: () => SlideView; settle: () => void };
 
 export type SlideCameraProps = {
   /** the slide on screen; null on a setup without slides */
@@ -25,12 +30,12 @@ export type SlideCameraProps = {
   returns: number;
   /** the pointer may turn the view: off while presenting */
   steerable: boolean;
-  /** whether the view was turned away from the slide's by hand */
-  onSteered: (steered: boolean) => void;
+  /** the view was turned by hand and has come to rest */
+  onTurned: (view: SlideView) => void;
   /** the slides to take thumbnails of */
   slides: Slide[];
   onPhoto: (slideId: string, url: string) => void;
-  onReady: (camera: { view: () => SlideView }) => void;
+  onReady: (camera: SlideCameraHandle) => void;
   components: BuilderComponent[];
   frames: Frame[];
   /** changes with anything the canvas draws */
@@ -49,20 +54,22 @@ function stopGliding(orbit: OrbitControlsImpl) {
 }
 
 /** Stands the camera where the slide says, flies it from one slide to the next, and photographs each for its thumbnail. */
-export function SlideCamera({ view, returns, steerable, onSteered, slides, onPhoto, onReady, components, frames, drawing }: SlideCameraProps) {
+export function SlideCamera({ view, returns, steerable, onTurned, slides, onPhoto, onReady, components, frames, drawing }: SlideCameraProps) {
   const get = useThree((state) => state.get);
   const invalidate = useThree((state) => state.invalidate);
   const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
   const width = useThree((state) => state.size.width);
   const height = useThree((state) => state.size.height);
   const flight = useRef<{ from: Pose; to: Pose; startMs: number } | null>(null);
-  const steering = useRef(false);
+  /** where the view stood when a hand took it; null when none has since the last rest */
+  const turnFrom = useRef<Pose | null>(null);
+  const turnRest = useRef(0);
   const pressed = useRef(false);
   const placedAt = useRef<string | null>(null);
   const photographed = useRef(new Map<string, { view: SlideView; drawing: object; aspect: number }>());
-  const latest = useRef({ components, frames, onSteered, onPhoto });
+  const latest = useRef({ components, frames, onTurned, onPhoto });
   useLayoutEffect(() => {
-    latest.current = { components, frames, onSteered, onPhoto };
+    latest.current = { components, frames, onTurned, onPhoto };
   });
 
   const place = (orbit: OrbitControlsImpl, { positionMm, targetMm }: Pose) => {
@@ -80,8 +87,8 @@ export function SlideCamera({ view, returns, steerable, onSteered, slides, onPho
     const boxes = toBoxes(latest.current.components, latest.current.frames);
     const to = poseOn(view ?? openingView(boxes, aspect), boxes, aspect);
     stopGliding(controls);
-    steering.current = false;
-    latest.current.onSteered(false);
+    turnFrom.current = null;
+    window.clearTimeout(turnRest.current);
 
     const from = poseNow(controls);
     const size = `${width}x${height}`;
@@ -105,33 +112,45 @@ export function SlideCamera({ view, returns, steerable, onSteered, slides, onPho
 
   useEffect(() => {
     if (!controls) return;
+    const view = (): SlideView => ({ ...poseNow(controls), aspect: get().size.width / get().size.height });
+    const settle = () => {
+      const from = turnFrom.current;
+      if (!from) return;
+      window.clearTimeout(turnRest.current);
+      turnFrom.current = null;
+      stopGliding(controls);
+      if (!nudgedByTap(from, poseNow(controls))) latest.current.onTurned(view());
+      else {
+        place(controls, from);
+        invalidate();
+      }
+    };
+    const rest = () => {
+      window.clearTimeout(turnRest.current);
+      if (turnFrom.current && !pressed.current) turnRest.current = window.setTimeout(settle, TURN_REST_MS);
+    };
     const start = () => {
       flight.current = null;
-      steering.current = true;
       pressed.current = true;
+      turnFrom.current ??= poseNow(controls);
+      window.clearTimeout(turnRest.current);
     };
     const end = () => {
       pressed.current = false;
+      rest();
     };
-    const change = () => {
-      if (steering.current) latest.current.onSteered(true);
-    };
+    onReady({ view, settle });
     controls.addEventListener("start", start);
     controls.addEventListener("end", end);
-    controls.addEventListener("change", change);
+    controls.addEventListener("change", rest);
     return () => {
       controls.removeEventListener("start", start);
       controls.removeEventListener("end", end);
-      controls.removeEventListener("change", change);
+      controls.removeEventListener("change", rest);
+      window.clearTimeout(turnRest.current);
     };
-  }, [controls]);
-
-  useEffect(() => {
-    if (!controls) return;
-    onReady({
-      view: () => ({ positionMm: get().camera.position.toArray(), targetMm: controls.target.toArray(), aspect: get().size.width / get().size.height }),
-    });
-  }, [controls, get, onReady]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get`
+  }, [controls, get, invalidate, onReady]);
 
   useEffect(() => {
     if (!controls || !steerable || !width || !height) return;
@@ -168,7 +187,7 @@ export function SlideCamera({ view, returns, steerable, onSteered, slides, onPho
     const next = () => {
       const slide = slides.find(isDue);
       if (!slide) return;
-      const busy = flight.current !== null || pressed.current;
+      const busy = flight.current !== null || pressed.current || turnFrom.current !== null;
       if (!busy) take(slide);
       timer = window.setTimeout(next, busy ? PHOTO_DELAY_MS : PHOTO_GAP_MS);
     };
