@@ -42,6 +42,15 @@ const ICONS = {
   viewCamera: <path d="M3.5 7.5h4l1.5-2.5h6l1.5 2.5h4v11h-17zM12 9.5a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z" />,
   layoutSetup: <path d="M3.5 5.5h17v13h-17zM7 12.5l5-3.5 5 3.5-5 3z" />,
   layoutWords: <path d="M3.5 5.5h17v13h-17zM7 10h9M7 13.5h6" />,
+  // the site's themes: Space, Station and Blueprint
+  saturn: (
+    <g transform="rotate(-20 12 12)">
+      <circle cx="12" cy="12" r="5.4" />
+      <path d="M6.4 10.4C3.6 11 1.8 11.9 1.8 12.9c0 1.7 4.6 2.9 10.2 2.9s10.2-1.2 10.2-2.9c0-1-1.8-1.9-4.6-2.5" />
+    </g>
+  ),
+  train: <path d="M8 3.5h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3ZM5 10h14M8.6 13.3h.01M15.4 13.3h.01M8.5 16.5 6 20.5M15.5 16.5l2.5 4" />,
+  setSquare: <path d="M4 3.5v17h17zM8.5 13v3h3zM4 8.5h1.7M4 12h1.7M4 15.5h1.7" />,
   slide: <path d="M3.5 5.5h17v11h-17zM9 20h6" />,
   add: <path d="M12 5v14M5 12h14" />,
   // a laser spot: a starburst of rays round a bright dot, the beam coming in

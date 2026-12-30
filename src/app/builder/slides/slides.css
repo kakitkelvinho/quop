@@ -227,20 +227,6 @@
 
 /* --- the buttons --- */
 
-.slidesLayout .builderMenu__trigger {
-  gap: var(--space-2);
-}
-
-html .builderWorkspace .slidesLayout .builderMenu__trigger {
-  background: none;
-  color: var(--foreground);
-}
-
-.slidesLayout .builderMenu__trigger:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .slidesLayout .builderMenu__list button {
   display: flex;
   gap: var(--space-3);
@@ -441,14 +427,12 @@ html[data-theme="blueprint"] .slidesTool {
 }
 
 .builderStatusBar > .slidesFoot__present {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: center;
-  padding: 0 var(--space-4);
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  padding: 0;
   border: 0;
   border-radius: var(--builder-radius);
-  font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
 

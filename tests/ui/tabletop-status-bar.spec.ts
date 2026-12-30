@@ -111,7 +111,7 @@ test("an upgraded Setup keeps its notice in the bar", async ({ page }) => {
 test("the theme menu opens upward, switches to Space and persists across pages", async ({ page }) => {
   await page.goto("builder/tabletop/");
   const trigger = statusBar(page).getByRole("button", { name: /^Theme:/ });
-  await expect(trigger).toHaveText(/Station/);
+  await expect(trigger).toHaveAccessibleName("Theme: Station");
   await trigger.click();
   const menu = page.getByRole("menu", { name: "Theme" });
   const [menuBox, triggerBox] = [await menu.boundingBox(), await trigger.boundingBox()];
@@ -121,7 +121,7 @@ test("the theme menu opens upward, switches to Space and persists across pages",
   await expect(menu).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "space");
   await page.reload();
-  await expect(statusBar(page).getByRole("button", { name: /^Theme:/ })).toHaveText(/Space/);
+  await expect(statusBar(page).getByRole("button", { name: "Theme: Space" })).toBeVisible();
   await page.goto("calculators/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "space");
 });
@@ -143,7 +143,7 @@ test("saved preferences migrate without resetting night mode or the Space theme"
   await page.goto("builder/tabletop/");
   await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "space");
-  await expect(statusBar(page).getByRole("button", { name: /^Theme:/ })).toHaveText(/Space/);
+  await expect(statusBar(page).getByRole("button", { name: "Theme: Space" })).toBeVisible();
   const saved = await page.evaluate(() => ({
     mode: localStorage.getItem("mode-preference"),
     theme: localStorage.getItem("site-theme"),

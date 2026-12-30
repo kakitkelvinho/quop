@@ -46,7 +46,7 @@ test("Blueprint persists, exports the drawing, and restores the lit scene", { ta
   await chooseTheme(page, "Blueprint");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "blueprint");
-  await expect(page.getByRole("toolbar", { name: "Tabletop status" }).getByRole("button", { name: /^Theme:/ })).toContainText("Blueprint");
+  await expect(page.getByRole("toolbar", { name: "Tabletop status" }).getByRole("button", { name: "Theme: Blueprint" })).toBeVisible();
 
   await page.getByRole("button", { name: "QUOP" }).click();
   const downloadPromise = page.waitForEvent("download");

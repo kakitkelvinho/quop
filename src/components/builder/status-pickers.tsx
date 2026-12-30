@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/builder/builder-icons";
 import { SLIDE_LAYOUTS } from "@/components/builder/scene-model";
 import type { SlideLayout } from "@/components/builder/types";
-import { SITE_THEME_NAMES, SITE_THEMES, useTheme } from "@/components/site-theme";
+import { SITE_THEME_NAMES, SITE_THEMES, type SiteTheme, useTheme } from "@/components/site-theme";
 
 /** A menu that closes on a press elsewhere, and on Esc without also deselecting on the table. */
 function useMenu() {
@@ -34,7 +34,7 @@ function useMenu() {
 }
 
 /**
- * A picker in the status bar: the current choice's name, and a menu that opens
+ * A picker in the status bar: the current choice's name, or its icon if it has one, and a menu that opens
  * upward from it, so more choices can join without widening the bar.
  */
 export function StatusPicker<T extends string>({
@@ -48,28 +48,29 @@ export function StatusPicker<T extends string>({
   id: string;
   name: string;
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: IconName }[];
   onChange: (value: T) => void;
   /** at the bar's left end, where it says the mode: the choice alone, and a menu that opens to the right */
   heading?: boolean;
 }) {
   const { open, setOpen, wrapRef } = useMenu();
-  const chosen = options.find((option) => option.value === value)?.label;
+  const chosen = options.find((option) => option.value === value)!;
   return <div className={`builderStatusBar__theme${heading ? " builderStatusBar__mode is-picker" : ""}`} ref={wrapRef}>
-    <button type="button" className="builderStatusBar__themeTrigger" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen((current) => !current)}>
-      {heading ? <strong>{chosen}</strong> : `${name}: ${chosen}`} <Icon name="up" size={12} />
+    <button type="button" className="builderStatusBar__themeTrigger" aria-haspopup="menu" aria-expanded={open} aria-controls={id} {...(chosen.icon ? { "aria-label": `${name}: ${chosen.label}`, title: `${name}: ${chosen.label}` } : {})} onClick={() => setOpen((current) => !current)}>
+      {chosen.icon ? <Icon name={chosen.icon} size={18} /> : heading ? <strong>{chosen.label}</strong> : `${name}: ${chosen.label}`} <Icon name="up" size={12} />
     </button>
     {open ? <div id={id} className="builderStatusBar__popover builderStatusBar__themeMenu" role="menu" aria-label={name}>
       {options.map((option) => (
         <button type="button" role="menuitemradio" key={option.value} aria-checked={value === option.value} onClick={() => { onChange(option.value); setOpen(false); }}>
-          {option.label}
+          {option.icon ? <Icon name={option.icon} size={20} /> : null} {option.label}
         </button>
       ))}
     </div> : null}
   </div>;
 }
 
-const THEME_OPTIONS = SITE_THEMES.map((value) => ({ value, label: SITE_THEME_NAMES[value] }));
+const THEME_ICONS: Record<SiteTheme, IconName> = { station: "train", space: "saturn", blueprint: "setSquare" };
+const THEME_OPTIONS = SITE_THEMES.map((value) => ({ value, label: SITE_THEME_NAMES[value], icon: THEME_ICONS[value] }));
 export function ThemeMenu() {
   const [theme, setTheme] = useTheme();
   return <StatusPicker id="builder-theme-menu" name="Theme" value={theme} options={THEME_OPTIONS} onChange={setTheme} />;
@@ -91,8 +92,8 @@ const LAYOUTS: Record<SlideLayout, { label: string; icon: IconName }> = {
 export function LayoutMenu({ layout, disabled, onChange }: { layout: SlideLayout; disabled: boolean; onChange: (layout: SlideLayout) => void }) {
   const { open, setOpen, wrapRef } = useMenu();
   return <div className="builderMenu slidesLayout" ref={wrapRef}>
-    <button type="button" className="builderMenu__trigger" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
-      <Icon name={LAYOUTS[layout].icon} size={20} /> Layout
+    <button type="button" className="builderIconBtn" aria-label="Layout" title="Layout" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
+      <Icon name={LAYOUTS[layout].icon} size={20} />
     </button>
     {open ? <div className="builderMenu__list" role="menu" aria-label="Layout">
       {SLIDE_LAYOUTS.map((value) => (
