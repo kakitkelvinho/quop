@@ -40,7 +40,7 @@ import { BriefPanel, ImportChoiceDialog, ShareChoiceDialog } from "@/components/
 import { JsonPanel } from "@/components/builder/json-panel";
 import { SearchField } from "@/components/builder/search-field";
 import { ShowMenu } from "@/components/builder/show-menu";
-import { FrameList, GroupList, LaserLightList, LightList } from "@/components/builder/hud-lists";
+import { FrameList, GroupList, LaserLightList } from "@/components/builder/hud-lists";
 
 const WHATS_NEW_KEY = "quop:builder:whats-new:1.3.0";
 
@@ -270,16 +270,14 @@ export default function BuilderHud(props: BuilderHudProps) {
       />
     );
   } else if (selectedBeam) {
-    const pinned = traceRoutes(props.trace, beams).some((route) => route.beam?.id === selectedBeam.id);
     inspector = (
       <BeamInspector
         beam={selectedBeam}
         components={components}
         tracedLengthMm={tracedBeamLengthMm(props.trace, selectedBeam)}
-        pinned={pinned}
         onUpdate={(patch, record) => props.onUpdateBeam(selectedBeam.id, patch, record)}
         onCheckpoint={props.onCheckpoint}
-        onDelete={() => pinned ? props.onUnpinRoute(selectedBeam.id) : props.onDeleteBeam(selectedBeam.id)}
+        onDelete={() => props.onDeleteBeam(selectedBeam.id)}
         addingStops={props.addingStops}
         onToggleAddStops={props.onToggleAddStops}
       />
@@ -534,7 +532,7 @@ export default function BuilderHud(props: BuilderHudProps) {
   const anyList =
     listOn("beams", beams.length + 1) || listOn("frames", props.frames.length) || listOn("groups", props.groups.length);
 
-  const lightList = props.beamsV2 ? (
+  const lightList = (
     <LaserLightList
       components={components}
       beams={beams}
@@ -547,20 +545,6 @@ export default function BuilderHud(props: BuilderHudProps) {
       onHoverLaser={props.onHoverLaser}
       onSetHidden={props.onSetBeamHidden}
       onDeleteBeam={props.onDeleteBeam}
-    />
-  ) : (
-    <LightList
-      components={components}
-      beams={beams}
-      trace={props.trace}
-      selectedId={selectedBeam?.id ?? null}
-      besideParts={besideParts}
-      onSelect={props.onSelectBeam}
-      onPin={props.onPinRoute}
-      onUnpin={props.onUnpinRoute}
-      onHover={props.onHoverRoute}
-      onSetHidden={props.onSetBeamHidden}
-      onSelectComponent={props.onSelectComponent}
     />
   );
   const frameList = props.frames.length ? (
@@ -712,7 +696,7 @@ export default function BuilderHud(props: BuilderHudProps) {
             onLightingChange={props.onLightingChange}
             lightGraphics={props.quality === "light"}
             onToggleQuality={props.onToggleQuality}
-            beamSize={props.beamsV2 ? { value: props.beamSize, onChange: props.onBeamSizeChange } : undefined}
+            beamSize={{ value: props.beamSize, onChange: props.onBeamSizeChange }}
             open={showOpen}
             setOpen={setShowOpen}
           />
@@ -832,7 +816,7 @@ export default function BuilderHud(props: BuilderHudProps) {
             </div> : null}
           </div>
         )}
-        {props.beamsV2 && props.beamSize !== DEFAULT_BEAM_SIZE ? <span className="builderStatusBar__beamSize" title="Traced light is drawn this many times its real size">beams ×{props.beamSize}</span> : null}
+        {props.beamSize !== DEFAULT_BEAM_SIZE ? <span className="builderStatusBar__beamSize" title="Traced light is drawn this many times its real size">beams ×{props.beamSize}</span> : null}
         {props.upgradeMessage ? <span className="builderStatusBar__upgrade" aria-label={props.upgradeMessage} title={props.upgradeMessage}>
           <strong>Upgraded</strong><span className="builderStatusBar__upgradeDetail"> · {props.upgradeMessage.replace(/^This file was upgraded\.\s*/, "")}</span>
         </span> : null}

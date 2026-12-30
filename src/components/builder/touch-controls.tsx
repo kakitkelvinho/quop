@@ -198,18 +198,16 @@ export function ViewRows(props: BuilderHudProps) {
         onBegin={() => {}}
         onChange={(brightness) => onLightingChange({ brightness })}
       />
-      {props.beamsV2 ? (
-        <SliderField
-          label="Beam size"
-          display={`×${props.beamSize}`}
-          // on ln(size), so each step is the same ratio
-          range={[Math.log(BEAM_SIZE_RANGE[0]), Math.log(BEAM_SIZE_RANGE[1])]}
-          step={(Math.log(BEAM_SIZE_RANGE[1]) - Math.log(BEAM_SIZE_RANGE[0])) / 100}
-          value={Math.log(props.beamSize)}
-          onBegin={props.onCheckpoint}
-          onChange={(logSize) => props.onBeamSizeChange(Math.round(Math.exp(logSize) * 10) / 10)}
-        />
-      ) : null}
+      <SliderField
+        label="Beam size"
+        display={`×${props.beamSize}`}
+        // on ln(size), so each step is the same ratio
+        range={[Math.log(BEAM_SIZE_RANGE[0]), Math.log(BEAM_SIZE_RANGE[1])]}
+        step={(Math.log(BEAM_SIZE_RANGE[1]) - Math.log(BEAM_SIZE_RANGE[0])) / 100}
+        value={Math.log(props.beamSize)}
+        onBegin={props.onCheckpoint}
+        onChange={(logSize) => props.onBeamSizeChange(Math.round(Math.exp(logSize) * 10) / 10)}
+      />
     </Rows>
   );
 }
@@ -435,10 +433,9 @@ export function selectionOf(props: BuilderHudProps): { title: string; detail?: s
     return { title: "Branch", detail: laser ? `of ${componentDisplayName(laser)}` : undefined };
   }
   if (selectedBeam) {
-    const pinned = traceRoutes(props.trace, props.beams).some((route) => route.beam?.id === selectedBeam.id);
     return {
       title: beamDisplayName(selectedBeam),
-      onDelete: () => (pinned ? props.onUnpinRoute(selectedBeam.id) : props.onDeleteBeam(selectedBeam.id)),
+      onDelete: () => props.onDeleteBeam(selectedBeam.id),
     };
   }
   if (selectedFrame) return { title: frameDisplayName(selectedFrame), onDelete: () => props.onDeleteFrame(selectedFrame.id) };

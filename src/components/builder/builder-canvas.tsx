@@ -1,6 +1,6 @@
 "use client";
 
-import { Html, Line, OrbitControls } from "@react-three/drei";
+import { Line, OrbitControls } from "@react-three/drei";
 import { useThree, type ThreeEvent, useFrame, Canvas } from "@react-three/fiber";
 import { EffectComposer, Bloom, N8AO, Vignette } from "@react-three/postprocessing";
 import { useRef, useLayoutEffect, useEffect, type ComponentProps, useCallback, useMemo, Fragment } from "react";
@@ -8,7 +8,7 @@ import { type Object3D, Raycaster, Vector2, Vector3, NeutralToneMapping, MOUSE, 
 import { publishCameraOrientation } from "@/components/builder/camera-orientation";
 import { BeamDistances } from "@/components/builder/beam-distances";
 import { BLUEPRINT_STYLES, BlueprintPass } from "@/components/builder/blueprint-pass";
-import { measureBeam, beamPoints } from "@/components/builder/beam-measurement";
+import { measureBeam } from "@/components/builder/beam-measurement";
 import { TabletopLabels } from "@/components/builder/tabletop-labels";
 import { ComponentMesh } from "@/components/builder/component-models";
 import type { TraceResult, TraceSegment } from "@/components/builder/trace-scene";
@@ -25,21 +25,19 @@ import { LaserSwitch } from "@/components/builder/laser-switch";
 import { ConnectionPath } from "@/components/builder/connection-path";
 import { FrameDraft, FrameMesh } from "@/components/builder/frame-mesh";
 import HoleGrid from "@/components/builder/hole-grid";
-import { FloorArrowMesh } from "@/components/builder/floor-arrow-mesh";
-import { type FloorLeg, placeFloorArrows, markerInk } from "@/components/builder/floor-arrows";
 import { visibility, isBeamDrawn, isBeamFaded, isFrameDrawn, isConnectionDrawn } from "@/components/builder/groups";
 import type { FrameGrip } from "@/components/builder/frame-reshape";
 import { type GraphicsQuality, QUALITY_SETTINGS } from "@/components/builder/graphics-quality";
 import type { ScenePalette, Lighting } from "@/components/builder/scene-theme";
 import {
   type BuilderComponent, type Beam, type Connection, type Frame, type Group, type Vec3, componentById,
-  bodyCentre, lightColorOf, referencePoint, componentRadius, BEAM_WIDTH_MM,
+  bodyCentre, lightColorOf, componentRadius, BEAM_WIDTH_MM,
 } from "@/components/builder/types";
 import {
   CameraRig, type CameraView, type Insets, KeepSelectedClear, LabelZoom, OrbitPivot, tablePoint, TwoFingerOrbit,
 } from "@/components/builder/canvas-camera";
 import {
-  BeamHit, BeamPath, beamVectors, FADED_BEAM_FACTOR, GLOW_BLOOM_THRESHOLD, SKETCH_OPACITY, PolarizationMarks, TracedTube, TraceGuides,
+  BeamHit, BeamPath, beamVectors, FADED_BEAM_FACTOR, GLOW_BLOOM_THRESHOLD, SKETCH_OPACITY, TracedTube, TraceGuides,
 } from "@/components/builder/canvas-beams";
 import {
   type AoPass, Backdrop, FrameWatcher, Lights, MotionShading, RenderBudget, RingRoom,
@@ -114,7 +112,6 @@ export type BuilderCanvasProps = {
   /** the selected parts; the last is the one the orbit falls back to */
   selection: string[];
   selectedBeamId: string | null;
-  hoveredRouteId: string | null;
   /** the one hidden beam drawn as a faint ghost, if any; every other hidden beam is not drawn */
   ghostBeamId: string | null;
   selectedConnectionId: string | null;
@@ -139,10 +136,6 @@ export type BuilderCanvasProps = {
   showPosts: boolean;
   /** Monitors are drawn, and so in a PNG */
   showMonitors: boolean;
-  /** Beam drawing v2 (#463): traced light sized by its beam and faded by its power */
-  beamsV2: boolean;
-  /** the default view: glowing light, no floor arrows or polarization marks */
-  targetLook?: boolean;
   /** routes to sketch faintly, as a hovered laser's or Light panel row's; those already drawn as light are skipped */
   sketchRoutes: LightRoute[];
   /** how many times its real radius v2 draws traced light */
@@ -273,7 +266,6 @@ export default function BuilderCanvas({
   onSlowView,
   selection,
   selectedBeamId,
-  hoveredRouteId,
   ghostBeamId,
   selectedConnectionId,
   selectedFrameId,
@@ -289,8 +281,6 @@ export default function BuilderCanvas({
   showGrid,
   showPosts,
   showMonitors,
-  beamsV2,
-  targetLook = false,
   sketchRoutes,
   beamSize,
   slideCamera,
@@ -384,11 +374,10 @@ export default function BuilderCanvas({
   // what hidden groups and frames leave in the drawing; hidden parts still
   // count in path lengths and angle mirrors, so only drawing reads this
   const shown = useMemo(() => visibility({ components, frames, groups }), [components, frames, groups]);
-  const isTracedBeamDrawn = useCallback((beam: Beam) => isBeamDrawn(beam, shown), [shown]);
   const routes = useMemo(() => traceRoutes(trace, beams), [trace, beams]);
   // blueprint ink draws lines, not light, so it keeps the flat drawing
-  const v2Drawing = beamsV2 && palette.theme !== "blueprint";
-  // a lit laser draws all its light under v2; a hidden branch only as the ghost of its selection
+  const v2Drawing = palette.theme !== "blueprint";
+  // a lit laser draws all its light; a hidden branch only as the ghost of its selection
   const v2Legs = useMemo(() => v2Drawing
     ? branchLegs(routes, (route) => !route.beam || isBeamDrawn(route.beam, shown) || route.beam.id === ghostBeamId)
     : [], [v2Drawing, routes, shown, ghostBeamId]);
@@ -401,38 +390,6 @@ export default function BuilderCanvas({
     .map((laser) => [laser.id, laser.powerMw as number])), [components]);
   // a dark Beam (its laser is off) is drawn neither as light nor by hand
   const matchedDrawnBeamIds = useMemo(() => new Set([...routes.flatMap((route) => route.beam ? [route.beam.id] : []), ...trace.darkBeamIds ?? []]), [routes, trace]);
-  // one list for every drawn Beam, so light running back along another Beam's line steps aside from its arrow too
-  const floorArrows = useMemo(() => {
-    // the target look shows no direction on the table; a Monitor says which way light crosses it
-    if (targetLook) return placeFloorArrows([]);
-    const legs: (FloorLeg & { key: string; fade: number; color?: string })[] = [];
-    const add = (key: string, points: Vec3[], fade: number, color?: string) => {
-      for (let index = 1; index < points.length; index += 1) {
-        legs.push({ key: `${key}-${index}`, fromMm: points[index - 1], toMm: points[index], fade, color });
-      }
-    };
-    for (const beam of beams) {
-      if (beam.arrows === false || matchedDrawnBeamIds.has(beam.id) || !isBeamDrawn(beam, shown)) continue;
-      add(`beam:${beam.id}`, measureBeam(components, beam).points, isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1, beam.color);
-    }
-    if (v2Drawing) {
-      for (const { key, segment, route } of v2Legs) {
-        if (route.beam?.arrows === false) continue;
-        const fade = route.beam && isBeamFaded(route.beam, shown) ? FADED_BEAM_FACTOR : 1;
-        add(`route:${key}`, [segment.fromMm, segment.toMm], fade, legColor(route, segment));
-      }
-    } else {
-      for (const route of routes) {
-        const beam = route.beam;
-        const reveal = !beam && (hoveredRouteId === route.id || hoveredRouteId === "*");
-        if (beam ? beam.arrows === false || !isBeamDrawn(beam, shown) : !reveal) continue;
-        const fade = beam && isBeamFaded(beam, shown) ? FADED_BEAM_FACTOR : 1;
-        route.segments.forEach((segment, index) => add(`route:${route.id}-${index}`, [segment.fromMm, segment.toMm], fade, legColor(route, segment)));
-      }
-    }
-    if (beamDraft.length >= 2) add("draft", beamPoints(components, beamDraft), 1);
-    return placeFloorArrows(legs);
-  }, [beams, matchedDrawnBeamIds, shown, components, routes, hoveredRouteId, beamDraft, v2Drawing, v2Legs, legColor, targetLook]);
   // a sketched route already drawn as light needs no sketch: a lit laser's shown branches
   const sketchLegs = useMemo(() => {
     const lit = new Set(routes.map((route) => route.id));
@@ -456,7 +413,7 @@ export default function BuilderCanvas({
   const settings = blueprint ? QUALITY_SETTINGS.light : QUALITY_SETTINGS[quality];
   const composerPasses = blueprint && palette.mode === "dark"
     ? "bloom"
-    : targetLook && palette.mode === "dark" ? "glow" : settings.effects ? "occlusion" : "none";
+    : palette.mode === "dark" ? "glow" : settings.effects ? "occlusion" : "none";
   const aoRef = useRef<AoPass>(null);
   const aoPass = useCallback(() => aoRef.current, []);
   return (
@@ -481,7 +438,7 @@ export default function BuilderCanvas({
       <CameraOrientationPublisher />
       {/* before the labels, so a zoom sizes them before they are placed */}
       <LabelZoom />
-      <TabletopLabels callouts={targetLook}>
+      <TabletopLabels>
       {/* the edge colour, for the instant before the backdrop plane is placed */}
       <color attach="background" args={[palette.backdrop[2]]} />
       {blueprint ? <BlueprintPass style={BLUEPRINT_STYLES[palette.mode]} /> : null}
@@ -616,7 +573,6 @@ export default function BuilderCanvas({
       })}
 
       {v2Drawing ? null : <TraceGuides trace={trace} beams={beams} components={components} blueprintInk={blueprintInk} />}
-      {targetLook ? null : <PolarizationMarks trace={trace} beams={beams} components={components} isDrawn={isTracedBeamDrawn} blueprintInk={blueprintInk} />}
       {v2Drawing ? sketchLegs.map(({ key, segment, route }) => <BeamPath
         key={`sketch-${key}`}
         points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]}
@@ -647,7 +603,7 @@ export default function BuilderCanvas({
               core={beam ? beam.arrows !== false : true}
               ghost={ghost}
               labelsAvoid
-              glow={targetLook ? palette.mode : undefined}
+              glow={palette.mode}
             />
             {beamsInteractive ? (
               <BeamHit beamId={selectionId} points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]} width={BEAM_WIDTH_MM} onClick={onBeamClick} onPressNearSelected={onPressNearSelected} />
@@ -657,25 +613,20 @@ export default function BuilderCanvas({
       }) : routes.flatMap((route) => {
         const beam = route.beam;
         const ghost = Boolean(beam?.hidden && beam.id === ghostBeamId);
-        const reveal = !beam && (hoveredRouteId === route.id || hoveredRouteId === "*");
-        if ((beam && !isBeamDrawn(beam, shown) && !ghost) || (!beam && !reveal)) return [];
+        if (!beam || (!isBeamDrawn(beam, shown) && !ghost)) return [];
         return route.segments.map((segment, index) => <BeamPath
           key={`${route.id}-${index}`}
           points={[new Vector3(...segment.fromMm), new Vector3(...segment.toMm)]}
           blueprintInk={blueprintInk}
           color={legColor(route, segment)}
-          width={beam?.width}
-          opacity={beam && isBeamFaded(beam, shown) ? (beam.opacity ?? 1) * FADED_BEAM_FACTOR : beam?.opacity}
-          core={beam ? beam.arrows !== false : false}
-          selected={beam?.id === selectedBeamId || reveal}
+          width={beam.width}
+          opacity={isBeamFaded(beam, shown) ? (beam.opacity ?? 1) * FADED_BEAM_FACTOR : beam.opacity}
+          core={beam.arrows !== false}
+          selected={beam.id === selectedBeamId}
           ghost={ghost}
-          labelsAvoid={!reveal}
+          labelsAvoid
         />);
       })}
-
-      {floorArrows.map(({ leg, arrow }) => (
-        <FloorArrowMesh key={leg.key} arrow={arrow} ink={!blueprintInk && leg.color ? markerInk(leg.color, palette.marker) : palette.marker} fade={leg.fade} />
-      ))}
 
       {traceDistances.map((leg, index) => <BeamDistances
         key={`${leg.fromId}-${leg.toId}-${index}`}

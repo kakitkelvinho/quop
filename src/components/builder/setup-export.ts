@@ -97,18 +97,10 @@ export function exportViewPng(canvas: HTMLCanvasElement): string {
         const d = outline.getAttribute("d");
         if (!d) continue;
         const outlineStyle = getComputedStyle(outline);
-        // what a look hides on screen (the quiet labels' plates and arrows) stays out of the picture too
+        // what is hidden on screen stays out of the picture too
         if (outlineStyle.display === "none") continue;
         const path = new Path2D(d);
-        if (outlineStyle.fill.startsWith("url(")) {
-          const bounds = outline.getBBox();
-          const gradient = context.createLinearGradient(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
-          gradient.addColorStop(0, shapeStyle.getPropertyValue("--callout-start").trim());
-          gradient.addColorStop(0.55, shapeStyle.getPropertyValue("--callout-mid").trim());
-          gradient.addColorStop(1, shapeStyle.getPropertyValue("--callout-end").trim());
-          context.fillStyle = gradient;
-          context.fill(path);
-        } else if (outlineStyle.fill !== "none") {
+        if (outlineStyle.fill !== "none") {
           context.fillStyle = outlineStyle.fill;
           context.fill(path);
         }

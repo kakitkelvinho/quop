@@ -72,11 +72,8 @@ export default function BuilderScene() {
   // the page renders only on the client, so the address can be read up front
   const [arrival] = useState(arrive);
   const api = useBuilderScene(arrival.open);
-  // Keep the earlier view reachable while Beam drawing v2 (#463) rolls out.
-  const [beamsV2] = useState(() => new URLSearchParams(window.location.search).get("beams") !== "1");
-  const targetLook = beamsV2;
   const themePalette = useScenePalette();
-  const palette = useMemo(() => targetLook ? withTargetLook(themePalette) : themePalette, [targetLook, themePalette]);
+  const palette = useMemo(() => withTargetLook(themePalette), [themePalette]);
   const { scene } = api;
   const [openingScene] = useState(scene);
   const [upgradeMessage, setUpgradeMessage] = useState(() => upgradeNotice(openingScene));
@@ -88,7 +85,6 @@ export default function BuilderScene() {
   // component ids in the order they were picked; the last is the primary
   const [selection, setSelection] = useState<string[]>([]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [hoveredRouteId, setHoveredRouteId] = useState<string | null>(null);
   const [hoveredLaserRowId, setHoveredLaserRowId] = useState<string | null>(null);
   // the Groups box: the row under the pointer, outlined on the table, and the one being renamed
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
@@ -213,9 +209,8 @@ export default function BuilderScene() {
   }, [selectedComponents, sliding]);
 
   const shownBeams = useMemo(() => effectiveBeams(scene.beams), [scene.beams]);
-  // under v2 a hovered laser sketches all its paths, as they would run were it on; the Light panel's hovered route sketches too
+  // a hovered laser sketches all its paths, as they would run were it on
   const sketchRoutes = useMemo(() => {
-    if (!beamsV2) return [];
     const pointedId = hoveredLaserRowId ?? hoveredId;
     const laser = pointedId ? componentById(scene.components, pointedId) : null;
     if (laser?.type === "laser-source") {
@@ -224,17 +219,16 @@ export default function BuilderScene() {
         : trace;
       return traceRoutes(lit, shownBeams).filter((route) => route.laserId === laser.id);
     }
-    if (!hoveredRouteId) return [];
-    return traceRoutes(trace, shownBeams).filter((route) => hoveredRouteId === "*" ? !route.beam : route.id === hoveredRouteId);
-  }, [beamsV2, hoveredId, hoveredLaserRowId, hoveredRouteId, scene, trace, shownBeams]);
+    return [];
+  }, [hoveredId, hoveredLaserRowId, scene, trace, shownBeams]);
   const selectedBeam = useMemo(
     () => shownBeams.find((beam) => beam.id === selectedBeamId) ?? null,
     [shownBeams, selectedBeamId],
   );
-  // under Beam drawing v2 a click on light selects its branch, saved or not
+  // a click on light selects its branch, saved or not
   const branch = useMemo(
-    () => beamsV2 ? selectedBranch(traceRoutes(trace, shownBeams), selectedBeamId) : null,
-    [beamsV2, trace, shownBeams, selectedBeamId],
+    () => selectedBranch(traceRoutes(trace, shownBeams), selectedBeamId),
+    [trace, shownBeams, selectedBeamId],
   );
   // a selected hidden beam shows on screen as a ghost, so it can be edited; a PNG leaves it out
   const [exporting, setExporting] = useState(false);
@@ -1724,19 +1718,7 @@ export default function BuilderScene() {
     setSelectedFrameId(null);
   }, [editMode, endMode, selectedBeamId]);
 
-  const handlePinRoute = useCallback((route: LightRoute) => {
-    if (route.path.length < 2) return;
-    const source = componentById(sceneRef.current.components, route.laserId);
-    const end = route.endId && componentById(sceneRef.current.components, route.endId);
-    const label = `${source ? componentDisplayName(source) : route.laserId} → ${end ? componentDisplayName(end) : "open light"}`;
-    const id = api.addBeam(route.path, BEAM_COLORS[sceneRef.current.beams.length % BEAM_COLORS.length], label, false, true, route.harmonic ? { harmonic: route.harmonic } : {});
-    if (id) {
-      setSelectedBeamId(id);
-      announce("Route pinned.");
-    }
-  }, [api, announce]);
-
-  // under Beam drawing v2 a branch's first override saves it as a Beam, in one undo step
+  // a branch's first override saves it as a Beam, in one undo step
   const handleBranchOverride = useCallback((route: LightRoute, patch: Partial<Omit<Beam, "id">>, record = true) => {
     if (route.beam) {
       api.updateBeam(route.beam.id, patch, record);
@@ -1761,20 +1743,13 @@ export default function BuilderScene() {
     announce(`${componentDisplayName(laser)} switched ${off ? "off" : "on"}. ⌘Z undoes.`);
   }, [api, announce]);
 
-  const handleUnpinRoute = useCallback((id: string) => {
-    api.deleteBeam(id);
-    setSelectedBeamId((current) => current === id ? null : current);
-    if (editMode.kind === "add-stops" && editMode.beamId === id) endMode();
-    announce("Route unpinned. ⌘Z undoes.");
-  }, [api, announce, editMode, endMode]);
-
   const pendingPart = pendingPlaceId === null ? undefined : componentById(scene.components, pendingPlaceId);
 
   return (
     <div className={`builderWorkspace${layout === "computer" ? "" : ` is-touch is-${layout}`}${quality === "full" ? " is-glass" : ""}`} style={layout === "tablet" ? TABLET_SIZES : undefined}>
       <div
         ref={hostRef}
-        className={`builderCanvasHost${targetLook ? " is-targetLook" : ""}${editMode.kind !== "idle" && editMode.kind !== "group-pick" ? " is-picking" : ""}`}
+        className={`builderCanvasHost is-targetLook${editMode.kind !== "idle" && editMode.kind !== "group-pick" ? " is-picking" : ""}`}
         style={{ "--label-scale": scene.labelScale ?? 1 } as CSSProperties}
       >
         <BuilderCanvas
@@ -1791,7 +1766,6 @@ export default function BuilderScene() {
           onSlowView={palette.theme !== "blueprint" && autoQuality && quality === "full" ? handleSlowView : undefined}
           selection={selectedIds}
           selectedBeamId={selectedBeamId}
-          hoveredRouteId={hoveredRouteId}
           ghostBeamId={ghostBeamId}
           selectedConnectionId={selectedConnection?.id ?? null}
           selectedFrameId={selectedFrame?.id ?? null}
@@ -1811,8 +1785,6 @@ export default function BuilderScene() {
           showPosts={showPosts}
           showMonitors={showMonitors}
           sketchRoutes={sketchRoutes}
-          beamsV2={beamsV2}
-          targetLook={targetLook}
           beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
           view={view}
           fitToken={fitToken}
@@ -1974,9 +1946,6 @@ export default function BuilderScene() {
           setSelectedConnectionId(null);
         }}
         onSelectBeam={handleSelectBeam}
-        onPinRoute={handlePinRoute}
-        onUnpinRoute={handleUnpinRoute}
-        onHoverRoute={setHoveredRouteId}
         onHoverLaser={setHoveredLaserRowId}
         onToggleLaser={handleToggleLaser}
         onToggleAddStops={() => {
@@ -2027,7 +1996,6 @@ export default function BuilderScene() {
         onToggleMonitors={() => setShowMonitors((current) => !current)}
         onLightingChange={(patch) => setLighting((current) => ({ ...current, ...patch }))}
         onLabelScaleChange={(scale) => api.setLabelScale(scale, false)}
-        beamsV2={beamsV2}
         beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
         onBeamSizeChange={(size) => api.setBeamSize(size, false)}
         onViewChange={(next) => {

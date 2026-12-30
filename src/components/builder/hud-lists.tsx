@@ -1,18 +1,17 @@
 "use client";
 
-// The rail's lists: light (routes, or under v2 lasers) and monitors, frames, and groups.
+// The rail's lists: light (lasers) and monitors, frames, and groups.
 
-import { type CSSProperties, useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Icon, PolarizationIcon, IconButton } from "@/components/builder/builder-icons";
+import { Icon, IconButton } from "@/components/builder/builder-icons";
 import { type GroupShow, groupShow, nextGroupShow } from "@/components/builder/groups";
 import { useRowDrag } from "@/components/builder/use-row-drag";
 import { PanelBar, PanelResize } from "@/components/builder/panel-frame";
 import { usePanel } from "@/components/builder/use-panel-drag";
 import { useBubbleDismiss } from "@/components/builder/use-bubble-dismiss";
 import type { TraceResult } from "@/components/builder/trace-scene";
-import { type LightRoute, traceRoutes, looseTraceChecks } from "@/components/builder/trace-routes";
-import { polarizationLabel, polarizationState } from "@/components/builder/polarization";
+import { traceRoutes, looseTraceChecks } from "@/components/builder/trace-routes";
 import { type MonitorReading, readMonitor } from "@/components/builder/monitor";
 import { lengthLabel, powerLabel, timeLabel } from "@/components/builder/monitor-view";
 import { rotate } from "@/components/builder/quaternion";
@@ -20,7 +19,7 @@ import { laserBeam } from "@/components/builder/component-geometry";
 import { formatSignificant } from "@/components/calculators/format-quantity";
 import {
   type BuilderComponent, type Beam, componentDisplayName, laserLightColor, beamDisplayName,
-  lengthToPicoseconds, type Frame, frameDisplayName, LABEL_MAX_LENGTH, type Group,
+  type Frame, frameDisplayName, LABEL_MAX_LENGTH, type Group,
 } from "@/components/builder/types";
 
 /**
@@ -28,15 +27,6 @@ import {
  * on the panel rail, never maximised.
  */
 const LIST_PANEL = { fitWidth: true, minimises: true, maximises: false };
-
-/** a loss's share of the light: the Power sign's battery, read-only */
-function PowerMeter({ power }: { power: number }) {
-  const percent = Math.round(Math.min(1, Math.max(0, power)) * 100);
-  return <span className="builderLightList__power" role="meter" aria-label="Power" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${percent}%`}>
-    <span className="builderLightList__battery" aria-hidden="true" style={{ "--power": `${percent}%` } as CSSProperties}><span /></span>
-    <span aria-hidden="true">{percent}%</span>
-  </span>;
-}
 
 /**
  * A Monitor's row in the Light panel: power and radius with one spot; total
@@ -71,139 +61,6 @@ export function monitorHeadlines(components: BuilderComponent[], trace: TraceRes
   }));
 }
 
-export function LightList({
-  components, beams, trace, selectedId, besideParts, onSelect, onPin, onUnpin, onHover,
-  onSetHidden, onSelectComponent,
-}: {
-  components: BuilderComponent[];
-  beams: Beam[];
-  trace: TraceResult;
-  selectedId: string | null;
-  besideParts: boolean;
-  onSelect: (id: string) => void;
-  onPin: (route: LightRoute) => void;
-  onUnpin: (id: string) => void;
-  onHover: (id: string | null) => void;
-  onSetHidden: (id: string, hidden: boolean) => void;
-  onSelectComponent: (id: string) => void;
-}) {
-  const panel = usePanel("beams", LIST_PANEL);
-  const [openReadout, setOpenReadout] = useState<string | null>(null);
-  const routes = traceRoutes(trace, beams);
-  const routed = new Set(routes.flatMap((route) => route.beam ? [route.beam.id] : []));
-  const handDrawn = beams.filter((beam) => !routed.has(beam.id) && !trace.darkBeamIds?.includes(beam.id));
-  const unpinned = routes.filter((route) => !route.beam);
-  const looseChecks = looseTraceChecks(trace, routes);
-  const nameOf = (id: string) => {
-    const component = components.find((part) => part.id === id);
-    return component ? componentDisplayName(component) : id;
-  };
-  const toggleReadout = (id: string) => setOpenReadout((current) => current === id ? null : id);
-  const monitors = components.filter((part) => part.type === "monitor");
-  const list = (
-    <div className={`builderHud__beams builderLightList${besideParts ? " is-besideParts" : ""}`} aria-label="Light" data-guide="beams">
-      {unpinned.length ? <button type="button" className="builderLightList__heading" onMouseEnter={() => onHover("*")} onMouseLeave={() => onHover(null)} onFocus={() => onHover("*")} onBlur={() => onHover(null)}>unpinned · {unpinned.length}</button> : null}
-      {trace.trees.map((tree) => {
-        const laser = components.find((part) => part.id === tree.laserId);
-        const own = routes.filter((route) => route.laserId === tree.laserId);
-        return <section key={tree.laserId} className="builderLightList__laser">
-          <h3><span className="builderBeamRow__dot" style={{ background: laser ? laserLightColor(laser) : undefined }} />{nameOf(tree.laserId)}</h3>
-          {own.map((route) => <div key={route.id} className="builderLightList__route" onMouseEnter={() => onHover(route.id)} onMouseLeave={(event) => { if (!event.currentTarget.contains(document.activeElement)) onHover(null); }} onFocus={() => onHover(route.id)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) onHover(null); }}>
-            <div className="builderLightList__row">
-              {route.beam ? (
-                <button type="button" className="builderLightList__beam" aria-pressed={selectedId === route.beam.id} onClick={() => onSelect(route.beam!.id)}>
-                  <span className="builderBeamRow__dot" style={{ background: route.beam.color }} />{beamDisplayName(route.beam)}
-                </button>
-              ) : (
-                <button type="button" className="builderLightList__endpoint" aria-label={`Highlight route to ${route.endId ? nameOf(route.endId) : "open light"}`} onClick={() => onHover(route.id)}><span className="builderBeamRow__dot" style={{ background: laser ? laserLightColor(laser) : undefined }} /><span className="builderLightList__endpointName">{nameOf(tree.laserId)} → {route.endId ? nameOf(route.endId) : "open light"}</span></button>
-              )}
-              <span className="builderLightList__readouts">
-                {([
-                  { kind: "wavelength", label: "Wavelength", value: "—", icon: "ruler" as const },
-                  { kind: "length", label: "Path length", value: `${Math.round(route.lengthMm)} mm`, icon: "clock" as const },
-                  { kind: "power", label: "Power", value: `${Math.round(route.power * 100)}%`, icon: null },
-                ]).map((readout) => {
-                  const id = `${route.id}:${readout.kind}`;
-                  return <button
-                    key={readout.kind}
-                    type="button"
-                    className="builderLightList__readout"
-                    aria-label={`${readout.label}: ${readout.value === "—" ? "unavailable" : readout.value}`}
-                    aria-pressed={openReadout === id}
-                    title={readout.kind === "length" ? `Path length · ${lengthToPicoseconds(route.lengthMm).toFixed(1)} ps travel time` : readout.label}
-                    onClick={() => toggleReadout(id)}
-                  >
-                    {readout.icon ? <Icon name={readout.icon} size={16} /> : <span className="builderLightList__battery" style={{ "--power": `${Math.max(0, Math.min(100, route.power * 100))}%` } as CSSProperties}><span /></span>}
-                    <span className="builderLightList__readoutValue">{readout.value}</span>
-                  </button>;
-                })}
-                {(() => {
-                  const end = route.segments.at(-1);
-                  if (!end?.field || !end.direction) return null;
-                  const id = `${route.id}:polarization`;
-                  const value = polarizationLabel(end.field, end.direction);
-                  return <button
-                    type="button"
-                    className="builderLightList__readout"
-                    aria-label={`Polarization: ${value}`}
-                    aria-pressed={openReadout === id}
-                    title={`Polarization · ${value}`}
-                    onClick={() => toggleReadout(id)}
-                  >
-                    <PolarizationIcon state={polarizationState(end.field, end.direction)} size={16} />
-                    <span className="builderLightList__readoutValue">{value}</span>
-                  </button>;
-                })()}
-              </span>
-              {route.beam ? <IconButton icon={route.beam.hidden ? "eyeOff" : "eye"} label={`${route.beam.hidden ? "Show" : "Hide"} ${beamDisplayName(route.beam)}`} active={Boolean(route.beam.hidden)} onClick={() => onSetHidden(route.beam!.id, !route.beam!.hidden)} /> : null}
-              <IconButton
-                icon="pin"
-                off={!route.beam}
-                label={route.beam ? `Unpin ${beamDisplayName(route.beam)}` : `Pin route to ${route.endId ? nameOf(route.endId) : "open light"}`}
-                active={Boolean(route.beam)}
-                disabled={!route.beam && route.path.length < 2}
-                onClick={() => route.beam ? onUnpin(route.beam.id) : onPin(route)}
-              />
-            </div>
-            {route.checks.map((check) => <button type="button" className="builderLightList__check" key={`${check.kind}-${check.componentId}`} onClick={() => onSelectComponent(check.componentId)}>{check.message}</button>)}
-          </div>)}
-          {trace.losses?.filter((loss) => loss.laserId === tree.laserId).map((loss, index) => (
-            <div key={`${loss.routeId}-${loss.componentId}-${index}`} className="builderLightList__route">
-              <div className="builderLightList__readouts">
-                <span>Absorbed by {nameOf(loss.componentId)}</span>
-                <span>{Math.round(loss.power * 100)}%</span>
-              </div>
-            </div>
-          ))}
-        </section>;
-      })}
-      {monitors.length ? <section className="builderLightList__monitors" aria-label="Monitors"><h3>Monitors</h3>{monitors.map((monitor) => (
-        <button key={monitor.id} type="button" className="builderLightList__monitor" onClick={() => onSelectComponent(monitor.id)}>
-          <span className="builderLightList__monitorName">{componentDisplayName(monitor)}</span>
-          <span className="builderLightList__monitorValue">{monitorHeadline(readMonitor(trace, monitor.position, rotate(monitor.orientation, [1, 0, 0]), nameOf))}</span>
-        </button>
-      ))}</section> : null}
-      {looseChecks.length ? <section className="builderLightList__loose"><h3>Other checks</h3>{looseChecks.map((check) => <button type="button" className="builderLightList__check" key={`${check.kind}-${check.componentId}`} onClick={() => onSelectComponent(check.componentId)}>{check.message}</button>)}</section> : null}
-      {handDrawn.length ? <section className="builderLightList__legacy" aria-label="Legacy"><h3>Legacy</h3><div className="builderLightList__drawn" role="list">{handDrawn.map((beam) => {
-        const reason = trace.matchedDrawnBeamIds.includes(beam.id)
-          ? "No separate traced route for this Beam"
-          : trace.checks.find((check) => check.message.startsWith(`${beam.label || beam.id}: `))?.message ?? "Drawn path differs from traced light";
-        return <div key={beam.id} className="builderLightList__drawnRow" role="listitem">
-          <button type="button" onClick={() => onSelect(beam.id)}><span className="builderBeamRow__dot" style={{ background: beam.color }} />{beamDisplayName(beam)}</button>
-          <IconButton icon={beam.hidden ? "eyeOff" : "eye"} label={`${beam.hidden ? "Show" : "Hide"} ${beamDisplayName(beam)}`} active={Boolean(beam.hidden)} onClick={() => onSetHidden(beam.id, !beam.hidden)} />
-          <small>{reason}</small>
-        </div>;
-      })}</div></section> : null}
-    </div>
-  );
-  if (!panel.moves) return <div className="builderIsland builderLightList__panel">{list}</div>;
-  return <section {...panel.frame} className={`builderIsland builderHud__frames builderHud__beamsPanel builderLightList__panel${panel.className}`} aria-labelledby="builderLightTitle" data-guide="beams">
-    <PanelBar title="Light" titleId="builderLightTitle" grip={false} {...panel.bar} />
-    {list}
-    {panel.resize ? <PanelResize {...panel.resize} /> : null}
-  </section>;
-}
-
 /** "780 nm · 5 mW": what sets how a laser's light is drawn */
 function laserSummary(laser: BuilderComponent): string {
   // a set value reads as typed: 780 nm, not 780.0 nm
@@ -215,7 +72,7 @@ function laserSummary(laser: BuilderComponent): string {
 }
 
 /**
- * The Light panel under Beam drawing v2 (#463): lasers, each with its switch;
+ * The Light panel (#463): lasers, each with its switch;
  * Monitors with their headline readouts; hand-drawn Beams; and the checks.
  * There is no list of routes: a lit laser draws all of its light, and a
  * branch is picked on the table. Hovering a laser's row sketches its paths.

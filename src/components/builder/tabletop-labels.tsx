@@ -2,11 +2,11 @@
 
 import { Html } from "@react-three/drei";
 import { useFrame, useThree, type RootState } from "@react-three/fiber";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Group, Plane, Raycaster, Vector2, Vector3, type Mesh } from "three";
 import { pressSlopPx } from "./canvas-table";
 import { PartPress } from "./part-press";
-import { labelRings, layoutLabels, placeHeld, placeManual, spotOf, type LabelAnchor, type LabelPlacement, type LabelPoint, type LabelRect, type LabelSegment, type LabelSpot, type LabelStyle } from "./label-layout";
+import { labelRings, layoutLabels, placeHeld, placeManual, spotOf, type LabelAnchor, type LabelPlacement, type LabelPoint, type LabelRect, type LabelSegment, type LabelSpot } from "./label-layout";
 import { measureLabelFoot } from "./label-foot";
 import type { SiteTheme } from "@/components/site-theme";
 
@@ -18,11 +18,10 @@ type Entry = {
   radiusMm: number;
   meshes: Mesh[];
   priority: boolean;
-  style: LabelStyle;
   /** The camera zoom its label was last drawn at. */
   drawnZoom?: number;
 };
-type HeldLabel = LabelSpot & { zoom: number; style: LabelStyle };
+type HeldLabel = LabelSpot & { zoom: number };
 type Foot = { id: string; xMm: number; yMm: number; zMm: number; radiusMm: number };
 type LabelRegistry = {
   entries: Map<string, Entry>;
@@ -30,8 +29,6 @@ type LabelRegistry = {
   /** polylines in world mm that automatic labels keep off: drawn and traced Beams, fibres and cables */
   paths: Map<string, readonly Vector3[]>;
   markChanged: () => void;
-  /** The default view draws every Theme's labels as callouts. */
-  callouts: boolean;
 };
 const Labels = createContext<LabelRegistry | null>(null);
 
@@ -63,8 +60,6 @@ function drawLabel(entry: Entry, foot: LabelPoint, placement: LabelPlacement, ma
   entry.shape.dataset.tipY = String(placement.tip.y);
   entry.label.parentElement!.dataset.corner = placement.corner;
   entry.path.setAttribute("d", placement.path);
-  entry.shape.querySelector(".builderCallout__marker")?.setAttribute("d", placement.markerPath ?? "");
-  entry.shape.querySelector(".builderCallout__arrow")?.setAttribute("d", placement.arrowPath ?? "");
   entry.shape.querySelector(".builderCallout__leader")?.setAttribute("d", placement.leaderPath ?? "");
 }
 
@@ -75,11 +70,10 @@ function wordsWidth(label: HTMLElement) {
   return Math.min(range.getBoundingClientRect().width, label.firstElementChild!.getBoundingClientRect().width);
 }
 
-export function TabletopLabels({ callouts, children }: { callouts: boolean; children: ReactNode }) {
+export function TabletopLabels({ children }: { children: ReactNode }) {
   const revision = useRef(0);
-  const [registry] = useState<Omit<LabelRegistry, "callouts">>(() => ({ entries: new Map(), offsets: new Map(), paths: new Map(), markChanged: () => { revision.current++; } }));
+  const [registry] = useState<LabelRegistry>(() => ({ entries: new Map(), offsets: new Map(), paths: new Map(), markChanged: () => { revision.current++; } }));
   const { entries, offsets, paths } = registry;
-  const shared = useMemo(() => ({ ...registry, callouts }), [registry, callouts]);
   const last = useRef("");
   const circles = useRef({ signature: "", points: new Map<string, ReturnType<typeof labelRings>>() });
   const point = useRef(new Vector3());
@@ -125,16 +119,16 @@ export function TabletopLabels({ callouts, children }: { callouts: boolean; chil
     return {
       id: foot.id, foot: project(foot.xMm, foot.yMm, foot.zMm),
       // The text box, not the plate, whose width the layout sets: wrapped text is at most its max-width.
-      width: Math.ceil((entry.style === "callout" ? wordsWidth(entry.label) : entry.label.firstElementChild!.getBoundingClientRect().width) + padding),
+      width: Math.ceil(wordsWidth(entry.label) + padding),
       height: Math.ceil(entry.label.getBoundingClientRect().height), arrowPx: Math.max(7, parseFloat(style.fontSize) * 0.85),
       manual: offset ? project(foot.xMm + offset.xMm, foot.yMm, foot.zMm + offset.zMm) : undefined,
-      priority: entry.priority, style: entry.style, obstacles: [], candidates: [],
+      priority: entry.priority, style: "callout", obstacles: [], candidates: [],
     };
   };
   /** The spot a label has, moved out or in with the zoom as its part is. */
   const heldSpot = (id: string, zoom: number): LabelSpot | undefined => {
     const spot = held.current.get(id);
-    if (!spot || spot.style !== entries.get(id)!.style) return undefined;
+    if (!spot) return undefined;
     return { xPx: spot.xPx * zoom / spot.zoom, yPx: spot.yPx * zoom / spot.zoom, corner: spot.corner, outside: spot.outside };
   };
   /** Carries every label along with its part. A pan or an orbit needs no drawing: Html moves the foot, and the label with it. */
@@ -208,7 +202,7 @@ export function TabletopLabels({ callouts, children }: { callouts: boolean; chil
       entry.drawnZoom = camera.zoom;
       if (anchor.manual) continue;
       const spot = spotOf(placement, anchor.foot);
-      held.current.set(anchor.id, { ...spot, zoom: camera.zoom, style: entry.style });
+      held.current.set(anchor.id, { ...spot, zoom: camera.zoom });
       const moved = !before.has(anchor.id) || !anchor.held || Math.hypot(spot.xPx - anchor.held.xPx, spot.yPx - anchor.held.yPx) > STILL_PX;
       if (moved) entry.label.parentElement!.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
     }
@@ -262,7 +256,7 @@ export function TabletopLabels({ callouts, children }: { callouts: boolean; chil
     }
     if (due.current) settle(state);
   });
-  return <Labels.Provider value={shared}>{children}</Labels.Provider>;
+  return <Labels.Provider value={registry}>{children}</Labels.Provider>;
 }
 
 /** Keeps automatic labels off a Beam or cable; `points` in world mm, or null while it should not count. */
@@ -289,12 +283,10 @@ export function TabletopLabel({ id, theme, geometryToken, selected, hovered, fad
 }) {
   const registry = useContext(Labels);
   const entries = registry?.entries;
-  const style: LabelStyle = registry?.callouts ? "callout" : theme;
   const group = useRef<Group>(null);
   const [label, setLabel] = useState<HTMLSpanElement | null>(null);
   const shape = useRef<SVGSVGElement>(null);
   const path = useRef<SVGPathElement>(null);
-  const gradientId = useId();
   const invalidate = useThree((state) => state.invalidate);
   const get = useThree((state) => state.get);
   const pressPart = useContext(PartPress);
@@ -366,39 +358,28 @@ export function TabletopLabel({ id, theme, geometryToken, selected, hovered, fad
     if (!registry || !entries || !group.current || !label || !shape.current || !path.current) return;
     const foot = measureLabelFoot(group.current.parent!);
     group.current.position.set(foot.xMm, foot.yMm, foot.zMm);
-    entries.set(id, { group: group.current, label, shape: shape.current, path: path.current, radiusMm: foot.radiusMm, meshes: foot.meshes, priority: false, style });
+    entries.set(id, { group: group.current, label, shape: shape.current, path: path.current, radiusMm: foot.radiusMm, meshes: foot.meshes, priority: false });
     registry.markChanged();
     const observer = new ResizeObserver(() => { registry.markChanged(); invalidate(); });
     observer.observe(label);
     observer.observe(label.firstElementChild!);
     invalidate();
     return () => { observer.disconnect(); entries.delete(id); registry.markChanged(); invalidate(); };
-    // a Theme draws its parts from its own meshes, so the foot is measured again though the label's style stays a callout
-  }, [registry, entries, id, theme, style, geometryToken, invalidate, label]);
+    // a Theme draws its parts from its own meshes, so the foot is measured again
+  }, [registry, entries, id, theme, geometryToken, invalidate, label]);
   useLayoutEffect(() => {
     const entry = entries?.get(id);
     if (!entry || !registry) return;
     entry.priority = selected || hovered;
     registry.markChanged();
     invalidate();
-  }, [registry, entries, id, selected, hovered, style, geometryToken, label, invalidate]);
+  }, [registry, entries, id, selected, hovered, geometryToken, label, invalidate]);
   return (
     <group ref={group}>
       <Html zIndexRange={selected || hovered ? [1, 1] : [0, 0]} className="builderHtmlLayer">
-        <div data-style={style} className={`builderCallout${selected ? " is-selected" : ""}${hovered ? " is-hovered" : ""}${faded ? " is-faded" : ""}`}>
+        <div data-style="callout" className={`builderCallout${selected ? " is-selected" : ""}${hovered ? " is-hovered" : ""}${faded ? " is-faded" : ""}`}>
           <svg ref={shape} className="builderCallout__shape" width="1" height="1" aria-hidden="true">
-            <defs>
-              <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" style={{ stopColor: "var(--callout-start)" }} />
-                <stop offset="0.55" style={{ stopColor: "var(--callout-mid)" }} />
-                <stop offset="1" style={{ stopColor: "var(--callout-end)" }} />
-              </linearGradient>
-            </defs>
-            <path ref={path} d="" fill={style === "space" ? `url(#${gradientId})` : style === "station" ? "var(--callout-start)" : "none"} />
-            {style === "station" ? <>
-              <path className="builderCallout__marker" d="" fill="none" />
-              <path className="builderCallout__arrow" d="" fill="none" />
-            </> : null}
+            <path ref={path} d="" fill="none" />
             <path className="builderCallout__leader" d="" fill="none" />
           </svg>
           <span ref={setLabel} data-part-id={id} role="button" tabIndex={0} aria-label={`Move ${typeof children === "string" ? children : "Component"} label`}

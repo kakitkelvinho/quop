@@ -9,7 +9,7 @@
 import { propagate, radiusMm, waistRadiusMm, type GaussianBeam } from "./gaussian-beam.ts";
 import { add, cross, dot, length, normalize, scale, type Vec3 } from "./quaternion.ts";
 import type { Field } from "./polarization.ts";
-import { polarizationEllipse } from "./polarization-marks.ts";
+import { polarizationEllipse } from "./polarization-ellipse.ts";
 import type { TraceResult, TraceSegment } from "./trace-scene.ts";
 
 /** A 1″ card: light whose centre lands within this of the card's centre falls on it. */

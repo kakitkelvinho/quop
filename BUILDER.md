@@ -68,7 +68,7 @@ so circular light changes hand. Each route's power is a fraction of its Laser's 
 
 **A Monitor shows the light anywhere on it.** Add a **Monitor** (parts panel, Detection; search also finds it as screen, card or beam profiler) and drop it on traced light: within 5 mm it snaps on, takes the light's height and turns square to it, like a 1″ card. It has no surfaces, so the trace passes through it unchanged, and a Setup can hold any number. Select it to see what a beam profiler would: the card with every spot that lands on it, in its laser's colour, intensities added (no fringes); x and y profiles with their 1/e² radii; each beam's envelope along the light, solid over the leg it is on, with its waist and Rayleigh range marked; and per spot its heading and power (in mW when its laser's **Power** is set, with its share of the laser), path length and time of flight ($t = L/c$, geometric), offset on the card, polarization, radius, waist (size and how far ahead or behind), Rayleigh range and wavefront. On the card each spot carries ⊙ or ⊗ and its polarization: the card is drawn facing the light it settled on, as a profiler sees it, so that light comes toward you (⊙) and light running back the other way goes away (⊗), and the field's ellipse or double arrow is drawn as seen from that side, its arrowhead giving the turning sense. Spots that land on one another, as light that came back, have their marks set side by side, and each pass's line starts with its ⊙ or ⊗. Between two lenses the waist reads the same from anywhere on the light, which is how to find a focus. Where two paths from one laser meet, each is named after the first part where they differ ("via M1"), or "pass 1 / pass 2" for light that came back, with their Δ path, Δ time and the overlap of their fields, $\eta = |\int E_1 E_2^*|^2 / (\int|E_1|^2 \int|E_2|^2)$, which bounds the fringe visibility. Light from different lasers is never compared, nor is light of different wavelengths: a spot of doubled light is named by its wavelength. The Light panel lists each Monitor's headline; one with no light is listed under checks as "no light here". A Monitor is never a Beam stop or an aim target, does not move when the light does, and **Show → Monitors** hides them from the table and a PNG. Monitors are saved from setup version 28; an older file has none.
 
-**Beam drawing v2 is the default** (#463), with glowing light, quiet underlined labels and muted mounts. The plain Tabletop URL opens this newest view; `?beams=2` and `?look=target` still open it too. Use `?beams=1` for the earlier view. In v2, a traced leg is drawn as a tube whose radius follows the beam's 1/e² radius along it, $r_\text{drawn}(z) = \mathrm{clamp}\big(k\,w(z),\ 0.4\ \text{mm},\ 12\ \text{mm}\big)$, so a lens's focus shows as a waist in the tube. Its halo reaches 1.5 mm past the tube (3 mm when selected). How bright it is follows its power in mW, anchored to the visible continuous-wave laser safety classes (IEC 60825-1), so brightness says roughly how dangerous the light is:
+**Beam drawing v2** (#463), with glowing light, quiet underlined labels and muted mounts. The earlier view that `?beams=1` opened is retired; an old link to it opens this one. A traced leg is drawn as a tube whose radius follows the beam's 1/e² radius along it, $r_\text{drawn}(z) = \mathrm{clamp}\big(k\,w(z),\ 0.4\ \text{mm},\ 12\ \text{mm}\big)$, so a lens's focus shows as a waist in the tube. Its halo reaches 1.5 mm past the tube (3 mm when selected). How bright it is follows its power in mW, anchored to the visible continuous-wave laser safety classes (IEC 60825-1), so brightness says roughly how dangerous the light is:
 
 | Leg power | Class | Drawn as |
 |---|---|---|
@@ -77,13 +77,13 @@ so circular light changes hand. Each route's power is a fraction of its Laser's 
 | 5–500 mW | 3B | the full glow |
 | over 500 mW | 4 | a wider halo and bloom |
 
-Within a band it changes smoothly with $\log_{10}$ of the power (`beamLevel` in `beam-drawing.ts`). Every class glows a little, since light with no glow reads as a coloured tube; at night the light's core adds to what is behind it, as light does, rather than tinting it. By day the core is drawn as light rather than a solid: its colour is hottest down the middle and it fades to nearly clear at its edges, so the table and parts show through. Power sets how hot and how wide that centre is (none for Class 2, broad for Class 4), and Class 4 also gets a wider, denser halo. A leg's power is its laser's **Power** times its share of that output. A laser with no Power set draws its light at full glow, its opacity falling with its share $P$ as $1 + 0.25\log_{10} P$, to a floor of 0.25 at 0.1%. The factor $k$ is the Setup's **Beam size**, set from a box in the Show row (×1 to ×20 in even ratio steps, ×4 by default); the status bar reads "beams ×k" when it isn't ×4. Real sizes are read on a Monitor, never off the drawing. Beam size is saved from setup version 30 as `beamSize`, only when it isn't 4. In this view a lit laser draws all of its light, each leg once, and the faint guides are gone; a laser switched off draws none. Clicking light selects its **branch** (the route from its laser to where that light ends). The Branch inspector shows its traced length and time of flight, and offers **Hide this branch**, a name and a colour. Nothing is saved for a branch until one of those is set; then it is saved as a Beam along the branch, the same record a pinned route makes, so the earlier view draws it as a pinned route. **Reset to the laser's light** removes that Beam. Hovering a laser, on the table or in the Light panel, sketches all of its paths faintly, as they would run were it on, so a laser switched off still shows where its light goes.
+Within a band it changes smoothly with $\log_{10}$ of the power (`beamLevel` in `beam-drawing.ts`). Every class glows a little, since light with no glow reads as a coloured tube; at night the light's core adds to what is behind it, as light does, rather than tinting it. By day the core is drawn as light rather than a solid: its colour is hottest down the middle and it fades to nearly clear at its edges, so the table and parts show through. Power sets how hot and how wide that centre is (none for Class 2, broad for Class 4), and Class 4 also gets a wider, denser halo. A leg's power is its laser's **Power** times its share of that output. A laser with no Power set draws its light at full glow, its opacity falling with its share $P$ as $1 + 0.25\log_{10} P$, to a floor of 0.25 at 0.1%. The factor $k$ is the Setup's **Beam size**, set from a box in the Show row (×1 to ×20 in even ratio steps, ×4 by default); the status bar reads "beams ×k" when it isn't ×4. Real sizes are read on a Monitor, never off the drawing. Beam size is saved from setup version 30 as `beamSize`, only when it isn't 4. In this view a lit laser draws all of its light, each leg once, and the faint guides are gone; a laser switched off draws none. Clicking light selects its **branch** (the route from its laser to where that light ends). The Branch inspector shows its traced length and time of flight, and offers **Hide this branch**, a name and a colour. Nothing is saved for a branch until one of those is set; then it is saved as a Beam along the branch. **Reset to the laser's light** removes that Beam. Hovering a laser, on the table or in the Light panel, sketches all of its paths faintly, as they would run were it on, so a laser switched off still shows where its light goes.
 
 **Power is read, not printed.** As on a real table, the light's brightness says roughly how much runs down each arm (see the bands above), and a number appears only on a Monitor: its spot readouts and its Light panel headline give mW when the laser's Power is set, and a share of the laser otherwise. Nothing on the table or in the Branch inspector prints a power.
 
-**The Light panel under v2** has no routes and no pins. It lists, top to bottom: **Lasers**, one row each with an on/off switch, its colour, name, wavelength and Power when set, and a "N hidden" button when some of its branches are hidden (each click selects the next, so **Show this branch** can bring it back); **Monitors** with their headline readouts; **Drawn**, the hand-drawn Beams, to select, hide or delete; and **Checks**, every Traced Beam check, each selecting its part. Readouts live on Monitors. The default view draws no floor arrows or polarization marks: a Monitor says which way light crosses it and how it is polarized.
+**The Light panel** lists, top to bottom: **Lasers**, one row each with an on/off switch, its colour, name, wavelength and Power when set, and a "N hidden" button when some of its branches are hidden (each click selects the next, so **Show this branch** can bring it back); **Monitors** with their headline readouts; **Drawn**, the hand-drawn Beams, to select, hide or delete; and **Checks**, every Traced Beam check, each selecting its part. Readouts live on Monitors. Nothing on the table marks a direction or a polarization: a Monitor says which way light crosses it and how it is polarized.
 
-**A laser can be switched off, and given a power.** The rocker switch on top of every laser's head, or **Laser** at the top of **Beam** in its inspector, switches it like a shutter; a click on the rocker leaves the selection alone, and its LED and rocker show the light's colour while it is on. Switched off, its emitter goes dark, none of its light is traced or drawn, Monitors read nothing from it, and a saved Beam that starts at it is neither drawn nor listed under Legacy. **Power** sets its output in mW (0.001–100 000); empty means unknown, and powers along the light stay shares of the laser's output. The file saves an off laser as `on: false` and the power as `powerMw`, from setup version 29; an older laser opens on, with no power set.
+**A laser can be switched off, and given a power.** The rocker switch on top of every laser's head, or **Laser** at the top of **Beam** in its inspector, switches it like a shutter; a click on the rocker leaves the selection alone, and its LED and rocker show the light's colour while it is on. Switched off, its emitter goes dark, none of its light is traced or drawn, Monitors read nothing from it, and a saved Beam that starts at it is neither drawn nor listed under Drawn. **Power** sets its output in mW (0.001–100 000); empty means unknown, and powers along the light stay shares of the laser's output. The file saves an off laser as `on: false` and the power as `powerMw`, from setup version 29; an older laser opens on, with no power set.
 
 **A laser's head can be short.** The inspector's **Body length** under **Dimensions** (20–200 mm, 96 by default) sets how long the laser's head is, from a diode module's small housing to a long tube. Only the length changes: the 40 mm cross-section, the emitter and the arrow keep their size, and the plates or plinth under it shorten with it. A laser is placed by its output face, so changing the length never moves the beam: the head grows or shrinks behind the face, and the selection ring follows it (never smaller than a mirror's). Height is set separately, as for any part. A fibre leaves the arrow's tip and a cable the head's back, at any length. The length is saved from setup version 23; an older laser opens at 96 mm.
 
@@ -126,23 +126,17 @@ as before; before the ports existed at all, beams measured a few millimetres
 differently at a detector, 56 mm longer from a laser and 10.5 mm longer at a
 fibre collimator.
 
-**In the earlier view (`?beams=1`), routes can be pinned for a figure.** Light traces from Lasers without a saved
-Beam. Hovering or focusing an unpinned route in the Light panel shows its full path; pinning
-keeps it visible on the table and in PNG exports. A pinned route saves its
-colour, label and visibility with the Setup. Unpinning removes those display
-settings and leaves the traced light in place. Older saved paths that disagree
-with the trace remain hand-drawn Beams for editing. A pinned route or hand-drawn
-Beam uses its width (a diameter in millimetres, 0.5–10 mm, 2 mm by default),
-opacity (10–100%), halo and Direction arrow On or Off
-setting. Those settings are edited in its inspector; they do not change the
-passive orange guides.
+**A hand-drawn Beam** is a saved path that disagrees with the trace. It uses its
+width (a diameter in millimetres, 0.5–10 mm, 2 mm by default), opacity (10–100%)
+and Direction arrow On or Off setting, edited in its inspector; Off leaves it as
+its soft glow, with no bright core.
 
 **Lengths show every traced span.** Show → Lengths labels each unique span
-between Components reached by traced light, whether or not a route is pinned.
+between Components reached by traced light.
 Each label uses the Components' Reference points and their 3D distance; the
 lengths are drawing aids and do not include an internal laser path or delay line.
 
-**Hide a beam for a figure.** In v2, select its light and choose **Hide this branch**; the Light panel's **N hidden** button finds hidden branches so they can be shown again. In the earlier view, each beam's row in the beams box has an eye
+**Hide a beam for a figure.** Select its light and choose **Hide this branch**; the Light panel's **N hidden** button finds hidden branches so they can be shown again. A hand-drawn Beam's row in the Light panel has an eye
 button that hides or shows it on the table, to drop a reference arm out of a
 PNG without deleting it. Hiding changes the drawing only: its traced branch
 and any hand-drawn path are absent from the view and export, but its row stays
@@ -239,27 +233,6 @@ unchanged.
 reads as light passing through the parts rather than a flat stroke. Its halo
 is a wider translucent tube that is densest facing you and fades to nothing at
 its edge, so the glow has depth instead of being one flat band of colour.
-
-**Direction arrow, per beam, in the earlier view.** The newest view reads direction on Monitors. In the earlier view, a beam's direction is shown by one flat arrow
-per leg, drawn on the table under the leg as you would with a marker on a real
-optical table, rather than an object on the beam: the tube's radius and
-opacity are left to mean the beam's size and power, and nothing on it can hide
-a focus. Its tail sits 35 mm along the leg's shadow on the table from where
-the leg leaves its Component (a leg too short for that gets it centred), and
-it points along the light. It is a marker stroke, 5.5 mm wide with a rounded
-tail, and a filled head, 45 mm long overall with a head 20 mm long and 18 mm
-across, whatever the beam's width. Each laser has its own marker: its light's
-colour pulled 40% toward the theme's plain marker, so darker and duller on a
-light table and paler on a dark one. It reads as a drawing on the table rather
-than as light, and two lasers' arrows on one bench stay apart. Blueprint keeps
-its one ink, and the beam being drawn uses the plain marker. A beam faded with
-its parts fades its arrow by the same amount. A leg whose shadow is under 70 mm, such
-as a periscope's vertical leg, has none. Light running both ways along one
-line puts each leg's arrow near its own start; where the two would still
-overlap, the second steps 24 mm to the side, clear of the first one's head.
-Pinned routes, hand-drawn beams, the beam being drawn and a route revealed
-from the Light panel all show it, on screen and in the PNG; a hidden beam's
-glow and the passive orange guides don't. Placement is the pure helper in `floor-arrows.ts`.
 
 A beam's inspector switches its **Direction arrow** On or Off. Off hides the
 arrow and, as the earlier *No arrow* did, draws the beam as its soft halo
@@ -587,16 +560,7 @@ size, to at most two lines, then ends in an ellipsis; hovering it shows the
 whole name. In every Theme a label is quiet type on an underline as wide as its
 words, whose near end runs on to the foot as a diagonal, as on a technical
 drawing. A diagonal over 70 px is drawn fainter, since it crosses other parts;
-a selected or hovered part's label and line take the accent. The earlier view
-(`?beams=1`) keeps each Theme's own label. There, Space merges an arrowhead into
-the acrylic label's closest top corner and draws a thin leader on from it to the
-foot. Station uses a wider blue sign, with a white arrow in a square at the end
-nearest the Component, and a leader in the sign's blue. Blueprint leaves the
-text unboxed over an underline whose near end continues to the foot; the words
-sit on paper, in the theme's paper colour, so a part outline, Beam or leader
-behind them breaks rather than striking them through. All of these appear in PNG
-exports too. See the
-[Station and Blueprint review captures](docs/reviews/station-blueprint-labels/README.md).
+a selected or hovered part's label and line take the accent. Labels appear in PNG exports too.
 
 **Labels can be moved independently in every Theme.** Drag a Component name to
 place it freely without moving the hardware or the camera. Its arrow or leader
@@ -605,8 +569,7 @@ positions stay in memory for the open Tabletop and follow camera changes;
 Setup JSON, autosave and sharing do not include them. Reloading restores
 automatic placement. Double-click a name to reset just that label, or focus it
 and use arrow keys to nudge (Shift moves further). Escape cancels a drag or
-resets a focused label. A moved Space label joins its pointer at the nearest
-plate edge, so dragging above a Component can point down from the bottom.
+resets a focused label.
 
 **Groups are saved with the setup.** A group (CONTEXT.md, *Group*) is a
 named set of components and frames, such as one experiment's parts when a
@@ -767,15 +730,9 @@ Keyboard shortcuts to open the menus are issue #347.
   its mode is live, a slot stops it, and the slot is lit in the accent while
   it is. Starting any other mode ends group mode (`group-mode.ts`).
 
-  The Light box groups routes by Laser. A route shows its
-  endpoint, length, time of flight and power as a filled battery bar with a
-  percentage and polarization. Selecting a Component shows live power and
-  polarization under **Live light** in its Inspector; a Polarizer's absorbed
-  power appears under its Laser's routes. Hover or focus the route to reveal its full path. Its pin icon
-  has a slash when unpinned; pressing it pins or unpins that route. Pinned
-  routes can also be hidden with the eye. If a Setup has hand-drawn Beams,
-  they appear below the traced routes under **Legacy**; the untouched example
-  has no Legacy section and no pinned routes.
+  The Light box is described under **The Light panel** above. Selecting a
+  Component shows live power and polarization under **Live light** in its
+  Inspector.
 
   The lists scroll once there are more rows than fit. While the parts panel (or the setup brief, which
   takes its place and size) is open the lists move to sit
@@ -886,8 +843,8 @@ and stay put. The geometry is `panel-geometry.ts`, the arrangement
 | Copy, cut, paste | `⌘C`, `⌘X`, `⌘V` (`Ctrl` on Windows and Linux), or the browser's Edit menu. What is copied is a setup, as `Save` writes it: the picked parts and frames, and the beams and fibres that run only between them. It pastes into another tab or the JSON panel too. A paste adds loose copies one grid step down and right of the originals, a second one step further, and picks them; it is one undo step. Text that isn't a setup is refused with a note. Nothing picked leaves the browser's own copy alone, and so does a field with focus (`keymap.ts` says why these are events, not keys) |
 | Vim keys | The status bar's **Keys** menu picks Normal or Vim, remembered by the browser; `?keys=vim` or `?keys=default` on the address picks it for that visit and is remembered too. In Vim, `h j k l` nudge like the arrows and `H J K L` do it in fine steps; a number before one repeats it (`3j`, up to 99). `yy` copies, `p` pastes the last copy, `dd` cuts, `x` deletes, `u` undoes and `Ctrl R` redoes, `V` selects all parts and `gg` fits the view. `R` and `Esc` are as before. `D` doesn't duplicate, since in Vim it waits for a second `d`: `yy` then `p` does it. A half-typed `yy`, `dd`, `gg` or count is forgotten after a second or on `Esc`. The Keys cheat sheet shows the set in use. The bindings are the table in `keymap.ts`, so a key is added there |
 | Draw a beam | + at the top left, then Beam, or the empty Beams slot on the rail; click parts in order, `Enter`. The + (or the slot) pressed again stops |
-| Inspect or pin traced light | Hover or focus a route in Light to see its full path without saving it; Pin keeps the path visible in the Setup and PNG export, the eye hides it for a figure, and Unpin returns it to the short guides |
-| Show traced distances | Show → Lengths labels every unique span between Components reached by light, including unpinned routes |
+| Inspect traced light | Click it on the table to select its branch; hover a laser to sketch all of its paths |
+| Show traced distances | Show → Lengths labels every unique span between Components reached by light |
 | Select a beam | Click its row in the beams box, bottom left |
 | Reorder or delete a beam | Drag its row in the beams box to a new place (or focus it and press `Alt+↑` / `Alt+↓`), or use the trash button on the row. Undo brings a deleted beam back in its place |
 | Hide or show a beam | The eye button on its row in the beams box. A hidden branch and any hand-drawn path are absent from the view and export; its row stays, dimmed. Hiding does not alter the light's route or Component orientation. Selecting a hidden hand-drawn path shows a faint glow on screen for editing. One undo step |
@@ -1176,7 +1133,7 @@ canvas, themes and touch buttons on every screen, so it has one layout, not thre
 | `src/components/builder/canvas-camera.tsx` | Camera fit, label zoom, orbiting, the table plane under the pointer |
 | `src/components/builder/canvas-lighting.tsx` | Lights, shadows, motion shading, render budget, backdrop |
 | `src/components/builder/canvas-table.tsx` | The table |
-| `src/components/builder/canvas-beams.tsx` | Drawn beams and their hit targets, trace guides, polarization marks |
+| `src/components/builder/canvas-beams.tsx` | Drawn beams and their hit targets, trace guides |
 | `src/components/builder/group-outline.tsx` | The outline round a group on the table |
 | `src/components/builder/frame-mesh.tsx` | A frame: flat fill of its outline, one edge strip per side, label, and the edge strips that take a press |
 | `src/components/builder/connection-geometry.ts` | A fibre or cable's route and movable middle, keeping its connector leads attached |
