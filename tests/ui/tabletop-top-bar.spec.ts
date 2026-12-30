@@ -12,7 +12,7 @@ test("the search field sits alone at top centre and opens the search box", async
   await expect(page.locator("canvas")).toBeVisible();
   const search = page.getByRole("button", { name: "Search", exact: true });
   await expect(search).toBeVisible();
-  await expect(search).toContainText("Search");
+  await expect(search).toHaveText(/^(⌘K|Ctrl K)$/);
   const box = await rect(page, search);
   expect(Math.abs(centreX(box) - 1280 / 2)).toBeLessThan(2);
   expect(box.y).toBeLessThan(40);
@@ -112,7 +112,7 @@ test("on a phone the top row holds QUOP, +, undo/redo, Share and ?, with search 
   await page.goto("builder/tabletop/");
   await expect(page.locator("canvas")).toBeVisible();
   const search = page.getByRole("button", { name: "Search", exact: true });
-  await expect(search.locator(".builderSearchField__text")).toBeHidden();
+  await expect(search.locator(".builderSearchField__key")).toBeHidden();
   const searchBox = await rect(page, search);
   expect(Math.abs(centreX(searchBox) - 375 / 2)).toBeLessThan(2);
   const left = await rect(page, page.locator(".builderHud__topLeft"));

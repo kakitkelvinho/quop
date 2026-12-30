@@ -3,10 +3,13 @@
 // The status bar's Keys menu picks it and it is remembered; `?keys=vim` or
 // `?keys=default` in the address picks it for that visit and is remembered too.
 
+import type { IconName } from "@/components/builder/builder-icons";
+
 export type KeyScheme = "default" | "vim";
 
-export const KEY_SCHEME_OPTIONS: { value: KeyScheme; label: string }[] = [
-  { value: "default", label: "Normal" },
+// Vim has no icon, so the status bar spells it out: its keys do other things than a visitor expects.
+export const KEY_SCHEME_OPTIONS: { value: KeyScheme; label: string; icon?: IconName }[] = [
+  { value: "default", label: "Normal", icon: "keyboard" },
   { value: "vim", label: "Vim" },
 ];
 

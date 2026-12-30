@@ -670,9 +670,8 @@ Keyboard shortcuts to open the menus are issue #347.
   the parts again, or another mode starting. The JSON panel
   and the setup brief open in the same spot, so opening one
   closes the others.
-- **Top centre**: the search field, alone: a button dressed as a text field,
-  with the magnifier, "Search" and the shortcut (⌘K on a Mac, Ctrl K
-  elsewhere). It opens the search box (see above). Under it sits Show's status
+- **Top centre**: the search field, alone: a button with the magnifier and the
+  shortcut (⌘K on a Mac, Ctrl K elsewhere), named Search on hover. It opens the search box (see above). Under it sits Show's status
   strip: the icons of Show's toggles at 13 px in Show's order, full ink while
   on and grey and slashed while off, so what Show holds is visible at rest. The
   strip is one button, Show's only trigger, named for what is on ("Show: Grid
@@ -691,7 +690,7 @@ Keyboard shortcuts to open the menus are issue #347.
   strip comes back when the mode ends, and a mode starting closes Show. On a
   phone it wraps, between the edges.
   Select has no button: it is the resting state, and Esc returns to it.
-  Below 640 px the search field is the magnifier alone. On a 375 px phone the
+  Below 760 px the search field is the magnifier alone. On a 375 px phone the
   top row (QUOP, the +, undo/redo, Share, the ?) leaves no room even for the
   magnifier between undo/redo and Share, so the magnifier, with the strip
   under it, drops to a row of its own under the top row, still centred.
@@ -787,7 +786,8 @@ Keyboard shortcuts to open the menus are issue #347.
 
 **Panels move; toolbars stay.** The seven panels (Parts, Inspector, Beams,
 Frames, Groups, the setup brief and Setup JSON) each have a title bar. The
-Inspector, Parts, brief and JSON panels have a grip, the panel's name, a
+Inspector, Parts, brief and JSON panels have a grip, the panel's name (the
+Inspector's is only read out, as its head names the part right below), a
 maximise button and, for the panels that close, a close button; they have no
 minimise, since each closes instead (the Inspector when nothing is
 selected). The three lists have no window chrome: their muted name and one
@@ -841,7 +841,7 @@ and stay put. The geometry is `panel-geometry.ts`, the arrangement
 | Mount an optic on a translation stage | Place the stage from Other, select it and one compatible optic with Ctrl/⌘ click, then press Mount in their inspector; the optic's Mount on stage menu also works |
 | Duplicate / delete | `D` / `Delete`, or the inspector's buttons. Several parts are copied with the beams that run only between them, and the copies become the selection |
 | Copy, cut, paste | `⌘C`, `⌘X`, `⌘V` (`Ctrl` on Windows and Linux), or the browser's Edit menu. What is copied is a setup, as `Save` writes it: the picked parts and frames, and the beams and fibres that run only between them. It pastes into another tab or the JSON panel too. A paste adds loose copies one grid step down and right of the originals, a second one step further, and picks them; it is one undo step. Text that isn't a setup is refused with a note. Nothing picked leaves the browser's own copy alone, and so does a field with focus (`keymap.ts` says why these are events, not keys) |
-| Vim keys | The status bar's **Keys** menu picks Normal or Vim, remembered by the browser; `?keys=vim` or `?keys=default` on the address picks it for that visit and is remembered too. In Vim, `h j k l` nudge like the arrows and `H J K L` do it in fine steps; a number before one repeats it (`3j`, up to 99). `yy` copies, `p` pastes the last copy, `dd` cuts, `x` deletes, `u` undoes and `Ctrl R` redoes, `V` selects all parts and `gg` fits the view. `R` and `Esc` are as before. `D` doesn't duplicate, since in Vim it waits for a second `d`: `yy` then `p` does it. A half-typed `yy`, `dd`, `gg` or count is forgotten after a second or on `Esc`. The Keys cheat sheet shows the set in use. The bindings are the table in `keymap.ts`, so a key is added there |
+| Vim keys | The status bar's **Keys** menu (a keyboard icon, or "Keys: Vim" in words while Vim is on) picks Normal or Vim, remembered by the browser; `?keys=vim` or `?keys=default` on the address picks it for that visit and is remembered too. In Vim, `h j k l` nudge like the arrows and `H J K L` do it in fine steps; a number before one repeats it (`3j`, up to 99). `yy` copies, `p` pastes the last copy, `dd` cuts, `x` deletes, `u` undoes and `Ctrl R` redoes, `V` selects all parts and `gg` fits the view. `R` and `Esc` are as before. `D` doesn't duplicate, since in Vim it waits for a second `d`: `yy` then `p` does it. A half-typed `yy`, `dd`, `gg` or count is forgotten after a second or on `Esc`. The Keys cheat sheet shows the set in use. The bindings are the table in `keymap.ts`, so a key is added there |
 | Draw a beam | + at the top left, then Beam, or the empty Beams slot on the rail; click parts in order, `Enter`. The + (or the slot) pressed again stops |
 | Inspect traced light | Click it on the table to select its branch; hover a laser to sketch all of its paths |
 | Show traced distances | Show → Lengths labels every unique span between Components reached by light |

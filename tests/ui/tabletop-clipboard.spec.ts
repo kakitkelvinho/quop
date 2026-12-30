@@ -84,7 +84,8 @@ test("the status bar's Keys menu switches to Vim and back, and a reload keeps th
   await open(page);
   const before = await page.locator(".builderLabel").count();
   const keys = page.getByRole("button", { name: /^Keys:/ });
-  await expect(keys).toHaveText(/Keys: Normal/);
+  await expect(keys).toHaveAccessibleName("Keys: Normal");
+  await expect(keys).toHaveText("");
 
   await keys.click();
   await page.getByRole("menuitemradio", { name: "Vim" }).click();

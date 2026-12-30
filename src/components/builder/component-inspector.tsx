@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useKeyHints } from "@/components/builder/use-key-hints";
 import { Icon, IconButton } from "@/components/builder/builder-icons";
+import { OnOffSwitch } from "@/components/builder/on-off-switch";
 import { useScenePalette } from "@/components/builder/scene-theme";
 import { rotate, toYawPitchRollDeg, fromYawPitchRollDeg } from "@/components/builder/quaternion";
 import { gaussianFromLaser } from "@/components/builder/gaussian-beam";
@@ -229,16 +230,9 @@ export function ComponentInspector({
       ) : null}
       {component.type === "laser-source" ? (
         <InspectorSection title="Beam">
-          <div className="builderField">
-            <span className="builderField__label" id={`laser-on-${component.id}`}>Laser</span>
-            <div className="builderChoice" role="group" aria-labelledby={`laser-on-${component.id}`}>
-              <button type="button" className="builderButton" aria-pressed={component.on !== false} onClick={() => onUpdate({ on: undefined })}>
-                On
-              </button>
-              <button type="button" className="builderButton" aria-pressed={component.on === false} onClick={() => onUpdate({ on: false })}>
-                Off
-              </button>
-            </div>
+          <div className="builderField builderField--inline">
+            <span className="builderField__label" aria-hidden="true">Laser</span>
+            <OnOffSwitch name={componentDisplayName(component)} on={component.on !== false} onToggle={() => onUpdate({ on: component.on === false ? undefined : false })} />
           </div>
           <NumberField
             label="Power"
