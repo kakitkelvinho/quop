@@ -22,6 +22,6 @@ test("another page fetches the Tabletop's scripts only once a link to it is poin
     return [...html.matchAll(/<script src="([^"]+)" async/g)].map((match) => match[1]).filter((path) => !own.includes(path) && !loaded.includes(path));
   };
   expect((await missing()).length).toBeGreaterThan(0);
-  await page.locator(".toolCard", { hasText: "Tabletop" }).hover();
+  await page.locator('.toolCard[href$="/builder/tabletop/"]').hover();
   await expect.poll(missing).toEqual([]);
 });
