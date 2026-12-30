@@ -6017,6 +6017,12 @@ html[data-mode="dark"] .builderStatusBar__checks {
   background-size: 100% 2px;
 }
 
+.builderStatusBar__themeMenu button:has(svg) {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
 .builderStatusBar__themeMenu button:hover {
   background-color: var(--builder-hover);
 }

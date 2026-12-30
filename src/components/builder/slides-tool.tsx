@@ -442,11 +442,10 @@ function SlidesTool() {
               <div className="builderStatusBar" role="toolbar" aria-label="Slides status">
                 <ModeMenu mode="slides" />
                 {steering ? <div className="builderStatusBar__mode"><strong>Camera</strong><span className="builderStatusBar__hints"><span><kbd>Drag</kbd> move</span><span><kbd>Shift + drag</kbd> turn</span><span><kbd>Scroll</kbd> zoom</span><span><kbd>Esc</kbd> done</span></span></div> : null}
-                {selected && !editingId ? <div className="builderStatusBar__mode"><strong>Text</strong><span className="builderStatusBar__hints"><span><kbd>Click</kbd> type</span><span><kbd>⌫</kbd> delete</span><span><kbd>Esc</kbd> let go</span></span></div> : null}
                 <span className="builderStatusBar__message" role="status">{status}</span>
                 <span className="slidesFoot__gap" />
                 <button type="button" className="slidesFoot__present" aria-label="Present" title="Present from this slide" disabled={!slide} onClick={present}>
-                  <Icon name="play" size={16} /> Present
+                  <Icon name="play" size={18} />
                 </button>
               </div>
               <div
@@ -470,7 +469,7 @@ function SlidesTool() {
                       setTrayHovered(false);
                     }}
                   >
-                    <span>{slide ? `Slide ${shownIndex + 1} of ${slides.length}` : "No slides yet"}</span>
+                    <span>{slide ? `${shownIndex + 1} / ${slides.length}` : "No slides yet"}</span>
                     <Icon name={trayPinned ? "chevron" : "up"} size={12} />
                   </button>
                   <ThemeMenu />
