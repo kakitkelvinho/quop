@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { DEFAULT_BEAM_SIZE } from "@/components/builder/beam-drawing";
 import { effectiveBeams } from "@/components/builder/beam-branches";
@@ -11,17 +11,22 @@ import { type GraphicsQuality, readStoredQuality } from "@/components/builder/gr
 import { ShareChoiceDialog } from "@/components/builder/hud-dialogs";
 import { DEFAULT_LIGHTING, useScenePalette, withTargetLook } from "@/components/builder/scene-theme";
 import { downloadSetup, setupFileName } from "@/components/builder/setup-export";
+import { keepPicture } from "@/components/builder/picture-store";
 import { ShareMenu } from "@/components/builder/share-menu";
-import { editedSlide, type Size, slideMarginPx, slideUnitPx } from "@/components/builder/slide-layout";
+import { editedSlide, pictureRect, pictureSpot, type Size, slideMarginPx, slideUnitPx } from "@/components/builder/slide-layout";
+import { EditablePictures, nudgedPicture, SlidePictures } from "@/components/builder/slide-pictures";
 import { EditableTexts, nudgedPlace, SlideTexts, type TextPlace } from "@/components/builder/slide-texts";
-import { insertSlide, moveSlide, newSlide, newText, SLIDE_LIMIT, steppedSize, updateSlide, updateText } from "@/components/builder/slides";
+import {
+  addPicture, insertSlide, moveSlide, newPicture, newSlide, newText, PICTURE_WIDTH_RANGE, pictureNames, removeItem, SLIDE_LIMIT, steppedSize,
+  updatePicture, updateSlide, updateText,
+} from "@/components/builder/slides";
 import type { SlideCameraHandle } from "@/components/builder/slide-camera";
-import { LayoutMenu, ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
+import { AddMenu, LayoutMenu, ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
 import { SlideStrip } from "@/components/builder/slide-strip";
 import { ProgressRing, SlidesPresenter } from "@/components/builder/slides-presenter";
 import { Act, StatusToast } from "@/components/builder/touch-controls";
 import { traceScene } from "@/components/builder/trace-scene";
-import type { BuilderSceneData, Slide, SlideLayout, SlideText, SlideView } from "@/components/builder/types";
+import type { BuilderSceneData, Slide, SlideLayout, SlidePicture, SlideText, SlideView } from "@/components/builder/types";
 import { isTypingTarget } from "@/components/builder/typing-target";
 import { useBuilderScene } from "@/components/builder/use-builder-scene";
 import { useControlsLayout } from "@/components/builder/use-controls-layout";
@@ -45,6 +50,8 @@ const RING_MIN_PX = 18;
 const LABEL_SIZE = 1.6;
 const NUDGE_PX = 10;
 const FINE_NUDGE_PX = 1;
+/** Pictures added together lie this far apart, so that none hides another. */
+const PICTURE_OFFSET_PX = 24;
 const NO_SLIDES: Slide[] = [];
 /** A drag this long over a locked view was meant to turn it. */
 const LOCKED_DRAG_PX = 8;
@@ -135,6 +142,9 @@ function SlidesTool() {
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const texts = useMemo(() => [...(slide?.texts ?? []), ...(draft ? [draft] : [])], [slide, draft]);
   const selected = texts.find((text) => text.id === selectedId);
+  const selectedPicture = slide?.pictures.find((picture) => picture.id === selectedId);
+  const pictureInput = useRef<HTMLInputElement>(null);
+  const [dropping, setDropping] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const [screen, setScreen] = useState<Size | null>(null);
@@ -252,18 +262,63 @@ function SlidesTool() {
   const addText = () => {
     camera?.settle();
     letGo();
-    typeInto(slide);
+    typeInto(slide ?? addSlide());
   };
+  const changePicture = useCallback((id: string, patch: Partial<Pick<SlidePicture, "x" | "y" | "width">>) => {
+    if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => updatePicture(kept, id, patch)));
+  }, [editSlides, slide]);
+  /** Puts pictures on the slide, the first with its middle at a point on it. */
+  const addPictures = async (files: File[], at?: { x: number; y: number }) => {
+    const found = files.filter((file) => file.type.startsWith("image/"));
+    if (!found.length) {
+      announce("That isn't a picture.");
+      return;
+    }
+    // ends typing, which keeps the words
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    camera?.settle();
+    letGo();
+    const into = slide ?? addSlide();
+    if (!into || !stage) return;
+    for (const [place, file] of found.entries()) {
+      try {
+        const { name, ratio, kept } = await keepPicture(file);
+        const picture = newPicture(name, ratio);
+        const box = pictureRect(picture, stage);
+        const middle = at ?? { x: stage.width / 2, y: stage.height / 2 };
+        const offsetPx = place * PICTURE_OFFSET_PX;
+        Object.assign(picture, pictureSpot({ ...box, left: middle.x - box.width / 2 + offsetPx, top: middle.y - box.height / 2 + offsetPx }, stage));
+        editSlides((current) => updateSlide(current, into.id, (kept) => addPicture(kept, picture)));
+        setSelectedId(picture.id);
+        if (!kept) announce("This browser can't keep pictures. Download the .json before you close the page.");
+      } catch {
+        announce(`This browser can't read ${file.name}.`);
+      }
+    }
+  };
+  const onPaste = useEffectEvent((event: ClipboardEvent) => {
+    const files = [...(event.clipboardData?.files ?? [])];
+    const wordsForField = isTypingTarget(event.target) && event.clipboardData?.types.includes("text/plain");
+    if (presenting || pendingShare || !files.length || wordsForField) return;
+    event.preventDefault();
+    void addPictures(files);
+  });
+  useEffect(() => {
+    const listener = (event: ClipboardEvent) => onPaste(event);
+    window.addEventListener("paste", listener);
+    return () => window.removeEventListener("paste", listener);
+  }, []);
   const changeText = useCallback((id: string, patch: Partial<Omit<SlideText, "id">>) => {
     if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => updateText(kept, id, patch)));
   }, [editSlides, slide]);
-  const deleteText = useCallback((id: string) => {
+  const deleteItem = useCallback((id: string) => {
     if (!slide) return;
-    editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, texts: kept.texts.filter((text) => text.id !== id) })));
+    editSlides((current) => updateSlide(current, slide.id, (kept) => removeItem(kept, id)));
     setSelectedId(null);
   }, [editSlides, slide]);
-  const resizeText = (direction: 1 | -1) => {
+  const resizeSelected = (direction: 1 | -1) => {
     if (selected) changeText(selected.id, { size: steppedSize(selected.size, direction) });
+    if (selectedPicture) changePicture(selectedPicture.id, { width: steppedSize(selectedPicture.width, direction, PICTURE_WIDTH_RANGE) });
   };
   const finishWords = (id: string, words: string) => {
     setEditingId((current) => (current === id ? null : current));
@@ -271,7 +326,7 @@ function SlidesTool() {
       setDraft(null);
       if (words.trim() && slide) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, texts: [...kept.texts, { ...draft, text: words }] })));
       else setSelectedId(null);
-    } else if (!words.trim()) deleteText(id);
+    } else if (!words.trim()) deleteItem(id);
     else if (words !== slide?.texts.find((text) => text.id === id)?.text) changeText(id, { text: words });
   };
 
@@ -303,34 +358,53 @@ function SlidesTool() {
       if (command && key.toLowerCase() === "z") (event.shiftKey ? redo : undo)();
       else if (command && key.toLowerCase() === "y") redo();
       else if (command || event.altKey) return;
-      else if (selected && (key === "Delete" || key === "Backspace")) deleteText(selected.id);
+      else if ((selected || selectedPicture) && (key === "Delete" || key === "Backspace")) deleteItem((selected ?? selectedPicture)!.id);
       else if (slide && (key === "Delete" || key === "Backspace")) deleteSlide();
       else if (selected && key === "Enter" && !(event.target instanceof HTMLButtonElement)) setEditingId(selected.id);
       else if (steering && (key === "Escape" || key === "Enter") && !(key === "Enter" && event.target instanceof HTMLButtonElement)) steer(false);
-      else if ((selected || lockedAt) && key === "Escape") letGo();
+      else if ((selected || selectedPicture || lockedAt) && key === "Escape") letGo();
       else if (selected && arrow && stage) {
         const element = rootRef.current?.querySelector(`[data-text-id="${CSS.escape(selected.id)}"]`);
         if (element) changeText(selected.id, nudgedPlace(selected, element, stage, arrow[0] * nudgePx, arrow[1] * nudgePx));
-      } else if (!selected && (key === "ArrowRight" || key === "PageDown") && shownIndex < slides.length - 1) goTo(shownIndex + 1);
-      else if (!selected && (key === "ArrowLeft" || key === "PageUp") && shownIndex > 0) goTo(shownIndex - 1);
+      } else if (selectedPicture && arrow && stage) {
+        changePicture(selectedPicture.id, nudgedPicture(selectedPicture, stage, arrow[0] * nudgePx, arrow[1] * nudgePx));
+      } else if (!selected && !selectedPicture && (key === "ArrowRight" || key === "PageDown") && shownIndex < slides.length - 1) goTo(shownIndex + 1);
+      else if (!selected && !selectedPicture && (key === "ArrowLeft" || key === "PageUp") && shownIndex > 0) goTo(shownIndex - 1);
       else return;
       event.preventDefault();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [presenting, pendingShare, undo, redo, slide, steering, steer, lockedAt, selected, deleteText, deleteSlide, letGo, changeText, stage, shownIndex, slides.length, goTo]);
+  }, [presenting, pendingShare, undo, redo, slide, steering, steer, lockedAt, selected, selectedPicture, changePicture, deleteItem, deleteSlide, letGo, changeText, stage, shownIndex, slides.length, goTo]);
 
   const thumbHeightPx = (desk ? TRAY_PX - 24 : barPx) - 4;
   const thumb: Size = { width: stage ? (thumbHeightPx * stage.width) / stage.height : 0, height: thumbHeightPx };
   const unit = stage ? slideUnitPx(stage) : 1;
 
-  const share = <ShareMenu getShareUrl={getShareUrl} onCopyLink={handleCopyLink} onDownload={() => downloadSetup(api.scene, setupFileName("json"))} />;
+  const share = <ShareMenu getShareUrl={getShareUrl} onCopyLink={handleCopyLink} onDownload={() => void downloadSetup(api.scene, setupFileName("json"))} hasPictures={pictureNames(api.scene).length > 0} />;
 
   return (
     <div
       ref={rootRef}
-      className={`builderWorkspace slidesTool${desk ? " is-desk" : " is-touch"}${quality === "full" ? " is-glass" : ""}${presenting ? " is-presenting" : ""}${wide ? " is-wide" : ""}`}
+      className={`builderWorkspace slidesTool${desk ? " is-desk" : " is-touch"}${quality === "full" ? " is-glass" : ""}${presenting ? " is-presenting" : ""}${wide ? " is-wide" : ""}${dropping ? " is-dropping" : ""}`}
       style={{ "--slide-ground": `radial-gradient(farthest-corner, ${palette.backdrop.join()})`, "--phone-bar-height": `${desk ? thumbHeightPx + 4 : barPx}px`, "--strip-height": `${STRIP_PX}px`, "--tray-height": `${TRAY_PX}px` } as CSSProperties}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        // the browser would open the file in place of the talk
+        event.preventDefault();
+        setDropping(!presenting);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+      }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDropping(false);
+        if (presenting || pendingShare || !stage) return;
+        const { left, top } = event.currentTarget.getBoundingClientRect();
+        void addPictures([...event.dataTransfer.files], { x: event.clientX - left - stage.left, y: event.clientY - top - stage.top });
+      }}
       onPointerDownCapture={(event) => {
         // a press anywhere else ends typing before it acts: Safari leaves the field focused when a button is
         // pressed, and a press on the table takes the field away with its words
@@ -379,6 +453,12 @@ function SlidesTool() {
           />
           {slide ? (
             <div className="slideOver" key={slide.id}>
+              {presenting || steering ? <SlidePictures pictures={slide.pictures} slide={stage} /> : (
+                <EditablePictures pictures={slide.pictures} slide={stage} selectedId={selectedId} onSelect={(id) => {
+                  setEditingId(null);
+                  setSelectedId(id);
+                }} onPlace={changePicture} />
+              )}
               {presenting || steering ? <SlideTexts texts={slide.texts} slide={stage} /> : (
                 <EditableTexts
                   texts={texts}
@@ -422,7 +502,7 @@ function SlidesTool() {
                 <Link className="slidesMark" href="/" title="Home"><span className="builderBrand__mark">QUOP</span></Link>
               </div>
               <div className="builderIsland builderHud__add">
-                <button type="button" className="builderIconBtn" aria-label="Add text" title="Add text" disabled={!slide} onClick={addText}><Icon name="add" /></button>
+                <AddMenu disabled={!camera} onText={addText} onPicture={() => pictureInput.current?.click()} />
               </div>
               <div className="builderIsland builderHud__add">
                 <LayoutMenu layout={layout} disabled={!slide} onChange={changeLayout} />
@@ -509,14 +589,28 @@ function SlidesTool() {
             <div className="touchActs" role="group" aria-label="On the slide">
               <Act icon="viewCamera" label={steering ? "Done" : "Camera"} tone={steering ? "main" : undefined} disabled={!slide || wordsOnly} onClick={() => steer(!steering)} />
               <Act icon={wordsOnly ? "layoutSetup" : "layoutWords"} label={wordsOnly ? "Show setup" : "Hide setup"} disabled={!slide} onClick={() => changeLayout(wordsOnly ? "setup" : "words")} />
-              <Act icon="text" label="Add text" disabled={!slide} onClick={addText} />
-              <Act icon="textSmaller" label="Smaller" disabled={!selected} onClick={() => resizeText(-1)} />
-              <Act icon="textLarger" label="Larger" disabled={!selected} onClick={() => resizeText(1)} />
-              <Act icon="trash" label="Delete text" tone="danger" disabled={!selected} onClick={() => selected && deleteText(selected.id)} />
+              <Act icon="text" label="Add text" disabled={!camera} onClick={addText} />
+              <Act icon="image" label="Add picture" disabled={!camera} onClick={() => pictureInput.current?.click()} />
+              <Act icon="textSmaller" label="Smaller" disabled={!selected && !selectedPicture} onClick={() => resizeSelected(-1)} />
+              <Act icon="textLarger" label="Larger" disabled={!selected && !selectedPicture} onClick={() => resizeSelected(1)} />
+              <Act icon="trash" label={selectedPicture ? "Delete picture" : "Delete text"} tone="danger" disabled={!selected && !selectedPicture} onClick={() => selectedId && deleteItem(selectedId)} />
             </div>
           </div>
             <StatusToast status={status} />
           </>}
+          <input
+            ref={pictureInput}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            aria-label="Pictures to add"
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])];
+              event.target.value = "";
+              if (files.length) void addPictures(files);
+            }}
+          />
           {pendingShare ? <ShareChoiceDialog onChoose={handleShareChoice} /> : null}
         </>
       )}

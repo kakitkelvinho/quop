@@ -16,6 +16,7 @@ import { useWholeRowsSheet } from "@/components/builder/use-whole-rows-sheet";
 import { keepPanelsInside, panelState, setPanelView } from "@/components/builder/panel-store";
 import { type CornerFanItem, CornerFan } from "@/components/builder/corner-fan";
 import { FileFan } from "@/components/builder/file-fan";
+import { pictureNames } from "@/components/builder/slides";
 import { ShareMenu } from "@/components/builder/share-menu";
 import { AxisGizmo } from "@/components/builder/axis-gizmo";
 import { type RailSlot, PanelRail } from "@/components/builder/panel-rail";
@@ -662,7 +663,7 @@ export default function BuilderHud(props: BuilderHudProps) {
       {/* top right: Share, and help out of the way until it's wanted; both menus run down the edge */}
       <div className="builderHud__topRight">
         <div className="builderIsland">
-          <ShareMenu getShareUrl={props.getShareUrl} onCopyLink={props.onCopyLink} onDownload={props.onSave} />
+          <ShareMenu getShareUrl={props.getShareUrl} onCopyLink={props.onCopyLink} onDownload={props.onSave} hasPictures={pictureNames(props.scene).length > 0} />
         </div>
         <div className="builderIsland">
           <CornerFan corner="tr" label="Help" items={helpItems} guide="help">

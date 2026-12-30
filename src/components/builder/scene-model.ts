@@ -329,7 +329,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 34 as const;
+export const SCENE_VERSION = 35 as const;
 
 /** Where a slide looks from. */
 export type SlideView = {
@@ -354,12 +354,25 @@ export type SlideText = {
   width?: number;
 };
 
-/** What a slide shows beside its texts: the setup, or nothing. */
+export type SlidePicture = {
+  id: string;
+  /** names the picture itself, which picture-store.ts keeps */
+  picture: string;
+  /** Where it sits in the room it leaves on the slide, 0 to 1, as a text's, but from edge to edge without a margin. */
+  x: number;
+  y: number;
+  /** in slide units, see slideUnitPx */
+  width: number;
+  /** width over height */
+  ratio: number;
+};
+
+/** What a slide shows beside its texts and pictures: the setup, or nothing. */
 export const SLIDE_LAYOUTS = ["words", "setup"] as const;
 export type SlideLayout = (typeof SLIDE_LAYOUTS)[number];
 
 /** The view is kept on a slide of words, for when it shows the setup again. */
-export type Slide = { id: string; layout: SlideLayout; view: SlideView; texts: SlideText[] };
+export type Slide = { id: string; layout: SlideLayout; view: SlideView; texts: SlideText[]; pictures: SlidePicture[] };
 
 /** how large the labels on the table are drawn, as a fraction of their standard size */
 export const LABEL_SCALE_RANGE: [number, number] = [0.5, 2];

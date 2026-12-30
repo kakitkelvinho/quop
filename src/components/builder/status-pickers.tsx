@@ -84,6 +84,21 @@ export function ModeMenu({ mode }: { mode: keyof typeof MODE_PATHS }) {
   return <StatusPicker id="builder-mode-menu" name="Mode" heading value={mode} options={[...MODE_OPTIONS]} onChange={(next) => { if (next !== mode) router.push(MODE_PATHS[next]); }} />;
 }
 
+/** The + at the top of Slides. */
+export function AddMenu({ disabled, onText, onPicture }: { disabled: boolean; onText: () => void; onPicture: () => void }) {
+  const { open, setOpen, wrapRef } = useMenu();
+  const pick = (add: () => void) => () => { setOpen(false); add(); };
+  return <div className="builderMenu slidesMenu" ref={wrapRef}>
+    <button type="button" className="builderIconBtn" aria-label="Add" title="Add" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
+      <Icon name="add" />
+    </button>
+    {open ? <div className="builderMenu__list" role="menu" aria-label="Add">
+      <button type="button" role="menuitem" onClick={pick(onText)}><Icon name="text" size={24} /> Text</button>
+      <button type="button" role="menuitem" onClick={pick(onPicture)}><Icon name="image" size={24} /> Picture</button>
+    </div> : null}
+  </div>;
+}
+
 const LAYOUTS: Record<SlideLayout, { label: string; icon: IconName }> = {
   words: { label: "Words only", icon: "layoutWords" },
   setup: { label: "Setup", icon: "layoutSetup" },
@@ -91,7 +106,7 @@ const LAYOUTS: Record<SlideLayout, { label: string; icon: IconName }> = {
 /** What the slide shows, on a button at the top that has the current layout's picture. */
 export function LayoutMenu({ layout, disabled, onChange }: { layout: SlideLayout; disabled: boolean; onChange: (layout: SlideLayout) => void }) {
   const { open, setOpen, wrapRef } = useMenu();
-  return <div className="builderMenu slidesLayout" ref={wrapRef}>
+  return <div className="builderMenu slidesMenu" ref={wrapRef}>
     <button type="button" className="builderIconBtn" aria-label="Layout" title="Layout" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
       <Icon name={LAYOUTS[layout].icon} size={20} />
     </button>

@@ -19,4 +19,5 @@ It is saved in the Setup, as an optional `slides` list. Setup version 33 adds it
 - Clearing the table, or opening another Setup, takes the slides away with the Components. Undo brings both back.
 - A view is saved as a camera position, a target and the shape of the screen it was made on. The slides' camera has perspective, so it is not the Tabletop's own camera. On a screen of another shape, `slide-view.ts` moves the camera along the same line of sight until the same Components fit.
 - A text's place is a fraction of the room its box leaves on the slide, so a text at an edge stays at that edge on every screen.
-- Pictures would make a Setup too large for a share link. A talk with pictures will have to travel as a file.
+- A picture is too large for a share link, for autosave (about 5 MB in `localStorage`) and for the copies undo keeps. Since version 35 a slide only names its pictures by a hash of their content, and `picture-store.ts` keeps them in IndexedDB. A downloaded `.json` has them in an extra `pictures` field, which is taken out again when the file is opened. A link leaves them out, and a slide shows an empty frame for one the browser doesn't have.
+- A picture taken off a slide stays in IndexedDB, because undo in another tab may still need it. Nothing clears it yet.

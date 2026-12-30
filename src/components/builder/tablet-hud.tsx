@@ -10,6 +10,7 @@ import { PART_GROUPS } from "@/components/builder/part-groups";
 import { PartTile } from "@/components/builder/part-tile";
 import { EVERY_PART, PartThumbnailMaker } from "@/components/builder/part-thumbnails";
 import { useScenePalette } from "@/components/builder/scene-theme";
+import { pictureNames } from "@/components/builder/slides";
 import { ShareMenu } from "@/components/builder/share-menu";
 import {
   Act, DrawingBar, drawingOf, Head, LightRows, modeBar, NudgePad, Rows, selectionOf, StatusToast, TextButton, TouchMenu, useClosingTray, ViewRows,
@@ -232,7 +233,7 @@ export function TabletHud({
         />
         <Tool icon="iso" label="View" pressed={sheet === "view"} disabled={waiting} guide="view" onClick={() => toggleSheet("view")} />
         <Tool icon="fit" label="Fit" onClick={props.onFit} />
-        <ShareMenu getShareUrl={props.getShareUrl} onCopyLink={props.onCopyLink} onDownload={props.onSave} />
+        <ShareMenu getShareUrl={props.getShareUrl} onCopyLink={props.onCopyLink} onDownload={props.onSave} hasPictures={pictureNames(props.scene).length > 0} />
       </div>
       <StatusToast status={props.status} />
       {open ? (

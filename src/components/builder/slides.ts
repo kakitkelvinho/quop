@@ -2,7 +2,7 @@
 
 import { clamp } from "./builder-constants.ts";
 import { finiteNumber, isVec3 } from "./component-specs.ts";
-import { type BuilderSceneData, type Slide, SLIDE_LAYOUTS, type SlideLayout, type SlideText, type SlideView } from "./scene-model.ts";
+import { type BuilderSceneData, type Slide, SLIDE_LAYOUTS, type SlideLayout, type SlidePicture, type SlideText, type SlideView } from "./scene-model.ts";
 
 export const SLIDE_LIMIT = 100;
 const TEXT_LIMIT = 20;
@@ -12,11 +12,16 @@ export const BODY_SIZE = 28;
 /** A title with a slide to itself. */
 const OPENING_SIZE = 88;
 export const TEXT_SIZE_RANGE: [number, number] = [14, 160];
-const TEXT_SIZE_STEP = 1.15;
+const SIZE_STEP = 1.15;
 export const TEXT_WIDTH_RANGE: [number, number] = [60, 2400];
+const PICTURE_LIMIT = 20;
+export const PICTURE_WIDTH_RANGE: [number, number] = [30, 4000];
+const PICTURE_RATIO_RANGE: [number, number] = [0.05, 20];
+/** A new picture fills this much, in slide units. */
+const PICTURE_BOX = { width: 560, height: 480 };
 const ASPECT_RANGE: [number, number] = [0.2, 5];
 
-const newId = (kind: "slide" | "text") => `${kind}-${Math.random().toString(36).slice(2, 8)}`;
+const newId = (kind: "slide" | "text" | "picture") => `${kind}-${Math.random().toString(36).slice(2, 8)}`;
 
 function parseView(value: unknown): SlideView | null {
   if (!value || typeof value !== "object") return null;
@@ -44,13 +49,29 @@ function parseText(value: unknown): SlideText | null {
   };
 }
 
+function parsePicture(value: unknown): SlidePicture | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const width = finiteNumber(raw.width);
+  const ratio = finiteNumber(raw.ratio);
+  if (typeof raw.id !== "string" || typeof raw.picture !== "string" || !/^[0-9a-f]{32}$/.test(raw.picture) || width === undefined || ratio === undefined) return null;
+  return {
+    id: raw.id,
+    picture: raw.picture,
+    x: clamp(finiteNumber(raw.x) ?? 0, [0, 1]),
+    y: clamp(finiteNumber(raw.y) ?? 0, [0, 1]),
+    width: clamp(width, PICTURE_WIDTH_RANGE),
+    ratio: clamp(ratio, PICTURE_RATIO_RANGE),
+  };
+}
+
 /** The Slides in a file, without any that can't be shown. */
 export function parseSlides(value: unknown): Slide[] {
   if (!Array.isArray(value)) return [];
   const taken = new Set<string>();
   return value.flatMap((entry): Slide[] => {
     if (!entry || typeof entry !== "object") return [];
-    const { id, layout, view: rawView, texts } = entry as Record<string, unknown>;
+    const { id, layout, view: rawView, texts, pictures } = entry as Record<string, unknown>;
     const view = parseView(rawView);
     if (typeof id !== "string" || taken.has(id) || !view) return [];
     taken.add(id);
@@ -59,6 +80,7 @@ export function parseSlides(value: unknown): Slide[] {
       layout: SLIDE_LAYOUTS.find((known) => known === layout) ?? "setup",
       view,
       texts: Array.isArray(texts) ? texts.map(parseText).filter((text): text is SlideText => text !== null).slice(0, TEXT_LIMIT) : [],
+      pictures: Array.isArray(pictures) ? pictures.map(parsePicture).filter((picture): picture is SlidePicture => picture !== null).slice(0, PICTURE_LIMIT) : [],
     }];
   }).slice(0, SLIDE_LIMIT);
 }
@@ -69,7 +91,7 @@ export function withSlides(scene: BuilderSceneData, slides: Slide[]): BuilderSce
   return slides.length ? { ...rest, slides } : rest;
 }
 
-export const newSlide = (view: SlideView, layout: SlideLayout = "setup"): Slide => ({ id: newId("slide"), layout, view, texts: [] });
+export const newSlide = (view: SlideView, layout: SlideLayout = "setup"): Slide => ({ id: newId("slide"), layout, view, texts: [], pictures: [] });
 
 export function insertSlide(slides: Slide[], slide: Slide, at: number): Slide[] {
   return slides.length >= SLIDE_LIMIT ? slides : slides.toSpliced(at, 0, slide);
@@ -89,6 +111,29 @@ export function updateText(slide: Slide, id: string, patch: Partial<Omit<SlideTe
   return { ...slide, texts: slide.texts.map((text) => (text.id === id ? { ...text, ...patch } : text)) };
 }
 
+export function newPicture(picture: string, ratio: number): SlidePicture {
+  const shape = clamp(ratio, PICTURE_RATIO_RANGE);
+  return { id: newId("picture"), picture, x: 0.5, y: 0.5, width: Math.round(Math.min(PICTURE_BOX.width, PICTURE_BOX.height * shape)), ratio: shape };
+}
+
+export function addPicture(slide: Slide, picture: SlidePicture): Slide {
+  return slide.pictures.length >= PICTURE_LIMIT ? slide : { ...slide, pictures: [...slide.pictures, picture] };
+}
+
+export function updatePicture(slide: Slide, id: string, patch: Partial<Pick<SlidePicture, "x" | "y" | "width">>): Slide {
+  return { ...slide, pictures: slide.pictures.map((picture) => (picture.id === id ? { ...picture, ...patch } : picture)) };
+}
+
+/** Takes a text or a picture off a slide. */
+export function removeItem(slide: Slide, id: string): Slide {
+  return { ...slide, texts: slide.texts.filter((text) => text.id !== id), pictures: slide.pictures.filter((picture) => picture.id !== id) };
+}
+
+/** The pictures a Setup's slides show, each once. */
+export function pictureNames(scene: BuilderSceneData): string[] {
+  return [...new Set(scene.slides?.flatMap((slide) => slide.pictures.map(({ picture }) => picture)))];
+}
+
 /** The slide's first text is its title; later ones go to the first of these spots left empty. */
 const TEXT_SPOTS: Record<SlideLayout, [number, number][]> = {
   setup: [[0, 0], [0, 1], [0, 0.5], [0.5, 0.5]],
@@ -103,6 +148,7 @@ export function newText(slide: Slide): SlideText | null {
   return { id: newId("text"), text: "", x, y, size: slide.texts.length ? BODY_SIZE : slide.layout === "words" ? OPENING_SIZE : TITLE_SIZE };
 }
 
-export function steppedSize(size: number, direction: 1 | -1): number {
-  return Math.round(clamp(size * TEXT_SIZE_STEP ** direction, TEXT_SIZE_RANGE) * 10) / 10;
+/** A text's letters or a picture's width, one press larger or smaller. */
+export function steppedSize(size: number, direction: 1 | -1, range = TEXT_SIZE_RANGE): number {
+  return Math.round(clamp(size * SIZE_STEP ** direction, range) * 10) / 10;
 }

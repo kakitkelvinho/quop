@@ -1,9 +1,16 @@
+import { readFile } from "node:fs/promises";
+
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./checks";
 
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const texts = (page: Page) => page.locator(".slideStage .slideText");
+
+async function addText(page: Page) {
+  await press(page, "Add");
+  await page.getByRole("menuitem", { name: "Text" }).click();
+}
 
 async function pickLayout(page: Page, name: string) {
   await press(page, "Layout");
@@ -18,11 +25,11 @@ async function makeTalk(page: Page) {
   await expect(page.getByRole("button", { name: "Present" })).toBeDisabled();
   await press(page, "Add slide");
   await pickLayout(page, "Setup");
-  await press(page, "Add text");
+  await addText(page);
   await page.keyboard.type("One laser goes");
   await page.keyboard.press("Escape");
   await press(page, "Slide 1");
-  await press(page, "Add text");
+  await addText(page);
   await page.keyboard.type("two ways");
   await page.keyboard.press("Escape");
   await press(page, "Slide 1");
@@ -89,7 +96,7 @@ test("Slides: a turned view stays with its slide through typing and going to oth
   await press(page, "Move the camera of slide 2");
   await turn(page);
   // pressed while the view may still be gliding
-  await press(page, "Add text");
+  await addText(page);
   await expect(page.locator(".slideStage.is-steering")).toHaveCount(0);
   await page.keyboard.type("Seen from the side");
   await page.keyboard.press("Escape");
@@ -143,7 +150,7 @@ test("Slides: a press on the table ends typing, keeps the words and leaves the v
   await makeTalk(page);
   await expect.poll(async () => (await savedViews(page)).length).toBe(2);
   const before = await savedViews(page);
-  await press(page, "Add text");
+  await addText(page);
   await page.keyboard.type("Kept");
   const stage = (await page.locator("canvas").boundingBox())!;
   await page.mouse.click(stage.x + stage.width * 0.8, stage.y + stage.height * 0.8);
@@ -157,9 +164,9 @@ test("Slides: a second text is added straight after typing the first", async ({ 
   await page.goto("builder/slides/");
   await page.locator(".slidesDock__strip").click();
   await press(page, "Add slide");
-  await press(page, "Add text");
+  await addText(page);
   await page.keyboard.type("One");
-  await press(page, "Add text");
+  await addText(page);
   await page.keyboard.type("Two");
   await page.keyboard.press("Escape");
   await expect(texts(page)).toHaveText(["One", "Two"]);
@@ -389,4 +396,112 @@ test("Slides: the Tabletop's Select button leads here, and the strip opens under
   await page.mouse.move(600, 300);
   await page.reload();
   await expect(tray).toHaveCSS("height", "112px");
+});
+
+const pictures = (page: Page) => page.locator(".slideStage .slidePicture");
+
+/** Pastes or drops a picture drawn on the spot, as wide as it is told. */
+async function givePicture(page: Page, how: "paste" | "drop", { widthPx = 300, at = { x: 0, y: 0 } } = {}) {
+  await page.evaluate(async ({ kind, width, x, y }) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = width / 2;
+    const pen = canvas.getContext("2d")!;
+    pen.fillStyle = "teal";
+    pen.fillRect(0, 0, width, width / 2);
+    const picture = await new Promise<Blob>((resolve) => canvas.toBlob((blob) => resolve(blob!)));
+    const data = new DataTransfer();
+    data.items.add(new File([picture], "plot.png", { type: "image/png" }));
+    if (kind === "paste") document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    else document.querySelector(".slideStage")!.dispatchEvent(new DragEvent("drop", { dataTransfer: data, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+  }, { kind: how, width: widthPx, ...at });
+}
+
+test("Slides: a picture is pasted, moved, resized, deleted and undone, and is still there after a reload", async ({ page }) => {
+  await page.goto("builder/slides/");
+  await page.locator(".slidesDock__strip").click();
+  await expect(page.getByRole("button", { name: "Add slide" })).toBeEnabled();
+  await givePicture(page, "paste", { widthPx: 4000 });
+  const picture = pictures(page);
+  await expect(picture.locator("img")).toBeVisible();
+  await expect(page.locator(".slidesThumb .slidePicture img")).toBeVisible();
+  expect(await picture.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeLessThanOrEqual(4000);
+
+  const start = (await picture.boundingBox())!;
+  expect(start.width / start.height).toBeCloseTo(2, 1);
+  const drag = async (from: { x: number; y: number }, dx: number, dy: number) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + dx, from.y + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+  await drag({ x: start.x + 40, y: start.y + 40 }, -150, -90);
+  const moved = (await picture.boundingBox())!;
+  expect(Math.hypot(moved.x - start.x + 150, moved.y - start.y + 90)).toBeLessThan(12);
+  await drag({ x: moved.x + moved.width, y: moved.y + moved.height }, moved.width / 2, moved.height / 2);
+  const grown = (await picture.boundingBox())!;
+  expect(grown.width / moved.width).toBeCloseTo(1.5, 1);
+  expect(grown.width / grown.height).toBeCloseTo(2, 1);
+  expect(Math.hypot(grown.x - moved.x, grown.y - moved.y)).toBeLessThan(1);
+
+  await page.keyboard.press("Delete");
+  await expect(picture).toHaveCount(0);
+  await expect(page.locator(".slidesThumb")).toHaveCount(1);
+  await press(page, "Undo (⌘Z)");
+  await expect(picture.locator("img")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}").slides?.[0].pictures.length)).toBe(1);
+  await page.reload();
+  await expect(picture.locator("img")).toBeVisible();
+  await press(page, "Present");
+  await expect(picture.locator("img")).toBeVisible();
+});
+
+test("Slides: a dropped picture lands under the pointer, and travels in the .json but not in a link", async ({ page, browser }) => {
+  await makeTalk(page);
+  const stage = (await page.locator(".slideStage").boundingBox())!;
+  const at = { x: stage.x + stage.width * 0.6, y: stage.y + stage.height * 0.5 };
+  await givePicture(page, "drop", { at });
+  await expect(pictures(page).locator("img")).toBeVisible();
+  const box = (await pictures(page).boundingBox())!;
+  expect(Math.hypot(box.x + box.width / 2 - at.x, box.y + box.height / 2 - at.y)).toBeLessThan(2);
+
+  await press(page, "Share");
+  await expect(page.getByText("A link leaves the pictures out")).toBeVisible();
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: ".json" }).click();
+  const file = await (await downloading).path();
+
+  const elsewhere = await browser.newContext({ reducedMotion: "reduce" });
+  const visitor = await elsewhere.newPage();
+  await visitor.goto("builder/tabletop/");
+  await visitor.getByRole("button", { name: "Got it" }).click();
+  await visitor.getByRole("button", { name: "QUOP" }).click();
+  await visitor.getByRole("menuitem", { name: ".json" }).click();
+  await visitor.locator('.builderJson input[type="file"]').setInputFiles({ name: "talk.json", mimeType: "application/json", buffer: await readFile(file) });
+  await visitor.getByRole("button", { name: "Replace the table" }).click();
+  await expect(visitor.getByText("Opened talk.json.")).toBeVisible();
+  await visitor.goto("builder/slides/");
+  await visitor.locator(".slidesDock__strip").click();
+  await press(visitor, "Slide 2");
+  await expect(pictures(visitor).locator("img")).toBeVisible();
+  await elsewhere.close();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+
+  test("Slides: a picture is picked from the phone, and the text's buttons act on it", async ({ page }) => {
+    await page.goto("builder/slides/");
+    await press(page, "Add slide");
+    const choosing = page.waitForEvent("filechooser");
+    await press(page, "Add picture");
+    const dot = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><circle cx="50" cy="50" r="40" fill="teal"/></svg>';
+    await (await choosing).setFiles({ name: "dot.svg", mimeType: "image/svg+xml", buffer: Buffer.from(dot) });
+    await expect(pictures(page).locator("img")).toBeVisible();
+    const before = (await pictures(page).boundingBox())!;
+    await press(page, "Smaller");
+    expect((await pictures(page).boundingBox())!.width).toBeLessThan(before.width);
+    await press(page, "Delete picture");
+    await expect(pictures(page)).toHaveCount(0);
+  });
 });
