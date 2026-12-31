@@ -90,6 +90,8 @@ function useStoredFlag(key: string) {
   return [on, choose] as const;
 }
 
+const CAMERA_HINT = "Drag moves the view, Shift and drag turns it, scrolling zooms, Esc ends";
+
 function SlidesTool() {
   const [arrival] = useState(arrive);
   const api = useBuilderScene(arrival.open, "setup");
@@ -409,7 +411,8 @@ function SlidesTool() {
         // a press anywhere else ends typing before it acts: Safari leaves the field focused when a button is
         // pressed, and a press on the table takes the field away with its words
         const field = document.activeElement;
-        if (field instanceof HTMLElement && field.isContentEditable && !field.contains(event.target as Node)) field.blur();
+        if (!(field instanceof HTMLElement) || !(field.isContentEditable || field.matches(".slideSource"))) return;
+        if (!field.contains(event.target as Node) && !(event.target as Element).closest(".slideText.is-editing")) field.blur();
       }}
     >
       {stage ? (
@@ -483,7 +486,7 @@ function SlidesTool() {
               <Icon name="viewCamera" size={18} /> Move the camera
             </button>
           ) : null}
-          {desk && steering && !presenting ? <button type="button" className="slideAsk slideAsk--done" onClick={() => steer(false)}>Done</button> : null}
+          {desk && steering && !presenting ? <button type="button" className="slideAsk slideAsk--done" aria-label="Done" title="Done (Esc)" onClick={() => steer(false)}><Icon name="check" size={22} /></button> : null}
           {slide ? (
             <div className="slideCorner" style={{ right: slideMarginPx(stage) / 2, bottom: slideMarginPx(stage) / 2 }}>
               <ProgressRing index={shownIndex} count={slides.length} sizePx={Math.max(RING_MIN_PX, RING_SIZE * unit)} />
@@ -521,7 +524,7 @@ function SlidesTool() {
             <div className={`slidesFoot${trayPinned ? " is-pinned" : ""}`}>
               <div className="builderStatusBar" role="toolbar" aria-label="Slides status">
                 <ModeMenu mode="slides" />
-                {steering ? <div className="builderStatusBar__mode"><strong>Camera</strong><span className="builderStatusBar__hints"><span><kbd>Drag</kbd> move</span><span><kbd>Shift + drag</kbd> turn</span><span><kbd>Scroll</kbd> zoom</span><span><kbd>Esc</kbd> done</span></span></div> : null}
+                {steering ? <div className="builderStatusBar__mode slidesFoot__camera" role="img" aria-label={CAMERA_HINT} title={CAMERA_HINT}><Icon name="viewCamera" size={18} /><kbd>Shift</kbd><Icon name="rotateRight" size={16} /></div> : null}
                 <span className="builderStatusBar__message" role="status">{status}</span>
                 <span className="slidesFoot__gap" />
                 <button type="button" className="slidesFoot__present" aria-label="Present" title="Present from this slide" disabled={!slide} onClick={present}>

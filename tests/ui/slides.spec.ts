@@ -193,6 +193,36 @@ test("Slides: a second text is added straight after typing the first", async ({ 
   expect(two.y).toBeGreaterThan(one.y + one.height);
 });
 
+test("Slides: a formula is typed in a text, shown as it is typed, and changed later", async ({ page }) => {
+  await makeTalk(page);
+  await addText(page);
+  const box = page.locator(".slideSource");
+  await page.keyboard.type("near ");
+  await expect(box).toHaveCount(0);
+  await page.keyboard.type("$\\omega_0$ it peaks");
+  await expect(box).toHaveValue("near $\\omega_0$ it peaks");
+  await expect(texts(page).locator(".katex")).toHaveCount(1);
+  // a press on the formula itself keeps the box open
+  await texts(page).locator(".katex").click();
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}").slides?.[1]?.texts.map(({ text }: { text: string }) => text));
+  await expect.poll(saved).toEqual(["near $\\omega_0$ it peaks"]);
+
+  await texts(page).click();
+  await expect(box).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("$\\frac{1}{2}$");
+  await page.locator("canvas").click({ position: { x: 20, y: 300 } });
+  await expect(box).toHaveCount(0);
+  await expect.poll(saved).toEqual(["$\\frac{1}{2}$"]);
+  await press(page, "Undo (⌘Z)");
+  await expect.poll(saved).toEqual(["near $\\omega_0$ it peaks"]);
+  await press(page, "Present");
+  await expect(texts(page).locator(".katex")).toHaveCount(1);
+});
+
 test("Slides: a slide is deleted while a text is selected, and by the Delete key once none is", async ({ page }) => {
   await makeTalk(page);
   await press(page, "Slide 1");
@@ -296,7 +326,8 @@ test("Slides: a talk is presented with the arrow keys, and its ring is whole on 
   await page.keyboard.press("PageUp");
   await expect(texts(page)).toHaveText(["One laser goes", "two ways"]);
   await page.mouse.move(600, 400);
-  await press(page, "Stop presenting");
+  await expect(page.getByRole("button", { name: "Stop presenting" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Add slide" })).toBeVisible();
 });
 
