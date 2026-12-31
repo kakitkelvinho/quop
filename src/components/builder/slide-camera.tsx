@@ -1,12 +1,13 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import type { Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
 import { itemBoxes } from "@/components/builder/canvas-camera";
 import {
-  type Box, FLIGHT_MS, flightPose, nudgedByTap, openingView, type Pose, poseOn, samePose, SLIDE_FOV_DEG,
+  type Box, flightMs, flightPose, nudgedByTap, openingView, type Pose, poseOn, samePose, SLIDE_FOV_DEG,
 } from "@/components/builder/slide-view";
 import type { BuilderComponent, Frame, Slide, SlideView } from "@/components/builder/types";
 
@@ -57,7 +58,7 @@ function stopGliding(orbit: OrbitControlsImpl) {
 }
 
 /** Stands the camera where the slide says, flies it from one slide to the next, and photographs each for its thumbnail. */
-export function SlideCamera({ view, hidden, returns, presenting, onTurned, slides, onPhoto, onReady, components, frames, drawing }: Omit<SlideCameraProps, "steerable">) {
+export function SlideCamera({ view, hidden, returns, presenting, onTurned, slides, onPhoto, onReady, components, frames, drawing, pivotRef }: Omit<SlideCameraProps, "steerable"> & { pivotRef: RefObject<Vector3 | null> }) {
   const get = useThree((state) => state.get);
   const invalidate = useThree((state) => state.invalidate);
   const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
@@ -78,6 +79,8 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
 
   const place = (orbit: OrbitControlsImpl, { positionMm, targetMm }: Pose) => {
     const { camera } = get();
+    // the point of the last turn by hand: the controls would take this placing for a turn about it, and shift the view
+    pivotRef.current = null;
     camera.position.set(...positionMm);
     orbit.target.set(...targetMm);
     camera.lookAt(orbit.target);
@@ -105,7 +108,7 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
     flight.current = jump ? null : { from, to, startMs: null };
     if (jump) place(controls, to);
     invalidate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get` and refs
   }, [view, hidden, returns, width, height, controls, get, invalidate]);
 
   // before the labels and the controls, so they follow the camera in the same frame
@@ -114,7 +117,7 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
     const { from, to } = flight.current;
     // counted from the first frame drawn, or a slow one would skip the start
     flight.current.startMs ??= performance.now();
-    const t = (performance.now() - flight.current.startMs) / FLIGHT_MS;
+    const t = (performance.now() - flight.current.startMs) / flightMs(from, to);
     place(controls, flightPose(from, to, t));
     if (t >= 1) flight.current = null;
     else invalidate();
@@ -159,7 +162,7 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
       controls.removeEventListener("change", rest);
       window.clearTimeout(turnRest.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get` and refs
   }, [controls, get, invalidate, onReady]);
 
   useEffect(() => {
@@ -203,7 +206,7 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
     };
     timer = window.setTimeout(next, PHOTO_DELAY_MS);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get` and refs
   }, [controls, presenting, slides, drawing, width, height, get]);
 
   return null;

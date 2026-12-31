@@ -117,6 +117,25 @@ test("Slides: a turned view stays with its slide through typing and going to oth
   await expect.poll(() => savedViews(page)).toEqual(before);
 });
 
+test("Slides: a view turned by hand leaves the next slide's view where it is", async ({ page }) => {
+  await makeTalk(page);
+  await expect.poll(async () => (await savedViews(page)).length).toBe(2);
+  const before = await savedViews(page);
+  await press(page, "Move the camera of slide 2");
+  await turn(page);
+  await press(page, "Done");
+  await expect.poll(async () => (await savedViews(page))[1]).not.toBe(before[1]);
+
+  await press(page, "Slide 1");
+  await press(page, "Move the camera of slide 1");
+  await page.waitForTimeout(500);
+  // a new slide takes the view on screen
+  await press(page, "Add slide");
+  await expect.poll(async () => (await savedViews(page)).length).toBe(3);
+  const [first, added] = (await savedViews(page)).map((view) => view.split(",").map(Number));
+  expect(Math.hypot(...first.map((mm, axis) => mm - added[axis]))).toBeLessThan(3);
+});
+
 test("Slides: a talk opens on words, and each slide shows the setup or not", async ({ page }) => {
   await page.goto("builder/slides/");
   await page.locator(".slidesDock__strip").click();

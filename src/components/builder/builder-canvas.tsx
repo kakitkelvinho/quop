@@ -708,7 +708,7 @@ export default function BuilderCanvas({
       />
       <OrbitPivot pivotRef={pivotRef} selected={selectedPosition} />
       <TwoFingerOrbit pivotRef={pivotRef} />
-      {slideCamera ? <SlideCamera {...slideCamera} components={shownComponents} frames={shownFrames} drawing={drawing} /> : <>
+      {slideCamera ? <SlideCamera {...slideCamera} pivotRef={pivotRef} components={shownComponents} frames={shownFrames} drawing={drawing} /> : <>
       <CameraRig
         view={view}
         fitToken={fitToken}

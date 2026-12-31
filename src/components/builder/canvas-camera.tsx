@@ -375,7 +375,10 @@ export function OrbitPivot({
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (isOrbitPress(event)) pivotRef.current = pickPivot(event);
+      if (!isOrbitPress(event)) return;
+      pivotRef.current = pickPivot(event);
+      // a camera placed since the last turn is not part of this one
+      lastQuaternion.copy(get().camera.quaternion);
     };
 
     const onChange = () => {

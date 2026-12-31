@@ -127,7 +127,9 @@ export function poseOn(view: SlideView, boxes: Box[], aspect: number): Pose {
   return { positionMm: along(targetMm, forward, -distance), targetMm };
 }
 
-export const FLIGHT_MS = 1500;
+const FLIGHT_MS = 1500;
+/** What a half turn round the table adds to a flight, so that a big turn doesn't rush past. */
+const HALF_TURN_MS = 900;
 
 function orbitOf({ positionMm, targetMm }: Pose) {
   const [x, y, z] = minus(positionMm, targetMm);
@@ -135,7 +137,19 @@ function orbitOf({ positionMm, targetMm }: Pose) {
   return { distance, azimuth: Math.atan2(x, z), elevation: Math.asin(Math.max(-1, Math.min(1, y / distance))) };
 }
 
-/** The camera a fraction `t` (0 to 1) of the way from one pose to another, turning the shorter way round the table. */
+/** The shorter way round the table from one pose to another, in radians. */
+function turnBetween(from: Pose, to: Pose): number {
+  const turn = orbitOf(to).azimuth - orbitOf(from).azimuth;
+  return Math.atan2(Math.sin(turn), Math.cos(turn));
+}
+
+export const flightMs = (from: Pose, to: Pose) => FLIGHT_MS + (HALF_TURN_MS * Math.abs(turnBetween(from, to))) / Math.PI;
+
+/**
+ * The camera a fraction `t` (0 to 1) of the way from one pose to another. It runs halfway between a
+ * straight track and a boom swung round the table: a boom alone makes a huge loop of a big turn, and
+ * a track alone passes over the table, where the picture whirls round at once.
+ */
 export function flightPose(from: Pose, to: Pose, t: number): Pose {
   if (t <= 0) return from;
   if (t >= 1) return to;
@@ -144,21 +158,19 @@ export function flightPose(from: Pose, to: Pose, t: number): Pose {
   const mix = (a: number, b: number) => a + (b - a) * k;
   const a = orbitOf(from);
   const b = orbitOf(to);
-  const turn = Math.atan2(Math.sin(b.azimuth - a.azimuth), Math.cos(b.azimuth - a.azimuth));
-  const azimuth = a.azimuth + turn * k;
+  const azimuth = a.azimuth + turnBetween(from, to) * k;
   const elevation = mix(a.elevation, b.elevation);
   const distance = Math.exp(mix(Math.log(a.distance), Math.log(b.distance)));
   const targetMm: Vec3 = [
     mix(from.targetMm[0], to.targetMm[0]), mix(from.targetMm[1], to.targetMm[1]), mix(from.targetMm[2], to.targetMm[2]),
   ];
-  return {
-    positionMm: [
-      targetMm[0] + distance * Math.cos(elevation) * Math.sin(azimuth),
-      targetMm[1] + distance * Math.sin(elevation),
-      targetMm[2] + distance * Math.cos(elevation) * Math.cos(azimuth),
-    ],
-    targetMm,
-  };
+  const boomMm: Vec3 = [
+    targetMm[0] + distance * Math.cos(elevation) * Math.sin(azimuth),
+    targetMm[1] + distance * Math.sin(elevation),
+    targetMm[2] + distance * Math.cos(elevation) * Math.cos(azimuth),
+  ];
+  const onPath = (axis: 0 | 1 | 2) => (mix(from.positionMm[axis], to.positionMm[axis]) + boomMm[axis]) / 2;
+  return { positionMm: [onPath(0), onPath(1), onPath(2)], targetMm };
 }
 
 /** Whether two poses look the same, give or take a rounding error. */
