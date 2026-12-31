@@ -89,6 +89,31 @@
   content: attr(data-placeholder);
 }
 
+.slideText .katex {
+  font-size: 1.1em;
+}
+
+.slideSource {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  overflow: hidden;
+  border: 2px solid rgb(var(--lamp-rgb));
+  border-radius: var(--builder-radius);
+  background: var(--background);
+  color: var(--foreground);
+  /* under 16 px an iPhone zooms the page in on the box */
+  font: 400 16px/1.45 ui-monospace, Menlo, Consolas, monospace;
+  pointer-events: auto;
+  resize: none;
+}
+
+/* its border is already in the focus colour */
+.slidesTool .slideSource:focus-visible {
+  outline: 0;
+}
+
 /* a finger's width to press, round the mark in its middle */
 .slideText__handle {
   position: absolute;
@@ -244,6 +269,9 @@
 .slideAsk--done {
   top: 12px;
   right: 12px;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
   border-color: var(--theme-fill);
   background: var(--theme-fill);
   color: var(--on-theme);
@@ -567,6 +595,12 @@ html .builderWorkspace .slidesFoot .slidesDock__bar .builderStatusBar__themeTrig
   position: relative;
 }
 
+.slidesFoot__camera {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
 .slidesThumb__own {
   position: absolute;
   top: 2px;
@@ -641,6 +675,25 @@ html .builderWorkspace .slidesFoot .slidesDock__bar .builderStatusBar__themeTrig
 .slidesPresenter.is-idle:not(:focus-within) {
   opacity: 0;
   pointer-events: none;
+}
+
+/* a finger has no Esc, so a touch screen keeps a faint way out */
+.slidesPresenter__stop {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  opacity: 0.5;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .slidesPresenter__stop {
+    display: none;
+  }
 }
 
 /* the words of the next slide wait for the camera to be on its way */

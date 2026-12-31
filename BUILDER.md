@@ -1106,7 +1106,7 @@ touches the other. Parts can't be moved in Slides.
   slide on screen. The view is locked until the camera button on its thumbnail is on, and a
   drag on a locked slide offers the same button under the pointer. While it is on, the slide's
   edges glow, the texts can't be pressed, and every move is saved to the slide as one undo
-  step once it comes to rest. **Done**, Esc or going to another slide locks it again.
+  step once it comes to rest. The tick, Esc or going to another slide locks it again.
 - **Between slides** the camera flies from one saved view to the next, starting and ending
   at rest (a minimum-jerk path). The path is worked out from the two views as it flies, so
   nothing about it is saved.
@@ -1116,6 +1116,9 @@ touches the other. Parts can't be moved in Slides.
 - **Text** is typed on the slide. A drag moves it, and it lines up with the margins, the
   middle and other texts; a press selects it and a second press edits it; the dot at its
   corner sets its size, and the bar at its right its width; the arrow keys nudge it.
+- **Equations** are LaTeX between two `$` signs in any text. From the first `$` on, the slide shows the
+  formula and what is typed moves to a small box under it. A formula alone on its line is
+  drawn large, "$5 and $6" stays money, and one that is unfinished or wrong stays as typed.
 - **Pictures** are pasted, dropped on the slide, or picked with the +. A drag moves one, up to the
   slide's edges, and it lines up as a text does; the dot at its corner resizes it. They lie
   under the texts. The setup only names them: the browser keeps them in IndexedDB, and one

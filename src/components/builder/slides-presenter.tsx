@@ -117,7 +117,7 @@ export function SlidesPresenter({ index, count, rootRef, onGo, onClose }: {
             <Icon name="maximise" size={22} />
           </button>
         ) : null}
-        <button type="button" className="tabletTool" aria-label="Stop presenting" title="Stop presenting (Esc)" onClick={onClose}>
+        <button type="button" className="slidesPresenter__stop" aria-label="Stop presenting" title="Stop presenting (Esc)" onClick={onClose}>
           <Icon name="close" size={22} />
         </button>
       </div>

@@ -1,8 +1,11 @@
 "use client";
 
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import "katex/dist/katex.min.css";
+import { type CSSProperties, memo, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { type PxRect, type Size, slideMarginPx, slideUnitPx, type SnapGuide, snapBox, textRect, textSpot } from "@/components/builder/slide-layout";
+import { wordParts } from "@/components/builder/slide-math";
 import { TEXT_SIZE_RANGE, TEXT_WIDTH_RANGE } from "@/components/builder/slides";
 import { clamp } from "@/components/builder/builder-constants";
 import type { SlideText } from "@/components/builder/types";
@@ -27,26 +30,38 @@ export function boxesBeside(own: Element, boxOf: (element: Element) => PxRect): 
   return [...items].filter((item) => item !== own).map(boxOf);
 }
 
+const Words = memo(function Words({ text }: { text: string }) {
+  return wordParts(text).map((part, place) => ("words" in part ? part.words : <span key={place} dangerouslySetInnerHTML={{ __html: part.html }} />));
+});
+
 /** A slide's words, on the slide itself and on its thumbnail. */
 export function SlideTexts({ texts, slide }: { texts: SlideText[]; slide: Size }) {
   return (
     <div className="slideTexts" style={{ inset: slideMarginPx(slide) }}>
-      {texts.map((text) => <div key={text.id} className="slideText" style={textStyle(text, slide)}>{text.text}</div>)}
+      {texts.map((text) => <div key={text.id} className="slideText" style={textStyle(text, slide)}><Words text={text.text} /></div>)}
     </div>
   );
 }
 
-function TextField({ text, slide, placeholder, onDone }: { text: SlideText; slide: Size; placeholder: string; onDone: (words: string) => void }) {
+type FieldProps = { text: SlideText; slide: Size; placeholder: string; onDone: (words: string) => void };
+
+/** Words are typed on the slide itself, until the first $ asks for a formula. */
+function TextField(props: FieldProps) {
+  const { text, slide, placeholder, onDone } = props;
   const field = useRef<HTMLDivElement>(null);
   const [opening] = useState(text.text);
+  const [source, setSource] = useState<{ words: string; caret: number } | null>(() => (opening.includes("$") ? { words: opening, caret: opening.length } : null));
+  const plain = source === null;
   useEffect(() => {
+    if (!plain) return;
     const element = field.current!;
     // React must not own the words while the browser edits them
     element.textContent = opening;
     element.focus();
     window.getSelection()?.selectAllChildren(element);
     window.getSelection()?.collapseToEnd();
-  }, [opening]);
+  }, [opening, plain]);
+  if (source) return <FormulaField {...props} opening={source} />;
   return (
     <div
       ref={field}
@@ -59,12 +74,72 @@ function TextField({ text, slide, placeholder, onDone }: { text: SlideText; slid
       aria-label={placeholder}
       data-placeholder={placeholder}
       spellCheck={false}
-      onBlur={(event) => onDone(event.currentTarget.innerText.replace(/\n$/, ""))}
+      onInput={(event) => {
+        const words = event.currentTarget.innerText.replace(/\n$/, "");
+        if (!words.includes("$")) return;
+        const before = window.getSelection()!.getRangeAt(0).cloneRange();
+        before.setStart(event.currentTarget, 0);
+        const caret = before.toString().length;
+        // the next key must already land in the box
+        flushSync(() => setSource({ words, caret }));
+      }}
+      onBlur={(event) => {
+        if (event.currentTarget.isConnected) onDone(event.currentTarget.innerText.replace(/\n$/, ""));
+      }}
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key === "Escape") event.currentTarget.blur();
       }}
     />
+  );
+}
+
+const SOURCE_GAP_PX = 12;
+const SOURCE_WIDTH_PX = 280;
+
+/** The slide shows the formulas while what is typed stands in a small box under them. */
+function FormulaField({ text, slide, placeholder, onDone, opening }: FieldProps & { opening: { words: string; caret: number } }) {
+  const [words, setWords] = useState(opening.words);
+  const shown = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    box.current!.focus();
+    box.current!.setSelectionRange(opening.caret, opening.caret);
+  }, [opening]);
+  useLayoutEffect(() => {
+    const field = box.current!;
+    const layer = field.parentElement!.getBoundingClientRect();
+    const above = shown.current!.getBoundingClientRect();
+    field.style.width = `${Math.min(layer.width, Math.max(SOURCE_WIDTH_PX, Math.min(layer.width * 0.6, above.width)))}px`;
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+    const { width, height } = field.getBoundingClientRect();
+    const under = above.bottom - layer.top + SOURCE_GAP_PX;
+    field.style.left = `${Math.max(0, Math.min(above.left - layer.left, layer.width - width))}px`;
+    field.style.top = `${under + height > layer.height ? Math.max(0, above.top - layer.top - SOURCE_GAP_PX - height) : under}px`;
+  }, [words, text, slide]);
+  return (
+    <>
+      <div ref={shown} className="slideText is-editing" style={textStyle(text, slide)} data-placeholder={placeholder} onMouseDown={(event) => event.preventDefault()}>
+        <Words text={words} />
+      </div>
+      <textarea
+        ref={box}
+        className="slideSource"
+        aria-label={placeholder}
+        rows={1}
+        value={words}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        onChange={(event) => setWords(event.target.value)}
+        onBlur={() => onDone(words)}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === "Escape") event.currentTarget.blur();
+        }}
+      />
+    </>
   );
 }
 
@@ -220,7 +295,7 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
               }}
               onDoubleClick={() => onEdit(text.id)}
             >
-              {text.text}
+              <Words text={text.text} />
               {selected ? (
                 <>
                   <Handle part="edge" onDown={(event) => down(event, text.id, "edge")} onMove={move} onUp={up} />

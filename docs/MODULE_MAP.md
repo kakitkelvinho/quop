@@ -200,7 +200,7 @@ graph LR
 | `scene-text.ts` | Validates setup text (size, JSON, schema) before it can replace the table. |
 | `share-link.ts` | Encodes a setup into a compressed URL hash and back. |
 | `share-menu.tsx` | The Share menu (copy link). |
-| `slides.ts`, `slide-view.ts`, `slide-layout.ts` | Pure modules for Slides: parsing and list edits; camera poses and flights; text placement and snapping. |
+| `slides.ts`, `slide-view.ts`, `slide-layout.ts`, `slide-math.ts` | Pure modules for Slides: parsing and list edits; camera poses and flights; text placement and snapping; formulas between `$` signs. |
 | `slides-tool.tsx`, `slides-presenter.tsx`, `slide-texts.tsx`, `slide-camera.tsx` | The Slides tool: editor, presenter, texts on a slide, and the perspective camera on the shared canvas. |
 | `setup-brief.ts` | Generates the Markdown brief an author pastes into an AI assistant to write a setup file. |
 | `json-panel-text.ts` | What the JSON panel shows: the live table until the author edits it. |
