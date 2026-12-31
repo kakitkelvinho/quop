@@ -165,6 +165,60 @@ test("Slides: a talk opens on words, and each slide shows the setup or not", asy
   await expect(setup).toHaveCSS("opacity", "1");
 });
 
+test("Slides: a slide is split in two halves, and an empty half offers what can go there", async ({ page }) => {
+  await page.goto("builder/slides/");
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.locator(".slidesDock__strip").click();
+  await press(page, "Add slide");
+  await pickLayout(page, "Side by side");
+  await expect(page.locator(".slideHalf")).toHaveCount(2);
+
+  const inHalf = (half: string, what: string) => page.getByRole("group", { name: half }).getByRole("button", { name: what }).click();
+  await inHalf("Right half", "Setup");
+  await inHalf("Left half", "Text");
+  await page.keyboard.type("Half of the slide");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".slideHalf")).toHaveCount(0);
+  const stage = (await page.locator(".slideStage").boundingBox())!;
+  const words = (await texts(page).boundingBox())!;
+  expect(words.x + words.width).toBeLessThan(stage.x + stage.width / 2);
+  // the setup is drawn in the right half alone
+  await expect(page.locator(".slideStage canvas")).toHaveCSS("clip-path", /^inset\(0(px|%) 0(px|%) 0(px|%) 50%\)$/);
+
+  await pickLayout(page, "Top and bottom");
+  await expect(page.locator(".slideStage canvas")).toHaveCSS("clip-path", /^inset\(50% 0(px|%) 0(px|%)( 0(px|%))?\)$/);
+  await expect.poll(async () => { const box = (await texts(page).boundingBox())!; return box.y + box.height; }).toBeLessThan(stage.y + stage.height / 2);
+
+  await pickLayout(page, "Setup");
+  await expect(page.locator(".slideStage canvas")).toHaveCSS("clip-path", "none");
+  await press(page, "Undo (⌘Z)");
+  await page.reload();
+  await expect(page.locator(".slideStage canvas")).toHaveCSS("clip-path", /^inset\(50%/);
+});
+
+test("Slides: words change like pages, and what is on both slides stays", async ({ page }) => {
+  const slide = (id: string, words: string) => ({ id, layout: "words", view: { positionMm: [620, 620, 1250], targetMm: [30, 45, 0], aspect: 1.7 }, texts: [
+    { id: `${id}-title`, text: "Title", x: 0, y: 0, size: 58 }, { id: `${id}-words`, text: words, x: 0, y: 1, size: 28 },
+  ], pictures: [] });
+  await page.addInitScript((slides) => localStorage.setItem("quop.builder.scene.v1", JSON.stringify({ version: 36, components: [], beams: [], connections: [], frames: [], groups: [], slides })), [slide("a", "Before"), slide("b", "After")]);
+  await page.goto("builder/slides/");
+  await press(page, "Present");
+  await expect(texts(page)).toHaveText(["Title", "Before"]);
+  // noted by the page itself: on a slow machine the change is over before a test can look
+  await page.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      const parts = [...document.querySelectorAll(".slideChange > div")].map((part) => part.textContent);
+      if (!parts.length) return;
+      document.body.dataset.change = parts.join();
+      observer.disconnect();
+    }).observe(document.body, { subtree: true, childList: true });
+  });
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("body")).toHaveAttribute("data-change", "Title,Before,After");
+  await expect(page.locator(".slideChange")).toHaveCount(0);
+  await expect(texts(page)).toHaveText(["Title", "After"]);
+});
+
 test("Slides: a press on the table ends typing, keeps the words and leaves the view", async ({ page }) => {
   await makeTalk(page);
   await expect.poll(async () => (await savedViews(page)).length).toBe(2);

@@ -6,6 +6,7 @@ import { Icon } from "@/components/builder/builder-icons";
 import type { Size } from "@/components/builder/slide-layout";
 import { SlidePictures } from "@/components/builder/slide-pictures";
 import { SlideTexts } from "@/components/builder/slide-texts";
+import { setupRegion } from "@/components/builder/slide-halves";
 import type { Slide } from "@/components/builder/types";
 
 const CLICK_SLOP_PX = 4;
@@ -126,7 +127,7 @@ export function SlideStrip({ slides, shownIndex, photos, thumb, onShow, onMove, 
             onPointerUp={() => end(true)}
             onPointerCancel={() => end(false)}
           >
-            <span className="slidesThumb__picture" style={{ ...thumb, backgroundImage: photos[slide.id] && slide.layout !== "words" ? `url(${photos[slide.id]})` : undefined }} aria-hidden="true">
+            <span className="slidesThumb__picture" style={{ ...thumb, backgroundImage: photos[slide.id] && setupRegion(slide) ? `url(${photos[slide.id]})` : undefined }} aria-hidden="true">
               <SlidePictures pictures={slide.pictures} slide={thumb} />
               <SlideTexts texts={slide.texts} slide={thumb} />
             </span>
@@ -134,7 +135,7 @@ export function SlideStrip({ slides, shownIndex, photos, thumb, onShow, onMove, 
           </button>
           {own ? (
             <span className="slidesThumb__own">
-              {slide.layout === "words" ? null : <button type="button" aria-label={`Move the camera of slide ${place + 1}`} title="Move the camera" aria-pressed={own.steering && place === shownIndex} onClick={() => own.onSteer(place)}>
+              {!setupRegion(slide) ? null : <button type="button" aria-label={`Move the camera of slide ${place + 1}`} title="Move the camera" aria-pressed={own.steering && place === shownIndex} onClick={() => own.onSteer(place)}>
                 <Icon name="viewCamera" size={16} />
               </button>}
               <button type="button" aria-label={`Delete slide ${place + 1}`} title="Delete slide" onClick={() => own.onDelete(place)}>

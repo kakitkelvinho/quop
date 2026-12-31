@@ -2,9 +2,10 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
-import type { Vector3 } from "three";
+import type { PerspectiveCamera, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
+import { type Region, setupRegion, WHOLE } from "@/components/builder/slide-halves";
 import { itemBoxes } from "@/components/builder/canvas-camera";
 import {
   type Box, flightMs, flightPose, nudgedByTap, openingView, type Pose, poseOn, samePose, SLIDE_FOV_DEG,
@@ -29,6 +30,8 @@ export type SlideCameraProps = {
   view: SlideView | null;
   /** the slide shows no setup, so the camera waits where it is */
   hidden: boolean;
+  /** the part of the slide the setup takes */
+  region: Region;
   /** counts the presses that ask to go back to the slide's view */
   returns: number;
   /** the pointer may turn the view */
@@ -58,20 +61,21 @@ function stopGliding(orbit: OrbitControlsImpl) {
 }
 
 /** Stands the camera where the slide says, flies it from one slide to the next, and photographs each for its thumbnail. */
-export function SlideCamera({ view, hidden, returns, presenting, onTurned, slides, onPhoto, onReady, components, frames, drawing, pivotRef }: Omit<SlideCameraProps, "steerable"> & { pivotRef: RefObject<Vector3 | null> }) {
+export function SlideCamera({ view, hidden, region, returns, presenting, onTurned, slides, onPhoto, onReady, components, frames, drawing, pivotRef }: Omit<SlideCameraProps, "steerable"> & { pivotRef: RefObject<Vector3 | null> }) {
   const get = useThree((state) => state.get);
   const invalidate = useThree((state) => state.invalidate);
   const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
   const width = useThree((state) => state.size.width);
   const height = useThree((state) => state.size.height);
-  const flight = useRef<{ from: Pose; to: Pose; startMs: number | null } | null>(null);
+  const flight = useRef<{ from: Pose; to: Pose; fromRegion: Region; toRegion: Region; startMs: number | null } | null>(null);
+  const regionNow = useRef<Region>(WHOLE);
   /** where the view stood when a hand took it; null when none has since the last rest */
   const turnFrom = useRef<Pose | null>(null);
   const turnRest = useRef(0);
   const pressed = useRef(false);
   const placedAt = useRef<string | null>(null);
   const wasHidden = useRef(true);
-  const photographed = useRef(new Map<string, { view: SlideView; drawing: object; aspect: number }>());
+  const photographed = useRef(new Map<string, { view: SlideView; drawing: object; aspect: number; part: string }>());
   const latest = useRef({ components, frames, onTurned, onPhoto });
   useLayoutEffect(() => {
     latest.current = { components, frames, onTurned, onPhoto };
@@ -86,6 +90,15 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
     camera.lookAt(orbit.target);
     camera.updateMatrixWorld();
   };
+  // The canvas always covers the slide. The camera looks through one part of it and the rest is cut
+  // away, so a setup moves and shrinks into its half without the canvas ever changing size.
+  const lookThrough = (part: Region) => {
+    regionNow.current = part;
+    const { camera, size, gl } = get();
+    const lens = camera as PerspectiveCamera;
+    lens.setViewOffset(part.width * size.width, part.height * size.height, -part.x * size.width, -part.y * size.height, size.width, size.height);
+    gl.domElement.style.clipPath = part.width === 1 && part.height === 1 ? "" : `inset(${part.y * 100}% ${(1 - part.x - part.width) * 100}% ${(1 - part.y - part.height) * 100}% ${part.x * 100}%)`;
+  };
   const poseNow = (orbit: OrbitControlsImpl): Pose => ({ positionMm: get().camera.position.toArray(), targetMm: orbit.target.toArray() });
 
   useEffect(() => {
@@ -95,7 +108,7 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
     const unseen = wasHidden.current;
     wasHidden.current = hidden;
     if (hidden && placedAt.current === size) return;
-    const aspect = width / height;
+    const aspect = (region.width * width) / (region.height * height);
     const boxes = toBoxes(latest.current.components, latest.current.frames);
     const to = poseOn(view ?? openingView(boxes, aspect), boxes, aspect);
     stopGliding(controls);
@@ -103,21 +116,30 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
     window.clearTimeout(turnRest.current);
 
     const from = poseNow(controls);
-    const jump = unseen || placedAt.current !== size || window.matchMedia("(prefers-reduced-motion: reduce)").matches || samePose(from, to);
+    const jump = unseen || placedAt.current !== size || window.matchMedia("(prefers-reduced-motion: reduce)").matches || (samePose(from, to) && regionNow.current === region);
     placedAt.current = size;
-    flight.current = jump ? null : { from, to, startMs: null };
-    if (jump) place(controls, to);
+    flight.current = jump ? null : { from, to, fromRegion: regionNow.current, toRegion: region, startMs: null };
+    if (jump) {
+      lookThrough(region);
+      place(controls, to);
+    }
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- place and poseNow only read `get` and refs
-  }, [view, hidden, returns, width, height, controls, get, invalidate]);
+  }, [view, hidden, region, returns, width, height, controls, get, invalidate]);
 
   // before the labels and the controls, so they follow the camera in the same frame
   useFrame(() => {
     if (!flight.current || !controls) return;
-    const { from, to } = flight.current;
+    const { from, to, fromRegion, toRegion } = flight.current;
     // counted from the first frame drawn, or a slow one would skip the start
     flight.current.startMs ??= performance.now();
     const t = (performance.now() - flight.current.startMs) / flightMs(from, to);
+    if (fromRegion !== toRegion) {
+      const s = Math.min(1, t);
+      const k = s ** 3 * (10 - 15 * s + 6 * s * s);
+      const mix = (key: keyof Region) => fromRegion[key] + (toRegion[key] - fromRegion[key]) * k;
+      lookThrough(s === 1 ? toRegion : { x: mix("x"), y: mix("y"), width: mix("width"), height: mix("height") });
+    }
     place(controls, flightPose(from, to, t));
     if (t >= 1) flight.current = null;
     else invalidate();
@@ -125,7 +147,7 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
 
   useEffect(() => {
     if (!controls) return;
-    const view = (): SlideView => ({ ...poseNow(controls), aspect: get().size.width / get().size.height });
+    const view = (): SlideView => ({ ...poseNow(controls), aspect: (get().size.width * regionNow.current.width) / (get().size.height * regionNow.current.height) });
     const settle = () => {
       const from = turnFrom.current;
       if (!from) return;
@@ -168,28 +190,35 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
   useEffect(() => {
     if (!controls || presenting || !width || !height) return;
     const aspect = width / height;
-    const isDue = ({ id, view: slideView }: Slide) => {
+    const partOf = (slide: Slide) => Object.values(setupRegion(slide) ?? WHOLE).join();
+    const isDue = (slide: Slide) => {
+      const { id, view: slideView } = slide;
       const last = photographed.current.get(id);
-      return !last || last.view !== slideView || last.drawing !== drawing || Math.abs(last.aspect - aspect) > 0.01;
+      return !last || last.view !== slideView || last.drawing !== drawing || last.part !== partOf(slide) || Math.abs(last.aspect - aspect) > 0.01;
     };
     const take = (slide: Slide) => {
       const { camera, gl, advance } = get();
       const before = poseNow(controls);
+      const beforeRegion = regionNow.current;
+      const part = setupRegion(slide) ?? WHOLE;
       const enabled = controls.enabled;
       // left on, the controls would steer the camera back
       controls.enabled = false;
       camera.userData.posing = true;
       try {
-        place(controls, poseOn(slide.view, toBoxes(latest.current.components, latest.current.frames), aspect));
+        lookThrough(part);
+        place(controls, poseOn(slide.view, toBoxes(latest.current.components, latest.current.frames), aspect * (part.width / part.height)));
         advance(performance.now());
         const scale = PHOTO_MAX_PX / Math.max(gl.domElement.width, gl.domElement.height);
         const small = document.createElement("canvas");
         small.width = Math.round(gl.domElement.width * scale);
         small.height = Math.round(gl.domElement.height * scale);
-        small.getContext("2d")!.drawImage(gl.domElement, 0, 0, small.width, small.height);
-        latest.current.onPhoto(slide.id, small.toDataURL("image/jpeg", PHOTO_QUALITY));
-        photographed.current.set(slide.id, { view: slide.view, drawing, aspect });
+        const { width: w, height: h } = gl.domElement;
+        small.getContext("2d")!.drawImage(gl.domElement, part.x * w, part.y * h, part.width * w, part.height * h, part.x * small.width, part.y * small.height, part.width * small.width, part.height * small.height);
+        latest.current.onPhoto(slide.id, small.toDataURL("image/webp", PHOTO_QUALITY));
+        photographed.current.set(slide.id, { view: slide.view, drawing, aspect, part: partOf(slide) });
       } finally {
+        lookThrough(beforeRegion);
         place(controls, before);
         advance(performance.now());
         camera.userData.posing = false;
@@ -198,7 +227,7 @@ export function SlideCamera({ view, hidden, returns, presenting, onTurned, slide
     };
     let timer = 0;
     const next = () => {
-      const slide = slides.find((slide) => slide.layout !== "words" && isDue(slide));
+      const slide = slides.find((slide) => setupRegion(slide) && isDue(slide));
       if (!slide) return;
       const busy = flight.current !== null || pressed.current || turnFrom.current !== null;
       if (!busy) take(slide);

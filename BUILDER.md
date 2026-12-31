@@ -1098,7 +1098,9 @@ touches the other. Parts can't be moved in Slides.
 - **The parts' names** are hidden until the tag button shows them, and the browser
   remembers that.
 
-- **Layout** picks what a slide shows beside its words: nothing, or the setup. A new talk
+- **Layout** picks what a slide shows beside its words: nothing, the setup, or two halves,
+  side by side or one over the other. A half holds the setup, a picture or words, and an empty
+  one offers all three. The setup glides into its half with the camera's flight. A new talk
   opens on words only, and the setup fades in and out between slides. A slide of words keeps
   its view for when it shows the setup again.
 - **The view.** The camera has perspective, unlike the Tabletop's. It turns and zooms
@@ -1109,7 +1111,9 @@ touches the other. Parts can't be moved in Slides.
   step once it comes to rest. The tick, Esc or going to another slide locks it again.
 - **Between slides** the camera flies from one saved view to the next, starting and ending
   at rest (a minimum-jerk path). The path is worked out from the two views as it flies, so
-  nothing about it is saved.
+  nothing about it is saved. The words change like pages, the old ones out to the left and the
+  new ones in from the right, the other way round going back. What looks the same on both
+  slides stays where it is.
 - **The slide being edited** has the shape of the window, so it looks as it will when it
   is presented there. On another shape of screen the camera steps back until the same
   parts fit, and text scales with the slide's area.

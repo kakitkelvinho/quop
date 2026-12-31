@@ -2,7 +2,7 @@
 
 _Status: accepted._
 
-Slides is a tool of its own in the Builder section, at `/builder/slides`. A talk is made from one Setup: each slide is a saved view of the table with words over it, or since version 34 words alone. The talk had to be stored somewhere: in a file of its own that holds or names a Setup, or in the Setup itself.
+Slides is a tool of its own in the Builder section, at `/builder/slides`. A talk is made from one Setup: each slide is a saved view of the table with words over it, or since version 34 words alone, or since version 36 split in two halves. The talk had to be stored somewhere: in a file of its own that holds or names a Setup, or in the Setup itself.
 
 It is saved in the Setup, as an optional `slides` list. Setup version 33 adds it.
 
