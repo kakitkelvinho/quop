@@ -74,6 +74,7 @@ const FILE_FIELDS: FieldDocs<BuilderSceneFile> = {
   slides: {
     text: "the talk made from this setup in the Slides tool: each slide's camera view, texts, pictures and whether it shows the setup. Leave it out of a setup you write, and keep it unchanged in one you edit.",
   },
+  slideFont: { text: "the font of the talk's words, `inter` or `serif`; leave it out for the default. Keep it unchanged in a setup you edit." },
 };
 
 /** The fields every component has; those only some kinds have are in COMPONENT_FIELDS. */

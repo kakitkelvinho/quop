@@ -38,13 +38,49 @@
   box-shadow: 0 0 44px 6px rgb(var(--lamp-rgb) / 0.5);
 }
 
+@font-face {
+  font-family: "Slide Inter";
+  src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Slide CMU";
+  src: url("../../../components/plotters/fonts/cmu-serif-500-roman.woff2") format("woff2");
+  /* one weight serves all, so the browser draws no false bold */
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+[data-slide-font="gillius"] {
+  --slide-font: var(--font-gillius), "Gill Sans", var(--font-source-sans), sans-serif;
+}
+
+[data-slide-font="inter"] {
+  --slide-font: "Slide Inter", var(--font-source-sans), sans-serif;
+}
+
+[data-slide-font="serif"] {
+  --slide-font: "Slide CMU", var(--font-eb-garamond), Georgia, serif;
+}
+
+.slidesTool .slideFontMark {
+  font-family: var(--slide-font);
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1;
+  text-transform: none;
+}
+
 .slideText {
   position: absolute;
   box-sizing: border-box;
   width: max-content;
   max-width: 100%;
   color: var(--foreground);
-  font-family: var(--font-label);
+  font-family: var(--slide-font);
   /* Gillius joins every "oe" and "ae" into one letter, so "goes" reads "gœs" */
   font-feature-settings: "rlig" 0;
   font-weight: 400;

@@ -18,7 +18,7 @@ export {
   SCOPE_BLOCK_SIZE_MM, BLOCK_SYMBOL_LABELS, blockSize, laserLightColor, lightColorOf, nextLaserLightColor, type Vec3,
   type BuilderComponent, type Beam, type ConnectionKind, type Connection, type Corner, type Frame,
   type Group, GROUP_LIMIT, SCENE_VERSION, LABEL_SCALE_RANGE, type BuilderSceneData, type BuilderSceneFile,
-  type Slide, type SlideLayout, type SlidePicture, type SlideText, type SlideView,
+  SLIDE_FONTS, type SlideFont, type Slide, type SlideLayout, type SlidePicture, type SlideText, type SlideView,
 } from "./scene-model.ts";
 export {
   DEFAULT_LIGHT_COLOR, LASER_LIGHT_COLORS, DEFAULT_MOUNT_COLOR, DEFAULT_FOCAL_LENGTH_MM,

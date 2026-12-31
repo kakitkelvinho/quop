@@ -1126,6 +1126,7 @@ touches the other. Parts can't be moved in Slides.
   faster than far ones. A text with a formula always stays in front.
 - **Rotation.** The arrow at a selected item's top right turns it, clockwise as a positive angle, and
   sticks lightly every 45°. A press on it takes the degrees typed.
+- **Font.** "Aa" beside the theme sets the whole talk in Gillius, Inter or CMU Serif, in every theme.
 - **Equations** are LaTeX between two `$` signs in any text. From the first `$` on, the slide shows the
   formula and what is typed moves to a small box under it. A formula alone on its line is
   drawn large, "$5 and $6" stays money, and one that is unfinished or wrong stays as typed.

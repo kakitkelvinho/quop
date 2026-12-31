@@ -323,6 +323,24 @@ test("Slides: a text is pushed behind the parts, turned by hand and by its degre
   await expect(texts(page).first()).toHaveClass(/is-inScene/);
 });
 
+test("Slides: the talk's font is chosen once, kept, and used for every text", async ({ page }) => {
+  await makeTalk(page);
+  await goToSlide(page, 1);
+  const family = () => texts(page).first().evaluate((text) => getComputedStyle(text).fontFamily.split(",")[0].replaceAll('"', ""));
+  await press(page, "Font: Gillius");
+  await page.getByRole("menuitemradio", { name: "CMU Serif" }).click();
+  await expect.poll(family).toBe("Slide CMU");
+  await expect.poll(() => page.evaluate(() => [...document.fonts].some((font) => font.family.includes("Slide CMU") && font.status === "loaded"))).toBe(true);
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Font: CMU Serif" })).toBeVisible();
+  await goToSlide(page, 1);
+  await expect.poll(family).toBe("Slide CMU");
+  await press(page, "Font: CMU Serif");
+  await page.getByRole("menuitemradio", { name: "Gillius" }).click();
+  await expect.poll(family).not.toBe("Slide CMU");
+});
+
 test("Slides: a press on the table ends typing, keeps the words and leaves the view", async ({ page }) => {
   await makeTalk(page);
   await expect.poll(async () => (await savedViews(page)).length).toBe(2);

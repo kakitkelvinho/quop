@@ -37,7 +37,7 @@ You are helping someone draw an optics experiment in the QUOP Tabletop, a notebo
 A JSON object with these keys:
 
 - `schemaVersion`: always 1. Files without it are read as schema version 1.
-- `version`: always 37. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
+- `version`: always 38. A file without it is read as the oldest version, and every height in it is reset to 100 mm.
 - `components`: the parts on the table. Required.
 - `beams`: saved Beam paths and branch appearance, in order; use `[]` if no paths need labels or colours. If two aimed Components send light to one Mirror, the first path chooses its incoming direction. Light is traced from laser sources through Component surfaces.
 - `connections`: fibres and cables between parts; `[]` when there are none.
@@ -46,6 +46,7 @@ A JSON object with these keys:
 - `labelScale`: how large the labels on parts, connections and frames are drawn, 0.5–2 times their standard size; leave it out for the standard size, 1.
 - `beamSize`: how many times its real 1/e² radius traced light is drawn, 1–20; leave it out for the default, 4. It changes only the drawing: read real sizes on a Monitor.
 - `slides`: the talk made from this setup in the Slides tool: each slide's camera view, texts, pictures and whether it shows the setup. Leave it out of a setup you write, and keep it unchanged in one you edit.
+- `slideFont`: the font of the talk's words, `inter` or `serif`; leave it out for the default. Keep it unchanged in a setup you edit.
 
 ### A component
 
@@ -226,7 +227,7 @@ A laser fires along +x into a mirror, which turns the beam toward −z, through 
 
 ```json
 {
-  "version": 37,
+  "version": 38,
   "components": [
     { "id": "laser", "type": "laser-source", "position": [-300, 100, 0], "orientation": [0, 0, 0, 1], "label": "780 nm" },
     { "id": "m1", "type": "mirror-mount", "position": [0, 100, 0], "orientation": [0, 0.9238795325112867, 0, 0.38268343236508984], "aim": "lens", "color": "#8b1e3f", "label": "M1" },
@@ -251,7 +252,7 @@ For an electronics chain, place a mixer and a scope as symbol blocks, then conne
 
 ```json
 {
-  "version": 37,
+  "version": 38,
   "components": [
     { "id": "mixer", "type": "block", "symbol": "mixer", "position": [0, 15, 0], "yaw": 0 },
     { "id": "scope", "type": "block", "symbol": "scope", "position": [250, 60, 0], "yaw": 0 }
