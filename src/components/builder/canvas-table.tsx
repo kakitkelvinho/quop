@@ -22,6 +22,7 @@ const TABLE_THICKNESS_MM = 14;
 const TABLE_SPAN_MM = 2 * (TABLE_GUARD_MM + 10000);
 
 type TableProps = {
+  wordsInScene: boolean;
   palette: ScenePalette;
   lighting: Lighting;
   onSurfaceClick: (x: number, z: number, event: PointerEvent) => void;
@@ -29,7 +30,7 @@ type TableProps = {
   onPressNearSelected: (event: ThreeEvent<PointerEvent>) => boolean;
 };
 
-export function TableSurface({ palette, lighting, onSurfaceClick, onPressNearSelected }: TableProps) {
+export function TableSurface({ palette, lighting, onSurfaceClick, onPressNearSelected, wordsInScene }: TableProps) {
   const downAt = useRef<{ x: number; y: number } | null>(null);
 
   const handlePointerDown = useCallback((event: ThreeEvent<PointerEvent>) => {
@@ -73,6 +74,8 @@ export function TableSurface({ palette, lighting, onSurfaceClick, onPressNearSel
         args={[TABLE_SPAN_MM, TABLE_THICKNESS_MM, TABLE_SPAN_MM]}
       />
       <shadowMaterial
+        // the unseen table hides the feet of the posts, but mustn't cut off a slide's words that reach below it
+        depthWrite={!wordsInScene}
         color={palette.shadow}
         // a brighter key light casts a darker shadow
         opacity={Math.min(1, palette.shadowOpacity * lighting.brightness)}

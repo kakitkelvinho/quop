@@ -1,12 +1,13 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
 
 import { clamp } from "@/components/builder/builder-constants";
 import { Icon } from "@/components/builder/builder-icons";
 import { usePictureUrl } from "@/components/builder/picture-store";
-import { pictureRect, pictureSpot, type PxRect, type Size, slideUnitPx, type SnapGuide, snapBox } from "@/components/builder/slide-layout";
-import { boxesBeside, CLICK_SLOP_PX, Handle, TAP_SLOP_PX } from "@/components/builder/slide-texts";
+import { alongSides, keptCorner, outerBox, pictureRect, pictureSpot, type PxRect, type Size, slideUnitPx, snapBox, type SnapGuide } from "@/components/builder/slide-layout";
+import { TurnHandle } from "@/components/builder/slide-turn";
+import { boxesBeside, CLICK_SLOP_PX, DepthHandle, Handle, TAP_SLOP_PX } from "@/components/builder/slide-texts";
 import { PICTURE_WIDTH_RANGE } from "@/components/builder/slides";
 import type { SlidePicture } from "@/components/builder/types";
 
@@ -16,9 +17,11 @@ function Picture({ name }: { name: string }) {
   return url === null ? <span className="slidePicture__missing" title="This picture isn't in this browser. Open the talk's .json to bring it in."><Icon name="image" size={28} off /></span> : null;
 }
 
+const pictureStyle = (picture: SlidePicture, slide: Size) => ({ ...pictureRect(picture, slide), transform: picture.turn ? `rotate(${picture.turn}deg)` : undefined, "--turn": `${picture.turn ?? 0}deg` }) as CSSProperties;
+
 /** A slide's pictures, on the slide itself and on its thumbnail. */
 export function SlidePictures({ pictures, slide }: { pictures: SlidePicture[]; slide: Size }) {
-  return pictures.map((picture) => <div key={picture.id} className="slidePicture" style={pictureRect(picture, slide)}><Picture name={picture.picture} /></div>);
+  return pictures.map((picture) => <div key={picture.id} className="slidePicture" style={pictureStyle(picture, slide)}><Picture name={picture.picture} /></div>);
 }
 
 export type PicturePlace = Pick<SlidePicture, "x" | "y" | "width">;
@@ -35,12 +38,15 @@ function resized({ ratio }: SlidePicture, box: PxRect, dxPx: number, dyPx: numbe
 const placeOf = (box: PxRect, slide: Size): PicturePlace => ({ ...pictureSpot(box, slide), width: clamp(box.width / slideUnitPx(slide), PICTURE_WIDTH_RANGE) });
 
 /** The pictures of the slide being edited: a press selects one, a drag moves it, and its corner resizes it. */
-export function EditablePictures({ pictures, slide, selectedId, onSelect, onPlace }: {
+export function EditablePictures({ pictures, slide, selectedId, onSelect, onPlace, inScene, onDepth, onTurn }: {
   pictures: SlidePicture[];
   slide: Size;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onPlace: (id: string, place: PicturePlace) => void;
+  inScene: (picture: SlidePicture) => boolean;
+  onDepth?: (id: string, depth: number | undefined, done: boolean) => void;
+  onTurn: (id: string, turn: number | undefined, done: boolean) => void;
 }) {
   const press = useRef<Press | null>(null);
   const [moving, setMoving] = useState<{ id: string; place: PicturePlace; guides: SnapGuide[] } | null>(null);
@@ -48,7 +54,7 @@ export function EditablePictures({ pictures, slide, selectedId, onSelect, onPlac
   const down = (event: ReactPointerEvent<HTMLElement>, picture: SlidePicture, part: Press["part"]) => {
     if (event.button !== 0 || press.current) return;
     event.stopPropagation();
-    const own = event.currentTarget.closest("[data-picture-id]")!;
+    const own = event.currentTarget.closest(".slideOver")!.querySelector(`[data-picture-id="${CSS.escape(picture.id)}"]`)!;
     const origin = own.closest(".slideOver")!.getBoundingClientRect();
     const boxOf = (element: Element): PxRect => {
       const { left, top, width, height } = element.getBoundingClientRect();
@@ -68,11 +74,13 @@ export function EditablePictures({ pictures, slide, selectedId, onSelect, onPlac
     current.moved ||= Math.hypot(dx, dy) > (event.pointerType === "touch" ? TAP_SLOP_PX : CLICK_SLOP_PX);
     if (!current.moved) return;
     if (current.part === "corner") {
-      setMoving({ id: picture.id, place: placeOf(resized(picture, box, dx, dy, slide), slide), guides: [] });
+      setMoving({ id: picture.id, place: placeOf(keptCorner(box, resized(picture, box, ...alongSides(dx, dy, picture.turn), slide), picture.turn), slide), guides: [] });
       return;
     }
-    const snapped = snapBox({ ...box, left: box.left + dx, top: box.top + dy }, current.others, slide);
-    setMoving({ id: picture.id, place: { ...pictureSpot(snapped.box, slide), width: picture.width }, guides: snapped.guides });
+    const outer = outerBox(box, picture.turn);
+    const snapped = snapBox({ ...outer, left: outer.left + dx, top: outer.top + dy }, current.others, slide);
+    const moved = { ...box, left: box.left + snapped.box.left - outer.left, top: box.top + snapped.box.top - outer.top };
+    setMoving({ id: picture.id, place: { ...pictureSpot(moved, slide), width: picture.width }, guides: snapped.guides });
   };
 
   const up = () => {
@@ -84,6 +92,7 @@ export function EditablePictures({ pictures, slide, selectedId, onSelect, onPlac
     onSelect(current.picture.id);
   };
 
+  const held = pictures.find((picture) => picture.id === selectedId);
   return (
     <>
       {pictures.map((picture) => {
@@ -92,8 +101,8 @@ export function EditablePictures({ pictures, slide, selectedId, onSelect, onPlac
           <div
             key={picture.id}
             data-picture-id={picture.id}
-            className={`slidePicture is-movable${selected ? " is-selected" : ""}`}
-            style={pictureRect(moving?.id === picture.id ? { ...picture, ...moving.place } : picture, slide)}
+            className={`slidePicture is-movable${selected ? " is-selected" : ""}${inScene(picture) && moving?.id !== picture.id ? " is-inScene" : ""}`}
+            style={pictureStyle(moving?.id === picture.id ? { ...picture, ...moving.place } : picture, slide)}
             role="button"
             tabIndex={0}
             aria-label="Picture"
@@ -110,10 +119,17 @@ export function EditablePictures({ pictures, slide, selectedId, onSelect, onPlac
             }}
           >
             <Picture name={picture.picture} />
-            {selected ? <Handle part="corner" onDown={(event) => down(event, picture, "corner")} onMove={move} onUp={up} /> : null}
           </div>
         );
       })}
+      {held ? (
+        // apart from the picture, so that a text lying over it doesn't take a press meant for a handle
+        <div className="slidePicture slidePicture__grips" style={pictureStyle(moving?.id === held.id ? { ...held, ...moving.place } : held, slide)}>
+          {onDepth ? <DepthHandle key={`depth-${held.id}`} depth={held.depth} onDepth={(depth, done) => onDepth(held.id, depth, done)} /> : null}
+          <TurnHandle key={`turn-${held.id}`} turn={held.turn} onTurn={(turn, done) => onTurn(held.id, turn, done)} />
+          <Handle part="corner" onDown={(event) => down(event, held, "corner")} onMove={move} onUp={up} />
+        </div>
+      ) : null}
       {moving?.guides.map(({ axis, atPx }) => (
         <span key={axis} className={`slideGuide is-${axis}`} style={axis === "x" ? { left: atPx } : { top: atPx }} aria-hidden="true" />
       ))}

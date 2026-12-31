@@ -3,9 +3,9 @@ import { describe, it } from "node:test";
 import fc from "fast-check";
 
 import { hashToScene, hasWork, sceneToHash } from "./share-link.ts";
-import { editedSlide, pictureRect, pictureSpot, slideMarginPx, slideUnitPx, snapBox, textRect, textSpot } from "./slide-layout.ts";
+import { alongSides, editedSlide, keptCorner, outerBox, pictureRect, pictureSpot, slideMarginPx, slideUnitPx, snapBox, textRect, textSpot, turnOf } from "./slide-layout.ts";
 import { halfAt, halfRegion, pictureInHalf, setupRegion, textInHalf } from "./slide-halves.ts";
-import { flightMs, flightPose, openingView, poseOn, samePose, SLIDE_FOV_DEG, type Box, type Pose } from "./slide-view.ts";
+import { depthMm, depthRange, flightMs, flightPose, openingView, poseOn, samePose, SLIDE_FOV_DEG, type Box, type Pose } from "./slide-view.ts";
 import { insertSlide, moveSlide, newSlide, newText, parseSlides, pick, PICTURE_WIDTH_RANGE, pictureNames, removeItem, SLIDE_LIMIT, steppedSize, TEXT_SIZE_RANGE, updateSlide, updateText, withSlides } from "./slides.ts";
 import { DEFAULT_SCENE, EMPTY_SCENE, parseScene, serializeScene, type Slide, type SlideView, type Vec3 } from "./types.ts";
 
@@ -35,7 +35,7 @@ const near = (a: Vec3, b: Vec3, tolerance = 1e-6) => a.every((value, index) => M
 
 const slides: Slide[] = [
   { id: "a", layout: "words", view: VIEW, texts: [{ id: "t", text: "One laser,\ntwo paths", x: 0, y: 0, size: 58 }], pictures: [] },
-  { id: "b", layout: "setup", view: { ...VIEW, aspect: PHONE }, texts: [{ id: "u", text: "λ/2 → ½", x: 1, y: 0.25, size: 28, width: 330 }], pictures: [{ id: "p", picture: "0123456789abcdef0123456789abcdef", x: 0.5, y: 1, width: 560, ratio: 1.5 }] },
+  { id: "b", layout: "setup", view: { ...VIEW, aspect: PHONE }, texts: [{ id: "u", text: "λ/2 → ½", x: 1, y: 0.25, size: 28, width: 330, depth: 0.4, turn: -8 }], pictures: [{ id: "p", picture: "0123456789abcdef0123456789abcdef", x: 0.5, y: 1, width: 560, ratio: 1.5, depth: 1, turn: 90 }] },
   { id: "c", layout: "row", setupHalf: 1, view: { ...VIEW, aspect: 8 / 9 }, texts: [], pictures: [] },
   { id: "d", layout: "column", view: VIEW, texts: [], pictures: [] },
 ];
@@ -147,6 +147,44 @@ describe("a slide in two halves", () => {
       const box = textRect(text, { width: text.width! * slideUnitPx(slide), height: 28 * 1.15 * slideUnitPx(slide) }, slide);
       return within(box, layout, side, slide) && halfAt(layout, (box.left + box.width / 2) / slide.width, (box.top + box.height / 2) / slide.height) === side;
     }));
+  });
+});
+
+describe("a turned box", () => {
+  const box = fc.record({ left: fc.integer({ min: -500, max: 500 }), top: fc.integer({ min: -500, max: 500 }), width: fc.integer({ min: 1, max: 900 }), height: fc.integer({ min: 1, max: 900 }) });
+  const deg = fc.integer({ min: -180, max: 180 });
+  /** where its top left corner is on the screen */
+  const corner = ({ left, top, width, height }: { left: number; top: number; width: number; height: number }, turn: number) => {
+    const [x, y] = alongSides(-width / 2, -height / 2, -turn);
+    return [left + width / 2 + x, top + height / 2 + y];
+  };
+
+  it("looks the same after whole turns, and is upright without an angle", () => {
+    assert.deepEqual([0, 360, 335, -190, 180, 24.4].map(turnOf), [undefined, undefined, -25, 170, 180, 24]);
+    fc.assert(fc.property(fc.integer({ min: -2000, max: 2000 }), (any) => { const turn = turnOf(any) ?? 0; return turn > -181 && turn <= 180 && (((turn - any) % 360) + 360) % 360 === 0; }));
+  });
+
+  it("keeps its corner where it was when it is resized", () => {
+    fc.assert(fc.property(box, box, deg, (was, now, turn) => {
+      const [before, after] = [corner(was, turn), corner(keptCorner(was, now, turn), turn)];
+      return Math.hypot(before[0] - after[0], before[1] - after[1]) < 1e-6;
+    }));
+  });
+
+  it("stays inside the upright box round it", () => {
+    fc.assert(fc.property(box, deg, (own, turn) => {
+      const outer = outerBox(own, turn);
+      const [x, y] = corner(own, turn);
+      return x >= outer.left - 1e-6 && y >= outer.top - 1e-6 && x <= outer.left + outer.width + 1e-6 && y <= outer.top + outer.height + 1e-6;
+    }));
+  });
+});
+
+describe("a text's depth", () => {
+  it("goes from before the first part to behind the last, also on an empty table", () => {
+    const range = depthRange(VIEW, PARTS);
+    assert.ok(depthMm(range, 0) < range[0] && depthMm(range, 1) > range[1]);
+    assert.ok(Number.isFinite(depthMm(depthRange(VIEW, []), 0.5)));
   });
 });
 

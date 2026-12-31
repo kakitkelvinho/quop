@@ -15,7 +15,7 @@ import { keepPicture } from "@/components/builder/picture-store";
 import { ShareMenu } from "@/components/builder/share-menu";
 import { editedSlide, pictureRect, pictureSpot, type Size, slideMarginPx, slideUnitPx } from "@/components/builder/slide-layout";
 import { type Half, halfAt, halfRegion, inPixels, isSplit, pictureInHalf, setupRegion, textInHalf, WHOLE } from "@/components/builder/slide-halves";
-import { SlideChange, useSlideChange } from "@/components/builder/slide-change";
+import { isDeep, SlideChange, useSlideChange } from "@/components/builder/slide-change";
 import { EditablePictures, nudgedPicture, SlidePictures } from "@/components/builder/slide-pictures";
 import { EditableTexts, nudgedPlace, SlideTexts, type TextPlace } from "@/components/builder/slide-texts";
 import {
@@ -146,7 +146,13 @@ function SlidesTool() {
   const [draft, setDraft] = useState<SlideText | null>(null);
   const [returns, setReturns] = useState(0);
   const [photos, setPhotos] = useState<Record<string, string>>({});
-  const texts = useMemo(() => [...(slide?.texts ?? []), ...(draft ? [draft] : [])], [slide, draft]);
+  /** a text or a picture on its way into the setup or round, before the hand lets go */
+  const [pushing, setPushing] = useState<{ id: string; patch: Pick<SlideText, "depth" | "turn"> } | null>(null);
+  const texts = [...(slide?.texts ?? []).map((text) => (text.id === pushing?.id ? { ...text, ...pushing.patch } : text)), ...(draft ? [draft] : [])];
+  const pictures = (slide?.pictures ?? []).map((picture) => (picture.id === pushing?.id ? { ...picture, ...pushing.patch } : picture));
+  const inScene = (text: SlideText | SlidePicture) => Boolean(slide && isDeep(text, slide));
+  // the words being typed are on the glass
+  const sceneSlide = useMemo(() => slide ? { ...slide, texts: slide.texts.filter((text) => text.id !== editingId).map((text) => (text.id === pushing?.id ? { ...text, ...pushing.patch } : text)), pictures: slide.pictures.map((picture) => (picture.id === pushing?.id ? { ...picture, ...pushing.patch } : picture)) } : null, [slide, editingId, pushing]);
   const selected = texts.find((text) => text.id === selectedId);
   const selectedPicture = slide?.pictures.find((picture) => picture.id === selectedId);
   const pictureInput = useRef<HTMLInputElement>(null);
@@ -332,7 +338,7 @@ function SlidesTool() {
     letGo();
     typeInto(slide ?? addSlide());
   };
-  const changePicture = useCallback((id: string, patch: Partial<Pick<SlidePicture, "x" | "y" | "width">>) => {
+  const changePicture = useCallback((id: string, patch: Partial<Omit<SlidePicture, "id">>) => {
     if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => updatePicture(kept, id, patch)));
   }, [editSlides, slide]);
   /** Puts pictures on the slide, the first with its middle at a point on it. */
@@ -525,7 +531,7 @@ function SlidesTool() {
             palette={steadyPalette}
             quality={quality}
             beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
-            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, region: region ?? WHOLE, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
+            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, slide: sceneSlide, change, region: region ?? WHOLE, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
           />
           {split && stage && !presenting && !steering && !change ? emptyHalves.map((half) => (
             <div key={`${slide!.id}-${half}`} className="slideHalf" role="group" aria-label={split === "row" ? ["Left half", "Right half"][half] : ["Top half", "Bottom half"][half]} style={inPixels(halfRegion(split, half), stage)}>
@@ -536,13 +542,19 @@ function SlidesTool() {
           )) : null}
           {slide && change ? <SlideChange key={`${change.from.id}-${slide.id}`} from={change.from} to={slide} back={change.back} size={stage} /> : slide ? (
             <div className="slideOver" key={slide.id}>
-              {presenting || steering ? <SlidePictures pictures={slide.pictures} slide={stage} /> : (
-                <EditablePictures pictures={slide.pictures} slide={stage} selectedId={selectedId} onSelect={(id) => {
+              {presenting || steering ? <SlidePictures pictures={slide.pictures.filter((picture) => !inScene(picture))} slide={stage} /> : (
+                <EditablePictures pictures={pictures} slide={stage} selectedId={selectedId} onSelect={(id) => {
                   setEditingId(null);
                   setSelectedId(id);
-                }} onPlace={changePicture} />
+                }} onPlace={changePicture} inScene={inScene} onDepth={region ? (id, depth, done) => {
+                  setPushing(done ? null : { id, patch: { depth } });
+                  if (done) changePicture(id, { depth });
+                } : undefined} onTurn={(id, turn, done) => {
+                  setPushing(done ? null : { id, patch: { turn } });
+                  if (done) changePicture(id, { turn });
+                }} />
               )}
-              {presenting || steering ? <SlideTexts texts={slide.texts} slide={stage} /> : (
+              {presenting || steering ? <SlideTexts texts={slide.texts.filter((text) => !inScene(text))} slide={stage} /> : (
                 <EditableTexts
                   texts={texts}
                   slide={stage}
@@ -555,6 +567,15 @@ function SlidesTool() {
                   }}
                   onPlace={(id, place: TextPlace) => changeText(id, place)}
                   onWords={finishWords}
+                  inScene={inScene}
+                  onDepth={region ? (id, depth, done) => {
+                    setPushing(done ? null : { id, patch: { depth } });
+                    if (done) changeText(id, { depth });
+                  } : undefined}
+                  onTurn={(id, turn, done) => {
+                    setPushing(done ? null : { id, patch: { turn } });
+                    if (done) changeText(id, { turn });
+                  }}
                 />
               )}
             </div>

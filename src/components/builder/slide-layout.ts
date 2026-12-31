@@ -82,3 +82,34 @@ export function snapBox(box: PxRect, others: PxRect[], slide: Size): { box: PxRe
     ],
   };
 }
+
+/** Any angle as the one between -180 and 180 that looks the same, or nothing when upright. */
+export function turnOf(deg: number): number | undefined {
+  const turn = 180 - ((((180 - Math.round(deg)) % 360) + 360) % 360);
+  return turn || undefined;
+}
+
+const RADIANS = Math.PI / 180;
+
+/** The upright box round a turned one. */
+export function outerBox({ left, top, width, height }: PxRect, turn = 0): PxRect {
+  const c = Math.abs(Math.cos(turn * RADIANS));
+  const s = Math.abs(Math.sin(turn * RADIANS));
+  const wide = width * c + height * s;
+  const tall = width * s + height * c;
+  return { left: left + (width - wide) / 2, top: top + (height - tall) / 2, width: wide, height: tall };
+}
+
+/** A movement on the screen, along the box's own sides. */
+export function alongSides(dx: number, dy: number, turn = 0): [number, number] {
+  const c = Math.cos(turn * RADIANS);
+  const s = Math.sin(turn * RADIANS);
+  return [dx * c + dy * s, dy * c - dx * s];
+}
+
+/** A box that grew, put where its top left corner on the screen hasn't moved. */
+export function keptCorner(was: PxRect, now: { width: number; height: number }, turn = 0): PxRect {
+  const half = [(now.width - was.width) / 2, (now.height - was.height) / 2];
+  const [dx, dy] = alongSides(half[0], half[1], -turn);
+  return { left: was.left + dx - half[0], top: was.top + dy - half[1], width: now.width, height: now.height };
+}

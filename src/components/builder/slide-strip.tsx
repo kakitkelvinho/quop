@@ -6,6 +6,7 @@ import { Icon } from "@/components/builder/builder-icons";
 import type { Size } from "@/components/builder/slide-layout";
 import { SlidePictures } from "@/components/builder/slide-pictures";
 import { SlideTexts } from "@/components/builder/slide-texts";
+import { isDeep } from "@/components/builder/slide-change";
 import { setupRegion } from "@/components/builder/slide-halves";
 import type { Slide } from "@/components/builder/types";
 
@@ -128,8 +129,8 @@ export function SlideStrip({ slides, shownIndex, photos, thumb, onShow, onMove, 
             onPointerCancel={() => end(false)}
           >
             <span className="slidesThumb__picture" style={{ ...thumb, backgroundImage: photos[slide.id] && setupRegion(slide) ? `url(${photos[slide.id]})` : undefined }} aria-hidden="true">
-              <SlidePictures pictures={slide.pictures} slide={thumb} />
-              <SlideTexts texts={slide.texts} slide={thumb} />
+              <SlidePictures pictures={slide.pictures.filter((picture) => !isDeep(picture, slide) || !photos[slide.id])} slide={thumb} />
+              <SlideTexts texts={slide.texts.filter((text) => !isDeep(text, slide) || !photos[slide.id])} slide={thumb} />
             </span>
             <span className="slidesThumb__number" aria-hidden="true">{place + 1}</span>
           </button>

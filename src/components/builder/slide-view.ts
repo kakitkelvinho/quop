@@ -56,6 +56,23 @@ function seen(box: Box, pose: Pose): Rect | null {
   return rect;
 }
 
+/** How far in front of the camera the nearest and the farthest part are; on an empty table, where the camera looks. */
+export function depthRange(pose: Pose, boxes: Box[]): [number, number] {
+  if (!boxes.length) {
+    const lookedAt = Math.hypot(...minus(pose.targetMm, pose.positionMm));
+    return [lookedAt, lookedAt];
+  }
+  const { forward } = axes(pose);
+  const depths = boxes.flatMap(corners).map((corner) => dot(minus(corner, pose.positionMm), forward));
+  return [Math.min(...depths), Math.max(...depths)];
+}
+
+/** How far from the camera a depth is: 0 a little before the nearest part, 1 a little behind the last. */
+export function depthMm([near, far]: [number, number], depth: number): number {
+  const slack = (far - near) * 0.06 + 5;
+  return near - slack + depth * (far - near + 2 * slack);
+}
+
 const unionOf = (rects: Rect[]): Rect => ({
   left: Math.min(...rects.map(({ left }) => left)),
   right: Math.max(...rects.map(({ right }) => right)),

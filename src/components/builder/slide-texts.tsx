@@ -2,9 +2,10 @@
 
 import "katex/dist/katex.min.css";
 import { type CSSProperties, memo, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
-import { type PxRect, type Size, slideMarginPx, slideUnitPx, type SnapGuide, snapBox, textRect, textSpot } from "@/components/builder/slide-layout";
+import { TurnHandle, uprightBox, useKeptOnSlide } from "@/components/builder/slide-turn";
+import { alongSides, keptCorner, outerBox, type PxRect, type Size, slideMarginPx, slideUnitPx, snapBox, type SnapGuide, textRect, textSpot } from "@/components/builder/slide-layout";
 import { wordParts } from "@/components/builder/slide-math";
 import { TEXT_SIZE_RANGE, TEXT_WIDTH_RANGE } from "@/components/builder/slides";
 import { clamp } from "@/components/builder/builder-constants";
@@ -13,15 +14,16 @@ import type { SlideText } from "@/components/builder/types";
 export const CLICK_SLOP_PX = 4;
 export const TAP_SLOP_PX = 9;
 
-function textStyle({ x, y, size, width }: SlideText, slide: Size): CSSProperties {
+function textStyle({ x, y, size, width, turn }: SlideText, slide: Size): CSSProperties {
   const unit = slideUnitPx(slide);
   return {
     left: `${x * 100}%`,
     top: `${y * 100}%`,
-    transform: `translate(${-x * 100}%, ${-y * 100}%)`,
+    transform: `translate(${-x * 100}%, ${-y * 100}%)${turn ? ` rotate(${turn}deg)` : ""}`,
     fontSize: size * unit,
     width: width === undefined ? undefined : width * unit,
-  };
+    "--turn": `${turn ?? 0}deg`,
+  } as CSSProperties;
 }
 
 /** What a drag can line up with: the other texts and pictures on the slide. */
@@ -166,6 +168,111 @@ export function Handle({ part, onDown, onMove, onUp }: {
   );
 }
 
+/** The drag that takes a text from the front of the setup to behind it, px. */
+const DEPTH_DRAG_PX = 280;
+/** the near end of the slider, where a text is in front of everything */
+const FRONT_SHARE = 0.08;
+const EDGE_ROOM_PX = 24;
+const shareOf = (depth: number | undefined) => (depth === undefined ? 0 : FRONT_SHARE + depth * (1 - FRONT_SHARE));
+const depthAt = (share: number) => (share < FRONT_SHARE ? undefined : (share - FRONT_SHARE) / (1 - FRONT_SHARE));
+
+/** A track running into the page: wide at the near end, narrow at the far one, with a bead where the text is. */
+function DepthTrack({ share, tall, wide, bead }: { share: number; tall: number; wide: number; bead: number }) {
+  const far = 0.16;
+  const half = (at: number) => (wide / 2) * (1 - at * (1 - far));
+  const y = (at: number) => tall * (1 - at);
+  // even steps in depth crowd together towards the far end, as sleepers under a railway do
+  const steps = tall > 100 ? 6 : 3;
+  const sleepers = Array.from({ length: steps + 1 }, (_, step) => {
+    const nearness = 1 / (1 + (step / steps) * (1 / far - 1));
+    return (1 - nearness) / (1 - far);
+  });
+  const radius = bead * (1 - share * 0.55);
+  return (
+    <svg className="depthTrack" width={wide} height={tall} viewBox={`${-wide / 2} 0 ${wide} ${tall}`} aria-hidden="true">
+      <path d={`M${-half(0)} ${y(0)}L${-half(1)} ${y(1)}M${half(0)} ${y(0)}L${half(1)} ${y(1)}`} />
+      <path className="depthTrack__sleepers" d={sleepers.map((at) => `M${-half(at)} ${y(at)}H${half(at)}`).join("")} />
+      <circle cy={y(share)} r={radius} />
+    </svg>
+  );
+}
+
+type DepthPress = { x: number; y: number; nearPx: number; farPx: number; from: number; moved: boolean; now: number | undefined; color: string };
+
+/** Pushes a text into the page, or pulls it out. A tap sends it all the way. */
+export function DepthHandle({ depth, onDepth }: { depth: number | undefined; onDepth: (depth: number | undefined, done: boolean) => void }) {
+  const handle = useKeptOnSlide();
+  const press = useRef<DepthPress | null>(null);
+  const [held, setHeld] = useState<DepthPress | null>(null);
+  const says = depth === undefined ? "In front" : depth > 0.97 ? "Behind" : "Among the parts";
+  const share = shareOf(depth);
+  const end = () => {
+    press.current = null;
+    setHeld(null);
+  };
+  return (
+    <span
+      ref={handle}
+      className={`slideText__depth${held ? " is-held" : ""}`}
+      role="button"
+      aria-label={`Depth: ${says}`}
+      title="Hold and drag up to push it into the page, down to pull it out"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const box = event.currentTarget.getBoundingClientRect();
+        const y = event.clientY;
+        // the bead starts under the finger, and each end stays on the screen
+        const nearPx = Math.min(share * DEPTH_DRAG_PX, Math.max(0, window.innerHeight - EDGE_ROOM_PX - y));
+        const farPx = Math.min(DEPTH_DRAG_PX - nearPx, Math.max(0, y - EDGE_ROOM_PX));
+        press.current = { x: box.left + box.width / 2, y, nearPx, farPx, from: share, moved: false, now: depth, color: getComputedStyle(event.currentTarget).color };
+        setHeld(press.current);
+      }}
+      onPointerMove={(event) => {
+        event.stopPropagation();
+        const { current } = press;
+        if (!current) return;
+        const up = current.y - event.clientY;
+        current.moved ||= Math.abs(up) > CLICK_SLOP_PX;
+        if (!current.moved) return;
+        const room = up > 0 ? current.farPx : current.nearPx;
+        const part = room ? clamp(up / room, [-1, 1]) : 0;
+        current.now = depthAt(current.from + part * (part > 0 ? 1 - current.from : current.from));
+        onDepth(current.now, false);
+      }}
+      onPointerUp={(event) => {
+        event.stopPropagation();
+        const { current } = press;
+        end();
+        if (current) onDepth(current.moved ? current.now : depth === undefined ? 1 : undefined, true);
+      }}
+      onPointerCancel={() => {
+        const { current } = press;
+        end();
+        if (current) onDepth(depthAt(current.from), true);
+      }}
+      onDoubleClick={(event) => event.stopPropagation()}
+    >
+      <DepthTrack share={share} tall={28} wide={26} bead={5} />
+      {held ? createPortal(<HeldTrack press={held} share={share} says={says} />, document.body) : null}
+    </span>
+  );
+}
+
+function HeldTrack({ press, share, says }: { press: DepthPress; share: number; says: string }) {
+  const { x, y, nearPx, farPx, from, color } = press;
+  const tall = nearPx + farPx;
+  // where the ends had to be moved to stay on the screen, the bead still follows the finger
+  const at = share < from ? (nearPx * share) / from : nearPx + (from === 1 ? 0 : (farPx * (share - from)) / (1 - from));
+  return (
+    <span className="depthHeld" style={{ left: x, top: y - farPx, height: tall, color }} aria-hidden="true">
+      <DepthTrack share={tall ? at / tall : 0} tall={tall} wide={72} bead={13} />
+      <b style={{ top: tall - at }}>{says}</b>
+    </span>
+  );
+}
+
 type Press = {
   id: string;
   part: "text" | "edge" | "corner";
@@ -197,7 +304,12 @@ function scaled(text: SlideText, box: PxRect, dxPx: number, dyPx: number): Slide
 }
 
 /** The words of the slide being edited: a drag moves a text, a press selects it, and a second press types in it. */
-export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, onEdit, onPlace, onWords }: {
+export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, onEdit, onPlace, onWords, inScene, onDepth, onTurn }: {
+  /** the words are drawn in the scene, and only their box is here */
+  inScene: (text: SlideText) => boolean;
+  /** missing where there is no setup to stand among */
+  onDepth?: (id: string, depth: number | undefined, done: boolean) => void;
+  onTurn?: (id: string, turn: number | undefined, done: boolean) => void;
   texts: SlideText[];
   slide: Size;
   selectedId: string | null;
@@ -218,13 +330,18 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
     return { left: left - origin.left + margin, top: top - origin.top + margin, width, height };
   };
 
+  const uprightOf = (element: Element): PxRect => {
+    const origin = layer.current!.getBoundingClientRect();
+    return uprightBox(element, { left: origin.left - margin, top: origin.top - margin });
+  };
+
   const down = (event: ReactPointerEvent<HTMLElement>, id: string, part: Press["part"]) => {
     if (event.button !== 0 || press.current) return;
     event.stopPropagation();
     const own = layer.current!.querySelector<HTMLElement>(`[data-text-id="${CSS.escape(id)}"]`)!;
     event.currentTarget.setPointerCapture(event.pointerId);
     press.current = {
-      id, part, text: texts.find((text) => text.id === id)!, element: own, startX: event.clientX, startY: event.clientY, box: boxOf(own),
+      id, part, text: texts.find((text) => text.id === id)!, element: own, startX: event.clientX, startY: event.clientY, box: uprightOf(own),
       others: boxesBeside(own, boxOf), wasSelected: id === selectedId, moved: false,
     };
   };
@@ -238,17 +355,19 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
     if (!current.moved) return;
     const { text, element } = current;
     if (current.part === "text") {
-      const { box, guides } = snapBox({ ...current.box, left: current.box.left + dx, top: current.box.top + dy }, current.others, slide);
-      setMoving({ id: current.id, place: { ...textSpot(box, slide), width: text.width }, guides });
+      const outer = outerBox(current.box, text.turn);
+      const { box, guides } = snapBox({ ...outer, left: outer.left + dx, top: outer.top + dy }, current.others, slide);
+      const moved = { ...current.box, left: current.box.left + box.left - outer.left, top: current.box.top + box.top - outer.top };
+      setMoving({ id: current.id, place: { ...textSpot(moved, slide), width: text.width }, guides });
       return;
     }
-    const resized = current.part === "edge" ? widened(text, current.box, dx, slide) : scaled(text, current.box, dx, dy);
+    const [right, down] = alongSides(dx, dy, text.turn);
+    const resized = current.part === "edge" ? widened(text, current.box, right, slide) : scaled(text, current.box, right, down);
     // the words wrap anew, and only the browser knows how tall that makes them
     const { width, fontSize } = textStyle(resized, slide);
     element.style.fontSize = `${fontSize}px`;
     element.style.width = width === undefined ? "" : `${width}px`;
-    const wrapped = boxOf(element);
-    const spot = textSpot({ ...wrapped, left: current.box.left, top: current.box.top }, slide);
+    const spot = textSpot(keptCorner(current.box, uprightOf(element), text.turn), slide);
     setMoving({ id: current.id, place: { ...spot, width: resized.width, size: resized.size }, guides: [] });
   };
 
@@ -278,7 +397,7 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
             <div
               key={text.id}
               data-text-id={text.id}
-              className={`slideText is-movable${selected ? " is-selected" : ""}`}
+              className={`slideText is-movable${selected ? " is-selected" : ""}${inScene(text) && moving?.id !== text.id ? " is-inScene" : ""}`}
               style={textStyle(shown, slide)}
               role="button"
               tabIndex={0}
@@ -298,6 +417,8 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
               <Words text={text.text} />
               {selected ? (
                 <>
+                  {onDepth && !text.text.includes("$") ? <DepthHandle depth={text.depth} onDepth={(depth, done) => onDepth(text.id, depth, done)} /> : null}
+                  {onTurn ? <TurnHandle turn={text.turn} onTurn={(turn, done) => onTurn(text.id, turn, done)} /> : null}
                   <Handle part="edge" onDown={(event) => down(event, text.id, "edge")} onMove={move} onUp={up} />
                   <Handle part="corner" onDown={(event) => down(event, text.id, "corner")} onMove={move} onUp={up} />
                 </>
@@ -315,7 +436,7 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
 
 /** How far a press of an arrow key moves the selected text, px on a slide of any size. */
 export function nudgedPlace(text: SlideText, element: Element, slide: Size, dxPx: number, dyPx: number): TextPlace {
-  const { width, height } = element.getBoundingClientRect();
+  const { width, height } = uprightBox(element, { left: 0, top: 0 });
   const box = textRect(text, { width, height }, slide);
   return { ...textSpot({ ...box, left: box.left + dxPx, top: box.top + dyPx }, slide), width: text.width };
 }

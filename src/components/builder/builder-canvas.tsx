@@ -455,7 +455,7 @@ export default function BuilderCanvas({
       {blueprint ? null : <RingRoom dark={palette.mode === "dark"} />}
       {blueprint ? null : <Backdrop stops={palette.backdrop} />}
 
-      <TableSurface palette={palette} lighting={lighting} onSurfaceClick={onSurfaceClick} onPressNearSelected={onPressNearSelected} />
+      <TableSurface wordsInScene={Boolean(slideCamera)} palette={palette} lighting={lighting} onSurfaceClick={onSurfaceClick} onPressNearSelected={onPressNearSelected} />
       <SurfaceDrag dragging={dragging} onSurfaceDrag={onSurfaceDrag} />
 
       {/* with no table drawn, the hole grid is the one sign of the breadboard:
