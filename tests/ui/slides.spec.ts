@@ -26,6 +26,12 @@ async function pickLayout(page: Page, name: string) {
   await page.getByRole("menuitemradio", { name }).click();
 }
 
+/** Until the change is over, the words on the slide are copies that are about to go. */
+async function goToSlide(page: Page, number: number) {
+  await press(page, `Slide ${number}`);
+  await expect(page.locator(".slideChange")).toHaveCount(0);
+}
+
 /** Two slides on the example setup, the first with a title and a second text. */
 async function makeTalk(page: Page) {
   await page.goto("builder/slides/");
@@ -47,7 +53,7 @@ async function makeTalk(page: Page) {
 
 test("Slides: a text is typed on the slide, dragged into line with the title, and undone", async ({ page }) => {
   await makeTalk(page);
-  await press(page, "Slide 1");
+  await goToSlide(page, 1);
   await expectWords(page, ["One laser goes", "two ways"]);
 
   const title = (await texts(page).nth(0).boundingBox())!;
@@ -174,6 +180,43 @@ test("Slides: a talk opens on words, and each slide shows the setup or not", asy
   await expect(setup).toHaveCSS("opacity", "1");
 });
 
+test("Slides: words stay in their half, added there, typed on, or there before the split", async ({ page }) => {
+  const long = "these words go on and on and would run across the whole slide if nothing held them";
+  await makeTalk(page);
+  await goToSlide(page, 1);
+  await texts(page).nth(1).click();
+  await texts(page).nth(1).click();
+  await page.keyboard.type(` ${long}`);
+  await page.keyboard.press("Escape");
+  await pickLayout(page, "Side by side");
+  const stage = (await page.locator(".slideStage").boundingBox())!;
+  const middle = stage.x + stage.width / 2;
+  // what ran across the slide went beside the setup, which took the left half
+  await expect.poll(async () => (await texts(page).nth(1).boundingBox())!.x).toBeGreaterThan(middle);
+
+  await addText(page);
+  await page.keyboard.type(long);
+  const typed = page.locator(".slideText.is-editing");
+  const inRightHalf = async (box: { x: number; width: number }) => {
+    expect(box.x).toBeGreaterThan(middle);
+    expect(box.x + box.width).toBeLessThan(stage.x + stage.width);
+  };
+  await inRightHalf((await typed.boundingBox())!);
+  await page.keyboard.press("Escape");
+  await expect(texts(page)).toHaveCount(3);
+  await inRightHalf((await texts(page).nth(2).boundingBox())!);
+
+  // a short text from before the split has no width of its own, and is typed on
+  const title = texts(page).first();
+  await title.click();
+  await title.click();
+  await page.keyboard.type(` ${long}`);
+  await expect.poll(async () => { const box = (await typed.boundingBox())!; return box.x + box.width; }).toBeLessThan(middle);
+  await page.keyboard.press("Escape");
+  const box = (await title.boundingBox())!;
+  expect(box.x + box.width).toBeLessThan(middle + 1);
+});
+
 test("Slides: a slide is split in two halves, and an empty half offers what can go there", async ({ page }) => {
   await page.goto("builder/slides/");
   await expect(page.locator("canvas")).toBeVisible();
@@ -230,7 +273,7 @@ test("Slides: words change like pages, and what is on both slides stays", async 
 
 test("Slides: a text is pushed behind the parts, turned by hand and by its degrees, and undone", async ({ page }) => {
   await makeTalk(page);
-  await press(page, "Slide 1");
+  await goToSlide(page, 1);
   const title = texts(page).first();
   await title.click();
   const depth = page.getByRole("button", { name: /^Depth:/ });
@@ -340,7 +383,7 @@ test("Slides: a formula is typed in a text, shown as it is typed, and changed la
 
 test("Slides: a slide is deleted while a text is selected, and by the Delete key once none is", async ({ page }) => {
   await makeTalk(page);
-  await press(page, "Slide 1");
+  await goToSlide(page, 1);
   await texts(page).nth(1).click();
   await page.keyboard.press("Delete");
   await expectWords(page, ["One laser goes"]);
@@ -387,7 +430,7 @@ test("Slides: a dragged thumbnail moves its slide, by mouse, key and a held fing
 
 test("Slides: a text is resized by its corner and wrapped by its side, from its top left", async ({ page }) => {
   await makeTalk(page);
-  await press(page, "Slide 1");
+  await goToSlide(page, 1);
   const second = texts(page).nth(1);
   await second.click();
   const fontPx = () => second.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
@@ -426,7 +469,7 @@ test("Slides: a text is resized by its corner and wrapped by its side, from its 
 
 test("Slides: a talk is presented with the arrow keys, and its ring is whole on the last slide", async ({ page }) => {
   await makeTalk(page);
-  await press(page, "Slide 1");
+  await goToSlide(page, 1);
   await press(page, "Present");
   const ring = page.locator(".slideRing");
   const left = () => page.locator(".slideRing__done").getAttribute("stroke-dashoffset");

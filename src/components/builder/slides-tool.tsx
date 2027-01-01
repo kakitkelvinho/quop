@@ -14,7 +14,7 @@ import { downloadSetup, setupFileName } from "@/components/builder/setup-export"
 import { keepPicture } from "@/components/builder/picture-store";
 import { ShareMenu } from "@/components/builder/share-menu";
 import { editedSlide, pictureRect, pictureSpot, type Size, slideMarginPx, slideUnitPx } from "@/components/builder/slide-layout";
-import { type Half, halfAt, halfRegion, inPixels, isSplit, pictureInHalf, setupRegion, textInHalf, WHOLE } from "@/components/builder/slide-halves";
+import { type Half, halfAround, halfAt, halfRegion, holdInHalf, inPixels, isSplit, pictureInHalf, setupRegion, stackInHalf, textInHalf, textUnder, WHOLE, wordsWidthPx } from "@/components/builder/slide-halves";
 import { isDeep, SlideChange, useSlideChange } from "@/components/builder/slide-change";
 import { EditablePictures, nudgedPicture, SlidePictures } from "@/components/builder/slide-pictures";
 import { EditableTexts, nudgedPlace, SlideTexts, type TextPlace } from "@/components/builder/slide-texts";
@@ -146,11 +146,16 @@ function SlidesTool() {
   const [draft, setDraft] = useState<SlideText | null>(null);
   const [returns, setReturns] = useState(0);
   const [photos, setPhotos] = useState<Record<string, string>>({});
+  /** the half that the text being typed stays in */
+  const [heldHalf, setHeldHalf] = useState<Half | null>(null);
   /** a text or a picture on its way into the setup or round, before the hand lets go */
   const [pushing, setPushing] = useState<{ id: string; patch: Pick<SlideText, "depth" | "turn"> } | null>(null);
   const texts = [...(slide?.texts ?? []).map((text) => (text.id === pushing?.id ? { ...text, ...pushing.patch } : text)), ...(draft ? [draft] : [])];
   const pictures = (slide?.pictures ?? []).map((picture) => (picture.id === pushing?.id ? { ...picture, ...pushing.patch } : picture));
   const inScene = (text: SlideText | SlidePicture) => Boolean(slide && isDeep(text, slide));
+  const [standing, setStanding] = useState("");
+  /** drawn in the scene already; until then an item shows on the page, or it would be gone for a moment */
+  const stands = (item: SlideText | SlidePicture) => inScene(item) && standing.split(" ").includes(item.id);
   // the words being typed are on the glass
   const sceneSlide = useMemo(() => slide ? { ...slide, texts: slide.texts.filter((text) => text.id !== editingId).map((text) => (text.id === pushing?.id ? { ...text, ...pushing.patch } : text)), pictures: slide.pictures.map((picture) => (picture.id === pushing?.id ? { ...picture, ...pushing.patch } : picture)) } : null, [slide, editingId, pushing]);
   const selected = texts.find((text) => text.id === selectedId);
@@ -243,17 +248,28 @@ function SlidesTool() {
     if (!text || !split || !stage) return;
     camera?.settle();
     letGo();
-    setDraft(textInHalf(text, split, half, stage));
+    const others = [...slide.texts, ...slide.pictures].flatMap(({ id }) => (halfOf(id) === half ? boxOnSlide(id) ?? [] : []));
+    setDraft(textUnder(text, others, split, half, stage));
+    setHeldHalf(half);
     setSelectedId(text.id);
     setEditingId(text.id);
   };
   const setupInHalf = (half: Half) => {
     if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, setupHalf: half })));
   };
+  const typeIn = (id: string) => {
+    const box = boxOnSlide(id);
+    const turned = slide?.texts.find((text) => text.id === id)?.turn;
+    // one put across the split by hand stays there
+    setHeldHalf(split && box && stage && !turned ? halfAround(box, split, stage) : null);
+    setSelectedId(id);
+    setEditingId(id);
+  };
   const typeInto = (into: Slide | null | undefined) => {
     const text = into && newText(into);
     if (!text) return;
     setDraft(text);
+    setHeldHalf(null);
     setSelectedId(text.id);
     setEditingId(text.id);
   };
@@ -269,13 +285,28 @@ function SlidesTool() {
       return;
     }
     const from = slide.layout;
+    // only the browser knows how tall words are once they wrap anew
+    const heightAt = (id: string, widthPx: number) => {
+      const element = rootRef.current!.querySelector<HTMLElement>(`.slideStage [data-text-id="${CSS.escape(id)}"]`)!;
+      const { width } = element.style;
+      element.style.width = `${widthPx}px`;
+      const height = element.offsetHeight;
+      element.style.width = width;
+      return height;
+    };
+    // from one split to the other, what was in a half goes to the same half
+    const moved = !isSplit(from) ? [] : ([0, 1] as Half[]).flatMap((half) => stackInHalf(
+      slide.texts.filter(({ id }) => halfOf(id) === half).sort((a, b) => boxOnSlide(a.id)!.top - boxOnSlide(b.id)!.top)
+        .map((text) => ({ text, heightPx: heightAt(text.id, wordsWidthPx(next, half, stage)) })), next, half, stage));
     const texts = slide.texts.map((text) => {
       const box = boxOnSlide(text.id);
       if (!box) return text;
-      // from one split to the other, what was in a half goes to the same half
-      if (isSplit(from)) return textInHalf(text, next, halfOf(text.id) ?? 0, stage, box);
-      // a title that ran the slide's width wraps in its half
-      return next === "row" && from === "words" && box.left + box.width > stage.width / 2 && box.left < stage.width / 2 ? textInHalf({ ...text, size: Math.min(text.size, TITLE_SIZE) }, next, 0, stage, box) : text;
+      if (isSplit(from)) return moved.find(({ id }) => id === text.id) ?? text;
+      if (next === "column" || text.turn || halfAround(box, next, stage) !== null) return text;
+      // words that ran across the slide wrap in the half beside the setup, as high up as they were
+      const half = from === "setup" ? 1 : 0;
+      const wrapped = textInHalf({ ...text, size: Math.min(text.size, TITLE_SIZE) }, next, half, stage, { ...box, height: heightAt(text.id, wordsWidthPx(next, half, stage)) * Math.min(1, TITLE_SIZE / text.size) });
+      return slide.texts.length > 1 ? { ...wrapped, y: text.y } : wrapped;
     });
     const pictures = slide.pictures.map((picture) => (isSplit(from) ? pictureInHalf(picture, next, halfOf(picture.id) ?? 0, stage) : picture));
     const setupHalf = from === "setup" ? 0 : isSplit(from) ? slide.setupHalf : undefined;
@@ -307,6 +338,7 @@ function SlidesTool() {
     setSteering(next);
   }, [camera, letGo]);
 
+  const hold = useMemo(() => (split && stage && heldHalf !== null ? holdInHalf(split, heldHalf, stage) : null), [split, stage, heldHalf]);
   /** the halves with nothing in them; measured, because only the browser knows where words end up */
   const [emptyHalves, setEmptyHalves] = useState<Half[]>([]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- words can land elsewhere after any draw; it ends once nothing moved
@@ -329,9 +361,8 @@ function SlidesTool() {
   };
 
   const addText = () => {
-    const empty = emptyHalves[0];
-    if (split && empty !== undefined) {
-      typeInHalf(empty);
+    if (split) {
+      typeInHalf(emptyHalves[0] ?? (slide?.setupHalf === 0 ? 1 : 0));
       return;
     }
     camera?.settle();
@@ -399,14 +430,14 @@ function SlidesTool() {
     if (selected) changeText(selected.id, { size: steppedSize(selected.size, direction) });
     if (selectedPicture) changePicture(selectedPicture.id, { width: steppedSize(selectedPicture.width, direction, PICTURE_WIDTH_RANGE) });
   };
-  const finishWords = (id: string, words: string) => {
+  const finishWords = (id: string, words: string, place: Pick<SlideText, "x" | "y" | "width">) => {
     setEditingId((current) => (current === id ? null : current));
     if (draft?.id === id) {
       setDraft(null);
-      if (words.trim() && slide) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, texts: [...kept.texts, { ...draft, text: words }] })));
+      if (words.trim() && slide) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, texts: [...kept.texts, { ...draft, ...place, text: words }] })));
       else setSelectedId(null);
     } else if (!words.trim()) deleteItem(id);
-    else if (words !== slide?.texts.find((text) => text.id === id)?.text) changeText(id, { text: words });
+    else if (words !== slide?.texts.find((text) => text.id === id)?.text) changeText(id, { text: words, ...place });
   };
 
   const present = () => {
@@ -426,6 +457,7 @@ function SlidesTool() {
     camera?.settle();
     undoEdit();
   }, [camera, undoEdit]);
+  const beginTyping = useEffectEvent(typeIn);
   useEffect(() => {
     if (presenting) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -439,7 +471,7 @@ function SlidesTool() {
       else if (command || event.altKey) return;
       else if ((selected || selectedPicture) && (key === "Delete" || key === "Backspace")) deleteItem((selected ?? selectedPicture)!.id);
       else if (slide && (key === "Delete" || key === "Backspace")) deleteSlide();
-      else if (selected && key === "Enter" && !(event.target instanceof HTMLButtonElement)) setEditingId(selected.id);
+      else if (selected && key === "Enter" && !(event.target instanceof HTMLButtonElement)) beginTyping(selected.id);
       else if (steering && (key === "Escape" || key === "Enter") && !(key === "Enter" && event.target instanceof HTMLButtonElement)) steer(false);
       else if ((selected || selectedPicture || lockedAt) && key === "Escape") letGo();
       else if (selected && arrow && stage) {
@@ -531,7 +563,7 @@ function SlidesTool() {
             palette={steadyPalette}
             quality={quality}
             beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
-            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, slide: sceneSlide, change, region: region ?? WHOLE, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
+            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, slide: sceneSlide, change, region: region ?? WHOLE, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera, onStanding: setStanding }}
           />
           {split && stage && !presenting && !steering && !change ? emptyHalves.map((half) => (
             <div key={`${slide!.id}-${half}`} className="slideHalf" role="group" aria-label={split === "row" ? ["Left half", "Right half"][half] : ["Top half", "Bottom half"][half]} style={inPixels(halfRegion(split, half), stage)}>
@@ -546,7 +578,7 @@ function SlidesTool() {
                 <EditablePictures pictures={pictures} slide={stage} selectedId={selectedId} onSelect={(id) => {
                   setEditingId(null);
                   setSelectedId(id);
-                }} onPlace={changePicture} inScene={inScene} onDepth={region ? (id, depth, done) => {
+                }} onPlace={changePicture} inScene={stands} onDepth={region ? (id, depth, done) => {
                   setPushing(done ? null : { id, patch: { depth } });
                   if (done) changePicture(id, { depth });
                 } : undefined} onTurn={(id, turn, done) => {
@@ -561,13 +593,11 @@ function SlidesTool() {
                   selectedId={selectedId}
                   editingId={editingId}
                   onSelect={setSelectedId}
-                  onEdit={(id) => {
-                    setSelectedId(id);
-                    setEditingId(id);
-                  }}
+                  onEdit={typeIn}
+                  hold={hold}
                   onPlace={(id, place: TextPlace) => changeText(id, place)}
                   onWords={finishWords}
-                  inScene={inScene}
+                  inScene={stands}
                   onDepth={region ? (id, depth, done) => {
                     setPushing(done ? null : { id, patch: { depth } });
                     if (done) changeText(id, { depth });

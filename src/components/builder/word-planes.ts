@@ -55,11 +55,14 @@ export class WordPlanes {
   private keep(id: string, map: Texture, key: string, box: PxRect, pad: number): Plane {
     const old = this.planes.get(id);
     map.colorSpace = SRGBColorSpace;
-    const mesh = old?.mesh ?? new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }));
+    const mesh = old?.mesh ?? new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ transparent: true, alphaTest: 0.02, toneMapped: false }));
     mesh.material.map?.dispose();
     mesh.material.map = map;
     mesh.material.needsUpdate = true;
     mesh.frustumCulled = false;
+    // before the beams and glass, which then lie in front of it or behind it point by point; sorted by distance
+    // like other see-through things, it would jump past a whole beam at once
+    mesh.renderOrder = -0.5;
     mesh.raycast = () => {};
     if (!old) this.scene.add(mesh);
     const plane = { mesh, key, box, pad, used: true };
@@ -132,6 +135,11 @@ export class WordPlanes {
       plane.mesh.geometry.dispose();
       this.planes.delete(id);
     }
+  }
+
+  /** The items drawn now; a picture still loading isn't. */
+  standing(): string {
+    return [...this.planes.keys()].sort().join(" ");
   }
 
   forget() { for (const plane of this.planes.values()) plane.key = ""; }

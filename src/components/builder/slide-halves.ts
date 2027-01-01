@@ -1,6 +1,6 @@
 // A slide split side by side or top and bottom: which part of it each half takes, and what is in it.
 
-import { type PxRect, type Size, slideMarginPx, slideUnitPx, textSpot } from "./slide-layout.ts";
+import { type PxRect, type Size, slideMarginPx, slideUnitPx, textRect, textSpot } from "./slide-layout.ts";
 import type { Slide, SlideLayout, SlidePicture, SlideText } from "./scene-model.ts";
 
 export type Half = 0 | 1;
@@ -42,6 +42,57 @@ export function textInHalf(text: SlideText, layout: SplitLayout, half: Half, sli
   const height = own?.height ?? text.size * LINE_HEIGHT * unit;
   const box = { left: room.left, top: room.top + (room.height - height) / 2, width: room.width, height };
   return { ...text, ...textSpot(box, slide), width: room.width / unit };
+}
+
+const SLACK_PX = 2;
+
+/** Which half a box lies in, or null when it reaches across the split. */
+export function halfAround({ left, top, width, height }: PxRect, layout: SplitLayout, slide: Size): Half | null {
+  const [start, end, split] = layout === "row" ? [left, left + width, slide.width / 2] : [top, top + height, slide.height / 2];
+  return end <= split + SLACK_PX ? 0 : start >= split - SLACK_PX ? 1 : null;
+}
+
+/** What holds a text in its half while it is typed: the most it may be wide, and its place once its words have grown to a size, from a top edge that stays where it was. */
+export type Hold = { widthPx: number; place: (text: SlideText, own: Size, topPx?: number) => SlideText };
+
+export const wordsWidthPx = (layout: SplitLayout, half: Half, slide: Size) => wordsRoom(layout, half, slide).width;
+
+export function holdInHalf(layout: SplitLayout, half: Half, slide: Size): Hold {
+  const room = wordsRoom(layout, half, slide);
+  const margin = slideMarginPx(slide);
+  const [top, bottom] = layout === "row" ? [margin, slide.height - margin] : [room.top + (half ? margin / 2 : margin), room.top + room.height - (half ? margin : margin / 2)];
+  return {
+    widthPx: room.width,
+    place: (text, own, topPx) => {
+      const box = textRect(text, own, slide);
+      const left = Math.max(room.left, Math.min(box.left, room.left + room.width - own.width));
+      const held = { ...text, ...textSpot({ ...own, left, top: Math.max(top, Math.min(topPx ?? box.top, bottom - own.height)) }, slide) };
+      // words that fill the half wrap there later too
+      return text.width === undefined && own.width >= room.width - 1 ? { ...held, width: room.width / slideUnitPx(slide) } : held;
+    },
+  };
+}
+
+/** Texts that share a half, one under the other, together in the middle of its height. */
+export function stackInHalf(items: { text: SlideText; heightPx: number }[], layout: SplitLayout, half: Half, slide: Size): SlideText[] {
+  const room = wordsRoom(layout, half, slide);
+  const gap = slideMarginPx(slide) / 2;
+  let top = room.top + (room.height - items.reduce((sum, { heightPx }) => sum + heightPx, gap * (items.length - 1))) / 2;
+  return items.map(({ text, heightPx }) => {
+    const spot = textSpot({ left: room.left, top, width: room.width, height: heightPx }, slide);
+    top += heightPx + gap;
+    return { ...text, ...spot, width: room.width / slideUnitPx(slide) };
+  });
+}
+
+/** A text set in a half under what is there already, or in the middle when nothing is or no room is left. */
+export function textUnder(text: SlideText, others: PxRect[], layout: SplitLayout, half: Half, slide: Size): SlideText {
+  const set = textInHalf(text, layout, half, slide);
+  if (!others.length) return set;
+  const own = { width: set.width! * slideUnitPx(slide), height: text.size * LINE_HEIGHT * slideUnitPx(slide) };
+  const room = inPixels(halfRegion(layout, half), slide);
+  const top = Math.max(...others.map((box) => box.top + box.height)) + own.height / 2;
+  return top + own.height > room.top + room.height - slideMarginPx(slide) / 2 ? set : { ...set, ...textSpot({ ...own, left: textRect(set, own, slide).left, top }, slide) };
 }
 
 const PICTURE_FILL = 0.86;

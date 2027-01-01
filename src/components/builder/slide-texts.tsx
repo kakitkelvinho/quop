@@ -1,11 +1,12 @@
 "use client";
 
 import "katex/dist/katex.min.css";
-import { type CSSProperties, memo, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, memo, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 
 import { TurnHandle, uprightBox, useKeptOnSlide } from "@/components/builder/slide-turn";
 import { alongSides, keptCorner, outerBox, type PxRect, type Size, slideMarginPx, slideUnitPx, snapBox, type SnapGuide, textRect, textSpot } from "@/components/builder/slide-layout";
+import type { Hold } from "@/components/builder/slide-halves";
 import { wordParts } from "@/components/builder/slide-math";
 import { TEXT_SIZE_RANGE, TEXT_WIDTH_RANGE } from "@/components/builder/slides";
 import { clamp } from "@/components/builder/builder-constants";
@@ -45,11 +46,32 @@ export function SlideTexts({ texts, slide }: { texts: SlideText[]; slide: Size }
   );
 }
 
-type FieldProps = { text: SlideText; slide: Size; placeholder: string; onDone: (words: string) => void };
+type Place = Pick<SlideText, "x" | "y" | "width">;
+type FieldProps = { text: SlideText; slide: Size; placeholder: string; maxWidthPx?: number; onSize: (element: HTMLElement | null) => (() => void) | void; onDone: (words: string) => void };
+
+/** A text being typed. On a split slide it stays in its half as its words grow. */
+function HeldField({ hold, onDone, ...props }: Omit<FieldProps, "maxWidthPx" | "onSize" | "onDone"> & { hold: Hold | null; onDone: (words: string, place: Place) => void }) {
+  const { text, slide } = props;
+  const top = useRef<number | null>(null);
+  const [{ x, y, width }, setPlace] = useState<Place>(text);
+  const onSize = useCallback((element: HTMLElement | null) => {
+    if (!element || !hold) return;
+    const observer = new ResizeObserver(() => setPlace((last) => {
+      const own = { width: element.offsetWidth, height: element.offsetHeight };
+      top.current ??= textRect(text, own, slide).top;
+      const next = hold.place(text, own, top.current);
+      return Math.abs(next.x - last.x) + Math.abs(next.y - last.y) < 1e-4 && next.width === last.width ? last : next;
+    }));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hold, text, slide]);
+  // the width shows as a limit while typing, so that fewer words make a narrower box again
+  return <TextField {...props} text={{ ...text, x, y }} maxWidthPx={hold?.widthPx} onSize={onSize} onDone={(words) => onDone(words, { x, y, width })} />;
+}
 
 /** Words are typed on the slide itself, until the first $ asks for a formula. */
 function TextField(props: FieldProps) {
-  const { text, slide, placeholder, onDone } = props;
+  const { text, slide, placeholder, maxWidthPx, onSize, onDone } = props;
   const field = useRef<HTMLDivElement>(null);
   const [opening] = useState(text.text);
   const [source, setSource] = useState<{ words: string; caret: number } | null>(() => (opening.includes("$") ? { words: opening, caret: opening.length } : null));
@@ -66,9 +88,12 @@ function TextField(props: FieldProps) {
   if (source) return <FormulaField {...props} opening={source} />;
   return (
     <div
-      ref={field}
+      ref={(element) => {
+        field.current = element;
+        return onSize(element);
+      }}
       className="slideText is-editing"
-      style={textStyle(text, slide)}
+      style={{ ...textStyle(text, slide), maxWidth: maxWidthPx }}
       contentEditable="plaintext-only"
       suppressContentEditableWarning
       role="textbox"
@@ -100,7 +125,7 @@ const SOURCE_GAP_PX = 12;
 const SOURCE_WIDTH_PX = 280;
 
 /** The slide shows the formulas while what is typed stands in a small box under them. */
-function FormulaField({ text, slide, placeholder, onDone, opening }: FieldProps & { opening: { words: string; caret: number } }) {
+function FormulaField({ text, slide, placeholder, maxWidthPx, onSize, onDone, opening }: FieldProps & { opening: { words: string; caret: number } }) {
   const [words, setWords] = useState(opening.words);
   const shown = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -122,7 +147,10 @@ function FormulaField({ text, slide, placeholder, onDone, opening }: FieldProps 
   }, [words, text, slide]);
   return (
     <>
-      <div ref={shown} className="slideText is-editing" style={textStyle(text, slide)} data-placeholder={placeholder} onMouseDown={(event) => event.preventDefault()}>
+      <div ref={(element) => {
+        shown.current = element;
+        return onSize(element);
+      }} className="slideText is-editing" style={{ ...textStyle(text, slide), maxWidth: maxWidthPx }} data-placeholder={placeholder} onMouseDown={(event) => event.preventDefault()}>
         <Words text={words} />
       </div>
       <textarea
@@ -304,7 +332,7 @@ function scaled(text: SlideText, box: PxRect, dxPx: number, dyPx: number): Slide
 }
 
 /** The words of the slide being edited: a drag moves a text, a press selects it, and a second press types in it. */
-export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, onEdit, onPlace, onWords, inScene, onDepth, onTurn }: {
+export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, onEdit, onPlace, onWords, hold, inScene, onDepth, onTurn }: {
   /** the words are drawn in the scene, and only their box is here */
   inScene: (text: SlideText) => boolean;
   /** missing where there is no setup to stand among */
@@ -317,7 +345,9 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
   onSelect: (id: string) => void;
   onEdit: (id: string) => void;
   onPlace: (id: string, place: TextPlace) => void;
-  onWords: (id: string, words: string) => void;
+  onWords: (id: string, words: string, place: Place) => void;
+  /** on a split slide, what keeps the text being typed in its half */
+  hold: Hold | null;
 }) {
   const layer = useRef<HTMLDivElement>(null);
   const press = useRef<Press | null>(null);
@@ -389,7 +419,7 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
       <div className="slideTexts" ref={layer} style={{ inset: margin }}>
         {texts.map((text) => {
           if (text.id === editingId) {
-            return <TextField key={text.id} text={text} slide={slide} placeholder={texts[0] === text ? "Title" : "Text"} onDone={(words) => onWords(text.id, words)} />;
+            return <HeldField key={text.id} hold={hold} text={text} slide={slide} placeholder={texts[0] === text ? "Title" : "Text"} onDone={(words, place) => onWords(text.id, words, place)} />;
           }
           const shown = moving?.id === text.id ? { ...text, ...moving.place } : text;
           const selected = text.id === selectedId;
