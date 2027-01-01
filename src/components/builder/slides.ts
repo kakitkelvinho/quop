@@ -35,6 +35,12 @@ function parseView(value: unknown): SlideView | null {
   return { positionMm: [x, y, z], targetMm: [targetX, targetY, targetZ], aspect: clamp(aspect, ASPECT_RANGE) };
 }
 
+function standing(raw: Record<string, unknown>): Pick<SlideText, "depth" | "turn"> {
+  const depth = finiteNumber(raw.depth);
+  const turn = finiteNumber(raw.turn);
+  return { ...(depth !== undefined ? { depth: clamp(depth, [0, 1]) } : {}), ...(turn ? { turn: clamp(turn, [-180, 180]) } : {}) };
+}
+
 function parseText(value: unknown): SlideText | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Record<string, unknown>;
@@ -47,6 +53,7 @@ function parseText(value: unknown): SlideText | null {
     y: clamp(finiteNumber(raw.y) ?? 0, [0, 1]),
     size: clamp(finiteNumber(raw.size) ?? BODY_SIZE, TEXT_SIZE_RANGE),
     ...(width !== undefined ? { width: clamp(width, TEXT_WIDTH_RANGE) } : {}),
+    ...standing(raw),
   };
 }
 
@@ -63,6 +70,7 @@ function parsePicture(value: unknown): SlidePicture | null {
     y: clamp(finiteNumber(raw.y) ?? 0, [0, 1]),
     width: clamp(width, PICTURE_WIDTH_RANGE),
     ratio: clamp(ratio, PICTURE_RATIO_RANGE),
+    ...standing(raw),
   };
 }
 
@@ -123,7 +131,7 @@ export function addPicture(slide: Slide, picture: SlidePicture): Slide {
   return slide.pictures.length >= PICTURE_LIMIT ? slide : { ...slide, pictures: [...slide.pictures, picture] };
 }
 
-export function updatePicture(slide: Slide, id: string, patch: Partial<Pick<SlidePicture, "x" | "y" | "width">>): Slide {
+export function updatePicture(slide: Slide, id: string, patch: Partial<Omit<SlidePicture, "id">>): Slide {
   return { ...slide, pictures: slide.pictures.map((picture) => (picture.id === id ? { ...picture, ...patch } : picture)) };
 }
 

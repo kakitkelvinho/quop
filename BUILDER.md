@@ -1120,6 +1120,12 @@ touches the other. Parts can't be moved in Slides.
 - **Text** is typed on the slide. A drag moves it, and it lines up with the margins, the
   middle and other texts; a press selects it and a second press edits it; the dot at its
   corner sets its size, and the bar at its right its width; the arrow keys nudge it.
+- **Depth.** The small track under a selected text or picture runs into the slide. Held, it grows
+  longer: up pushes the item back among the parts or behind them, down brings it to the front, and
+  a press sends it all the way. Parts nearer than it cover it. Between slides near words travel
+  faster than far ones. A text with a formula always stays in front.
+- **Rotation.** The arrow at a selected item's top right turns it, clockwise as a positive angle, and
+  sticks lightly every 45°. A press on it takes the degrees typed.
 - **Equations** are LaTeX between two `$` signs in any text. From the first `$` on, the slide shows the
   formula and what is typed moves to a small box under it. A formula alone on its line is
   drawn large, "$5 and $6" stays money, and one that is unfinished or wrong stays as typed.

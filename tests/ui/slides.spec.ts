@@ -7,6 +7,15 @@ import { expect, test } from "./checks";
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const texts = (page: Page) => page.locator(".slideStage .slideText");
 
+/** What the texts say, without the degrees on a selected one's handle. */
+async function expectWords(page: Page, words: string[]) {
+  await expect.poll(() => texts(page).evaluateAll((all) => all.map((text) => {
+    const copy = text.cloneNode(true) as Element;
+    copy.querySelectorAll(".slideTurn").forEach((handle) => handle.remove());
+    return copy.textContent;
+  })), { timeout: 30_000 }).toEqual(words);
+}
+
 async function addText(page: Page) {
   await press(page, "Add");
   await page.getByRole("menuitem", { name: "Text" }).click();
@@ -39,7 +48,7 @@ async function makeTalk(page: Page) {
 test("Slides: a text is typed on the slide, dragged into line with the title, and undone", async ({ page }) => {
   await makeTalk(page);
   await press(page, "Slide 1");
-  await expect(texts(page)).toHaveText(["One laser goes", "two ways"]);
+  await expectWords(page, ["One laser goes", "two ways"]);
 
   const title = (await texts(page).nth(0).boundingBox())!;
   const second = texts(page).nth(1);
@@ -67,7 +76,7 @@ test("Slides: a text is typed on the slide, dragged into line with the title, an
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Delete");
   await page.keyboard.press("Escape");
-  await expect(texts(page)).toHaveText(["One laser goes"]);
+  await expectWords(page, ["One laser goes"]);
 });
 
 /** A right-button drag over the table, which turns it. */
@@ -107,7 +116,7 @@ test("Slides: a turned view stays with its slide through typing and going to oth
 
   await press(page, "Slide 1");
   await press(page, "Slide 2");
-  await expect(texts(page)).toHaveText(["Seen from the side"]);
+  await expectWords(page, ["Seen from the side"]);
   await page.waitForTimeout(1000);
   expect(await savedViews(page)).toEqual(turned);
 
@@ -144,7 +153,7 @@ test("Slides: a talk opens on words, and each slide shows the setup or not", asy
   await press(page, "Add a title");
   await page.keyboard.type("My talk");
   await page.keyboard.press("Escape");
-  await expect(texts(page)).toHaveText(["My talk"]);
+  await expectWords(page, ["My talk"]);
   await expect(page.getByRole("button", { name: "Move the camera of slide 1" })).toHaveCount(0);
 
   await press(page, "Add slide");
@@ -203,7 +212,7 @@ test("Slides: words change like pages, and what is on both slides stays", async 
   await page.addInitScript((slides) => localStorage.setItem("quop.builder.scene.v1", JSON.stringify({ version: 36, components: [], beams: [], connections: [], frames: [], groups: [], slides })), [slide("a", "Before"), slide("b", "After")]);
   await page.goto("builder/slides/");
   await press(page, "Present");
-  await expect(texts(page)).toHaveText(["Title", "Before"]);
+  await expectWords(page, ["Title", "Before"]);
   // noted by the page itself: on a slow machine the change is over before a test can look
   await page.evaluate(() => {
     new MutationObserver((_, observer) => {
@@ -216,7 +225,59 @@ test("Slides: words change like pages, and what is on both slides stays", async 
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("body")).toHaveAttribute("data-change", "Title,Before,After");
   await expect(page.locator(".slideChange")).toHaveCount(0);
-  await expect(texts(page)).toHaveText(["Title", "After"]);
+  await expectWords(page, ["Title", "After"]);
+});
+
+test("Slides: a text is pushed behind the parts, turned by hand and by its degrees, and undone", async ({ page }) => {
+  await makeTalk(page);
+  await press(page, "Slide 1");
+  const title = texts(page).first();
+  await title.click();
+  const depth = page.getByRole("button", { name: /^Depth:/ });
+  const turn = page.getByRole("button", { name: /^Rotation:/ });
+  await expect(depth).toHaveAccessibleName("Depth: In front");
+  await depth.click();
+  await expect(depth).toHaveAccessibleName("Depth: Behind");
+  await expect(title).toHaveClass(/is-inScene/);
+
+  const drag = async (handle: typeof depth, dx: number, dy: number) => {
+    const box = (await handle.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+  await drag(depth, 0, 120);
+  await expect(depth).toHaveAccessibleName("Depth: Among the parts");
+  await drag(depth, 0, 500);
+  await expect(depth).toHaveAccessibleName("Depth: In front");
+  await expect(title).not.toHaveClass(/is-inScene/);
+  await press(page, "Undo (⌘Z)");
+  await expect(depth).toHaveAccessibleName("Depth: Among the parts");
+
+  await drag(turn, 0, 60);
+  await expect(turn).toHaveAccessibleName(/^Rotation: [1-9]\d*°$/);
+  await turn.click();
+  await page.keyboard.type("335");
+  await page.keyboard.press("Enter");
+  await expect(turn).toHaveAccessibleName("Rotation: -25°");
+
+  // the corner that isn't dragged stays where it is, turned or not
+  const corner = () => title.evaluate((element) => {
+    const mark = element.appendChild(document.createElement("i"));
+    mark.style.cssText = "position: absolute; left: 0; top: 0";
+    const { left, top } = mark.getBoundingClientRect();
+    mark.remove();
+    return [left, top];
+  });
+  const before = await corner();
+  await drag(page.locator(".slideText__handle.is-corner"), -40, 20);
+  const after = await corner();
+  expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeLessThan(1.5);
+
+  await page.reload();
+  await expect(texts(page).first()).toHaveClass(/is-inScene/);
 });
 
 test("Slides: a press on the table ends typing, keeps the words and leaves the view", async ({ page }) => {
@@ -227,7 +288,7 @@ test("Slides: a press on the table ends typing, keeps the words and leaves the v
   await page.keyboard.type("Kept");
   const stage = (await page.locator("canvas").boundingBox())!;
   await page.mouse.click(stage.x + stage.width * 0.8, stage.y + stage.height * 0.8);
-  await expect(texts(page)).toHaveText(["Kept"]);
+  await expectWords(page, ["Kept"]);
   await expect(page.locator(".is-editing")).toHaveCount(0);
   await page.waitForTimeout(1000);
   expect(await savedViews(page)).toEqual(before);
@@ -242,7 +303,7 @@ test("Slides: a second text is added straight after typing the first", async ({ 
   await addText(page);
   await page.keyboard.type("Two");
   await page.keyboard.press("Escape");
-  await expect(texts(page)).toHaveText(["One", "Two"]);
+  await expectWords(page, ["One", "Two"]);
   const [one, two] = [(await texts(page).nth(0).boundingBox())!, (await texts(page).nth(1).boundingBox())!];
   expect(two.y).toBeGreaterThan(one.y + one.height);
 });
@@ -282,7 +343,7 @@ test("Slides: a slide is deleted while a text is selected, and by the Delete key
   await press(page, "Slide 1");
   await texts(page).nth(1).click();
   await page.keyboard.press("Delete");
-  await expect(texts(page)).toHaveText(["One laser goes"]);
+  await expectWords(page, ["One laser goes"]);
   await texts(page).nth(0).click();
   await press(page, "Delete slide 1");
   const thumbs = page.locator(".slidesThumb");
@@ -378,7 +439,7 @@ test("Slides: a talk is presented with the arrow keys, and its ring is whole on 
   await page.keyboard.press("ArrowRight");
   await expect(ring).toHaveAccessibleName("Slide 2 of 2");
   await page.keyboard.press("PageUp");
-  await expect(texts(page)).toHaveText(["One laser goes", "two ways"]);
+  await expectWords(page, ["One laser goes", "two ways"]);
   await page.mouse.move(600, 400);
   await expect(page.getByRole("button", { name: "Stop presenting" })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -440,7 +501,7 @@ test("Slides: the Tabletop keeps the slides, and a part it takes away leaves the
   await expect(page.locator(".builderLabel")).toHaveCount(names - 1);
   await page.goto("builder/slides/");
   await expect(page.getByRole("button", { name: "Slide 2", exact: true })).toBeVisible();
-  await expect(texts(page)).toHaveText(["One laser goes", "two ways"]);
+  await expectWords(page, ["One laser goes", "two ways"]);
   await expect(page.locator(".builderLabel")).toHaveCount(names - 1);
 });
 
@@ -502,7 +563,7 @@ test("Slides: the Tabletop's Select button leads here, and the strip opens under
   await expect(tray).toHaveCSS("height", "112px");
 });
 
-const pictures = (page: Page) => page.locator(".slideStage .slidePicture");
+const pictures = (page: Page) => page.locator(".slideStage .slidePicture:not(.slidePicture__grips)");
 
 /** Pastes or drops a picture drawn on the spot, as wide as it is told. */
 async function givePicture(page: Page, how: "paste" | "drop", { widthPx = 300, at = { x: 0, y: 0 } } = {}) {

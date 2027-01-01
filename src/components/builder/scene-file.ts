@@ -246,6 +246,7 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
  * Version 34 adds a slide's `layout`; older slides all show the setup.
  * Version 35 adds a slide's `pictures`; older slides have none.
  * Version 36 adds the split layouts and `setupHalf`; older slides have neither.
+ * Version 37 adds `depth` and `turn` to a slide's texts and pictures; older ones are upright, in front of everything.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 

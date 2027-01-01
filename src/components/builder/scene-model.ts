@@ -329,7 +329,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 36 as const;
+export const SCENE_VERSION = 37 as const;
 
 /** Where a slide looks from. */
 export type SlideView = {
@@ -348,6 +348,10 @@ export type SlideText = {
    */
   x: number;
   y: number;
+  /** how far into the setup it stands: 0 at its front, 1 behind all of it; missing when it is in front of everything */
+  depth?: number;
+  /** degrees clockwise about its middle; missing when upright */
+  turn?: number;
   /** letter height in slide units, see slideUnitPx */
   size: number;
   /** box width in slide units; without one the box is as wide as its longest line */
@@ -365,6 +369,10 @@ export type SlidePicture = {
   width: number;
   /** width over height */
   ratio: number;
+  /** as a text's */
+  depth?: number;
+  /** as a text's */
+  turn?: number;
 };
 
 /** What a slide shows beside its texts and pictures: nothing, the setup, or two halves side by side or one over the other. */

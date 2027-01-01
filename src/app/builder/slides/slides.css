@@ -195,6 +195,194 @@
   outline: 3px dashed rgb(var(--lamp-rgb));
 }
 
+/* its words are drawn in the scene; the box stays to be pressed */
+.slideText.is-inScene {
+  color: transparent;
+}
+
+.slideText__depth {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  margin-left: -24px;
+  color: rgb(var(--lamp-rgb));
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.slideText__depth.is-held > .depthTrack {
+  visibility: hidden;
+}
+
+.depthTrack {
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 2px var(--background));
+}
+
+.depthTrack__sleepers {
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.depthTrack circle {
+  fill: currentColor;
+  stroke: var(--background);
+  stroke-width: 1.5;
+}
+
+.depthHeld {
+  position: fixed;
+  z-index: 60;
+  width: 72px;
+  margin-left: -36px;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  animation: depthTrackOut 0.16s ease-out;
+}
+
+.depthHeld b {
+  position: absolute;
+  left: calc(100% + 6px);
+  padding: 6px 10px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--builder-hairline);
+  font: 400 15px / 1 var(--font-label);
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+@keyframes depthTrackOut {
+  from {
+    transform: scaleY(0.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .depthHeld {
+    animation: none;
+  }
+}
+
+.slidePicture.is-inScene :is(img, .slidePicture__missing) {
+  opacity: 0;
+}
+
+.slideText__depth > .depthTrack {
+  rotate: calc(var(--turn, 0deg) * -1);
+}
+
+.slideTurn {
+  position: absolute;
+  left: calc(100% - 2px);
+  bottom: calc(100% + 10px);
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  color: rgb(var(--lamp-rgb));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font: 400 14px / 1 var(--font-label);
+}
+
+.slideTurn:active {
+  cursor: grabbing;
+}
+
+.slideTurn > * {
+  grid-area: 1 / 1;
+}
+
+.slideTurn svg {
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px var(--background));
+}
+
+.slideTurn :is(b, input) {
+  rotate: calc(var(--turn) * -1);
+}
+
+.slideTurn b {
+  font-weight: 400;
+  color: var(--foreground);
+  text-shadow: 0 0 3px var(--background);
+}
+
+.slideTurn input {
+  box-sizing: border-box;
+  width: 38px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  border-radius: 3px;
+  background: var(--foreground);
+  color: var(--background);
+  font: 400 16px / 1 var(--font-label);
+  text-align: center;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.slideTurn svg {
+  rotate: calc(var(--turn) * -1);
+}
+
+.slidesTool .slideTurn input:focus-visible {
+  outline: 0;
+}
+
+.slidePicture__grips {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.slidePicture__grips > * {
+  pointer-events: auto;
+}
+
+.slideText.is-selected {
+  z-index: 1;
+}
+
+.slideTurn::before {
+  grid-area: 1 / 1;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--background);
+  opacity: 0.75;
+  content: "";
+}
+
+.slideTurn > * {
+  position: relative;
+}
+
+.slideTurn .slideTurn__heads {
+  fill: currentColor;
+  stroke: none;
+}
+
 /* a half with nothing in it asks what goes there */
 .slideHalf {
   position: absolute;

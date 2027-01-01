@@ -72,6 +72,16 @@ export function usePictureUrl(name: string): string | null | undefined {
   return found === null ? null : found?.url;
 }
 
+/** The picture to draw from, once it is read; null when this browser doesn't have it. */
+export async function pictureImage(name: string): Promise<HTMLImageElement | null> {
+  if (!shown.has(name)) show(name, await stored(name).catch(() => undefined));
+  const url = shown.get(name)?.url;
+  if (!url) return null;
+  const image = new Image();
+  image.src = url;
+  return image.decode().then(() => image, () => null);
+}
+
 /** A picture is named by its content, so the same one is kept once and a name never means two pictures. */
 async function nameOf(picture: Blob): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await picture.arrayBuffer()));
