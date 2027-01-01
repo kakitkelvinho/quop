@@ -3,9 +3,10 @@ import { describe, it } from "node:test";
 import fc from "fast-check";
 
 import { hashToScene, hasWork, sceneToHash } from "./share-link.ts";
-import { editedSlide, pictureRect, pictureSpot, slideMarginPx, snapBox, textRect, textSpot } from "./slide-layout.ts";
+import { editedSlide, pictureRect, pictureSpot, slideMarginPx, slideUnitPx, snapBox, textRect, textSpot } from "./slide-layout.ts";
+import { halfAt, halfRegion, pictureInHalf, setupRegion, textInHalf } from "./slide-halves.ts";
 import { flightMs, flightPose, openingView, poseOn, samePose, SLIDE_FOV_DEG, type Box, type Pose } from "./slide-view.ts";
-import { insertSlide, moveSlide, newSlide, newText, parseSlides, PICTURE_WIDTH_RANGE, pictureNames, removeItem, SLIDE_LIMIT, steppedSize, TEXT_SIZE_RANGE, updateSlide, updateText, withSlides } from "./slides.ts";
+import { insertSlide, moveSlide, newSlide, newText, parseSlides, pick, PICTURE_WIDTH_RANGE, pictureNames, removeItem, SLIDE_LIMIT, steppedSize, TEXT_SIZE_RANGE, updateSlide, updateText, withSlides } from "./slides.ts";
 import { DEFAULT_SCENE, EMPTY_SCENE, parseScene, serializeScene, type Slide, type SlideView, type Vec3 } from "./types.ts";
 
 const VIEW: SlideView = { positionMm: [620, 620, 1250], targetMm: [30, 45, 0], aspect: 16 / 9 };
@@ -35,6 +36,8 @@ const near = (a: Vec3, b: Vec3, tolerance = 1e-6) => a.every((value, index) => M
 const slides: Slide[] = [
   { id: "a", layout: "words", view: VIEW, texts: [{ id: "t", text: "One laser,\ntwo paths", x: 0, y: 0, size: 58 }], pictures: [] },
   { id: "b", layout: "setup", view: { ...VIEW, aspect: PHONE }, texts: [{ id: "u", text: "λ/2 → ½", x: 1, y: 0.25, size: 28, width: 330 }], pictures: [{ id: "p", picture: "0123456789abcdef0123456789abcdef", x: 0.5, y: 1, width: 560, ratio: 1.5 }] },
+  { id: "c", layout: "row", setupHalf: 1, view: { ...VIEW, aspect: 8 / 9 }, texts: [], pictures: [] },
+  { id: "d", layout: "column", view: VIEW, texts: [], pictures: [] },
 ];
 
 describe("a Setup's Slides", () => {
@@ -64,6 +67,13 @@ describe("a Setup's Slides", () => {
     ]);
     assert.deepEqual(parsed, [{ id: "a", layout: "setup", view: VIEW, texts: [{ id: "far", text: "x", x: 1, y: 0, size: TEXT_SIZE_RANGE[1], width: 60 }], pictures: [{ ...slides[1].pictures[0], x: 1, width: PICTURE_WIDTH_RANGE[0] }] }]);
     assert.equal(parseSlides(Array.from({ length: 150 }, (_, id) => ({ id: `${id}`, view: VIEW }))).length, SLIDE_LIMIT);
+  });
+
+  it("keep a half for the setup only when they are split", () => {
+    const [row, whole, odd] = parseSlides([{ id: "a", layout: "row", setupHalf: 0, view: VIEW }, { id: "b", layout: "setup", setupHalf: 0, view: VIEW }, { id: "c", layout: "row", setupHalf: 2, view: VIEW }]);
+    assert.equal(row.setupHalf, 0);
+    assert.ok(!("setupHalf" in whole) && !("setupHalf" in odd));
+    assert.deepEqual([row, whole, odd].map(setupRegion), [halfRegion("row", 0), { x: 0, y: 0, width: 1, height: 1 }, null]);
   });
 
   it("move, take their place in the list, and change one at a time", () => {
@@ -113,6 +123,40 @@ describe("a slide's pictures", () => {
     assert.deepEqual(pictureNames({ ...EMPTY_SCENE, slides: twice }), [slides[1].pictures[0].picture]);
     const without = removeItem(slides[1], "p");
     assert.deepEqual([without.pictures.length, without.texts.length], [0, 1]);
+  });
+});
+
+describe("a slide in two halves", () => {
+  const size = fc.record({ width: fc.integer({ min: 300, max: 2560 }), height: fc.integer({ min: 300, max: 1600 }) });
+  const split = fc.constantFrom("row" as const, "column" as const);
+  const half = fc.constantFrom(0 as const, 1 as const);
+  const within = (box: { left: number; top: number; width: number; height: number }, layout: "row" | "column", side: 0 | 1, slide: { width: number; height: number }) => {
+    const room = halfRegion(layout, side);
+    return box.left >= room.x * slide.width - 1e-6 && box.top >= room.y * slide.height - 1e-6
+      && box.left + box.width <= (room.x + room.width) * slide.width + 1e-6 && box.top + box.height <= (room.y + room.height) * slide.height + 1e-6;
+  };
+
+  it("keeps a picture whole inside its half", () => {
+    fc.assert(fc.property(size, split, half, fc.double({ min: 0.05, max: 20, noNaN: true }), (slide, layout, side, ratio) =>
+      within(pictureRect(pictureInHalf({ id: "p", picture: "", x: 0, y: 0, width: 100, ratio }, layout, side, slide), slide), layout, side, slide)));
+  });
+
+  it("keeps a line of words inside its half, and finds them there again", () => {
+    fc.assert(fc.property(size, split, half, (slide, layout, side) => {
+      const text = textInHalf({ id: "t", text: "Words", x: 0, y: 0, size: 28 }, layout, side, slide);
+      const box = textRect(text, { width: text.width! * slideUnitPx(slide), height: 28 * 1.15 * slideUnitPx(slide) }, slide);
+      return within(box, layout, side, slide) && halfAt(layout, (box.left + box.width / 2) / slide.width, (box.top + box.height / 2) / slide.height) === side;
+    }));
+  });
+});
+
+describe("a change of slide", () => {
+  it("leaves what looks the same on both, whatever its id", () => {
+    const title = { id: "a", text: "Title", x: 0, y: 0, size: 58 };
+    const before = [title, { ...title, id: "b", text: "Before" }];
+    const after = [{ ...title, id: "c" }, { ...title, id: "d", text: "After" }];
+    assert.deepEqual(pick(after, before, true).map(({ id }) => id), ["c"]);
+    assert.deepEqual(pick(after, before, false).map(({ id }) => id), ["d"]);
   });
 });
 

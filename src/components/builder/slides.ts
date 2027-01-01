@@ -2,6 +2,7 @@
 
 import { clamp } from "./builder-constants.ts";
 import { finiteNumber, isVec3 } from "./component-specs.ts";
+import { isSplit } from "./slide-halves.ts";
 import { type BuilderSceneData, type Slide, SLIDE_LAYOUTS, type SlideLayout, type SlidePicture, type SlideText, type SlideView } from "./scene-model.ts";
 
 export const SLIDE_LIMIT = 100;
@@ -71,13 +72,15 @@ export function parseSlides(value: unknown): Slide[] {
   const taken = new Set<string>();
   return value.flatMap((entry): Slide[] => {
     if (!entry || typeof entry !== "object") return [];
-    const { id, layout, view: rawView, texts, pictures } = entry as Record<string, unknown>;
+    const { id, layout, setupHalf, view: rawView, texts, pictures } = entry as Record<string, unknown>;
     const view = parseView(rawView);
     if (typeof id !== "string" || taken.has(id) || !view) return [];
     taken.add(id);
+    const shows = SLIDE_LAYOUTS.find((known) => known === layout) ?? "setup";
     return [{
       id,
-      layout: SLIDE_LAYOUTS.find((known) => known === layout) ?? "setup",
+      layout: shows,
+      ...(isSplit(shows) && (setupHalf === 0 || setupHalf === 1) ? { setupHalf } : {}),
       view,
       texts: Array.isArray(texts) ? texts.map(parseText).filter((text): text is SlideText => text !== null).slice(0, TEXT_LIMIT) : [],
       pictures: Array.isArray(pictures) ? pictures.map(parsePicture).filter((picture): picture is SlidePicture => picture !== null).slice(0, PICTURE_LIMIT) : [],
@@ -124,6 +127,11 @@ export function updatePicture(slide: Slide, id: string, patch: Partial<Pick<Slid
   return { ...slide, pictures: slide.pictures.map((picture) => (picture.id === id ? { ...picture, ...patch } : picture)) };
 }
 
+const looks = (item: { id: string }) => JSON.stringify({ ...item, id: "" });
+/** The items that another slide has too, or those it doesn't. A copied slide gives its items new ids, so they are told apart by what they show. */
+export const pick = <T extends { id: string }>(items: T[], others: T[], shared: boolean) =>
+  items.filter((item) => others.some((other) => looks(other) === looks(item)) === shared);
+
 /** Takes a text or a picture off a slide. */
 export function removeItem(slide: Slide, id: string): Slide {
   return { ...slide, texts: slide.texts.filter((text) => text.id !== id), pictures: slide.pictures.filter((picture) => picture.id !== id) };
@@ -138,6 +146,8 @@ export function pictureNames(scene: BuilderSceneData): string[] {
 const TEXT_SPOTS: Record<SlideLayout, [number, number][]> = {
   setup: [[0, 0], [0, 1], [0, 0.5], [0.5, 0.5]],
   words: [[0, 0.42], [0, 0.62], [0, 1], [0, 0]],
+  row: [[0, 0], [0, 1], [0, 0.5], [0.5, 0.5]],
+  column: [[0, 0], [0, 1], [0, 0.5], [0.5, 0.5]],
 };
 
 /** An empty text to type into, or null on a slide that is full. */

@@ -41,6 +41,8 @@ const ICONS = {
   // a slide with its place in the row
   viewCamera: <path d="M3.5 7.5h4l1.5-2.5h6l1.5 2.5h4v11h-17zM12 9.5a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z" />,
   layoutSetup: <path d="M3.5 5.5h17v13h-17zM7 12.5l5-3.5 5 3.5-5 3z" />,
+  layoutRow: <path d="M3.5 5.5h17v13h-17zM12 5.5v13" />,
+  layoutColumn: <path d="M3.5 5.5h17v13h-17zM3.5 12h17" />,
   layoutWords: <path d="M3.5 5.5h17v13h-17zM7 10h9M7 13.5h6" />,
   // the site's themes: Space, Station and Blueprint
   saturn: (

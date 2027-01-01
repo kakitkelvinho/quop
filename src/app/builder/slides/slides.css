@@ -195,6 +195,52 @@
   outline: 3px dashed rgb(var(--lamp-rgb));
 }
 
+/* a half with nothing in it asks what goes there */
+.slideHalf {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.slideHalf::before {
+  position: absolute;
+  inset: 14px;
+  border: 1px dashed var(--builder-hairline);
+  border-radius: var(--builder-radius);
+  content: "";
+}
+
+.slideHalf button {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  place-items: center;
+  min-width: 76px;
+  min-height: 68px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.slideHalf button:is(:hover, :focus-visible) {
+  color: var(--foreground);
+}
+
+.slideHalf svg {
+  fill: none;
+  stroke: currentColor;
+}
+
 .slideGuide {
   position: absolute;
   background: rgb(var(--lamp-rgb));
@@ -696,19 +742,42 @@ html .builderWorkspace .slidesFoot .slidesDock__bar .builderStatusBar__themeTrig
   }
 }
 
-/* the words of the next slide wait for the camera to be on its way */
-.is-presenting .slideOver {
-  animation: slideWordsIn 500ms 450ms ease-out backwards;
+/* one slide's words leave as the next one's come, like pages */
+.slideChange {
+  overflow: hidden;
 }
 
-@keyframes slideWordsIn {
+.slideChange > div {
+  position: absolute;
+  inset: 0;
+}
+
+.slideChange__old {
+  animation: slidePageOut var(--change-ms) cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.slideChange__new {
+  animation: slidePageIn var(--change-ms) cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes slidePageOut {
+  to {
+    translate: calc(var(--travel) * -1);
+  }
+}
+
+@keyframes slidePageIn {
   from {
-    opacity: 0;
+    translate: var(--travel);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .is-presenting .slideOver {
+  .slideChange__old {
+    display: none;
+  }
+
+  .slideChange__new {
     animation: none;
   }
 

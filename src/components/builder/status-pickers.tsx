@@ -99,9 +99,11 @@ export function AddMenu({ disabled, onText, onPicture }: { disabled: boolean; on
   </div>;
 }
 
-const LAYOUTS: Record<SlideLayout, { label: string; icon: IconName }> = {
+export const LAYOUTS: Record<SlideLayout, { label: string; icon: IconName }> = {
   words: { label: "Words only", icon: "layoutWords" },
   setup: { label: "Setup", icon: "layoutSetup" },
+  row: { label: "Side by side", icon: "layoutRow" },
+  column: { label: "Top and bottom", icon: "layoutColumn" },
 };
 /** What the slide shows, on a button at the top that has the current layout's picture. */
 export function LayoutMenu({ layout, disabled, onChange }: { layout: SlideLayout; disabled: boolean; onChange: (layout: SlideLayout) => void }) {

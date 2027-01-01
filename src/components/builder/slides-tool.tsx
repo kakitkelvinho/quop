@@ -14,14 +14,16 @@ import { downloadSetup, setupFileName } from "@/components/builder/setup-export"
 import { keepPicture } from "@/components/builder/picture-store";
 import { ShareMenu } from "@/components/builder/share-menu";
 import { editedSlide, pictureRect, pictureSpot, type Size, slideMarginPx, slideUnitPx } from "@/components/builder/slide-layout";
+import { type Half, halfAt, halfRegion, inPixels, isSplit, pictureInHalf, setupRegion, textInHalf, WHOLE } from "@/components/builder/slide-halves";
+import { SlideChange, useSlideChange } from "@/components/builder/slide-change";
 import { EditablePictures, nudgedPicture, SlidePictures } from "@/components/builder/slide-pictures";
 import { EditableTexts, nudgedPlace, SlideTexts, type TextPlace } from "@/components/builder/slide-texts";
 import {
-  addPicture, insertSlide, moveSlide, newPicture, newSlide, newText, PICTURE_WIDTH_RANGE, pictureNames, removeItem, SLIDE_LIMIT, steppedSize,
+  addPicture, insertSlide, moveSlide, newPicture, newSlide, newText, PICTURE_WIDTH_RANGE, pictureNames, removeItem, SLIDE_LIMIT, TITLE_SIZE, steppedSize,
   updatePicture, updateSlide, updateText,
 } from "@/components/builder/slides";
 import type { SlideCameraHandle } from "@/components/builder/slide-camera";
-import { AddMenu, LayoutMenu, ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
+import { AddMenu, LAYOUTS, LayoutMenu, ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
 import { SlideStrip } from "@/components/builder/slide-strip";
 import { ProgressRing, SlidesPresenter } from "@/components/builder/slides-presenter";
 import { Act, StatusToast } from "@/components/builder/touch-controls";
@@ -130,7 +132,9 @@ function SlidesTool() {
   const slide = slides[shownIndex] as Slide | undefined;
   // a talk opens on words
   const layout: SlideLayout = slide?.layout ?? "words";
-  const wordsOnly = layout === "words";
+  const split = isSplit(layout) ? layout : null;
+  const region = useMemo(() => setupRegion({ layout, setupHalf: slide?.setupHalf }), [layout, slide?.setupHalf]);
+  const wordsOnly = !region;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -147,6 +151,8 @@ function SlidesTool() {
   const selectedPicture = slide?.pictures.find((picture) => picture.id === selectedId);
   const pictureInput = useRef<HTMLInputElement>(null);
   const [dropping, setDropping] = useState(false);
+
+  const [change, finishChange] = useSlideChange(slide, shownIndex, steering || selectedId !== null || editingId !== null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const [screen, setScreen] = useState<Size | null>(null);
@@ -214,6 +220,30 @@ function SlidesTool() {
     setIndex(at);
     return added;
   };
+  const boxOnSlide = (id: string) => {
+    const element = rootRef.current?.querySelector(`.slideStage :is([data-text-id="${CSS.escape(id)}"], [data-picture-id="${CSS.escape(id)}"])`);
+    const over = element?.closest(".slideOver")?.getBoundingClientRect();
+    if (!element || !over) return null;
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return { left: left - over.left, top: top - over.top, width, height };
+  };
+  /** The half an item is in, by its middle. */
+  const halfOf = (id: string): Half | null => {
+    const box = boxOnSlide(id);
+    return split && box && stage ? halfAt(split, (box.left + box.width / 2) / stage.width, (box.top + box.height / 2) / stage.height) : null;
+  };
+  const typeInHalf = (half: Half) => {
+    const text = slide && newText(slide);
+    if (!text || !split || !stage) return;
+    camera?.settle();
+    letGo();
+    setDraft(textInHalf(text, split, half, stage));
+    setSelectedId(text.id);
+    setEditingId(text.id);
+  };
+  const setupInHalf = (half: Half) => {
+    if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, setupHalf: half })));
+  };
   const typeInto = (into: Slide | null | undefined) => {
     const text = into && newText(into);
     if (!text) return;
@@ -224,7 +254,29 @@ function SlidesTool() {
   const changeLayout = (next: SlideLayout) => {
     camera?.settle();
     letGo();
-    if (slide && slide.layout !== next) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, layout: next })));
+    if (!slide || !stage || slide.layout === next) return;
+    if (!isSplit(next)) {
+      editSlides((current) => updateSlide(current, slide.id, ({ setupHalf: _old, ...kept }) => {
+        void _old;
+        return { ...kept, layout: next };
+      }));
+      return;
+    }
+    const from = slide.layout;
+    const texts = slide.texts.map((text) => {
+      const box = boxOnSlide(text.id);
+      if (!box) return text;
+      // from one split to the other, what was in a half goes to the same half
+      if (isSplit(from)) return textInHalf(text, next, halfOf(text.id) ?? 0, stage, box);
+      // a title that ran the slide's width wraps in its half
+      return next === "row" && from === "words" && box.left + box.width > stage.width / 2 && box.left < stage.width / 2 ? textInHalf({ ...text, size: Math.min(text.size, TITLE_SIZE) }, next, 0, stage, box) : text;
+    });
+    const pictures = slide.pictures.map((picture) => (isSplit(from) ? pictureInHalf(picture, next, halfOf(picture.id) ?? 0, stage) : picture));
+    const setupHalf = from === "setup" ? 0 : isSplit(from) ? slide.setupHalf : undefined;
+    editSlides((current) => updateSlide(current, slide.id, ({ setupHalf: _old, ...kept }) => {
+      void _old;
+      return { ...kept, layout: next, texts, pictures, ...(setupHalf === undefined ? {} : { setupHalf }) };
+    }));
   };
   const deleteSlide = useCallback((at = shownIndex) => {
     const gone = slides[at];
@@ -249,6 +301,15 @@ function SlidesTool() {
     setSteering(next);
   }, [camera, letGo]);
 
+  /** the halves with nothing in them; measured, because only the browser knows where words end up */
+  const [emptyHalves, setEmptyHalves] = useState<Half[]>([]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- words can land elsewhere after any draw; it ends once nothing moved
+  useLayoutEffect(() => {
+    const next = split && !change ? ([0, 1] as Half[]).filter((half) => slide?.setupHalf !== half && ![...texts, ...slide!.pictures].some(({ id }) => halfOf(id) === half) && !(draft && halfAt(split, draft.x, draft.y) === half)) : [];
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- settles at once: what an empty half offers moves no words
+    if (next.join() !== emptyHalves.join()) setEmptyHalves(next);
+  });
+  const pictureHalf = useRef<Half | null>(null);
   const lockedDrag = useRef<{ x: number; y: number } | null>(null);
   const offerCamera = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
     if (!slide || wordsOnly) return;
@@ -262,6 +323,11 @@ function SlidesTool() {
   };
 
   const addText = () => {
+    const empty = emptyHalves[0];
+    if (split && empty !== undefined) {
+      typeInHalf(empty);
+      return;
+    }
     camera?.settle();
     letGo();
     typeInto(slide ?? addSlide());
@@ -271,6 +337,9 @@ function SlidesTool() {
   }, [editSlides, slide]);
   /** Puts pictures on the slide, the first with its middle at a point on it. */
   const addPictures = async (files: File[], at?: { x: number; y: number }) => {
+    const dropped = split && at && stage ? halfAt(split, at.x / stage.width, at.y / stage.height) : null;
+    const halves = dropped !== null && emptyHalves.includes(dropped) ? [dropped] : at ? [] : pictureHalf.current !== null ? [pictureHalf.current] : [...emptyHalves];
+    pictureHalf.current = null;
     const found = files.filter((file) => file.type.startsWith("image/"));
     if (!found.length) {
       announce("That isn't a picture.");
@@ -285,11 +354,13 @@ function SlidesTool() {
     for (const [place, file] of found.entries()) {
       try {
         const { name, ratio, kept } = await keepPicture(file);
-        const picture = newPicture(name, ratio);
+        let picture = newPicture(name, ratio);
         const box = pictureRect(picture, stage);
         const middle = at ?? { x: stage.width / 2, y: stage.height / 2 };
         const offsetPx = place * PICTURE_OFFSET_PX;
-        Object.assign(picture, pictureSpot({ ...box, left: middle.x - box.width / 2 + offsetPx, top: middle.y - box.height / 2 + offsetPx }, stage));
+        const half = halves[place];
+        if (split && half !== undefined) picture = pictureInHalf(picture, split, half, stage);
+        else Object.assign(picture, pictureSpot({ ...box, left: middle.x - box.width / 2 + offsetPx, top: middle.y - box.height / 2 + offsetPx }, stage));
         editSlides((current) => updateSlide(current, into.id, (kept) => addPicture(kept, picture)));
         setSelectedId(picture.id);
         if (!kept) announce("This browser can't keep pictures. Download the .json before you close the page.");
@@ -408,6 +479,8 @@ function SlidesTool() {
         void addPictures([...event.dataTransfer.files], { x: event.clientX - left - stage.left, y: event.clientY - top - stage.top });
       }}
       onPointerDownCapture={(event) => {
+        // words on their way can't be pressed, so they get there first
+        if (change && !presenting) finishChange();
         // a press anywhere else ends typing before it acts: Safari leaves the field focused when a button is
         // pressed, and a press on the table takes the field away with its words
         const field = document.activeElement;
@@ -422,7 +495,7 @@ function SlidesTool() {
           aria-label={slide ? `Slide ${shownIndex + 1}` : "The setup on your Tabletop"}
           style={{ ...stage, right: "auto", bottom: "auto", "--label-scale": scene.labelScale ?? 1, "--zoom-scale": LABEL_SIZE * unit } as CSSProperties}
           onPointerDown={(event) => {
-            if (steering || !(event.target instanceof HTMLCanvasElement)) return;
+            if (steering || !(event.target instanceof HTMLCanvasElement || event.target === event.currentTarget)) return;
             letGo();
             lockedDrag.current = { x: event.clientX, y: event.clientY };
           }}
@@ -452,9 +525,16 @@ function SlidesTool() {
             palette={steadyPalette}
             quality={quality}
             beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
-            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
+            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, region: region ?? WHOLE, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera }}
           />
-          {slide ? (
+          {split && stage && !presenting && !steering && !change ? emptyHalves.map((half) => (
+            <div key={`${slide!.id}-${half}`} className="slideHalf" role="group" aria-label={split === "row" ? ["Left half", "Right half"][half] : ["Top half", "Bottom half"][half]} style={inPixels(halfRegion(split, half), stage)}>
+              <button type="button" onClick={() => typeInHalf(half)}><Icon name="text" size={28} /> Text</button>
+              <button type="button" onClick={() => { pictureHalf.current = half; pictureInput.current?.click(); }}><Icon name="image" size={28} /> Picture</button>
+              <button type="button" onClick={() => setupInHalf(half)}><Icon name="layoutSetup" size={28} /> Setup</button>
+            </div>
+          )) : null}
+          {slide && change ? <SlideChange key={`${change.from.id}-${slide.id}`} from={change.from} to={slide} back={change.back} size={stage} /> : slide ? (
             <div className="slideOver" key={slide.id}>
               {presenting || steering ? <SlidePictures pictures={slide.pictures} slide={stage} /> : (
                 <EditablePictures pictures={slide.pictures} slide={stage} selectedId={selectedId} onSelect={(id) => {
@@ -591,7 +671,7 @@ function SlidesTool() {
             </div>
             <div className="touchActs" role="group" aria-label="On the slide">
               <Act icon="viewCamera" label={steering ? "Done" : "Camera"} tone={steering ? "main" : undefined} disabled={!slide || wordsOnly} onClick={() => steer(!steering)} />
-              <Act icon={wordsOnly ? "layoutSetup" : "layoutWords"} label={wordsOnly ? "Show setup" : "Hide setup"} disabled={!slide} onClick={() => changeLayout(wordsOnly ? "setup" : "words")} />
+              <Act icon={LAYOUTS[layout].icon} label={LAYOUTS[layout].label} disabled={!slide} onClick={() => changeLayout(({ words: "setup", setup: "row", row: "column", column: "words" } as const)[layout])} />
               <Act icon="text" label="Add text" disabled={!camera} onClick={addText} />
               <Act icon="image" label="Add picture" disabled={!camera} onClick={() => pictureInput.current?.click()} />
               <Act icon="textSmaller" label="Smaller" disabled={!selected && !selectedPicture} onClick={() => resizeSelected(-1)} />
