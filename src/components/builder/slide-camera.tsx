@@ -51,6 +51,8 @@ export type SlideCameraProps = {
   slides: Slide[];
   onPhoto: (slideId: string, url: string) => void;
   onReady: (camera: SlideCameraHandle) => void;
+  /** the texts and pictures that the last frame drew in the scene */
+  onStanding: (ids: string) => void;
   components: BuilderComponent[];
   frames: Frame[];
   /** changes with anything the canvas draws */
@@ -69,7 +71,7 @@ function stopGliding(orbit: OrbitControlsImpl) {
 }
 
 /** Stands the camera where the slide says, flies it from one slide to the next, and photographs each for its thumbnail. */
-export function SlideCamera({ view, hidden, region, slide: shownSlide, change, returns, presenting, onTurned, slides, onPhoto, onReady, components, frames, drawing, pivotRef }: Omit<SlideCameraProps, "steerable"> & { pivotRef: RefObject<Vector3 | null> }) {
+export function SlideCamera({ view, hidden, region, slide: shownSlide, change, returns, presenting, onTurned, slides, onPhoto, onReady, onStanding, components, frames, drawing, pivotRef }: Omit<SlideCameraProps, "steerable"> & { pivotRef: RefObject<Vector3 | null> }) {
   const get = useThree((state) => state.get);
   const invalidate = useThree((state) => state.invalidate);
   const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
@@ -135,9 +137,7 @@ export function SlideCamera({ view, hidden, region, slide: shownSlide, change, r
   };
   const poseNow = (orbit: OrbitControlsImpl): Pose => ({ positionMm: get().camera.position.toArray(), targetMm: orbit.target.toArray() });
 
-  // after the flight has moved the camera, before the frame is drawn
-  useFrame(() => {
-    if (get().camera.userData.posing) return;
+  const standShown = () => {
     if (!shownSlide) return standWords([]);
     // words in the scene may reach past the setup's half
     cutTo(deepOf(shownSlide).length || (change && deepOf(change.from).length) ? WHOLE : regionNow.current);
@@ -155,8 +155,21 @@ export function SlideCamera({ view, hidden, region, slide: shownSlide, change, r
       ...wordsOf(shownSlide, pick(now, old, false), way * (1 - k)),
     ]);
     if (t < 1) invalidate();
+  };
+  const standing = useRef({ standShown, ids: "" });
+  useLayoutEffect(() => {
+    standing.current.standShown = standShown;
+  });
+  useLayoutEffect(() => invalidate(), [shownSlide, change, invalidate]);
+  // after the flight has moved the camera, before the frame is drawn
+  useFrame(() => {
+    if (get().camera.userData.posing) return;
+    standShown();
+    const ids = planes.current?.standing() ?? "";
+    if (ids === standing.current.ids) return;
+    standing.current.ids = ids;
+    onStanding(ids);
   }, -1);
-  useEffect(() => invalidate(), [shownSlide, change, invalidate]);
   useEffect(() => {
     void document.fonts.load(`40px ${getComputedStyle(get().gl.domElement).getPropertyValue("--font-label")}`).catch(() => {}).then(() => {
       setLoaded((count) => count + 1);
@@ -286,6 +299,8 @@ export function SlideCamera({ view, hidden, region, slide: shownSlide, change, r
       } finally {
         lookThrough(beforeRegion);
         place(controls, before);
+        // the words of the slide on screen, or the other slide's would stay for a frame
+        standing.current.standShown();
         advance(performance.now());
         camera.userData.posing = false;
         controls.enabled = enabled;

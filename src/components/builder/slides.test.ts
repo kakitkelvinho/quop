@@ -4,7 +4,7 @@ import fc from "fast-check";
 
 import { hashToScene, hasWork, sceneToHash } from "./share-link.ts";
 import { alongSides, editedSlide, keptCorner, outerBox, pictureRect, pictureSpot, slideMarginPx, slideUnitPx, snapBox, textRect, textSpot, turnOf } from "./slide-layout.ts";
-import { halfAt, halfRegion, pictureInHalf, setupRegion, textInHalf } from "./slide-halves.ts";
+import { halfAround, halfAt, halfRegion, holdInHalf, pictureInHalf, setupRegion, stackInHalf, textInHalf, textUnder } from "./slide-halves.ts";
 import { depthMm, depthRange, flightMs, flightPose, openingView, poseOn, samePose, SLIDE_FOV_DEG, type Box, type Pose } from "./slide-view.ts";
 import { insertSlide, moveSlide, newSlide, newText, parseSlides, pick, PICTURE_WIDTH_RANGE, pictureNames, removeItem, SLIDE_LIMIT, steppedSize, TEXT_SIZE_RANGE, updateSlide, updateText, withSlides } from "./slides.ts";
 import { DEFAULT_SCENE, EMPTY_SCENE, parseScene, serializeScene, type Slide, type SlideView, type Vec3 } from "./types.ts";
@@ -147,6 +147,31 @@ describe("a slide in two halves", () => {
       const box = textRect(text, { width: text.width! * slideUnitPx(slide), height: 28 * 1.15 * slideUnitPx(slide) }, slide);
       return within(box, layout, side, slide) && halfAt(layout, (box.left + box.width / 2) / slide.width, (box.top + box.height / 2) / slide.height) === side;
     }));
+  });
+
+  it("keeps growing words inside their half for as long as they fit, and lets them wrap there", () => {
+    const at = fc.double({ min: 0, max: 1, noNaN: true });
+    fc.assert(fc.property(size, split, half, at, at, at, at, (slide, layout, side, x, y, wide, tall) => {
+      const hold = holdInHalf(layout, side, slide);
+      const own = { width: wide * 0.9 * hold.widthPx, height: tall * (layout === "row" ? slide.height : slide.height / 2) * 0.5 };
+      const held = hold.place({ id: "t", text: "Words", x, y, size: 28 }, own);
+      const full = hold.place({ id: "t", text: "Words", x, y, size: 28 }, { ...own, width: hold.widthPx });
+      return within(textRect(held, own, slide), layout, side, slide) && held.width === undefined && Math.abs(full.width! * slideUnitPx(slide) - hold.widthPx) < 1e-6;
+    }));
+  });
+
+  it("puts a second text under the first, and tells when a box reaches across", () => {
+    const slide = { width: 1280, height: 720 };
+    const text = { id: "t", text: "Words", x: 0, y: 0, size: 28 };
+    const first = { left: 100, top: 300, width: 200, height: 60 };
+    const box = textRect(textUnder(text, [first], "row", 0, slide), { width: 500, height: 32 }, slide);
+    assert.ok(box.top > 360);
+    const stacked = stackInHalf([{ text, heightPx: 90 }, { text: { ...text, id: "u" }, heightPx: 40 }], "column", 1, slide);
+    const [one, two] = stacked.map((item, place) => textRect(item, { width: item.width! * slideUnitPx(slide), height: [90, 40][place] }, slide));
+    assert.ok(one.top > 360 && one.top + one.height < two.top && two.top + two.height < 720);
+    assert.equal(halfAround(first, "row", slide), 0);
+    assert.equal(halfAround({ ...first, width: 700 }, "row", slide), null);
+    assert.equal(halfAround({ ...first, top: 400 }, "column", slide), 1);
   });
 });
 

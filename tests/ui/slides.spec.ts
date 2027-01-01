@@ -174,6 +174,43 @@ test("Slides: a talk opens on words, and each slide shows the setup or not", asy
   await expect(setup).toHaveCSS("opacity", "1");
 });
 
+test("Slides: words stay in their half, added there, typed on, or there before the split", async ({ page }) => {
+  const long = "these words go on and on and would run across the whole slide if nothing held them";
+  await makeTalk(page);
+  await press(page, "Slide 1");
+  await texts(page).nth(1).click();
+  await texts(page).nth(1).click();
+  await page.keyboard.type(` ${long}`);
+  await page.keyboard.press("Escape");
+  await pickLayout(page, "Side by side");
+  const stage = (await page.locator(".slideStage").boundingBox())!;
+  const middle = stage.x + stage.width / 2;
+  // what ran across the slide went beside the setup, which took the left half
+  await expect.poll(async () => (await texts(page).nth(1).boundingBox())!.x).toBeGreaterThan(middle);
+
+  await addText(page);
+  await page.keyboard.type(long);
+  const typed = page.locator(".slideText.is-editing");
+  const inRightHalf = async (box: { x: number; width: number }) => {
+    expect(box.x).toBeGreaterThan(middle);
+    expect(box.x + box.width).toBeLessThan(stage.x + stage.width);
+  };
+  await inRightHalf((await typed.boundingBox())!);
+  await page.keyboard.press("Escape");
+  await expect(texts(page)).toHaveCount(3);
+  await inRightHalf((await texts(page).nth(2).boundingBox())!);
+
+  // a short text from before the split has no width of its own, and is typed on
+  const title = texts(page).first();
+  await title.click();
+  await title.click();
+  await page.keyboard.type(` ${long}`);
+  await expect.poll(async () => { const box = (await typed.boundingBox())!; return box.x + box.width; }).toBeLessThan(middle);
+  await page.keyboard.press("Escape");
+  const box = (await title.boundingBox())!;
+  expect(box.x + box.width).toBeLessThan(middle + 1);
+});
+
 test("Slides: a slide is split in two halves, and an empty half offers what can go there", async ({ page }) => {
   await page.goto("builder/slides/");
   await expect(page.locator("canvas")).toBeVisible();
