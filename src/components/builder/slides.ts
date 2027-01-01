@@ -80,15 +80,16 @@ export function parseSlides(value: unknown): Slide[] {
   const taken = new Set<string>();
   return value.flatMap((entry): Slide[] => {
     if (!entry || typeof entry !== "object") return [];
-    const { id, layout, setupHalf, view: rawView, texts, pictures } = entry as Record<string, unknown>;
+    const { id, layout, setupHalf, secondView, view: rawView, texts, pictures } = entry as Record<string, unknown>;
     const view = parseView(rawView);
     if (typeof id !== "string" || taken.has(id) || !view) return [];
+    const second = parseView(secondView);
     taken.add(id);
     const shows = SLIDE_LAYOUTS.find((known) => known === layout) ?? "setup";
     return [{
       id,
       layout: shows,
-      ...(isSplit(shows) && (setupHalf === 0 || setupHalf === 1) ? { setupHalf } : {}),
+      ...(isSplit(shows) && (setupHalf === 0 || setupHalf === 1) ? { setupHalf, ...(second ? { secondView: second } : {}) } : {}),
       view,
       texts: Array.isArray(texts) ? texts.map(parseText).filter((text): text is SlideText => text !== null).slice(0, TEXT_LIMIT) : [],
       pictures: Array.isArray(pictures) ? pictures.map(parsePicture).filter((picture): picture is SlidePicture => picture !== null).slice(0, PICTURE_LIMIT) : [],

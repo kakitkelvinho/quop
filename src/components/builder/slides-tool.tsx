@@ -1,5 +1,6 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { type CSSProperties, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
@@ -14,7 +15,7 @@ import { downloadSetup, setupFileName } from "@/components/builder/setup-export"
 import { keepPicture } from "@/components/builder/picture-store";
 import { ShareMenu } from "@/components/builder/share-menu";
 import { editedSlide, pictureRect, pictureSpot, type Size, slideMarginPx, slideUnitPx } from "@/components/builder/slide-layout";
-import { type Half, halfAround, halfAt, halfRegion, holdInHalf, inPixels, isSplit, pictureInHalf, setupRegion, stackInHalf, textInHalf, textUnder, WHOLE, wordsWidthPx } from "@/components/builder/slide-halves";
+import { type Half, fromTheOtherSide, halfAround, halfAt, halfRegion, holdFrom, holdInHalf, inPixels, isSplit, pictureInHalf, secondRegion, setupRegion, stackInHalf, startedAt, textInHalf, textUnder, WHOLE, wordsWidthPx } from "@/components/builder/slide-halves";
 import { isDeep, SlideChange, useSlideChange } from "@/components/builder/slide-change";
 import { EditablePictures, nudgedPicture, SlidePictures } from "@/components/builder/slide-pictures";
 import { EditableTexts, nudgedPlace, SlideTexts, type TextPlace } from "@/components/builder/slide-texts";
@@ -95,6 +96,9 @@ function useStoredFlag(key: string) {
 
 const CAMERA_HINT = "Drag moves the view, Shift and drag turns it, scrolling zooms, Esc ends";
 
+/** Nothing on the slide itself: the table, or the empty space beside it. */
+const isGround = (target: EventTarget) => !(target as Element).closest("button, textarea, .slideText, .slidePicture, .slideHalf");
+
 function SlidesTool() {
   const [arrival] = useState(arrive);
   const api = useBuilderScene(arrival.open, "setup");
@@ -134,8 +138,26 @@ function SlidesTool() {
   // a talk opens on words
   const layout: SlideLayout = slide?.layout ?? "words";
   const split = isSplit(layout) ? layout : null;
-  const region = useMemo(() => setupRegion({ layout, setupHalf: slide?.setupHalf }), [layout, slide?.setupHalf]);
+  /** of a slide with two views, the second is in hand: the pointer turns that one */
+  const [secondInHand, setSecondInHand] = useState(false);
+  const seen = useMemo(() => (slide && secondInHand ? fromTheOtherSide(slide) : slide), [slide, secondInHand]);
+  const region = useMemo(() => setupRegion({ layout, setupHalf: seen?.setupHalf }), [layout, seen?.setupHalf]);
   const wordsOnly = !region;
+  const second = useMemo(() => {
+    const part = secondRegion({ layout, setupHalf: seen?.setupHalf, secondView: seen?.secondView });
+    return part && seen?.secondView ? { view: seen.secondView, region: part } : null;
+  }, [layout, seen?.setupHalf, seen?.secondView]);
+  const secondCanvas = useRef<HTMLCanvasElement | null>(null);
+  const onSecond = useCallback((draw: ((canvas: HTMLCanvasElement) => void) | null) => {
+    const canvas = secondCanvas.current;
+    if (!canvas) return;
+    canvas.style.visibility = draw ? "visible" : "hidden";
+    draw?.(canvas);
+  }, []);
+  /** the next press on the slide starts a text there */
+  const [placing, setPlacing] = useState(false);
+  /** where the text being typed was started, px on the slide */
+  const [start, setStart] = useState<{ left: number; top: number } | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -158,7 +180,7 @@ function SlidesTool() {
   /** drawn in the scene already; until then an item shows on the page, or it would be gone for a moment */
   const stands = (item: SlideText | SlidePicture) => inScene(item) && standing.split(" ").includes(item.id);
   // the words being typed are on the glass
-  const sceneSlide = useMemo(() => slide ? { ...slide, texts: slide.texts.filter((text) => text.id !== editingId).map((text) => (text.id === pushing?.id ? { ...text, ...pushing.patch } : text)), pictures: slide.pictures.map((picture) => (picture.id === pushing?.id ? { ...picture, ...pushing.patch } : picture)) } : null, [slide, editingId, pushing]);
+  const sceneSlide = useMemo(() => seen ? { ...seen, texts: seen.texts.filter((text) => text.id !== editingId).map((text) => (text.id === pushing?.id ? { ...text, ...pushing.patch } : text)), pictures: seen.pictures.map((picture) => (picture.id === pushing?.id ? { ...picture, ...pushing.patch } : picture)) } : null, [seen, editingId, pushing]);
   const selected = texts.find((text) => text.id === selectedId);
   const selectedPicture = slide?.pictures.find((picture) => picture.id === selectedId);
   const pictureInput = useRef<HTMLInputElement>(null);
@@ -208,11 +230,13 @@ function SlidesTool() {
     setSelectedId(null);
     setEditingId(null);
     setDraft(null);
+    setPlacing(false);
+    setSecondInHand(false);
   }, []);
 
   const { editSlides } = api;
   const saveTurn = (view: SlideView) => {
-    if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, view })));
+    if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => (secondInHand ? { ...kept, secondView: view } : { ...kept, view })));
   };
 
   const goTo = useCallback((to: number) => {
@@ -251,18 +275,31 @@ function SlidesTool() {
     camera?.settle();
     letGo();
     const others = [...slide.texts, ...slide.pictures].flatMap(({ id }) => (halfOf(id) === half ? boxOnSlide(id) ?? [] : []));
+    setStart(null);
     setDraft(textUnder(text, others, split, half, stage));
     setHeldHalf(half);
     setSelectedId(text.id);
     setEditingId(text.id);
   };
   const setupInHalf = (half: Half) => {
-    if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => ({ ...kept, setupHalf: half })));
+    if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => (kept.setupHalf === undefined ? { ...kept, setupHalf: half } : { ...kept, secondView: kept.view })));
+  };
+  const typeAt = (left: number, top: number) => {
+    const text = slide && newText(slide);
+    if (!text || !stage) return;
+    camera?.settle();
+    letGo();
+    const from = { left, top };
+    setDraft(startedAt(text, from, stage));
+    setStart(from);
+    setSelectedId(text.id);
+    setEditingId(text.id);
   };
   const typeIn = (id: string) => {
     const box = boxOnSlide(id);
     const turned = slide?.texts.find((text) => text.id === id)?.turn;
     // one put across the split by hand stays there
+    setStart(null);
     setHeldHalf(split && box && stage && !turned ? halfAround(box, split, stage) : null);
     setSelectedId(id);
     setEditingId(id);
@@ -271,6 +308,7 @@ function SlidesTool() {
     const text = into && newText(into);
     if (!text) return;
     setDraft(text);
+    setStart(null);
     setHeldHalf(null);
     setSelectedId(text.id);
     setEditingId(text.id);
@@ -280,8 +318,9 @@ function SlidesTool() {
     letGo();
     if (!slide || !stage || slide.layout === next) return;
     if (!isSplit(next)) {
-      editSlides((current) => updateSlide(current, slide.id, ({ setupHalf: _old, ...kept }) => {
-        void _old;
+      editSlides((current) => updateSlide(current, slide.id, ({ setupHalf: _half, secondView: _view, ...kept }) => {
+        void _half;
+        void _view;
         return { ...kept, layout: next };
       }));
       return;
@@ -334,18 +373,19 @@ function SlidesTool() {
     setIndex(to);
   };
 
-  const steer = useCallback((next: boolean) => {
+  const steer = useCallback((next: boolean, ofSecond = false) => {
     camera?.settle();
     letGo();
     setSteering(next);
+    setSecondInHand(ofSecond);
   }, [camera, letGo]);
 
-  const hold = useMemo(() => (split && stage && heldHalf !== null ? holdInHalf(split, heldHalf, stage) : null), [split, stage, heldHalf]);
+  const hold = useMemo(() => (start && stage ? holdFrom(start, split, stage) : split && stage && heldHalf !== null ? holdInHalf(split, heldHalf, stage) : null), [split, stage, heldHalf, start]);
   /** the halves with nothing in them; measured, because only the browser knows where words end up */
   const [emptyHalves, setEmptyHalves] = useState<Half[]>([]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- words can land elsewhere after any draw; it ends once nothing moved
   useLayoutEffect(() => {
-    const next = split && !change ? ([0, 1] as Half[]).filter((half) => slide?.setupHalf !== half && ![...texts, ...slide!.pictures].some(({ id }) => halfOf(id) === half) && !(draft && halfAt(split, draft.x, draft.y) === half)) : [];
+    const next = split && !change ? ([0, 1] as Half[]).filter((half) => slide?.setupHalf !== half && !second && ![...texts, ...slide!.pictures].some(({ id }) => halfOf(id) === half) && !(draft && halfAt(split, draft.x, draft.y) === half)) : [];
     // eslint-disable-next-line react-hooks/set-state-in-effect -- settles at once: what an empty half offers moves no words
     if (next.join() !== emptyHalves.join()) setEmptyHalves(next);
   });
@@ -362,14 +402,20 @@ function SlidesTool() {
     steer(!isOn);
   };
 
+  /** The half at a point on the slide has the view that isn't in hand. */
+  const isOtherView = (x: number, y: number) => Boolean(split && second && stage && seen?.setupHalf !== halfAt(split, x / stage.width, y / stage.height));
+
   const addText = () => {
-    if (split) {
-      typeInHalf(emptyHalves[0] ?? (slide?.setupHalf === 0 ? 1 : 0));
-      return;
-    }
     camera?.settle();
     letGo();
-    typeInto(slide ?? addSlide());
+    if (!slide) typeInto(addSlide());
+    else setPlacing(newText(slide) !== null);
+  };
+  /** For who has no pointer: the text goes where there is room. */
+  const placeByKey = () => {
+    setPlacing(false);
+    if (split) typeInHalf(emptyHalves[0] ?? (slide?.setupHalf === 0 ? 1 : 0));
+    else typeInto(slide);
   };
   const changePicture = useCallback((id: string, patch: Partial<Omit<SlidePicture, "id">>) => {
     if (slide) editSlides((current) => updateSlide(current, slide.id, (kept) => updatePicture(kept, id, patch)));
@@ -460,6 +506,7 @@ function SlidesTool() {
     undoEdit();
   }, [camera, undoEdit]);
   const beginTyping = useEffectEvent(typeIn);
+  const onPlaceByKey = useEffectEvent(placeByKey);
   useEffect(() => {
     if (presenting) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -471,11 +518,12 @@ function SlidesTool() {
       if (command && key.toLowerCase() === "z") (event.shiftKey ? redo : undo)();
       else if (command && key.toLowerCase() === "y") redo();
       else if (command || event.altKey) return;
+      else if (placing && key === "Enter") onPlaceByKey();
       else if ((selected || selectedPicture) && (key === "Delete" || key === "Backspace")) deleteItem((selected ?? selectedPicture)!.id);
       else if (slide && (key === "Delete" || key === "Backspace")) deleteSlide();
       else if (selected && key === "Enter" && !(event.target instanceof HTMLButtonElement)) beginTyping(selected.id);
       else if (steering && (key === "Escape" || key === "Enter") && !(key === "Enter" && event.target instanceof HTMLButtonElement)) steer(false);
-      else if ((selected || selectedPicture || lockedAt) && key === "Escape") letGo();
+      else if ((selected || selectedPicture || lockedAt || placing) && key === "Escape") letGo();
       else if (selected && arrow && stage) {
         const element = rootRef.current?.querySelector(`[data-text-id="${CSS.escape(selected.id)}"]`);
         if (element) changeText(selected.id, nudgedPlace(selected, element, stage, arrow[0] * nudgePx, arrow[1] * nudgePx));
@@ -488,7 +536,7 @@ function SlidesTool() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [presenting, pendingShare, undo, redo, slide, steering, steer, lockedAt, selected, selectedPicture, changePicture, deleteItem, deleteSlide, letGo, changeText, stage, shownIndex, slides.length, goTo]);
+  }, [presenting, pendingShare, undo, redo, slide, steering, steer, lockedAt, selected, selectedPicture, placing, changePicture, deleteItem, deleteSlide, letGo, changeText, stage, shownIndex, slides.length, goTo]);
 
   const thumbHeightPx = (desk ? TRAY_PX - 24 : barPx) - 4;
   const thumb: Size = { width: stage ? (thumbHeightPx * stage.width) / stage.height : 0, height: thumbHeightPx };
@@ -531,12 +579,35 @@ function SlidesTool() {
     >
       {stage ? (
         <div
-          className={`builderCanvasHost is-targetLook slideStage${steering && !presenting ? " is-steering" : ""}${wordsOnly ? " is-words" : ""}`}
+          className={`builderCanvasHost is-targetLook slideStage${steering && !presenting ? " is-steering" : ""}${wordsOnly ? " is-words" : ""}${placing ? " is-placing" : ""}`}
           role="group"
           aria-label={slide ? `Slide ${shownIndex + 1}` : "The setup on your Tabletop"}
           style={{ ...stage, right: "auto", bottom: "auto", "--label-scale": scene.labelScale ?? 1, "--zoom-scale": LABEL_SIZE * unit } as CSSProperties}
+          onPointerDownCapture={(event) => {
+            if (placing) event.stopPropagation();
+            else if (steering && event.isTrusted && isGround(event.target)) {
+              const { left, top } = event.currentTarget.getBoundingClientRect();
+              if (!isOtherView(event.clientX - left, event.clientY - top)) return;
+              event.stopPropagation();
+              // the press itself must turn the view it lands on, and only the canvas under the other half listens
+              flushSync(() => steer(true, !secondInHand));
+              const { pointerId, pointerType, isPrimary, clientX, clientY, button, buttons, shiftKey, ctrlKey, metaKey } = event;
+              event.currentTarget.querySelector("canvas")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId, pointerType, isPrimary, clientX, clientY, button, buttons, shiftKey, ctrlKey, metaKey }));
+            }
+          }}
+          onClickCapture={(event) => {
+            if (!placing) return;
+            event.stopPropagation();
+            const { left, top } = event.currentTarget.getBoundingClientRect();
+            typeAt(event.clientX - left, event.clientY - top);
+          }}
+          onDoubleClick={(event) => {
+            if (steering || presenting || !isGround(event.target)) return;
+            const { left, top } = event.currentTarget.getBoundingClientRect();
+            typeAt(event.clientX - left, event.clientY - top);
+          }}
           onPointerDown={(event) => {
-            if (steering || !(event.target instanceof HTMLCanvasElement || event.target === event.currentTarget)) return;
+            if (steering || !isGround(event.target)) return;
             letGo();
             lockedDrag.current = { x: event.clientX, y: event.clientY };
           }}
@@ -566,7 +637,7 @@ function SlidesTool() {
             palette={steadyPalette}
             quality={quality}
             beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
-            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, slide: sceneSlide, font, change, region: region ?? WHOLE, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera, onStanding: setStanding }}
+            slideCamera={{ view: seen?.view ?? null, hidden: wordsOnly, slide: sceneSlide, font, change, region: region ?? WHOLE, second, onSecond, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera, onStanding: setStanding }}
           />
           {split && stage && !presenting && !steering && !change ? emptyHalves.map((half) => (
             <div key={`${slide!.id}-${half}`} className="slideHalf" role="group" aria-label={split === "row" ? ["Left half", "Right half"][half] : ["Top half", "Bottom half"][half]} style={inPixels(halfRegion(split, half), stage)}>
@@ -575,6 +646,7 @@ function SlidesTool() {
               <button type="button" onClick={() => setupInHalf(half)}><Icon name="layoutSetup" size={28} /> Setup</button>
             </div>
           )) : null}
+          <canvas ref={secondCanvas} className="slideSecond" aria-hidden="true" />
           {slide && change ? <SlideChange key={`${change.from.id}-${slide.id}`} from={change.from} to={slide} back={change.back} size={stage} /> : slide ? (
             <div className="slideOver" key={slide.id}>
               {presenting || steering ? <SlidePictures pictures={slide.pictures.filter((picture) => !inScene(picture))} slide={stage} /> : (
@@ -615,8 +687,9 @@ function SlidesTool() {
           ) : (
             <button type="button" className="slidesOpening" disabled={!camera} onClick={() => typeInto(addSlide())}>Add a title</button>
           )}
+          {placing ? <p className="slidePlacing" role="status">Press where the text should start</p> : null}
           {lockedAt && !presenting ? (
-            <button type="button" className="slideAsk" style={{ left: `clamp(100px, ${lockedAt.x}px, 100% - 100px)`, top: `clamp(30px, ${lockedAt.y - 40}px, 100% - 30px)` }} onClick={() => steer(true)}>
+            <button type="button" className="slideAsk" style={{ left: `clamp(100px, ${lockedAt.x}px, 100% - 100px)`, top: `clamp(30px, ${lockedAt.y - 40}px, 100% - 30px)` }} onClick={() => steer(true, isOtherView(lockedAt.x, lockedAt.y))}>
               <Icon name="viewCamera" size={18} /> Move the camera
             </button>
           ) : null}

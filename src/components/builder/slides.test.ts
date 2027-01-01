@@ -4,7 +4,7 @@ import fc from "fast-check";
 
 import { hashToScene, hasWork, sceneToHash } from "./share-link.ts";
 import { alongSides, editedSlide, keptCorner, outerBox, pictureRect, pictureSpot, slideMarginPx, slideUnitPx, snapBox, textRect, textSpot, turnOf } from "./slide-layout.ts";
-import { halfAround, halfAt, halfRegion, holdInHalf, pictureInHalf, setupRegion, stackInHalf, textInHalf, textUnder } from "./slide-halves.ts";
+import { beside, fromTheOtherSide, halfAround, halfAt, halfRegion, holdFrom, holdInHalf, offSlide, pictureInHalf, secondRegion, setupRegion, stackInHalf, startedAt, textInHalf, textUnder } from "./slide-halves.ts";
 import { depthMm, depthRange, flightMs, flightPose, openingView, poseOn, samePose, SLIDE_FOV_DEG, type Box, type Pose } from "./slide-view.ts";
 import { insertSlide, moveSlide, newSlide, newText, parseSlides, pick, PICTURE_WIDTH_RANGE, pictureNames, removeItem, SLIDE_LIMIT, steppedSize, TEXT_SIZE_RANGE, updateSlide, updateText, withSlides } from "./slides.ts";
 import { DEFAULT_SCENE, EMPTY_SCENE, parseScene, serializeScene, type Slide, type SlideView, type Vec3 } from "./types.ts";
@@ -74,6 +74,17 @@ describe("a Setup's Slides", () => {
     assert.equal(row.setupHalf, 0);
     assert.ok(!("setupHalf" in whole) && !("setupHalf" in odd));
     assert.deepEqual([row, whole, odd].map(setupRegion), [halfRegion("row", 0), { x: 0, y: 0, width: 1, height: 1 }, null]);
+  });
+
+  it("keep a second view only beside the setup, and tell the two either way round", () => {
+    const secondView = { ...VIEW, positionMm: [-900, 500, 700] as Vec3 };
+    const [both, whole, neither] = parseSlides([{ id: "a", layout: "column", setupHalf: 1, view: VIEW, secondView }, { id: "b", layout: "setup", view: VIEW, secondView }, { id: "c", layout: "row", view: VIEW, secondView }]);
+    assert.deepEqual([both, whole, neither].map(secondRegion), [halfRegion("column", 0), null, null]);
+    assert.ok(!("secondView" in whole) && !("secondView" in neither));
+    const turned = fromTheOtherSide(both);
+    assert.deepEqual([turned.setupHalf, turned.view, turned.secondView], [0, secondView, VIEW]);
+    assert.deepEqual(fromTheOtherSide(turned), both);
+    assert.equal(fromTheOtherSide(whole), whole);
   });
 
   it("move, take their place in the list, and change one at a time", () => {
@@ -158,6 +169,35 @@ describe("a slide in two halves", () => {
       const full = hold.place({ id: "t", text: "Words", x, y, size: 28 }, { ...own, width: hold.widthPx });
       return within(textRect(held, own, slide), layout, side, slide) && held.width === undefined && Math.abs(full.width! * slideUnitPx(slide) - hold.widthPx) < 1e-6;
     }));
+  });
+
+  it("starts words where the slide is pressed, and keeps them in that half as they grow", () => {
+    const slide = { width: 1280, height: 720 };
+    fc.assert(fc.property(fc.constantFrom(null, "row" as const, "column" as const), fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0.05, max: 1, noNaN: true }), (layout, x, y, grown) => {
+      const start = { left: x * slide.width, top: y * slide.height };
+      const hold = holdFrom(start, layout, slide);
+      const text = startedAt(newText(newSlide(VIEW))!, start, slide);
+      const own = { width: hold.widthPx * grown, height: text.size * slideUnitPx(slide) * 1.15 };
+      const box = textRect(hold.place(text, own), own, slide);
+      const room = layout ? halfRegion(layout, halfAt(layout, x, y)) : { x: 0, y: 0, width: 1, height: 1 };
+      assert.ok(box.left >= room.x * slide.width - 0.01 && box.left + box.width <= (room.x + room.width) * slide.width + 0.01);
+      assert.ok(box.top >= room.y * slide.height - 0.01 && box.top + box.height <= (room.y + room.height) * slide.height + 0.01);
+    }));
+    const start = { left: slide.width * 0.3, top: slide.height * 0.4 };
+    const text = startedAt(newText(newSlide(VIEW))!, start, slide);
+    const own = { width: 90, height: text.size * slideUnitPx(slide) * 1.15 };
+    const box = textRect(holdFrom(start, null, slide).place(text, own), own, slide);
+    assert.ok(Math.abs(box.left - start.left) < 0.01 && Math.abs(box.top + box.height / 2 - start.top) < 0.01);
+  });
+
+  it("leaves the first view what the second doesn't take, also while that comes in", () => {
+    for (const layout of ["row", "column"] as const) {
+      for (const half of [0, 1] as const) {
+        const region = halfRegion(layout, half);
+        assert.deepEqual(beside(region), halfRegion(layout, half ? 0 : 1));
+        assert.deepEqual(beside(offSlide(region)), { x: 0, y: 0, width: 1, height: 1 });
+      }
+    }
   });
 
   it("puts a second text under the first, and tells when a box reaches across", () => {

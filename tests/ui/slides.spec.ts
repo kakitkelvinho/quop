@@ -19,6 +19,8 @@ async function expectWords(page: Page, words: string[]) {
 async function addText(page: Page) {
   await press(page, "Add");
   await page.getByRole("menuitem", { name: "Text" }).click();
+  // without a press on the slide it goes where there is room
+  await page.keyboard.press("Enter");
 }
 
 async function pickLayout(page: Page, name: string) {
@@ -35,7 +37,7 @@ async function goToSlide(page: Page, number: number) {
 /** Two slides on the example setup, the first with a title and a second text. */
 async function makeTalk(page: Page) {
   await page.goto("builder/slides/");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas").first()).toBeVisible();
   await page.locator(".slidesDock__strip").click();
   await expect(page.getByRole("button", { name: "Present" })).toBeDisabled();
   await press(page, "Add slide");
@@ -87,7 +89,7 @@ test("Slides: a text is typed on the slide, dragged into line with the title, an
 
 /** A right-button drag over the table, which turns it. */
 async function turn(page: Page) {
-  const stage = (await page.locator("canvas").boundingBox())!;
+  const stage = (await page.locator("canvas").first().boundingBox())!;
   await page.mouse.move(stage.x + stage.width * 0.8, stage.y + stage.height * 0.8);
   await page.mouse.down({ button: "right" });
   await page.mouse.move(stage.x + stage.width * 0.7, stage.y + stage.height * 0.8, { steps: 4 });
@@ -154,7 +156,7 @@ test("Slides: a view turned by hand leaves the next slide's view where it is", a
 test("Slides: a talk opens on words, and each slide shows the setup or not", async ({ page }) => {
   await page.goto("builder/slides/");
   await page.locator(".slidesDock__strip").click();
-  const setup = page.locator(".slideStage canvas");
+  const setup = page.locator(".slideStage canvas").first();
   await expect(setup).toHaveCSS("opacity", "0");
   await press(page, "Add a title");
   await page.keyboard.type("My talk");
@@ -219,7 +221,7 @@ test("Slides: words stay in their half, added there, typed on, or there before t
 
 test("Slides: a slide is split in two halves, and an empty half offers what can go there", async ({ page }) => {
   await page.goto("builder/slides/");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas").first()).toBeVisible();
   await page.locator(".slidesDock__strip").click();
   await press(page, "Add slide");
   await pickLayout(page, "Side by side");
@@ -235,17 +237,90 @@ test("Slides: a slide is split in two halves, and an empty half offers what can 
   const words = (await texts(page).boundingBox())!;
   expect(words.x + words.width).toBeLessThan(stage.x + stage.width / 2);
   // the setup is drawn in the right half alone
-  await expect(page.locator(".slideStage canvas")).toHaveCSS("clip-path", /^inset\(0(px|%) 0(px|%) 0(px|%) 50%\)$/);
+  await expect(page.locator(".slideStage canvas").first()).toHaveCSS("clip-path", /^inset\(0(px|%) 0(px|%) 0(px|%) 50%\)$/);
 
   await pickLayout(page, "Top and bottom");
-  await expect(page.locator(".slideStage canvas")).toHaveCSS("clip-path", /^inset\(50% 0(px|%) 0(px|%)( 0(px|%))?\)$/);
+  await expect(page.locator(".slideStage canvas").first()).toHaveCSS("clip-path", /^inset\(50% 0(px|%) 0(px|%)( 0(px|%))?\)$/);
   await expect.poll(async () => { const box = (await texts(page).boundingBox())!; return box.y + box.height; }).toBeLessThan(stage.y + stage.height / 2);
 
   await pickLayout(page, "Setup");
-  await expect(page.locator(".slideStage canvas")).toHaveCSS("clip-path", "none");
+  await expect(page.locator(".slideStage canvas").first()).toHaveCSS("clip-path", "none");
   await press(page, "Undo (⌘Z)");
   await page.reload();
-  await expect(page.locator(".slideStage canvas")).toHaveCSS("clip-path", /^inset\(50%/);
+  await expect(page.locator(".slideStage canvas").first()).toHaveCSS("clip-path", /^inset\(50%/);
+});
+
+const secondViews = (page: Page) => page.evaluate(() =>
+  (JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}").slides ?? []).map((slide: { secondView?: { positionMm: number[] } }) => slide.secondView?.positionMm.map(Math.round).join() ?? null) as (string | null)[]);
+
+test("Slides: both halves show the setup, each from a view of its own", async ({ page }) => {
+  await page.goto("builder/slides/");
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await page.locator(".slidesDock__strip").click();
+  await press(page, "Add slide");
+  await pickLayout(page, "Setup");
+  await pickLayout(page, "Side by side");
+  const second = page.locator(".slideSecond");
+  await expect(second).toBeHidden();
+  await page.getByRole("group", { name: "Right half" }).getByRole("button", { name: "Setup" }).click();
+  await expect(second).toBeVisible();
+  await expect(page.getByRole("group", { name: "Right half" })).toHaveCount(0);
+  await expect.poll(async () => (await secondViews(page))[0]).toMatch(/,/);
+  const first = (await savedViews(page))[0];
+  expect((await secondViews(page))[0]).toBe(first);
+
+  // the button shows where the locked view was dragged, and the same drag then turns that half alone
+  const stage = (await page.locator(".slideStage").boundingBox())!;
+  const drag = async (x: number, button: "left" | "right") => {
+    await page.mouse.move(stage.x + stage.width * x, stage.y + stage.height * 0.7);
+    await page.mouse.down({ button });
+    await page.mouse.move(stage.x + stage.width * (x - 0.1), stage.y + stage.height * 0.7, { steps: 4 });
+    await page.mouse.up({ button });
+  };
+  await drag(0.8, "left");
+  await press(page, "Move the camera");
+  await drag(0.8, "right");
+  await expect.poll(async () => (await secondViews(page))[0]).not.toBe(first);
+  const turned = (await secondViews(page))[0];
+  expect((await savedViews(page))[0]).toBe(first);
+
+  // a drag in the other half turns that one at once
+  await drag(0.4, "right");
+  await expect.poll(async () => (await savedViews(page))[0]).not.toBe(first);
+  expect((await secondViews(page))[0]).toBe(turned);
+  await page.keyboard.press("Escape");
+
+  await pickLayout(page, "Setup");
+  await expect(second).toBeHidden({ timeout: 30_000 });
+  await expect.poll(async () => (await secondViews(page))[0]).toBeNull();
+});
+
+test("Slides: a text starts where the slide is pressed, and a formula goes in among the parts", async ({ page }) => {
+  await makeTalk(page);
+  const stage = (await page.locator(".slideStage").boundingBox())!;
+  await press(page, "Add");
+  await page.getByRole("menuitem", { name: "Text" }).click();
+  await expect(page.getByText("Press where the text should start")).toBeVisible();
+  const at = { x: stage.x + stage.width * 0.4, y: stage.y + stage.height * 0.3 };
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByText("Press where the text should start")).toHaveCount(0);
+  await page.keyboard.type("here");
+  await page.keyboard.press("Escape");
+  const box = (await texts(page).first().boundingBox())!;
+  expect(Math.abs(box.x - at.x)).toBeLessThan(2);
+  expect(Math.abs(box.y + box.height / 2 - at.y)).toBeLessThan(2);
+
+  await page.keyboard.press("Escape");
+  await page.mouse.dblclick(stage.x + stage.width * 0.2, stage.y + stage.height * 0.6);
+  await page.keyboard.type("$\\frac{a}{b}$");
+  await page.keyboard.press("Escape");
+  await expect(texts(page)).toHaveCount(2);
+  await page.getByRole("button", { name: "Depth: In front", exact: true }).click();
+  // its letters are drawn in the scene, and so are those of a text without a formula
+  await expect(texts(page).nth(1)).toHaveClass(/is-inScene/);
+  await texts(page).first().click();
+  await page.getByRole("button", { name: "Depth: In front", exact: true }).click();
+  await expect(texts(page).first()).toHaveClass(/is-inScene/);
 });
 
 test("Slides: words change like pages, and what is on both slides stays", async ({ page }) => {
@@ -347,7 +422,7 @@ test("Slides: a press on the table ends typing, keeps the words and leaves the v
   const before = await savedViews(page);
   await addText(page);
   await page.keyboard.type("Kept");
-  const stage = (await page.locator("canvas").boundingBox())!;
+  const stage = (await page.locator("canvas").first().boundingBox())!;
   await page.mouse.click(stage.x + stage.width * 0.8, stage.y + stage.height * 0.8);
   await expectWords(page, ["Kept"]);
   await expect(page.locator(".is-editing")).toHaveCount(0);
@@ -390,7 +465,7 @@ test("Slides: a formula is typed in a text, shown as it is typed, and changed la
   await expect(box).toBeFocused();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("$\\frac{1}{2}$");
-  await page.locator("canvas").click({ position: { x: 20, y: 300 } });
+  await page.locator("canvas").first().click({ position: { x: 20, y: 300 } });
   await expect(box).toHaveCount(0);
   await expect.poll(saved).toEqual(["$\\frac{1}{2}$"]);
   await press(page, "Undo (⌘Z)");

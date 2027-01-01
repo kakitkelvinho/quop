@@ -329,7 +329,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 38 as const;
+export const SCENE_VERSION = 39 as const;
 
 /** Where a slide looks from. */
 export type SlideView = {
@@ -388,6 +388,8 @@ export type Slide = {
   layout: SlideLayout;
   /** the half of a split slide that has the setup; missing when neither does */
   setupHalf?: 0 | 1;
+  /** the other half shows the setup too, from here */
+  secondView?: SlideView;
   view: SlideView;
   texts: SlideText[];
   pictures: SlidePicture[];

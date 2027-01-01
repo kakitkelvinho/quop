@@ -3,23 +3,76 @@
 import { CanvasTexture, LinearFilter, Mesh, MeshBasicMaterial, type PerspectiveCamera, PlaneGeometry, type Scene, SRGBColorSpace, Texture, Vector3 } from "three";
 
 import { pictureRect, type PxRect, type Size, slideMarginPx, slideUnitPx, textRect } from "./slide-layout.ts";
+import { wordParts } from "./slide-math.ts";
 import { pictureImage } from "./picture-store.ts";
 import type { SlidePicture, SlideText } from "./scene-model.ts";
 
-const LINE = 1.15;
 const PAD_PX = 6;
 type Plane = { mesh: Mesh<PlaneGeometry, MeshBasicMaterial>; key: string; box: PxRect; pad: number; used: boolean };
 export type PlacedWords = { item: SlideText | SlidePicture; distanceMm: number; shiftPx: number };
 
-function linesOf(words: string, wide: number, measure: (line: string) => number): string[] {
-  return words.split("\n").flatMap((row) => {
-    const lines = [""];
-    for (const word of row.split(/(?<= )/)) {
-      if (lines.at(-1) && measure((lines.at(-1)! + word).trimEnd()) > wide + 1) lines.push(word);
-      else lines[lines.length - 1] += word;
+type Run = { text: string; left: number; baseline: number; font: string; color: string };
+type Patch = { left: number; top: number; width: number; height: number; color: string };
+type Shape = { path: string; x: number; y: number; scale: number; clip: Patch };
+type Laid = { runs: Run[]; patches: Patch[]; shapes: Shape[]; width: number; height: number };
+
+const escaped = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
+
+/** Lets the browser lay the words out as on the slide, and reads off where each letter, line and root sign came to stand. */
+function layOut(text: SlideText, host: HTMLElement, fontPx: number, widthPx: number | undefined, roomPx: number): Laid {
+  const box = document.createElement("div");
+  box.className = "slideText";
+  box.style.cssText = `left:0;top:0;visibility:hidden;max-width:${roomPx}px;font-size:${fontPx}px;${widthPx === undefined ? "" : `width:${widthPx}px`}`;
+  box.innerHTML = wordParts(text.text).map((part) => ("words" in part ? escaped(part.words) : `<span>${part.html}</span>`)).join("");
+  // what screen readers get, drawn nowhere
+  for (const spoken of box.querySelectorAll(".katex-mathml")) spoken.remove();
+  host.appendChild(box);
+  const origin = box.getBoundingClientRect();
+  const at = (rect: DOMRect) => ({ left: rect.left - origin.left, top: rect.top - origin.top, width: rect.width, height: rect.height });
+  const patches: Patch[] = [];
+  const shapes: Shape[] = [];
+  for (const element of box.querySelectorAll<HTMLElement>(".katex-html *")) {
+    const style = getComputedStyle(element);
+    const line = parseFloat(style.borderBottomWidth);
+    const rect = at(element.getBoundingClientRect());
+    if (line > 0 && style.borderBottomStyle !== "none") patches.push({ ...rect, top: rect.top + rect.height - line, height: line, color: style.borderBottomColor });
+  }
+  for (const svg of box.querySelectorAll<SVGSVGElement>(".katex-html svg")) {
+    const rect = at(svg.getBoundingClientRect());
+    const color = getComputedStyle(svg).fill;
+    const { width: wide, height: tall, x, y } = svg.viewBox.baseVal;
+    const clip = { ...at(svg.parentElement!.getBoundingClientRect()), color };
+    for (const path of svg.querySelectorAll("path")) {
+      const scale = wide && tall ? Math.max(rect.width / wide, rect.height / tall) : 1;
+      const slack = svg.getAttribute("preserveAspectRatio")?.startsWith("xMax") ? rect.width - wide * scale : svg.getAttribute("preserveAspectRatio")?.startsWith("xMid") ? (rect.width - wide * scale) / 2 : 0;
+      shapes.push({ path: path.getAttribute("d") ?? "", x: rect.left + slack - x * scale, y: rect.top - y * scale, scale, clip });
     }
-    return lines;
-  });
+  }
+  const runs: Run[] = [];
+  const range = document.createRange();
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  const pen = document.createElement("canvas").getContext("2d")!;
+  while (walk.nextNode()) {
+    const node = walk.currentNode as Text;
+    const style = getComputedStyle(node.parentElement!);
+    const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    pen.font = font;
+    const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = pen.measureText("x");
+    let run: (Run & { top: number }) | null = null;
+    for (let place = 0; place < node.length; place += 1) {
+      range.setStart(node, place);
+      range.setEnd(node, place + 1);
+      const rect = range.getClientRects()[0];
+      if (!rect || node.data[place] === "\u200b") continue;
+      if (run && Math.abs(rect.top - run.top) < 2) run.text += node.data[place];
+      else {
+        run = { text: node.data[place], left: rect.left - origin.left, top: rect.top, baseline: rect.top - origin.top + (rect.height - up - down) / 2 + up, font, color: style.color };
+        runs.push(run);
+      }
+    }
+  }
+  box.remove();
+  return { runs, patches, shapes, width: origin.width, height: origin.height };
 }
 
 export class WordPlanes {
@@ -27,6 +80,8 @@ export class WordPlanes {
   private scene: Scene;
   private host: HTMLElement;
   private images = new Map<string, HTMLImageElement | null | undefined>();
+  /** whether the wait for a font is over */
+  private fonts = new Map<string, boolean>();
   private onLoaded: () => void;
   constructor(scene: Scene, host: HTMLElement, onLoaded: () => void) { this.scene = scene; this.host = host; this.onLoaded = onLoaded; }
 
@@ -70,7 +125,21 @@ export class WordPlanes {
     return plane;
   }
 
-  private paint(text: SlideText, slide: Size): Plane {
+  /** Each font is waited for once: a list of fonts with one that this computer lacks never counts as loaded. */
+  private waitsFor(fonts: Set<string>): boolean {
+    for (const font of fonts) {
+      if (this.fonts.has(font)) continue;
+      const isHere = document.fonts.check(font);
+      this.fonts.set(font, isHere);
+      if (!isHere) void document.fonts.load(font).catch(() => {}).then(() => {
+        this.fonts.set(font, true);
+        this.onLoaded();
+      });
+    }
+    return [...fonts].some((font) => !this.fonts.get(font));
+  }
+
+  private paint(text: SlideText, slide: Size): Plane | null {
     const dpr = Math.min(3, Math.max(2, window.devicePixelRatio));
     const style = getComputedStyle(this.host);
     const color = style.getPropertyValue("--foreground").trim() || "#fff";
@@ -78,32 +147,44 @@ export class WordPlanes {
     const key = [text.text, text.x, text.y, text.size, text.width, slide.width, slide.height, color, family].join("|");
     const old = this.planes.get(text.id);
     if (old?.key === key) return old;
-    const fontPx = text.size * slideUnitPx(slide);
+    const unit = slideUnitPx(slide);
+    const { runs, patches, shapes, width, height } = layOut(text, this.host.closest<HTMLElement>(".slidesTool")!, text.size * unit, text.width === undefined ? undefined : text.width * unit, slide.width - 2 * slideMarginPx(slide));
+    if (this.waitsFor(new Set(runs.map(({ font }) => font)))) return old ?? null;
+    const box = textRect(text, { width, height }, slide);
     const canvas = document.createElement("canvas");
     const pen = canvas.getContext("2d")!;
-    const setUp = () => {
-      pen.font = `400 ${fontPx}px ${family}`;
-      // any spacing at all stops the font joining "oe" into one letter
-      pen.letterSpacing = "0.01px";
-      pen.fillStyle = color;
-      pen.textBaseline = "alphabetic";
-    };
-    setUp();
-    const room = slide.width - 2 * slideMarginPx(slide);
-    const wide = Math.min(room, text.width === undefined ? room : text.width * slideUnitPx(slide));
-    const lines = linesOf(text.text, wide, (line) => pen.measureText(line).width);
-    const width = text.width === undefined ? Math.max(...lines.map((line) => pen.measureText(line.trimEnd()).width)) : wide;
-    const box = textRect(text, { width, height: lines.length * LINE * fontPx }, slide);
-    canvas.width = Math.ceil((box.width + 2 * PAD_PX) * dpr);
-    canvas.height = Math.ceil((box.height + 2 * PAD_PX) * dpr);
+    // a large formula reaches over the edges of its line
+    const pad = PAD_PX + (text.text.includes("$") ? text.size * unit * 0.4 : 0);
+    canvas.width = Math.ceil((width + 2 * pad) * dpr);
+    canvas.height = Math.ceil((height + 2 * pad) * dpr);
     pen.scale(dpr, dpr);
-    setUp();
-    const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = pen.measureText("x");
-    lines.forEach((line, row) => pen.fillText(line.trimEnd(), PAD_PX, PAD_PX + row * LINE * fontPx + (LINE * fontPx - up - down) / 2 + up));
+    pen.translate(pad, pad);
+    for (const patch of patches) {
+      pen.fillStyle = patch.color;
+      pen.fillRect(patch.left, patch.top, patch.width, patch.height);
+    }
+    for (const { path, x, y, scale, clip } of shapes) {
+      pen.save();
+      pen.beginPath();
+      pen.rect(clip.left, clip.top, clip.width, clip.height);
+      pen.clip();
+      pen.translate(x, y);
+      pen.scale(scale, scale);
+      pen.fillStyle = clip.color;
+      pen.fill(new Path2D(path));
+      pen.restore();
+    }
+    // any spacing at all stops the font joining "oe" into one letter
+    pen.letterSpacing = "0.01px";
+    for (const run of runs) {
+      pen.font = run.font;
+      pen.fillStyle = run.color;
+      pen.fillText(run.text, run.left, run.baseline);
+    }
     const map = new CanvasTexture(canvas);
     map.minFilter = LinearFilter;
     map.generateMipmaps = false;
-    return this.keep(text.id, map, key, box, PAD_PX);
+    return this.keep(text.id, map, key, box, pad);
   }
 
   /** Stands the words where they would be on the slide, that far from the camera. */
