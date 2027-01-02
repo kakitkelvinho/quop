@@ -53,20 +53,30 @@ type FieldProps = { text: SlideText; slide: Size; placeholder: string; maxWidthP
 function HeldField({ hold, onDone, ...props }: Omit<FieldProps, "maxWidthPx" | "onSize" | "onDone"> & { hold: Hold | null; onDone: (words: string, place: Place) => void }) {
   const { text, slide } = props;
   const top = useRef<number | null>(null);
-  const [{ x, y, width }, setPlace] = useState<Place>(text);
+  const field = useRef<HTMLElement | null>(null);
+  const [{ x, y }, setPlace] = useState<Place>(text);
+  const placed = useCallback((element: HTMLElement): Place => {
+    if (!hold) return text;
+    const own = { width: element.offsetWidth, height: element.offsetHeight };
+    top.current ??= textRect(text, own, slide).top;
+    return hold.place(text, own, top.current);
+  }, [hold, text, slide]);
   const onSize = useCallback((element: HTMLElement | null) => {
+    field.current = element;
     if (!element || !hold) return;
     const observer = new ResizeObserver(() => setPlace((last) => {
-      const own = { width: element.offsetWidth, height: element.offsetHeight };
-      top.current ??= textRect(text, own, slide).top;
-      const next = hold.place(text, own, top.current);
+      const next = placed(element);
       return Math.abs(next.x - last.x) + Math.abs(next.y - last.y) < 1e-4 && next.width === last.width ? last : next;
     }));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [hold, text, slide]);
-  // the width shows as a limit while typing, so that fewer words make a narrower box again
-  return <TextField {...props} text={{ ...text, x, y }} maxWidthPx={hold?.widthPx} onSize={onSize} onDone={(words) => onDone(words, { x, y, width })} />;
+  }, [hold, placed]);
+  // The width shows as a limit while typing, so that fewer words make a narrower box again. The place is worked
+  // out once more at the end: the observer may not have seen the last letters yet.
+  return <TextField {...props} text={{ ...text, x, y }} maxWidthPx={hold?.widthPx} onSize={onSize} onDone={(words) => {
+    const { x, y, width } = field.current ? placed(field.current) : text;
+    onDone(words, { x, y, width });
+  }} />;
 }
 
 /** Words are typed on the slide itself, until the first $ asks for a formula. */
@@ -447,7 +457,7 @@ export function EditableTexts({ texts, slide, selectedId, editingId, onSelect, o
               <Words text={text.text} />
               {selected ? (
                 <>
-                  {onDepth && !text.text.includes("$") ? <DepthHandle depth={text.depth} onDepth={(depth, done) => onDepth(text.id, depth, done)} /> : null}
+                  {onDepth ? <DepthHandle depth={text.depth} onDepth={(depth, done) => onDepth(text.id, depth, done)} /> : null}
                   {onTurn ? <TurnHandle turn={text.turn} onTurn={(turn, done) => onTurn(text.id, turn, done)} /> : null}
                   <Handle part="edge" onDown={(event) => down(event, text.id, "edge")} onMove={move} onUp={up} />
                   <Handle part="corner" onDown={(event) => down(event, text.id, "corner")} onMove={move} onUp={up} />

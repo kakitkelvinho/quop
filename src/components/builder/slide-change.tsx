@@ -14,8 +14,8 @@ export const CHANGE_MS = 1500;
 const NEAR_TRAVEL = 1.45;
 export const travelOf = (depth: number | undefined) => NEAR_TRAVEL + (1 - NEAR_TRAVEL) * (depth ?? 0);
 
-/** Whether a text or a picture stands in the scene with the setup, rather than on the glass in front of it. A formula is HTML, so it can't. */
-export const isDeep = (item: SlideText | SlidePicture, slide: Slide) => item.depth !== undefined && setupRegion(slide) !== null && !("text" in item && item.text.includes("$"));
+/** Whether a text or a picture stands in the scene with the setup, rather than on the glass in front of it. */
+export const isDeep = (item: SlideText | SlidePicture, slide: Slide) => item.depth !== undefined && setupRegion(slide) !== null;
 
 export type Change = { from: Slide; to: Slide; back: boolean };
 

@@ -33,6 +33,39 @@
   opacity: 0;
 }
 
+/* the half whose view isn't in hand: a picture kept of it, over the names of parts that reach past the other half */
+.slideSecond {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.slideStage.is-placing,
+.slideStage.is-placing * {
+  cursor: text !important;
+}
+
+.slidePlacing {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 5;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--builder-hairline);
+  border-radius: var(--builder-radius);
+  background: var(--background);
+  color: var(--foreground);
+  font: 400 15px/1.2 var(--font-label);
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50%;
+}
+
 /* the camera is in hand: the glow falls outside the slide, so its own colours stay true */
 .slideStage.is-steering {
   box-shadow: 0 0 44px 6px rgb(var(--lamp-rgb) / 0.5);
@@ -236,10 +269,11 @@
   color: transparent;
 }
 
+/* under a narrow item it makes room for the corner's handle */
 .slideText__depth {
   position: absolute;
   top: 100%;
-  left: 50%;
+  left: min(50%, 100% - 42px);
   display: grid;
   place-items: center;
   width: 48px;
