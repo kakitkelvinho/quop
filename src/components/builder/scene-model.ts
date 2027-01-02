@@ -329,7 +329,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 39 as const;
+export const SCENE_VERSION = 40 as const;
 
 /** Where a slide looks from. */
 export type SlideView = {
