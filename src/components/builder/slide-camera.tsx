@@ -13,7 +13,7 @@ import { itemBoxes } from "@/components/builder/canvas-camera";
 import {
   type Box, depthMm, depthRange, flightMs, flightPose, nudgedByTap, openingView, type Pose, poseOn, samePose, SLIDE_FOV_DEG,
 } from "@/components/builder/slide-view";
-import type { BuilderComponent, Frame, Slide, SlidePicture, SlideText, SlideView } from "@/components/builder/types";
+import type { BuilderComponent, Frame, Slide, SlideFont, SlidePicture, SlideText, SlideView } from "@/components/builder/types";
 
 type Deep = SlideText | SlidePicture;
 
@@ -37,6 +37,8 @@ export type SlideCameraProps = {
   hidden: boolean;
   /** the slide on screen with its words, for those that stand in the scene */
   slide: Slide | null;
+  /** what the slides' words are set in */
+  font: SlideFont;
   change: Change | null;
   /** the part of the slide the setup takes */
   region: Region;
@@ -71,7 +73,7 @@ function stopGliding(orbit: OrbitControlsImpl) {
 }
 
 /** Stands the camera where the slide says, flies it from one slide to the next, and photographs each for its thumbnail. */
-export function SlideCamera({ view, hidden, region, slide: shownSlide, change, returns, presenting, onTurned, slides, onPhoto, onReady, onStanding, components, frames, drawing, pivotRef }: Omit<SlideCameraProps, "steerable"> & { pivotRef: RefObject<Vector3 | null> }) {
+export function SlideCamera({ view, hidden, region, slide: shownSlide, font, change, returns, presenting, onTurned, slides, onPhoto, onReady, onStanding, components, frames, drawing, pivotRef }: Omit<SlideCameraProps, "steerable"> & { pivotRef: RefObject<Vector3 | null> }) {
   const get = useThree((state) => state.get);
   const invalidate = useThree((state) => state.invalidate);
   const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
@@ -171,12 +173,12 @@ export function SlideCamera({ view, hidden, region, slide: shownSlide, change, r
     onStanding(ids);
   }, -1);
   useEffect(() => {
-    void document.fonts.load(`40px ${getComputedStyle(get().gl.domElement).getPropertyValue("--font-label")}`).catch(() => {}).then(() => {
+    void document.fonts.load(`40px ${getComputedStyle(get().gl.domElement).getPropertyValue("--slide-font")}`).catch(() => {}).then(() => {
       setLoaded((count) => count + 1);
       planes.current?.forget();
       invalidate();
     });
-  }, [invalidate, get]);
+  }, [invalidate, get, font]);
 
   useEffect(() => {
     if (!controls || !width || !height) return;

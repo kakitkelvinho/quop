@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Icon, type IconName } from "@/components/builder/builder-icons";
-import { SLIDE_LAYOUTS } from "@/components/builder/scene-model";
+import { SLIDE_FONTS, SLIDE_LAYOUTS, type SlideFont } from "@/components/builder/scene-model";
 import type { SlideLayout } from "@/components/builder/types";
 import { SITE_THEME_NAMES, SITE_THEMES, type SiteTheme, useTheme } from "@/components/site-theme";
 
@@ -74,6 +74,24 @@ const THEME_OPTIONS = SITE_THEMES.map((value) => ({ value, label: SITE_THEME_NAM
 export function ThemeMenu() {
   const [theme, setTheme] = useTheme();
   return <StatusPicker id="builder-theme-menu" name="Theme" value={theme} options={THEME_OPTIONS} onChange={setTheme} />;
+}
+
+const FONT_NAMES: Record<SlideFont, string> = { gillius: "Gillius", inter: "Inter", serif: "CMU Serif" };
+/** What the whole talk is set in. Each name is shown in its own letters. */
+export function FontMenu({ font, onChange }: { font: SlideFont; onChange: (font: SlideFont) => void }) {
+  const { open, setOpen, wrapRef } = useMenu();
+  return <div className="builderStatusBar__theme" ref={wrapRef}>
+    <button type="button" className="builderStatusBar__themeTrigger" aria-haspopup="menu" aria-expanded={open} aria-label={`Font: ${FONT_NAMES[font]}`} title={`Font: ${FONT_NAMES[font]}`} onClick={() => setOpen(!open)}>
+      <span className="slideFontMark" data-slide-font={font}>Aa</span> <Icon name="up" size={12} />
+    </button>
+    {open ? <div className="builderStatusBar__popover builderStatusBar__themeMenu" role="menu" aria-label="Font">
+      {SLIDE_FONTS.map((value) => (
+        <button type="button" role="menuitemradio" key={value} aria-checked={value === font} onClick={() => { onChange(value); setOpen(false); }}>
+          <span className="slideFontMark" data-slide-font={value}>{FONT_NAMES[value]}</span>
+        </button>
+      ))}
+    </div> : null}
+  </div>;
 }
 
 const MODE_OPTIONS = [{ value: "select", label: "Select" }, { value: "slides", label: "Slides" }] as const;

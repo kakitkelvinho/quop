@@ -329,7 +329,7 @@ export type Group = {
 /** The most groups a setup holds; the JSON panel refuses more, and the parser keeps the first this many. */
 export const GROUP_LIMIT = 100;
 
-export const SCENE_VERSION = 37 as const;
+export const SCENE_VERSION = 38 as const;
 
 /** Where a slide looks from. */
 export type SlideView = {
@@ -375,6 +375,9 @@ export type SlidePicture = {
   turn?: number;
 };
 
+export const SLIDE_FONTS = ["gillius", "inter", "serif"] as const;
+export type SlideFont = (typeof SLIDE_FONTS)[number];
+
 /** What a slide shows beside its texts and pictures: nothing, the setup, or two halves side by side or one over the other. */
 export const SLIDE_LAYOUTS = ["words", "setup", "row", "column"] as const;
 export type SlideLayout = (typeof SLIDE_LAYOUTS)[number];
@@ -414,6 +417,8 @@ export type BuilderSceneData = {
   beamSize?: number;
   /** in the order they are shown (ADR 0004); stored only when there are some, missing in setups from before version 33 */
   slides?: Slide[];
+  /** what the slides' words are set in; missing when it is the first of SLIDE_FONTS */
+  slideFont?: SlideFont;
 };
 
 export type BuilderSceneFile = BuilderSceneData & { schemaVersion: number };

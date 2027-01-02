@@ -14,6 +14,7 @@ import {
   type BuilderSceneFile, type ComponentType, type Connection, type ConnectionKind, type Corner, type Frame,
   type Group, GROUP_LIMIT, LABEL_SCALE_RANGE, SCENE_VERSION, SCOPE_BLOCK_SIZE_MM, SYMBOL_BLOCK_SIZE_MM,
   type Vec3,
+  SLIDE_FONTS,
 } from "./scene-model.ts";
 import {
   BEAM_COLORS, BEAM_OPACITY_RANGE, BEAM_WIDTH_RANGE_MM, clamp, clampToTable, DEFAULT_FRAME_SIZE_MM,
@@ -247,6 +248,7 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
  * Version 35 adds a slide's `pictures`; older slides have none.
  * Version 36 adds the split layouts and `setupHalf`; older slides have neither.
  * Version 37 adds `depth` and `turn` to a slide's texts and pictures; older ones are upright, in front of everything.
+ * Version 38 adds `slideFont`, the font of the talk's words; older talks are in Gillius.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 
@@ -302,6 +304,7 @@ export function parseScene(value: unknown): BuilderSceneData | null {
   const beamSize = version >= 30 ? parseBeamSize(raw.beamSize) : undefined;
 
   const slides = version >= 33 ? parseSlides(raw.slides) : [];
+  const slideFont = SLIDE_FONTS.slice(1).find((font) => font === raw.slideFont);
 
   const scene = settleStageMounts(null, settleHosts({
       version: SCENE_VERSION,
@@ -313,6 +316,7 @@ export function parseScene(value: unknown): BuilderSceneData | null {
       ...(labelScale !== undefined ? { labelScale } : {}),
       ...(beamSize !== undefined ? { beamSize } : {}),
       ...(slides.length ? { slides } : {}),
+      ...(slides.length && slideFont ? { slideFont } : {}),
     }));
   if (version >= 19) return scene;
   if (version === 18) {

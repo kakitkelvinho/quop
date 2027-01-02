@@ -23,11 +23,12 @@ import {
   updatePicture, updateSlide, updateText,
 } from "@/components/builder/slides";
 import type { SlideCameraHandle } from "@/components/builder/slide-camera";
-import { AddMenu, LAYOUTS, LayoutMenu, ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
+import { AddMenu, FontMenu, LAYOUTS, LayoutMenu, ModeMenu, ThemeMenu } from "@/components/builder/status-pickers";
 import { SlideStrip } from "@/components/builder/slide-strip";
 import { ProgressRing, SlidesPresenter } from "@/components/builder/slides-presenter";
 import { Act, StatusToast } from "@/components/builder/touch-controls";
 import { traceScene } from "@/components/builder/trace-scene";
+import { SLIDE_FONTS } from "@/components/builder/types";
 import type { BuilderSceneData, Slide, SlideLayout, SlidePicture, SlideText, SlideView } from "@/components/builder/types";
 import { isTypingTarget } from "@/components/builder/typing-target";
 import { useBuilderScene } from "@/components/builder/use-builder-scene";
@@ -190,6 +191,7 @@ function SlidesTool() {
 
   const palette = withTargetLook(useScenePalette());
   const { theme, mode } = palette;
+  const font = api.scene.slideFont ?? SLIDE_FONTS[0];
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the palette is made anew on every render, and changes only with these
   const steadyPalette = useMemo(() => palette, [theme, mode, palette.accent]);
   const [quality] = useState<GraphicsQuality>(() => readStoredQuality() ?? "full");
@@ -497,6 +499,7 @@ function SlidesTool() {
   return (
     <div
       ref={rootRef}
+      data-slide-font={font}
       className={`builderWorkspace slidesTool${desk ? " is-desk" : " is-touch"}${quality === "full" ? " is-glass" : ""}${presenting ? " is-presenting" : ""}${wide ? " is-wide" : ""}${dropping ? " is-dropping" : ""}`}
       style={{ "--slide-ground": `radial-gradient(farthest-corner, ${palette.backdrop.join()})`, "--phone-bar-height": `${desk ? thumbHeightPx + 4 : barPx}px`, "--strip-height": `${STRIP_PX}px`, "--tray-height": `${TRAY_PX}px` } as CSSProperties}
       onDragOver={(event) => {
@@ -563,7 +566,7 @@ function SlidesTool() {
             palette={steadyPalette}
             quality={quality}
             beamSize={scene.beamSize ?? DEFAULT_BEAM_SIZE}
-            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, slide: sceneSlide, change, region: region ?? WHOLE, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera, onStanding: setStanding }}
+            slideCamera={{ view: slide?.view ?? null, hidden: wordsOnly, slide: sceneSlide, font, change, region: region ?? WHOLE, returns, steerable: steering && !presenting, presenting, onTurned: saveTurn, slides, onPhoto, onReady: setCamera, onStanding: setStanding }}
           />
           {split && stage && !presenting && !steering && !change ? emptyHalves.map((half) => (
             <div key={`${slide!.id}-${half}`} className="slideHalf" role="group" aria-label={split === "row" ? ["Left half", "Right half"][half] : ["Top half", "Bottom half"][half]} style={inPixels(halfRegion(split, half), stage)}>
@@ -686,6 +689,7 @@ function SlidesTool() {
                     <span>{slide ? `${shownIndex + 1} / ${slides.length}` : "No slides yet"}</span>
                     <Icon name={trayPinned ? "chevron" : "up"} size={12} />
                   </button>
+                  {slide ? <FontMenu font={font} onChange={api.setSlideFont} /> : null}
                   <ThemeMenu />
                 </div>
                 <div className="slidesDock__tray" inert={!trayPinned && !trayHovered}>

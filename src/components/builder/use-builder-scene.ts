@@ -45,6 +45,8 @@ import {
   type Frame,
   type Slide,
   type Vec3,
+  SLIDE_FONTS,
+  type SlideFont,
 } from "@/components/builder/types";
 
 const HISTORY_LIMIT = 60;
@@ -602,6 +604,11 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, follows
     [commit],
   );
 
+  const setSlideFont = useCallback(
+    (font: SlideFont) => commit((scene) => ({ ...scene, slideFont: font === SLIDE_FONTS[0] ? undefined : font })),
+    [commit],
+  );
+
   const replaceScene = useCallback((next: BuilderSceneData) => commit(() => next), [commit]);
   const clearScene = useCallback(() => commit(() => EMPTY_SCENE), [commit]);
   const resetToExample = useCallback(() => commit(() => DEFAULT_SCENE), [commit]);
@@ -690,6 +697,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, follows
       setGroupMembership,
       deleteGroup,
       editSlides,
+      setSlideFont,
       replaceScene,
       clearScene,
       resetToExample,
@@ -740,6 +748,7 @@ export function useBuilderScene(opening: BuilderSceneData | null = null, follows
       setGroupMembership,
       deleteGroup,
       editSlides,
+      setSlideFont,
       replaceScene,
       clearScene,
       resetToExample,

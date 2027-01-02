@@ -74,7 +74,7 @@ export class WordPlanes {
     const dpr = Math.min(3, Math.max(2, window.devicePixelRatio));
     const style = getComputedStyle(this.host);
     const color = style.getPropertyValue("--foreground").trim() || "#fff";
-    const family = style.getPropertyValue("--font-label").trim() || style.fontFamily;
+    const family = style.getPropertyValue("--slide-font").trim() || style.fontFamily;
     const key = [text.text, text.x, text.y, text.size, text.width, slide.width, slide.height, color, family].join("|");
     const old = this.planes.get(text.id);
     if (old?.key === key) return old;
