@@ -340,17 +340,17 @@ export function BranchInspector({
   components,
   laserColor,
   onOverride,
-  onCheckpoint,
   onReset,
 }: {
   route: LightRoute;
   components: BuilderComponent[];
   laserColor: string;
   onOverride: (patch: Partial<Omit<Beam, "id">>, record?: boolean) => void;
-  onCheckpoint: () => void;
   onReset: () => void;
 }) {
   const beam = route.beam;
+  // one visit to the Name field is one undo step, recorded by its first change
+  const naming = useRef(false);
   const laserName = endName(components, route.laserId);
   const endLabel = route.endId ? endName(components, route.endId) : "open light";
   const hidden = Boolean(beam?.hidden);
@@ -374,8 +374,13 @@ export function BranchInspector({
             type="text"
             value={beam?.label ?? ""}
             placeholder={`${laserName} → ${endLabel}`}
-            onFocus={onCheckpoint}
-            onChange={(event) => onOverride({ label: event.target.value || undefined, inheritLabel: undefined }, false)}
+            onChange={(event) => {
+              onOverride({ label: event.target.value || undefined, inheritLabel: undefined }, !naming.current);
+              naming.current = true;
+            }}
+            onBlur={() => {
+              naming.current = false;
+            }}
           />
         </span>
       </label>

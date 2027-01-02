@@ -9,6 +9,7 @@ import type { Action, createMatcher } from "@/components/builder/keymap";
 import { canAim } from "@/components/builder/aim-settling";
 import type { BuilderSceneApi } from "@/components/builder/use-builder-scene";
 import type { EditMode } from "@/components/builder/scene-edit-state";
+import { NOTHING, type Selection } from "@/components/builder/selection";
 import {
   FINE_GRID_MM,
   GRID_SIZE_MM,
@@ -27,10 +28,7 @@ type SceneKeyOptions = {
   selectedComponents: BuilderComponent[];
   selectedFrame: Frame | null;
   selectedConnection: Connection | null;
-  setSelection: Dispatch<SetStateAction<string[]>>;
-  setSelectedBeamId: Dispatch<SetStateAction<string | null>>;
-  setSelectedFrameId: Dispatch<SetStateAction<string | null>>;
-  setSelectedConnectionId: Dispatch<SetStateAction<string | null>>;
+  setSelection: Dispatch<SetStateAction<Selection>>;
   trayOpen: boolean;
   setTrayOpen: Dispatch<SetStateAction<boolean>>;
   vim: boolean;
@@ -63,9 +61,6 @@ export function useSceneKeys({
   selectedFrame,
   selectedConnection,
   setSelection,
-  setSelectedBeamId,
-  setSelectedFrameId,
-  setSelectedConnectionId,
   trayOpen,
   setTrayOpen,
   vim,
@@ -162,10 +157,7 @@ export function useSceneKeys({
         else if (trayOpen) setTrayOpen(false);
         else if (editMode.kind !== "idle") endMode();
         else {
-          setSelection([]);
-          setSelectedBeamId(null);
-          setSelectedFrameId(null);
-          setSelectedConnectionId(null);
+          setSelection(NOTHING);
         }
         return;
       }
@@ -202,7 +194,7 @@ export function useSceneKeys({
       if (selectedConnection && (event.key === "Delete" || event.key === "Backspace")) {
         event.preventDefault();
         api.deleteConnection(selectedConnection.id);
-        setSelectedConnectionId(null);
+        setSelection(NOTHING);
         return;
       }
 
@@ -303,9 +295,6 @@ export function useSceneKeys({
     selectedComponents,
     selectAllParts,
     setEditMode,
-    setSelectedBeamId,
-    setSelectedConnectionId,
-    setSelectedFrameId,
     setSelection,
     setTrayOpen,
     trayOpen,

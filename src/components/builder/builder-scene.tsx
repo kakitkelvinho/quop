@@ -59,6 +59,10 @@ import {
 import {
   downloadSetup, exportViewPng, groupFileName, groupName, setupFileName,
 } from "@/components/builder/setup-export";
+import {
+  addParts, dropSingle, NOTHING, removePart, selectedId, selectedPartIds, selectParts, selectPartsOrFrame,
+  type Selection, togglePart, toggleSingle,
+} from "@/components/builder/selection";
 import { TABLET_SIZES } from "@/components/builder/tablet-sizes";
 import { settleLabels } from "@/components/builder/tabletop-labels";
 
@@ -82,17 +86,15 @@ export default function BuilderScene() {
   const upgradeStatus = upgradedDrawnCount > 0 ? upgradeNoticeText(upgradedDrawnCount) : null;
   const aimStatuses = useMemo(() => settleAims(scene).statuses, [scene]);
 
-  // component ids in the order they were picked; the last is the primary
-  const [selection, setSelection] = useState<string[]>([]);
+  const [selection, setSelection] = useState<Selection>(NOTHING);
+  const selectedBeamId = selectedId(selection, "beam");
+  const selectedFrameId = selectedId(selection, "frame");
+  const selectedConnectionId = selectedId(selection, "connection");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [hoveredLaserRowId, setHoveredLaserRowId] = useState<string | null>(null);
   // the Groups box: the row under the pointer, outlined on the table, and the one being renamed
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
-  const [selectedBeamId, setSelectedBeamId] = useState<string | null>(null);
-  const [selectedConnectionId, setSelectedConnectionId] = useState<string | null>(null);
-  // a frame is selected on its own, never along with parts
-  const [selectedFrameId, setSelectedFrameId] = useState<string | null>(null);
   // counts plain clicks on empty table, so the HUD can close what they should dismiss
   const [emptyClicks, setEmptyClicks] = useState(0);
   const [editMode, setEditMode] = useState<EditMode>(IDLE);
@@ -170,7 +172,7 @@ export default function BuilderScene() {
   // an id undo or a delete took off the table drops out here
   const selectedComponents = useMemo(
     () =>
-      [...new Set(selection)]
+      selectedPartIds(selection)
         .map((id) => componentById(scene.components, id))
         .filter((component): component is BuilderComponent => component !== undefined),
     [scene.components, selection],
@@ -288,10 +290,7 @@ export default function BuilderScene() {
         [snapToGrid(x), 0, snapToGrid(z)],
         { ...(host ? { host: host.id } : {}), ...(symbol ? { symbol } : {}) },
       );
-      setSelection([id]);
-      setSelectedBeamId(null);
-      setSelectedConnectionId(null);
-      setSelectedFrameId(null);
+      setSelection(selectParts([id]));
       return id;
     },
     [api],
@@ -366,13 +365,13 @@ export default function BuilderScene() {
 
   const placePending = useCallback(() => {
     setPendingPlaceId(null);
-    setSelection([]);
+    setSelection(NOTHING);
   }, []);
 
   const cancelPending = useCallback(() => {
     if (pendingPlaceId !== null) api.deleteComponents([pendingPlaceId]);
     setPendingPlaceId(null);
-    setSelection([]);
+    setSelection(NOTHING);
   }, [api, pendingPlaceId]);
 
   /** A click or tap on a part while aiming, drawing a beam or cable, or adding stops. */
@@ -415,7 +414,7 @@ export default function BuilderScene() {
         } else if (from.id === pressed.id) {
           announce(`Can't connect ${componentDisplayName(pressed)} to itself.`);
         } else {
-          setSelectedConnectionId(api.addConnection(draft.kind, from.id, pressed.id));
+          setSelection({ kind: "connection", id: api.addConnection(draft.kind, from.id, pressed.id) });
           endMode();
           announce(`${CONNECTION_KINDS[draft.kind].label} added.`);
         }
@@ -439,13 +438,8 @@ export default function BuilderScene() {
     [announce, api, editMode, endMode],
   );
 
-  const togglePart = useCallback((id: string) => {
-    setSelection((current) =>
-      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
-    );
-    setSelectedBeamId(null);
-    setSelectedFrameId(null);
-    setSelectedConnectionId(null);
+  const togglePicked = useCallback((id: string) => {
+    setSelection((current) => togglePart(current, id));
   }, []);
 
   /** A finished click or tap on a part's name, or near enough to the part. */
@@ -453,14 +447,11 @@ export default function BuilderScene() {
     const pressed = componentById(sceneRef.current.components, id);
     if (!pressed || editMode.kind === "frame" || editMode.kind === "place") return;
     if (picksParts(editMode)) pickPart(pressed);
-    else if (editMode.kind === "group-pick" || editMode.kind === "select-more") togglePart(id);
+    else if (editMode.kind === "group-pick" || editMode.kind === "select-more") togglePicked(id);
     else {
-      setSelection([id]);
-      setSelectedBeamId(null);
-      setSelectedFrameId(null);
-      setSelectedConnectionId(null);
+      setSelection(selectParts([id]));
     }
-  }, [editMode, pickPart, togglePart]);
+  }, [editMode, pickPart, togglePicked]);
 
   /** Gives a click or tap that ended beside a part to that part; false when none is in reach. */
   const pressPartNear = useCallback((event: PointerEvent, reach: number): boolean => {
@@ -482,10 +473,7 @@ export default function BuilderScene() {
         endMode();
         return;
       }
-      setSelection([]);
-      setSelectedBeamId(null);
-      setSelectedFrameId(null);
-      setSelectedConnectionId(null);
+      setSelection(NOTHING);
       setEmptyClicks((count) => count + 1);
     },
     [editMode, endMode, placePart, pressPartNear],
@@ -506,10 +494,7 @@ export default function BuilderScene() {
       const pickingByTap =
         editMode.kind === "select-more" || (event.nativeEvent.pointerType === "touch" && editMode.kind === "group-pick");
       if (pickingByTap && !selectedIds.includes(id)) {
-        setSelection((current) => [...current, id]);
-        setSelectedBeamId(null);
-        setSelectedFrameId(null);
-        setSelectedConnectionId(null);
+        setSelection((current) => addParts(current, [id]));
         return;
       }
       if (picksParts(editMode)) {
@@ -525,22 +510,16 @@ export default function BuilderScene() {
           pressX: event.nativeEvent.clientX,
           pressY: event.nativeEvent.clientY,
           select: () => {
-            setSelection([id]);
-            setSelectedBeamId(null);
-            setSelectedFrameId(null);
-            setSelectedConnectionId(null);
+            setSelection(selectParts([id]));
           },
         };
         return;
       }
 
-      setSelectedBeamId(null);
-      setSelectedFrameId(null);
-      setSelectedConnectionId(null);
       const component = pressed;
       // pressed as one of several selected parts, it drags them all
       const group = selectedIds.length > 1 && selectedIds.includes(component.id) ? selectedIds : null;
-      if (!group) setSelection([component.id]);
+      if (!group) setSelection(selectParts([component.id]));
       // the press hits the part up at its height; the drag follows the table
       const [grabX, grabZ] = tablePoint(event.ray) ?? [event.point.x, event.point.z];
       dragRef.current = {
@@ -620,8 +599,8 @@ export default function BuilderScene() {
   // A selection click adds the part under the pointer, or takes it out.
   const togglePointedPart = useCallback((clientX: number, clientY: number) => {
     const id = hoveredRef.current ?? partNearRef.current?.(clientX, clientY, MOUSE_REACH_PX);
-    if (id) togglePart(id);
-  }, [togglePart]);
+    if (id) togglePicked(id);
+  }, [togglePicked]);
 
   /** the press now held is on a part, frame, connection or handle, so it is not on bare table */
   const pressClaimed = useCallback(
@@ -648,12 +627,9 @@ export default function BuilderScene() {
       .map((component) => component.id);
     setSelection((current) =>
       adding || editMode.kind === "group-pick" || editMode.kind === "select-more"
-        ? [...current, ...inside.filter((id) => !current.includes(id))]
-        : inside,
+        ? addParts(current, inside)
+        : selectParts(inside),
     );
-    setSelectedBeamId(null);
-    setSelectedFrameId(null);
-    setSelectedConnectionId(null);
   }, [editMode.kind]);
 
   /** On a touch drag, the badge shows where the pressed part now stands, above the finger. */
@@ -847,7 +823,7 @@ export default function BuilderScene() {
       tapRef.current = null;
       const started =
         dragRef.current?.started || turnRef.current?.started || slideRef.current?.started ||
-        frameDragRef.current?.started || connectionDragRef.current?.started;
+        frameDragRef.current?.started || frameReshapeRef.current?.started || connectionDragRef.current?.started;
       const any =
         dragRef.current || turnRef.current || slideRef.current ||
         frameDragRef.current || frameReshapeRef.current || connectionDragRef.current;
@@ -920,9 +896,9 @@ export default function BuilderScene() {
       // a click on one of several selected parts, with no drag, picks it alone
       const travelled = Math.hypot(event.clientX - drag.pressX, event.clientY - drag.pressY);
       if (drag.tapToggle && !drag.started && event.type === "pointerup" && travelled <= CLICK_SLOP_PX) {
-        setSelection((current) => current.filter((id) => id !== drag.id));
+        setSelection((current) => removePart(current, drag.id));
       } else if (drag.group && !drag.started && event.type === "pointerup" && travelled <= CLICK_SLOP_PX) {
-        setSelection([drag.id]);
+        setSelection(selectParts([drag.id]));
       }
       if (drag.started && event.type === "pointerup") api.finishAimDrag(drag.id);
     };
@@ -942,10 +918,7 @@ export default function BuilderScene() {
       if (event.nativeEvent.button !== 0 || (editMode.kind !== "idle" && editMode.kind !== "group-pick")) return;
       event.stopPropagation();
       const select = () => {
-        setSelectedConnectionId(id);
-        setSelectedFrameId(null);
-        setSelection([]);
-        setSelectedBeamId(null);
+        setSelection({ kind: "connection", id });
       };
       if (event.nativeEvent.pointerType === "touch" && id !== selectedConnectionId) {
         if (touchCountRef.current > 1) return;
@@ -988,10 +961,7 @@ export default function BuilderScene() {
         setDragging(true);
         return;
       }
-      setSelectedFrameId(id);
-      setSelection([]);
-      setSelectedBeamId(null);
-      setSelectedConnectionId(null);
+      setSelection({ kind: "frame", id });
       frameDragRef.current = {
         id,
         offsetX: frame.corners[0][0] - grabX,
@@ -1004,19 +974,13 @@ export default function BuilderScene() {
   );
 
   const handleSelectFrame = useCallback((id: string) => {
-    setSelectedFrameId((current) => (current === id ? null : id));
-    setSelection([]);
-    setSelectedBeamId(null);
-    setSelectedConnectionId(null);
+    setSelection((current) => toggleSingle(current, "frame", id));
   }, []);
 
   // Entering a tool replaces any unfinished draft.
   const startFrame = useCallback(() => {
     enterMode({ kind: "frame", drawing: NEW_DRAWING });
-    setSelection([]);
-    setSelectedBeamId(null);
-    setSelectedFrameId(null);
-    setSelectedConnectionId(null);
+    setSelection(NOTHING);
     setTrayOpen(false);
   }, [enterMode]);
 
@@ -1028,7 +992,7 @@ export default function BuilderScene() {
       if (step.kind === "done") {
         // the whole drawing is one undo step: the frame arrives in one commit
         const id = api.addFrame(step.corners);
-        setSelectedFrameId(id);
+        setSelection({ kind: "frame", id });
         setLabelFocusId(id);
         endMode();
         announce("Frame added.");
@@ -1125,7 +1089,7 @@ export default function BuilderScene() {
     (id: string) => {
       const frame = sceneRef.current.frames.find((entry) => entry.id === id);
       api.deleteFrame(id);
-      setSelectedFrameId((current) => (current === id ? null : current));
+      setSelection((current) => dropSingle(current, "frame", id));
       if (frame) announce(`Deleted ${frameDisplayName(frame)}. ⌘Z undoes.`);
     },
     [announce, api],
@@ -1161,10 +1125,7 @@ export default function BuilderScene() {
     // a new connection starts as the kind of the last one drawn
     enterMode({ kind: "connection", draft: { kind: sceneRef.current.connections.at(-1)?.kind ?? "fiber", from: null } });
     setTrayOpen(false);
-    setSelection([]);
-    setSelectedBeamId(null);
-    setSelectedFrameId(null);
-    setSelectedConnectionId(null);
+    setSelection(NOTHING);
   }, [enterMode]);
 
   const cancelConnect = endMode;
@@ -1174,10 +1135,7 @@ export default function BuilderScene() {
   const startBeam = useCallback(() => {
     enterMode({ kind: "beam", stops: [], color: BEAM_COLORS[sceneRef.current.beams.length % BEAM_COLORS.length] });
     setTrayOpen(false);
-    setSelection([]);
-    setSelectedBeamId(null);
-    setSelectedFrameId(null);
-    setSelectedConnectionId(null);
+    setSelection(NOTHING);
   }, [enterMode]);
 
   const cancelBeam = endMode;
@@ -1210,7 +1168,7 @@ export default function BuilderScene() {
       const beam = sceneRef.current.beams.find((entry) => entry.id === id);
       api.deleteBeam(id);
       if (editMode.kind === "add-stops" && editMode.beamId === id) endMode();
-      setSelectedBeamId((current) => (current === id ? null : current));
+      setSelection((current) => dropSingle(current, "beam", id));
       if (beam) announce(`Deleted ${beamDisplayName(beam)}. ⌘Z undoes.`);
     },
     [announce, api, editMode, endMode],
@@ -1325,10 +1283,7 @@ export default function BuilderScene() {
       setUpgradeMessage(notice);
       api.replaceScene(parsed);
       setFitToken((token) => token + 1);
-      setSelection([]);
-      setSelectedBeamId(null);
-      setSelectedFrameId(null);
-      setSelectedConnectionId(null);
+      setSelection(NOTHING);
       endMode();
       announce(notice ?? message);
     },
@@ -1414,12 +1369,12 @@ export default function BuilderScene() {
 
   const duplicateSelected = useCallback(() => {
     const copies = api.duplicateComponents(selectedIds);
-    if (copies.length) setSelection(copies);
+    if (copies.length) setSelection(selectParts(copies));
   }, [api, selectedIds]);
 
   const deleteSelected = useCallback(() => {
     api.deleteComponents(selectedIds);
-    setSelection([]);
+    setSelection(NOTHING);
   }, [api, selectedIds]);
 
   /** ⌘G: the selected parts, or else the selected frame, as a new group, its name ready to edit. */
@@ -1464,12 +1419,7 @@ export default function BuilderScene() {
       if (!group) return;
       const parts = new Set(sceneRef.current.components.map((component) => component.id));
       const members = group.members.filter((member) => parts.has(member));
-      setSelection(members);
-      setSelectedBeamId(null);
-      setSelectedConnectionId(null);
-      setSelectedFrameId(
-        members.length === 0 ? (group.members.find((member) => !parts.has(member)) ?? null) : null,
-      );
+      setSelection(selectPartsOrFrame(members, group.members.find((member) => !parts.has(member))));
       announce(
         members.length
           ? `Selected ${group.name}: ${members.length} ${members.length === 1 ? "part" : "parts"}.`
@@ -1557,9 +1507,7 @@ export default function BuilderScene() {
 
   const selectAllParts = useCallback(() => {
     const shown = visibility(sceneRef.current).components;
-    setSelection(sceneRef.current.components.filter(({ id }) => shown.has(id)).map((component) => component.id));
-    setSelectedBeamId(null);
-    setSelectedFrameId(null);
+    setSelection(selectParts(sceneRef.current.components.filter(({ id }) => shown.has(id)).map((component) => component.id)));
   }, []);
 
   /** the picked parts, or else the picked frame, `steps` steps over in a direction */
@@ -1588,10 +1536,7 @@ export default function BuilderScene() {
       }
       pasteCount.current += 1;
       api.replaceScene(pasted.scene);
-      setSelection(pasted.ids);
-      setSelectedBeamId(null);
-      setSelectedConnectionId(null);
-      setSelectedFrameId(pasted.ids.length ? null : (pasted.frameIds[0] ?? null));
+      setSelection(selectPartsOrFrame(pasted.ids, pasted.frameIds[0]));
       announce(pasted.summary);
     },
     [announce, api],
@@ -1649,9 +1594,6 @@ export default function BuilderScene() {
     selectedFrame,
     selectedConnection,
     setSelection,
-    setSelectedBeamId,
-    setSelectedFrameId,
-    setSelectedConnectionId,
     trayOpen,
     setTrayOpen,
     vim,
@@ -1696,10 +1638,7 @@ export default function BuilderScene() {
       beamPickRef.current = pick;
       const id = pick.ids[pick.index];
       if (editMode.kind === "add-stops" && editMode.beamId !== id) endMode();
-      setSelectedBeamId(id);
-      setSelection([]);
-      setSelectedConnectionId(null);
-      setSelectedFrameId(null);
+      setSelection({ kind: "beam", id });
       const beam = sceneRef.current.beams.find((entry) => entry.id === id);
       if (beam && ids.length > 1) {
         announce(`${beamDisplayName(beam)}: beam ${pick.index + 1} of ${ids.length} here. Click again for the next.`);
@@ -1711,10 +1650,7 @@ export default function BuilderScene() {
   const handleSelectBeam = useCallback((id: string) => {
     const next = selectedBeamId === id ? null : id;
     if (editMode.kind === "add-stops" && next !== editMode.beamId) endMode();
-    setSelectedBeamId(next);
-    setSelection([]);
-    setSelectedConnectionId(null);
-    setSelectedFrameId(null);
+    setSelection((current) => toggleSingle(current, "beam", id));
   }, [editMode, endMode, selectedBeamId]);
 
   // a branch's first override saves it as a Beam, in one undo step
@@ -1724,13 +1660,13 @@ export default function BuilderScene() {
       return;
     }
     const id = api.addBeam(route.path, lightColorOf(sceneRef.current.components, route.segments.at(-1)?.lightFromId ?? route.laserId), undefined, false, true, { ...patch, ...(route.harmonic ? { harmonic: route.harmonic } : {}) });
-    if (id) setSelectedBeamId(id);
+    if (id) setSelection({ kind: "beam", id });
   }, [api]);
 
   const handleBranchReset = useCallback((route: LightRoute) => {
     if (!route.beam) return;
     api.deleteBeam(route.beam.id);
-    setSelectedBeamId(branchSelectionId({ ...route, beam: null }));
+    setSelection({ kind: "beam", id: branchSelectionId({ ...route, beam: null }) });
     announce("Branch reset to the laser's light. ⌘Z undoes.");
   }, [api, announce]);
 
@@ -1890,19 +1826,13 @@ export default function BuilderScene() {
         onCancelPlace={endMode}
         onDeselect={() => {
           if (editMode.kind === "add-stops" || editMode.kind === "aim-pick") endMode();
-          setSelection([]);
-          setSelectedBeamId(null);
-          setSelectedFrameId(null);
-          setSelectedConnectionId(null);
+          setSelection(NOTHING);
         }}
         onUpdateSelected={updateSelected}
         onUpdateComponent={api.updateComponent}
         onSelectComponent={(id) => {
           if (editMode.kind === "aim-pick") endMode();
-          setSelection([id]);
-          setSelectedBeamId(null);
-          setSelectedFrameId(null);
-          setSelectedConnectionId(null);
+          setSelection(selectParts([id]));
         }}
         onRotateSelected={rotateSelected}
         upgradeMessage={upgradeStatus}
@@ -1942,7 +1872,7 @@ export default function BuilderScene() {
         onUpdateConnection={api.updateConnection}
         onDeleteConnection={(id) => {
           api.deleteConnection(id);
-          setSelectedConnectionId(null);
+          setSelection((current) => dropSingle(current, "connection", id));
         }}
         onSelectBeam={handleSelectBeam}
         onHoverLaser={setHoveredLaserRowId}
@@ -2019,19 +1949,13 @@ export default function BuilderScene() {
         onResetExample={() => {
           api.resetToExample();
           endMode();
-          setSelection([]);
-          setSelectedBeamId(null);
-          setSelectedConnectionId(null);
-          setSelectedFrameId(null);
+          setSelection(NOTHING);
           announce("Example loaded. ⌘Z undoes.");
         }}
         onClear={() => {
           api.clearScene();
           endMode();
-          setSelection([]);
-          setSelectedBeamId(null);
-          setSelectedFrameId(null);
-          setSelectedConnectionId(null);
+          setSelection(NOTHING);
           announce("Table cleared. ⌘Z undoes.");
         }}
         onResetPanels={resetAllPanels}

@@ -1,4 +1,4 @@
-import { expect, shownMessage, test } from "./checks";
+import { expect, footOnceStill, shownMessage, test } from "./checks";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -310,4 +310,56 @@ test("The parts panel opens as a gallery and switches to the list", async ({ pag
   await parts.getByRole("button", { name: "Parts view" }).click();
   await parts.getByRole("menuitemradio", { name: "List" }).click();
   await expect(parts).not.toHaveClass(/builderParts--gallery/);
+});
+
+test("⌘A after a cable selects only the parts, so Delete takes the parts", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("quop.builder.scene.v1", JSON.stringify({
+    version: 23,
+    components: [
+      { id: "a", type: "block", position: [-150, 100, 0], orientation: [0, 0, 0, 1], label: "Start" },
+      { id: "b", type: "block", position: [150, 100, 0], orientation: [0, 0, 0, 1], label: "End" },
+      { id: "c", type: "lens", position: [0, 100, 150], orientation: [0, 0, 0, 1], label: "Lens" },
+    ],
+    beams: [], frames: [], groups: [],
+    connections: [{ id: "f", kind: "fiber", from: "a", to: "b", color: "#eab308", label: "Fibre", lengthM: 2, refractiveIndex: 1.468 }],
+  })));
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  const cable = await footOnceStill(page.locator(".builderLabel").filter({ hasText: "Fibre" }));
+  await page.mouse.click(cable.x, cable.y);
+  await expect(page.locator('[data-connection-route-handle="f"]')).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(page.locator('[data-connection-route-handle="f"]')).toHaveCount(0);
+  await page.keyboard.press("Delete");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1")!).components.length)).toBe(0);
+});
+
+test("clicking into a branch's Name keeps redo, and a typed name is one undo step", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("quop.builder.scene.v1", JSON.stringify({
+    version: 30,
+    components: [
+      { id: "laser", type: "laser-source", label: "Laser", position: [-150, 100, 0], orientation: [0, 0, 0, 1] },
+      { id: "stop", type: "beam-block", position: [150, 100, 0], orientation: [0, 0, 0, 1] },
+    ],
+    beams: [{ id: "b1", path: ["laser", "stop"], color: "#ff8a3d", hidden: true }],
+    connections: [], frames: [], groups: [],
+  })));
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await page.getByRole("region", { name: "Light" }).getByRole("button", { name: "1 hidden" }).click();
+  await page.getByRole("button", { name: "Show this branch" }).click();
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  const undo = page.getByRole("button", { name: /^Undo/ });
+  const redo = page.getByRole("button", { name: /^Redo/ });
+  const name = page.locator(".builderInspector").getByRole("textbox", { name: "Name" });
+
+  await name.click();
+  await expect(redo).toBeEnabled();
+  await expect(undo).toBeDisabled();
+
+  await name.pressSequentially("Pump");
+  await expect(name).toHaveValue("Pump");
+  await undo.click();
+  await expect(name).toHaveValue("");
+  await expect(undo).toBeDisabled();
 });
