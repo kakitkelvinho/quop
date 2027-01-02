@@ -1,5 +1,6 @@
 // A Setup's Slides (ADR 0004): reading them from a file, and edits to the list.
 
+import { asTyped } from "./slide-signs.ts";
 import { clamp } from "./builder-constants.ts";
 import { finiteNumber, isVec3 } from "./component-specs.ts";
 import { isSplit } from "./slide-halves.ts";
@@ -41,14 +42,14 @@ function standing(raw: Record<string, unknown>): Pick<SlideText, "depth" | "turn
   return { ...(depth !== undefined ? { depth: clamp(depth, [0, 1]) } : {}), ...(turn ? { turn: clamp(turn, [-180, 180]) } : {}) };
 }
 
-function parseText(value: unknown): SlideText | null {
+function parseText(value: unknown, fromBeforeMarkdown: boolean): SlideText | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Record<string, unknown>;
   if (typeof raw.id !== "string" || typeof raw.text !== "string" || !raw.text.trim()) return null;
   const width = finiteNumber(raw.width);
   return {
     id: raw.id,
-    text: raw.text.slice(0, TEXT_MAX_LENGTH),
+    text: fromBeforeMarkdown ? asTyped(raw.text.slice(0, TEXT_MAX_LENGTH)) : raw.text.slice(0, TEXT_MAX_LENGTH),
     x: clamp(finiteNumber(raw.x) ?? 0, [0, 1]),
     y: clamp(finiteNumber(raw.y) ?? 0, [0, 1]),
     size: clamp(finiteNumber(raw.size) ?? BODY_SIZE, TEXT_SIZE_RANGE),
@@ -75,7 +76,7 @@ function parsePicture(value: unknown): SlidePicture | null {
 }
 
 /** The Slides in a file, without any that can't be shown. */
-export function parseSlides(value: unknown): Slide[] {
+export function parseSlides(value: unknown, fromBeforeMarkdown = false): Slide[] {
   if (!Array.isArray(value)) return [];
   const taken = new Set<string>();
   return value.flatMap((entry): Slide[] => {
@@ -91,7 +92,7 @@ export function parseSlides(value: unknown): Slide[] {
       layout: shows,
       ...(isSplit(shows) && (setupHalf === 0 || setupHalf === 1) ? { setupHalf, ...(second ? { secondView: second } : {}) } : {}),
       view,
-      texts: Array.isArray(texts) ? texts.map(parseText).filter((text): text is SlideText => text !== null).slice(0, TEXT_LIMIT) : [],
+      texts: Array.isArray(texts) ? texts.map((text) => parseText(text, fromBeforeMarkdown)).filter((text): text is SlideText => text !== null).slice(0, TEXT_LIMIT) : [],
       pictures: Array.isArray(pictures) ? pictures.map(parsePicture).filter((picture): picture is SlidePicture => picture !== null).slice(0, PICTURE_LIMIT) : [],
     }];
   }).slice(0, SLIDE_LIMIT);

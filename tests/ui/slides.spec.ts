@@ -474,6 +474,41 @@ test("Slides: a formula is typed in a text, shown as it is typed, and changed la
   await expect(texts(page).locator(".katex")).toHaveCount(1);
 });
 
+test("Slides: Markdown is drawn as it is typed, goes on with a list, and goes in among the parts", async ({ page }) => {
+  await makeTalk(page);
+  await addText(page);
+  await page.keyboard.type("**Two** *ways*");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- one");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("a*b*c");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("```python");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("for x in y:");
+  await page.keyboard.press("Escape");
+  const text = texts(page).first();
+  await expect(text.locator(".mdLine b")).toHaveText("Two");
+  await expect(text.locator("i")).toHaveText("ways");
+  await expect(text.locator(".mdItem")).toHaveCount(2);
+  await expect(text).toContainText("a*b*c");
+  await expect(text.locator(".mdCode")).toHaveText("for x in y:");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("quop.builder.scene.v1") ?? "{}").slides?.[1]?.texts[0]?.text))
+    .toBe("**Two** *ways*\n- one\n- a*b*c\n```python\nfor x in y:\n```");
+
+  await page.getByRole("button", { name: "Depth: In front", exact: true }).click();
+  await expect(text).toHaveClass(/is-inScene/);
+
+  // typed on, its words are where they were; one undo takes back one key
+  await text.click();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("!");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("Escape");
+  await expect(text.locator(".mdCode")).toHaveText("for x in y:");
+});
+
 test("Slides: a slide is deleted while a text is selected, and by the Delete key once none is", async ({ page }) => {
   await makeTalk(page);
   await goToSlide(page, 1);

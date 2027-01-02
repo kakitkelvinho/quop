@@ -3,7 +3,7 @@
 import { CanvasTexture, LinearFilter, Mesh, MeshBasicMaterial, type PerspectiveCamera, PlaneGeometry, type Scene, SRGBColorSpace, Texture, Vector3 } from "three";
 
 import { pictureRect, type PxRect, type Size, slideMarginPx, slideUnitPx, textRect } from "./slide-layout.ts";
-import { wordParts } from "./slide-math.ts";
+import { BULLET, slideHtml } from "./slide-markdown.ts";
 import { pictureImage } from "./picture-store.ts";
 import type { SlidePicture, SlideText } from "./scene-model.ts";
 
@@ -16,14 +16,12 @@ type Patch = { left: number; top: number; width: number; height: number; color: 
 type Shape = { path: string; x: number; y: number; scale: number; clip: Patch };
 type Laid = { runs: Run[]; patches: Patch[]; shapes: Shape[]; width: number; height: number };
 
-const escaped = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
-
 /** Lets the browser lay the words out as on the slide, and reads off where each letter, line and root sign came to stand. */
 function layOut(text: SlideText, host: HTMLElement, fontPx: number, widthPx: number | undefined, roomPx: number): Laid {
   const box = document.createElement("div");
   box.className = "slideText";
   box.style.cssText = `left:0;top:0;visibility:hidden;max-width:${roomPx}px;font-size:${fontPx}px;${widthPx === undefined ? "" : `width:${widthPx}px`}`;
-  box.innerHTML = wordParts(text.text).map((part) => ("words" in part ? escaped(part.words) : `<span>${part.html}</span>`)).join("");
+  box.innerHTML = slideHtml(text.text);
   // what screen readers get, drawn nowhere
   for (const spoken of box.querySelectorAll(".katex-mathml")) spoken.remove();
   host.appendChild(box);
@@ -31,6 +29,9 @@ function layOut(text: SlideText, host: HTMLElement, fontPx: number, widthPx: num
   const at = (rect: DOMRect) => ({ left: rect.left - origin.left, top: rect.top - origin.top, width: rect.width, height: rect.height });
   const patches: Patch[] = [];
   const shapes: Shape[] = [];
+  for (const code of box.querySelectorAll(".mdCode, code")) {
+    for (const rect of code.getClientRects()) patches.push({ ...at(rect), color: getComputedStyle(code).backgroundColor });
+  }
   for (const element of box.querySelectorAll<HTMLElement>(".katex-html *")) {
     const style = getComputedStyle(element);
     const line = parseFloat(style.borderBottomWidth);
@@ -69,6 +70,9 @@ function layOut(text: SlideText, host: HTMLElement, fontPx: number, widthPx: num
         run = { text: node.data[place], left: rect.left - origin.left, top: rect.top, baseline: rect.top - origin.top + (rect.height - up - down) / 2 + up, font, color: style.color };
         runs.push(run);
       }
+    }
+    if (run && node.parentElement!.classList.contains("is-bullet")) {
+      Object.assign(run, { text: BULLET, left: node.parentElement!.getBoundingClientRect().left - origin.left, color: getComputedStyle(box).color });
     }
   }
   box.remove();

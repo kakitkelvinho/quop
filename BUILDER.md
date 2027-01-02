@@ -1130,6 +1130,12 @@ touches the other. Parts can't be moved in Slides.
 - **Rotation.** The arrow at a selected item's top right turns it, clockwise as a positive angle, and
   sticks lightly every 45°. A press on it takes the degrees typed.
 - **Font.** "Aa" beside the theme sets the whole talk in Gillius, Inter or CMU Serif, in every theme.
+- **Markdown** is read in every text and drawn as it is typed: `**bold**`, `*italic*`, `- ` or `1. ` for a
+  list, `# ` to `### ` for a title, `` `code` `` and a block of code between two lines of ```` ``` ````. Enter
+  goes on with a list, and ends it on an empty item; Tab moves an item in, Shift Tab out; ⌘B and ⌘I
+  work on what is selected. The signs show, faint, only on the line being typed. `a*b*c` stays a product,
+  and a backslash before a sign shows the sign itself. There are no links, tables or pictures. A talk from
+  before version 40 gets those backslashes when it opens, so it looks as it did.
 - **Equations** are LaTeX between two `$` signs in any text. From the first `$` on, the slide shows the
   formula and what is typed moves to a small box under it. A formula alone on its line is
   drawn large, "$5 and $6" stays money, and one that is unfinished or wrong stays as typed.

@@ -1,13 +1,14 @@
 "use client";
 
 import "katex/dist/katex.min.css";
-import { type CSSProperties, memo, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, memo, type PointerEvent as ReactPointerEvent, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 
 import { TurnHandle, uprightBox, useKeptOnSlide } from "@/components/builder/slide-turn";
 import { alongSides, keptCorner, outerBox, type PxRect, type Size, slideMarginPx, slideUnitPx, snapBox, type SnapGuide, textRect, textSpot } from "@/components/builder/slide-layout";
 import type { Hold } from "@/components/builder/slide-halves";
-import { wordParts } from "@/components/builder/slide-math";
+import { slideHtml } from "@/components/builder/slide-markdown";
+import { MarkdownField } from "@/components/builder/slide-markdown-field";
 import { TEXT_SIZE_RANGE, TEXT_WIDTH_RANGE } from "@/components/builder/slides";
 import { clamp } from "@/components/builder/builder-constants";
 import type { SlideText } from "@/components/builder/types";
@@ -34,7 +35,7 @@ export function boxesBeside(own: Element, boxOf: (element: Element) => PxRect): 
 }
 
 const Words = memo(function Words({ text }: { text: string }) {
-  return wordParts(text).map((part, place) => ("words" in part ? part.words : <span key={place} dangerouslySetInnerHTML={{ __html: part.html }} />));
+  return <div className="mdWords" dangerouslySetInnerHTML={{ __html: slideHtml(text) }} />;
 });
 
 /** A slide's words, on the slide itself and on its thumbnail. */
@@ -82,51 +83,18 @@ function HeldField({ hold, onDone, ...props }: Omit<FieldProps, "maxWidthPx" | "
 /** Words are typed on the slide itself, until the first $ asks for a formula. */
 function TextField(props: FieldProps) {
   const { text, slide, placeholder, maxWidthPx, onSize, onDone } = props;
-  const field = useRef<HTMLDivElement>(null);
   const [opening] = useState(text.text);
   const [source, setSource] = useState<{ words: string; caret: number } | null>(() => (opening.includes("$") ? { words: opening, caret: opening.length } : null));
-  const plain = source === null;
-  useEffect(() => {
-    if (!plain) return;
-    const element = field.current!;
-    // React must not own the words while the browser edits them
-    element.textContent = opening;
-    element.focus();
-    window.getSelection()?.selectAllChildren(element);
-    window.getSelection()?.collapseToEnd();
-  }, [opening, plain]);
   if (source) return <FormulaField {...props} opening={source} />;
   return (
-    <div
-      ref={(element) => {
-        field.current = element;
-        return onSize(element);
-      }}
-      className="slideText is-editing"
+    <MarkdownField
+      opening={opening}
+      placeholder={placeholder}
       style={{ ...textStyle(text, slide), maxWidth: maxWidthPx }}
-      contentEditable="plaintext-only"
-      suppressContentEditableWarning
-      role="textbox"
-      aria-multiline="true"
-      aria-label={placeholder}
-      data-placeholder={placeholder}
-      spellCheck={false}
-      onInput={(event) => {
-        const words = event.currentTarget.innerText.replace(/\n$/, "");
-        if (!words.includes("$")) return;
-        const before = window.getSelection()!.getRangeAt(0).cloneRange();
-        before.setStart(event.currentTarget, 0);
-        const caret = before.toString().length;
-        // the next key must already land in the box
-        flushSync(() => setSource({ words, caret }));
-      }}
-      onBlur={(event) => {
-        if (event.currentTarget.isConnected) onDone(event.currentTarget.innerText.replace(/\n$/, ""));
-      }}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.key === "Escape") event.currentTarget.blur();
-      }}
+      onSize={onSize}
+      // the next key must already land in the box
+      onFormula={(words, caret) => flushSync(() => setSource({ words, caret }))}
+      onDone={onDone}
     />
   );
 }

@@ -250,6 +250,7 @@ function parseConnection(value: unknown, validIds: Set<string>): Connection | nu
  * Version 37 adds `depth` and `turn` to a slide's texts and pictures; older ones are upright, in front of everything.
  * Version 38 adds `slideFont`, the font of the talk's words; older talks are in Gillius.
  * Version 39 adds a slide's `secondView`; older slides show the setup once at most.
+ * Version 40 reads Markdown in a slide's texts; older ones get a backslash before signs that would change how they look.
  */
 const upgradedScenes = new WeakSet<BuilderSceneData>();
 
@@ -304,7 +305,7 @@ export function parseScene(value: unknown): BuilderSceneData | null {
   const labelScale = parseLabelScale(raw.labelScale);
   const beamSize = version >= 30 ? parseBeamSize(raw.beamSize) : undefined;
 
-  const slides = version >= 33 ? parseSlides(raw.slides) : [];
+  const slides = version >= 33 ? parseSlides(raw.slides, version < 40) : [];
   const slideFont = SLIDE_FONTS.slice(1).find((font) => font === raw.slideFont);
 
   const scene = settleStageMounts(null, settleHosts({

@@ -79,10 +79,42 @@
 }
 
 @font-face {
+  font-family: "Slide Inter";
+  src: url("./fonts/inter-latin-wght-italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "Slide CMU";
   src: url("../../../components/plotters/fonts/cmu-serif-500-roman.woff2") format("woff2");
-  /* one weight serves all, so the browser draws no false bold */
-  font-weight: 100 900;
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Slide CMU";
+  src: url("../../../../node_modules/katex/dist/fonts/KaTeX_Main-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Slide CMU";
+  src: url("../../../../node_modules/katex/dist/fonts/KaTeX_Main-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Slide CMU";
+  src: url("../../../../node_modules/katex/dist/fonts/KaTeX_Main-BoldItalic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
   font-display: swap;
 }
 
@@ -153,9 +185,118 @@
   cursor: text;
 }
 
-.slideText.is-editing:empty::before {
+.slideText.is-editing.is-empty .mdLine::before {
   opacity: 0.45;
-  content: attr(data-placeholder);
+  content: var(--placeholder);
+}
+
+.mdLine b,
+.mdLine[class*="is-title"] {
+  font-weight: 700;
+}
+
+.mdLine i {
+  font-style: italic;
+}
+
+.mdLine {
+  min-height: 1lh;
+}
+
+.mdLine.is-title1 {
+  font-size: 1.6em;
+}
+
+.mdLine.is-title2 {
+  font-size: 1.3em;
+}
+
+.mdLine.is-item {
+  padding-left: calc((var(--level) + 1) * 1.2em);
+}
+
+.mdItem {
+  position: relative;
+  display: inline-block;
+  width: 1.2em;
+  margin-left: -1.2em;
+  white-space: pre;
+}
+
+.mdItem.is-bullet {
+  color: transparent;
+}
+
+.mdItem.is-bullet::before {
+  position: absolute;
+  color: var(--foreground);
+  content: "•";
+}
+
+.is-inScene .mdItem.is-bullet::before {
+  color: transparent;
+}
+
+.mdMark {
+  display: none;
+}
+
+.is-here > .mdMark,
+.is-here :is(b, i) .mdMark {
+  display: inline;
+  font-weight: 400;
+  font-style: normal;
+  opacity: 0.4;
+}
+
+.mdLine code,
+.mdCode {
+  background: #1e1e1e;
+  color: #d4d4d4;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-feature-settings: normal;
+  font-size: 0.85em;
+}
+
+.mdLine code {
+  padding: 0.05em 0.3em;
+  border-radius: 2px;
+}
+
+.mdCode {
+  padding: 0.7em 0.9em;
+  margin: 0.25em 0;
+  border-radius: 2px;
+  line-height: 1.4;
+}
+
+.mdLine.is-fence {
+  opacity: 0.45;
+}
+
+.mdCode__k {
+  color: #569cd6;
+}
+
+.mdCode__s {
+  color: #ce9178;
+}
+
+.mdCode__c {
+  color: #6a9955;
+}
+
+.mdCode__f {
+  color: #dcdcaa;
+}
+
+.mdCode__n {
+  color: #b5cea8;
+}
+
+.slideText.is-inScene :is(code, .mdCode, .mdCode span) {
+  background: none;
+  color: transparent;
 }
 
 .slideText .katex {
