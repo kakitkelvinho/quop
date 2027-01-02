@@ -1122,3 +1122,36 @@ test("a swipe from beside the selected part drags it", async ({ page, context })
   await expect.poll(async () => (await savedPositions(page))[1]).not.toEqual(THIN_PARTS[1].position);
   expect((await savedPositions(page))[0]).toEqual(THIN_PARTS[0].position);
 });
+
+test("a second finger during a frame's reshape puts the frame back", async ({ page, context }) => {
+  const corners = [[-130, 60], [-30, 60], [-30, 150], [-130, 150]];
+  await page.addInitScript(({ key, corners }) => {
+    localStorage.setItem(key, JSON.stringify({
+      version: 30,
+      components: [
+        { id: "l1", type: "lens", label: "L1", position: [-150, 100, 0], orientation: [0, 0, 0, 1] },
+        { id: "l2", type: "lens", label: "L2", position: [0, 100, 0], orientation: [0, 0, 0, 1] },
+      ],
+      beams: [], connections: [], groups: [], frames: [{ id: "box", label: "Box", corners, color: "#ff8a3d" }],
+    }));
+  }, { key: SCENE_KEY, corners });
+  await page.goto("builder/tabletop/");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await lookFromAbove(page);
+  const savedCorners = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).frames[0].corners, SCENE_KEY);
+  const left = await footOf(page, "L1");
+  const right = await footOf(page, "L2");
+  const pxPerMm = (right.x - left.x) / 150;
+  const at = (xMm: number, zMm: number) => ({ x: right.x + xMm * pxPerMm, y: right.y + zMm * pxPerMm });
+
+  const cdp = await context.newCDPSession(page);
+  // the first press on its edge selects the frame; the next, on a corner, reshapes it
+  await tapAt(cdp, at(-60, 60));
+  const corner = at(-30, 150);
+  await touch(cdp, "touchStart", [corner]);
+  for (let step = 1; step <= 8; step++) await touch(cdp, "touchMove", [{ x: corner.x + 5 * step, y: corner.y + 5 * step }]);
+  await expect.poll(savedCorners).not.toEqual(corners);
+  await touch(cdp, "touchStart", [{ x: corner.x + 40, y: corner.y + 40 }, { x: 60, y: 120 }]);
+  await touch(cdp, "touchEnd", []);
+  await expect.poll(savedCorners).toEqual(corners);
+});

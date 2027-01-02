@@ -96,6 +96,10 @@ _Avoid_: table, border, region, zone, polygon
 A named set of components on the table that hide, select and move together, such as the parts of one experiment when a table holds several. A component may be in several groups, as a mirror shared by two experiments is, and groups do not nest; a frame can belong to a group too, but a beam or connection never does. Hiding a group takes its members out of the drawing, but a component, beam or connection stays drawn while any group it belongs to, or any of its stops, is shown; hidden components still count in path lengths. Deleting a group ungroups its members, which stay on the table; an emptied group stays until it is deleted.
 _Avoid_: assembly, experiment, sub-setup, selection (a selection is whatever is picked right now; a group is saved with the setup)
 
+**Selection**:
+Whatever is picked on the table right now: any number of Components, or one Beam or branch, or one Frame, or one Connection, never two of these kinds at once. It isn't saved with the Setup.
+_Avoid_: group (a Group is saved with the Setup)
+
 **Setup brief**:
 Instructions, in Markdown, for an AI assistant to write a setup file from a description of an experiment: the file's shape, every kind of component, and the table's conventions. The author copies it from the builder and pastes it as a prompt; the file the assistant writes opens like any other setup.
 _Avoid_: prompt, skill, AI instructions

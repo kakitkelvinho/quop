@@ -266,7 +266,6 @@ export default function BuilderHud(props: BuilderHudProps) {
         components={components}
         laserColor={lightColorOf(components, branch.segments.at(-1)?.lightFromId ?? branch.laserId)}
         onOverride={(patch, record) => props.onBranchOverride(branch, patch, record)}
-        onCheckpoint={props.onCheckpoint}
         onReset={() => props.onBranchReset(branch)}
       />
     );
